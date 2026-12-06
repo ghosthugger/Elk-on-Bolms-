@@ -13,8 +13,8 @@
    "url": "https://polyhaven.com/a/forrest_ground_03"
   },
   "moss": {
-   "polyhaven_id": "mossy_rock",
-   "name": "Mossy Rock",
+   "polyhaven_id": "moss_wood",
+   "name": "Moss Wood",
    "files": {
     "diff": "assets/textures/moss_diff.jpg",
     "nor": "assets/textures/moss_nor.jpg",
@@ -22,7 +22,7 @@
     "arm": "assets/textures/moss_arm.jpg"
    },
    "license": "CC0",
-   "url": "https://polyhaven.com/a/mossy_rock"
+   "url": "https://polyhaven.com/a/moss_wood"
   },
   "grass": {
    "polyhaven_id": "aerial_grass_rock",
@@ -97,8 +97,8 @@
    "url": "https://polyhaven.com/a/rock_boulder_cracked"
   },
   "wood_siding": {
-   "polyhaven_id": "wood_planks",
-   "name": "Wood Planks",
+   "polyhaven_id": "weathered_plank_siding",
+   "name": "Weathered Plank Siding",
    "files": {
     "diff": "assets/textures/wood_siding_diff.jpg",
     "nor": "assets/textures/wood_siding_nor.jpg",
@@ -106,7 +106,7 @@
     "arm": "assets/textures/wood_siding_arm.jpg"
    },
    "license": "CC0",
-   "url": "https://polyhaven.com/a/wood_planks"
+   "url": "https://polyhaven.com/a/weathered_plank_siding"
   },
   "roof": {
    "polyhaven_id": "red_slate_roof_tiles_01",
@@ -134,26 +134,6 @@
   }
  },
  "models": {
-  "spruce": [
-   {
-    "polyhaven_id": "stone_fire_pit",
-    "name": "Stone Fire Pit",
-    "path": "assets/models/stone_fire_pit/stone_fire_pit.gltf",
-    "bytes": 2535945,
-    "polycount": 3887,
-    "license": "CC0",
-    "url": "https://polyhaven.com/a/stone_fire_pit"
-   },
-   {
-    "polyhaven_id": "modular_fire_escape",
-    "name": "Modular Fire Escape",
-    "path": "assets/models/modular_fire_escape/modular_fire_escape.gltf",
-    "bytes": 4806126,
-    "polycount": 11322,
-    "license": "CC0",
-    "url": "https://polyhaven.com/a/modular_fire_escape"
-   }
-  ],
   "pine": [
    {
     "polyhaven_id": "pine_roots",
@@ -176,15 +156,6 @@
   ],
   "tree": [
    {
-    "polyhaven_id": "street_rat",
-    "name": "Street Rat",
-    "path": "assets/models/street_rat/street_rat.gltf",
-    "bytes": 3610113,
-    "polycount": 14286,
-    "license": "CC0",
-    "url": "https://polyhaven.com/a/street_rat"
-   },
-   {
     "polyhaven_id": "dead_tree_trunk_02",
     "name": "Dead Tree Trunk 02",
     "path": "assets/models/dead_tree_trunk_02/dead_tree_trunk_02.gltf",
@@ -194,25 +165,25 @@
     "url": "https://polyhaven.com/a/dead_tree_trunk_02"
    },
    {
-    "polyhaven_id": "street_lamp_01",
-    "name": "Street Lamp 01",
-    "path": "assets/models/street_lamp_01/street_lamp_01.gltf",
-    "bytes": 2166163,
-    "polycount": 30610,
+    "polyhaven_id": "tree_stump_01",
+    "name": "Tree Stump 01",
+    "path": "assets/models/tree_stump_01/tree_stump_01.gltf",
+    "bytes": 3939674,
+    "polycount": 41046,
     "license": "CC0",
-    "url": "https://polyhaven.com/a/street_lamp_01"
+    "url": "https://polyhaven.com/a/tree_stump_01"
+   },
+   {
+    "polyhaven_id": "dead_tree_trunk",
+    "name": "Dead Tree Trunk",
+    "path": "assets/models/dead_tree_trunk/dead_tree_trunk.gltf",
+    "bytes": 4787539,
+    "polycount": 101802,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/dead_tree_trunk"
    }
   ],
   "bush": [
-   {
-    "polyhaven_id": "shrub_sorrel_01",
-    "name": "Shrub Sorrel 01",
-    "path": "assets/models/shrub_sorrel_01/shrub_sorrel_01.gltf",
-    "bytes": 1186333,
-    "polycount": 3319,
-    "license": "CC0",
-    "url": "https://polyhaven.com/a/shrub_sorrel_01"
-   },
    {
     "polyhaven_id": "shrub_01",
     "name": "Shrub 01",
@@ -230,6 +201,15 @@
     "polycount": 47813,
     "license": "CC0",
     "url": "https://polyhaven.com/a/shrub_04"
+   },
+   {
+    "polyhaven_id": "shrub_02",
+    "name": "Shrub 02",
+    "path": "assets/models/shrub_02/shrub_02.gltf",
+    "bytes": 1966425,
+    "polycount": 52317,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/shrub_02"
    }
   ],
   "grass": [
@@ -283,33 +263,33 @@
     "url": "https://polyhaven.com/a/rock_07"
    },
    {
-    "polyhaven_id": "rock_moss_set_02",
-    "name": "Rock Moss Set 02",
-    "path": "assets/models/rock_moss_set_02/rock_moss_set_02.gltf",
-    "bytes": 1942240,
-    "polycount": 57647,
+    "polyhaven_id": "boulder_01",
+    "name": "Boulder 01",
+    "path": "assets/models/boulder_01/boulder_01.gltf",
+    "bytes": 5771986,
+    "polycount": 123976,
     "license": "CC0",
-    "url": "https://polyhaven.com/a/rock_moss_set_02"
+    "url": "https://polyhaven.com/a/boulder_01"
    }
   ],
   "stump": [
    {
-    "polyhaven_id": "dead_tree_trunk",
-    "name": "Dead Tree Trunk",
-    "path": "assets/models/dead_tree_trunk/dead_tree_trunk.gltf",
-    "bytes": 4787539,
-    "polycount": 101802,
+    "polyhaven_id": "dead_quiver_trunk",
+    "name": "Dead Quiver Trunk",
+    "path": "assets/models/dead_quiver_trunk/dead_quiver_trunk.gltf",
+    "bytes": 2270389,
+    "polycount": 33706,
     "license": "CC0",
-    "url": "https://polyhaven.com/a/dead_tree_trunk"
+    "url": "https://polyhaven.com/a/dead_quiver_trunk"
    },
    {
-    "polyhaven_id": "tree_stump_01",
-    "name": "Tree Stump 01",
-    "path": "assets/models/tree_stump_01/tree_stump_01.gltf",
-    "bytes": 3939674,
-    "polycount": 41046,
+    "polyhaven_id": "tree_stump_02",
+    "name": "Tree Stump 02",
+    "path": "assets/models/tree_stump_02/tree_stump_02.gltf",
+    "bytes": 4469340,
+    "polycount": 62345,
     "license": "CC0",
-    "url": "https://polyhaven.com/a/tree_stump_01"
+    "url": "https://polyhaven.com/a/tree_stump_02"
    }
   ]
  },
