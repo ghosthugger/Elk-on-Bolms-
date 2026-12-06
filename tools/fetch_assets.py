@@ -98,6 +98,10 @@ MODEL_SLOTS = {
 }
 
 
+MAX_MODEL_MB = 15  # phones: skip film-quality models (some Poly Haven trees are 0.5-0.9 GB)
+SKIP_WORDS = ("jacaranda", "palm", "island_tree", "namaqualand", "cactus", "tropical", "banana")
+
+
 def ph_assets(kind):
     return get(f"{PH}/assets", params={"type": kind}).json()
 
@@ -114,7 +118,8 @@ def score(aid, a, words):
 
 
 def pick(assets, words, n=1, used=()):
-    ranked = sorted(((score(k, a, words), a.get("download_count", 0), k) for k, a in assets.items() if k not in used), reverse=True)
+    ranked = sorted(((score(k, a, words), a.get("download_count", 0), k) for k, a in assets.items()
+                     if k not in used and not any(w in k for w in SKIP_WORDS)), reverse=True)
     return [k for s, d, k in ranked if s > 0][:n]
 
 
@@ -159,17 +164,21 @@ def fetch_models():
     for slot, words in MODEL_SLOTS.items():
         n = 3 if slot in ("tree", "rock", "bush") else 2
         try:
-            ids = pick(assets, words, n, used)
-            if not ids:
-                note(f"model {slot}: no match")
-                continue
-            for aid in ids:
+            got = 0
+            for aid in pick(assets, words, 8, used):
+                if got >= n:
+                    break
                 used.add(aid)
                 files = get(f"{PH}/files/{aid}").json()
                 g = find_url(files.get("gltf", {}), "1k", "gltf")
                 if not g:
                     note(f"model {slot}/{aid}: no 1k gltf")
                     continue
+                mb = (g.get("size", 0) + sum(i.get("size", 0) for i in (g.get("include") or {}).values())) / 1e6
+                if mb > MAX_MODEL_MB:
+                    note(f"model {slot}/{aid}: skipped, {mb:.0f} MB is too heavy for phones")
+                    continue
+                got += 1
                 base = os.path.join(OUT, "models", aid)
                 total = save(g["url"], os.path.join(base, f"{aid}.gltf"))
                 for rel, inc in (g.get("include") or {}).items():
@@ -178,6 +187,8 @@ def fetch_models():
                     "path": os.path.relpath(os.path.join(base, f"{aid}.gltf"), ROOT), "bytes": total,
                     "polycount": assets[aid].get("polycount"), "license": "CC0", "url": f"https://polyhaven.com/a/{aid}"})
                 note(f"model {slot}: {aid} ({total // 1024} KB)")
+            if not got:
+                note(f"model {slot}: nothing light enough")
         except Exception as e:
             note(f"model {slot}: FAILED {e}")
 
@@ -271,6 +282,21 @@ out geom{b};"""
         except Exception as e:
             last = e
             note(f"osm: {host} failed: {e}")
+    # Fallback: the main OSM API (small areas only; ours is about 0.001 square degrees)
+    try:
+        url = f"https://api.openstreetmap.org/api/0.6/map.json?bbox={BBOX['w']},{BBOX['s']},{BBOX['e']},{BBOX['n']}"
+        j = get(url).json()
+        os.makedirs(os.path.join(OUT, "data"), exist_ok=True)
+        json.dump(j, open(os.path.join(OUT, "data", "osm_api.json"), "w"), separators=(",", ":"))
+        n = {}
+        for el in j.get("elements", []):
+            n[el["type"]] = n.get(el["type"], 0) + 1
+        manifest["data"]["osm"] = {"path": "assets/data/osm_api.json", "format": "OSM API 0.6 JSON (ways reference node ids)",
+                                   "counts": n, "bbox": BBOX, "license": "(c) OpenStreetMap contributors, ODbL 1.0"}
+        note(f"osm: {n} via api.openstreetmap.org")
+        return
+    except Exception as e:
+        note(f"osm: api.openstreetmap.org failed: {e}")
     raise last
 
 
