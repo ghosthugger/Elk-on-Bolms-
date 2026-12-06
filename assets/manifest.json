@@ -1,0 +1,361 @@
+{
+ "textures": {
+  "forest_floor": {
+   "polyhaven_id": "forrest_ground_03",
+   "name": "Forest Ground 03",
+   "files": {
+    "diff": "assets/textures/forest_floor_diff.jpg",
+    "nor": "assets/textures/forest_floor_nor.jpg",
+    "rough": "assets/textures/forest_floor_rough.jpg",
+    "arm": "assets/textures/forest_floor_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/forrest_ground_03"
+  },
+  "moss": {
+   "polyhaven_id": "mossy_rock",
+   "name": "Mossy Rock",
+   "files": {
+    "diff": "assets/textures/moss_diff.jpg",
+    "nor": "assets/textures/moss_nor.jpg",
+    "rough": "assets/textures/moss_rough.jpg",
+    "arm": "assets/textures/moss_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/mossy_rock"
+  },
+  "grass": {
+   "polyhaven_id": "aerial_grass_rock",
+   "name": "Aerial Grass Rock",
+   "files": {
+    "diff": "assets/textures/grass_diff.jpg",
+    "nor": "assets/textures/grass_nor.jpg",
+    "rough": "assets/textures/grass_rough.jpg",
+    "arm": "assets/textures/grass_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/aerial_grass_rock"
+  },
+  "dry_field": {
+   "polyhaven_id": "dry_mud_field_001",
+   "name": "Dry Mud Field 001",
+   "files": {
+    "diff": "assets/textures/dry_field_diff.jpg",
+    "nor": "assets/textures/dry_field_nor.jpg",
+    "rough": "assets/textures/dry_field_rough.jpg",
+    "arm": "assets/textures/dry_field_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/dry_mud_field_001"
+  },
+  "gravel_road": {
+   "polyhaven_id": "gravel_road",
+   "name": "Gravel Road",
+   "files": {
+    "diff": "assets/textures/gravel_road_diff.jpg",
+    "nor": "assets/textures/gravel_road_nor.jpg",
+    "rough": "assets/textures/gravel_road_rough.jpg",
+    "arm": "assets/textures/gravel_road_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/gravel_road"
+  },
+  "asphalt": {
+   "polyhaven_id": "asphalt_02",
+   "name": "Asphalt 02",
+   "files": {
+    "diff": "assets/textures/asphalt_diff.jpg",
+    "nor": "assets/textures/asphalt_nor.jpg",
+    "rough": "assets/textures/asphalt_rough.jpg",
+    "arm": "assets/textures/asphalt_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/asphalt_02"
+  },
+  "mud_shore": {
+   "polyhaven_id": "brown_mud_03",
+   "name": "Brown Mud 03",
+   "files": {
+    "diff": "assets/textures/mud_shore_diff.jpg",
+    "nor": "assets/textures/mud_shore_nor.jpg",
+    "rough": "assets/textures/mud_shore_rough.jpg",
+    "arm": "assets/textures/mud_shore_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/brown_mud_03"
+  },
+  "rock": {
+   "polyhaven_id": "rock_boulder_cracked",
+   "name": "Rock Boulder Cracked",
+   "files": {
+    "diff": "assets/textures/rock_diff.jpg",
+    "nor": "assets/textures/rock_nor.jpg",
+    "rough": "assets/textures/rock_rough.jpg",
+    "arm": "assets/textures/rock_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/rock_boulder_cracked"
+  },
+  "wood_siding": {
+   "polyhaven_id": "wood_planks",
+   "name": "Wood Planks",
+   "files": {
+    "diff": "assets/textures/wood_siding_diff.jpg",
+    "nor": "assets/textures/wood_siding_nor.jpg",
+    "rough": "assets/textures/wood_siding_rough.jpg",
+    "arm": "assets/textures/wood_siding_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/wood_planks"
+  },
+  "roof": {
+   "polyhaven_id": "red_slate_roof_tiles_01",
+   "name": "Red Slate Roof Tiles 01",
+   "files": {
+    "diff": "assets/textures/roof_diff.jpg",
+    "nor": "assets/textures/roof_nor.jpg",
+    "rough": "assets/textures/roof_rough.jpg",
+    "arm": "assets/textures/roof_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/red_slate_roof_tiles_01"
+  },
+  "bark_pine": {
+   "polyhaven_id": "pine_bark",
+   "name": "Pine Bark",
+   "files": {
+    "diff": "assets/textures/bark_pine_diff.jpg",
+    "nor": "assets/textures/bark_pine_nor.jpg",
+    "rough": "assets/textures/bark_pine_rough.jpg",
+    "arm": "assets/textures/bark_pine_arm.jpg"
+   },
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/pine_bark"
+  }
+ },
+ "models": {
+  "spruce": [
+   {
+    "polyhaven_id": "stone_fire_pit",
+    "name": "Stone Fire Pit",
+    "path": "assets/models/stone_fire_pit/stone_fire_pit.gltf",
+    "bytes": 2535945,
+    "polycount": 3887,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/stone_fire_pit"
+   },
+   {
+    "polyhaven_id": "modular_fire_escape",
+    "name": "Modular Fire Escape",
+    "path": "assets/models/modular_fire_escape/modular_fire_escape.gltf",
+    "bytes": 4806126,
+    "polycount": 11322,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/modular_fire_escape"
+   }
+  ],
+  "pine": [
+   {
+    "polyhaven_id": "pine_roots",
+    "name": "Pine Roots",
+    "path": "assets/models/pine_roots/pine_roots.gltf",
+    "bytes": 9702901,
+    "polycount": 162693,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/pine_roots"
+   },
+   {
+    "polyhaven_id": "grass_medium_01",
+    "name": "Grass Medium 01",
+    "path": "assets/models/grass_medium_01/grass_medium_01.gltf",
+    "bytes": 3065099,
+    "polycount": 1606633,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/grass_medium_01"
+   }
+  ],
+  "tree": [
+   {
+    "polyhaven_id": "street_rat",
+    "name": "Street Rat",
+    "path": "assets/models/street_rat/street_rat.gltf",
+    "bytes": 3610113,
+    "polycount": 14286,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/street_rat"
+   },
+   {
+    "polyhaven_id": "dead_tree_trunk_02",
+    "name": "Dead Tree Trunk 02",
+    "path": "assets/models/dead_tree_trunk_02/dead_tree_trunk_02.gltf",
+    "bytes": 4906925,
+    "polycount": 155864,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/dead_tree_trunk_02"
+   },
+   {
+    "polyhaven_id": "street_lamp_01",
+    "name": "Street Lamp 01",
+    "path": "assets/models/street_lamp_01/street_lamp_01.gltf",
+    "bytes": 2166163,
+    "polycount": 30610,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/street_lamp_01"
+   }
+  ],
+  "bush": [
+   {
+    "polyhaven_id": "shrub_sorrel_01",
+    "name": "Shrub Sorrel 01",
+    "path": "assets/models/shrub_sorrel_01/shrub_sorrel_01.gltf",
+    "bytes": 1186333,
+    "polycount": 3319,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/shrub_sorrel_01"
+   },
+   {
+    "polyhaven_id": "shrub_01",
+    "name": "Shrub 01",
+    "path": "assets/models/shrub_01/shrub_01.gltf",
+    "bytes": 6877527,
+    "polycount": 282224,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/shrub_01"
+   },
+   {
+    "polyhaven_id": "shrub_04",
+    "name": "Shrub 04",
+    "path": "assets/models/shrub_04/shrub_04.gltf",
+    "bytes": 1907514,
+    "polycount": 47813,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/shrub_04"
+   }
+  ],
+  "grass": [
+   {
+    "polyhaven_id": "grass_bermuda_01",
+    "name": "Grass Bermuda 01",
+    "path": "assets/models/grass_bermuda_01/grass_bermuda_01.gltf",
+    "bytes": 1450530,
+    "polycount": 223596,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/grass_bermuda_01"
+   },
+   {
+    "polyhaven_id": "grass_medium_02",
+    "name": "Grass Medium 02",
+    "path": "assets/models/grass_medium_02/grass_medium_02.gltf",
+    "bytes": 801474,
+    "polycount": 1043926,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/grass_medium_02"
+   }
+  ],
+  "fern": [
+   {
+    "polyhaven_id": "fern_02",
+    "name": "Fern 02",
+    "path": "assets/models/fern_02/fern_02.gltf",
+    "bytes": 1146361,
+    "polycount": 6232,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/fern_02"
+   }
+  ],
+  "rock": [
+   {
+    "polyhaven_id": "rock_09",
+    "name": "Rock 09",
+    "path": "assets/models/rock_09/rock_09.gltf",
+    "bytes": 1964421,
+    "polycount": 23280,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rock_09"
+   },
+   {
+    "polyhaven_id": "rock_07",
+    "name": "Rock 07",
+    "path": "assets/models/rock_07/rock_07.gltf",
+    "bytes": 2184088,
+    "polycount": 27830,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rock_07"
+   },
+   {
+    "polyhaven_id": "rock_moss_set_02",
+    "name": "Rock Moss Set 02",
+    "path": "assets/models/rock_moss_set_02/rock_moss_set_02.gltf",
+    "bytes": 1942240,
+    "polycount": 57647,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/rock_moss_set_02"
+   }
+  ],
+  "stump": [
+   {
+    "polyhaven_id": "dead_tree_trunk",
+    "name": "Dead Tree Trunk",
+    "path": "assets/models/dead_tree_trunk/dead_tree_trunk.gltf",
+    "bytes": 4787539,
+    "polycount": 101802,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/dead_tree_trunk"
+   },
+   {
+    "polyhaven_id": "tree_stump_01",
+    "name": "Tree Stump 01",
+    "path": "assets/models/tree_stump_01/tree_stump_01.gltf",
+    "bytes": 3939674,
+    "polycount": 41046,
+    "license": "CC0",
+    "url": "https://polyhaven.com/a/tree_stump_01"
+   }
+  ]
+ },
+ "hdri": {
+  "polyhaven_id": "hausdorf_clear_sky",
+  "name": "Hausdorf Clear Sky",
+  "files": {
+   "hdr": "assets/hdri/sky_2k.hdr",
+   "jpg": "assets/hdri/sky_tonemapped.jpg"
+  },
+  "license": "CC0",
+  "url": "https://polyhaven.com/a/hausdorf_clear_sky"
+ },
+ "data": {
+  "dem": {
+   "path": "assets/data/dem.json",
+   "size": [
+    96,
+    76
+   ],
+   "min_m": 137.5,
+   "max_m": 178.16445922851562,
+   "license": "Copernicus DEM licence, free use with attribution: (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA"
+  },
+  "osm": {
+   "path": "assets/data/osm.json",
+   "counts": {
+    "other": 7,
+    "highway": 37,
+    "landuse": 5,
+    "natural": 5
+   },
+   "bbox": {
+    "s": 56.939,
+    "n": 56.96,
+    "w": 13.695,
+    "e": 13.735
+   },
+   "license": "(c) OpenStreetMap contributors, ODbL 1.0"
+  }
+ },
+ "libs": {
+  "three": {
+   "version": "0.187.0",
+   "license": "MIT",
+   "source": "npm three@0.187.0"
+  }
+ }
+}
