@@ -25,3 +25,11 @@ A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp
 - `index.html` is a cache-busting loader that always fetches the latest `game.html`. To rebuild `game.html`, run `python3 tools/build.py`.
 
 Original base imagery derived from a Google Maps satellite screenshot (© Google and its data providers).
+
+
+## Realistic graphics (default)
+The start screen has a **Graphics** switch:
+- **Realistic** uses photo-scanned ground, wood, roof, stone and bark textures with surface detail. It adds real-time sun shadows, rounded needle and leaf shading, and filmic colour grading.
+- **Classic** keeps the original stylised look and runs faster on old phones.
+
+Phones automatically get smaller textures and a lighter shadow map. Textures come from `assets/`, which is downloaded by `tools/fetch_assets.py` (see `assets/MANIFEST.md` for sources and licences).

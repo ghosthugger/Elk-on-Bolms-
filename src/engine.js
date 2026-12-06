@@ -75,6 +75,12 @@ const M4 = {
     m[14] = -(zx * e[0] + zy * e[1] + zz * e[2]);
     return m;
   },
+  ortho(l, r, b, t, n, f) {
+    const m = M4.id();
+    m[0] = 2 / (r - l); m[5] = 2 / (t - b); m[10] = -2 / (f - n);
+    m[12] = -(r + l) / (r - l); m[13] = -(t + b) / (t - b); m[14] = -(f + n) / (f - n);
+    return m;
+  },
   ch(...ms) {
     return ms.length ? ms.reduce((a, b) => M4.mul(a, b)) : M4.id();
   }
@@ -94,6 +100,7 @@ const rnd = () => (_seed = (_seed * 16807) % 2147483647) / 2147483647;
 class Geo {
   constructor() {
     this.d = [];
+    this.mat = -1; // >= 0: realistic-material layer index (see ENG.MAT), written into UV as (layer, -1)
   }
 
   tri(a, b, c, col, n, uv) {
@@ -116,13 +123,14 @@ class Geo {
     const P = [a, b, c];
     const N = [n0, n1, n2];
     const cr = col[0], cg = col[1], cb = col[2];
+    const mu = this.mat >= 0 ? this.mat : 0, mv = this.mat >= 0 ? -1 : 0;
     for (let i = 0; i < 3; i++) {
       const pi = P[i], ni = N[i], ti = uv ? uv[i] : null;
       this.d.push(
         pi[0], pi[1], pi[2],
         ni[0], ni[1], ni[2],
         cr, cg, cb,
-        ti ? ti[0] : 0, ti ? ti[1] : 0
+        ti ? ti[0] : mu, ti ? ti[1] : mv
       );
     }
   }
@@ -239,6 +247,17 @@ const ENG = (() => {
   let biomeTex = null;
   let anisoExt = null;
 
+  // ---------- Realistic mode state ----------
+  // Material texture-array layers (files assets/textures/<name>_diff.jpg / _nor.jpg from tools/fetch_assets.py)
+  const MAT_FILES = ['grass', 'forest_floor', 'gravel_road', 'mud_shore', 'rock', 'moss',
+                     'wood_siding', 'roof', 'bark_pine', 'asphalt', 'dry_field'];
+  const MAT = { GRASS: 0, FOREST: 1, GRAVEL: 2, SHORE: 3, ROCK: 4, MOSS: 5, WOOD: 6, ROOF: 7, BARK: 8, ASPHALT: 9, FIELD: 10, NEEDLES: 11, LEAVES: 12 };
+  let diffArr = null, norArr = null, matOn = 0;
+  let shadowFBO = null, shadowTex = null, dummyDepth = null, shadowSize = 0, shadowOn = 0;
+  let inShadowPass = false, shadowCenter = [0, 0, 0], lightVP = M4.id();
+  let quality = 'high';
+  const SHADOW_RADIUS = 62;
+
   // Particle state
   let partMesh = null;
   let partIb = null;
@@ -259,7 +278,7 @@ uniform mat4 uVP, uM;
 uniform float uT, uSw, uFade;
 uniform vec3 uCam, uEl;
 
-out vec3 vC, vN, vW;
+out vec3 vC, vN, vW, vO;
 out vec2 vU;
 out float vCamFade;
 
@@ -304,6 +323,7 @@ void main() {
   vN = mat3(uM) * n;
   vC = aC * iT.rgb;
   vU = aU;
+  vO = (uM * vec4(iP.xyz, 1.0)).xyz; // instance origin (tree trunk base) for rounded foliage shading
   gl_Position = uVP * w;
 }
 `;
@@ -311,12 +331,19 @@ void main() {
   const FS = `#version 300 es
 precision highp float;
 
-in vec3 vC, vN, vW;
+in vec3 vC, vN, vW, vO;
 in vec2 vU;
 in float vCamFade;
 
 uniform sampler2D uTx;
 uniform int uMd;
+// Realistic mode: material texture arrays, sun shadow map, filmic tone mapping
+precision highp sampler2DArray;
+precision highp sampler2DShadow;
+uniform sampler2DArray uDiff, uNor;
+uniform sampler2DShadow uShadowMap;
+uniform mat4 uLightVP;
+uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
 uniform float uA, uT, uSpotOn;
 uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir;
 uniform vec2 uF;
@@ -365,6 +392,33 @@ float fbm(vec2 p) {
   return v;
 }
 
+float shadowAt(vec3 wp, vec3 nrm) {
+  if (uShadowOn < 0.5) return 1.0;
+  vec4 lp = uLightVP * vec4(wp + nrm * 0.08, 1.0);
+  vec3 sp = lp.xyz / lp.w * 0.5 + 0.5;
+  if (sp.x <= 0.0 || sp.x >= 1.0 || sp.y <= 0.0 || sp.y >= 1.0 || sp.z >= 1.0) return 1.0;
+  float z = sp.z - 0.00035;
+  float t = uShadowTexel;
+  float s = texture(uShadowMap, vec3(sp.xy + vec2(-0.7, -0.4) * t, z))
+          + texture(uShadowMap, vec3(sp.xy + vec2( 0.4, -0.7) * t, z))
+          + texture(uShadowMap, vec3(sp.xy + vec2( 0.7,  0.4) * t, z))
+          + texture(uShadowMap, vec3(sp.xy + vec2(-0.4,  0.7) * t, z));
+  s *= 0.25;
+  float edge = smoothstep(0.0, 0.1, min(min(sp.x, sp.y), min(1.0 - sp.x, 1.0 - sp.y)));
+  return mix(1.0, s, edge);
+}
+
+vec3 matD(float l, vec2 uv) { return texture(uDiff, vec3(uv, l)).rgb; }
+vec3 matN(float l, vec2 uv) { return texture(uNor, vec3(uv, l)).xyz * 2.0 - 1.0; }
+
+vec3 filmic(vec3 c) {
+  if (uTone < 0.5) return c;
+  c *= 0.97;
+  vec3 a = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
+  float l = dot(a, vec3(0.2126, 0.7152, 0.0722));
+  return clamp(mix(vec3(l), a, 1.08), 0.0, 1.0);
+}
+
 vec3 evalSpotlight(vec3 wpos, vec3 nrm) {
   if (uSpotOn < 0.01) return vec3(0.0);
   vec3 toFrag = wpos - uSpotPos;
@@ -383,6 +437,7 @@ void main() {
   if (vCamFade < 0.999) {
     if (vCamFade <= 0.001 || vCamFade < bayer4x4(gl_FragCoord.xy)) discard;
   }
+  if (uShadowPass > 0.5) { o = vec4(1.0); return; }
 
   vec3 L = normalize(uL);
   vec3 toCam = uCam - vW;
@@ -429,7 +484,7 @@ void main() {
 
     // Blend seamlessly below horizon
     col = mix(uFC, col, smoothstep(-0.04, 0.03, dir.y));
-    o = vec4(col, 1.0);
+    o = vec4(filmic(col), 1.0);
     return;
   }
 
@@ -447,7 +502,8 @@ void main() {
   if (!gl_FrontFacing && uMd == 0) n = -n;
 
   float ndl = max(dot(n, L), 0.0);
-  vec3 sunCol = vec3(1.12, 1.02, 0.88);
+  vec3 sunCol = vec3(1.12, 1.02, 0.88) * mix(1.0, 1.18, uShadowOn);
+  float hemiK = mix(1.0, 0.80, uShadowOn);
   vec3 hemi = mix(vec3(0.32, 0.38, 0.34), vec3(0.75, 0.84, 0.96), n.y * 0.5 + 0.5);
 
   if (uMd == 1) {
@@ -512,7 +568,47 @@ void main() {
 
     // Subtle micro-relief shading
     float microShade = 1.0 + (nFine - 0.5) * 0.10 * distFade;
-    vec3 light = hemi * 0.58 + sunCol * (ndl * 0.72) + evalSpotlight(vW, n);
+    vec3 nG = n;
+
+    if (uMatOn > 0.5) {
+      // Realistic: photo-scanned Poly Haven ground textures + normal maps, blended by the same biome weights
+      float sh = shore * 0.85, rk = rockMask * 0.86;
+      float keep = (1.0 - sh) * (1.0 - rk);
+      float mossF = smoothstep(0.42, 0.78, nMed) * 0.5;
+      float wt[6];
+      wt[0] = w.r * keep;                       // meadow / yard grass
+      wt[1] = w.g * keep * (1.0 - mossF);       // conifer forest floor (needles, cones)
+      wt[2] = w.b * keep;                       // gravel / dirt clearing
+      wt[3] = sh * (1.0 - rk);                  // lake-shore mud & pebbles
+      wt[4] = rk;                               // granite on slopes
+      wt[5] = w.g * keep * mossF;               // moss patches in the forest
+      const float SCL[6] = float[6](0.42, 0.36, 0.30, 0.30, 0.22, 0.45);
+      vec3 cAcc = vec3(0.0), nAcc = vec3(0.0);
+      float wAcc = 0.0;
+      vec2 rp = mat2(0.96, 0.28, -0.28, 0.96) * p;
+      for (int k = 0; k < 6; k++) {
+        if (wt[k] < 0.015) continue;
+        vec2 uv = (k % 2 == 0 ? p : rp) * SCL[k];
+        // Photo detail relative to the texture's own average colour, applied on top of the hand-tuned Nordic palette
+        vec3 avgK = max(textureLod(uDiff, vec3(0.5, 0.5, float(k)), 12.0).rgb, vec3(0.04));
+        vec3 rk3 = clamp(matD(float(k), uv) / avgK, 0.0, 2.5);
+        cAcc += mix(vec3(dot(rk3, vec3(0.299, 0.587, 0.114))), rk3, 0.3) * wt[k];
+        nAcc += matN(float(k), uv) * wt[k];
+        wAcc += wt[k];
+      }
+      cAcc /= max(wAcc, 0.001);
+      nAcc /= max(wAcc, 0.001);
+      surf *= mix(vec3(1.0), cAcc, 0.85);
+      vec3 T = normalize(vec3(1.0, 0.0, 0.0) - n * n.x);
+      vec3 B = normalize(vec3(0.0, 0.0, 1.0) - n * n.z);
+      float nStr = 1.0 - smoothstep(30.0, 140.0, camDist) * 0.7;
+      nG = normalize(T * nAcc.x * nStr + B * nAcc.y * nStr + n * max(nAcc.z, 0.2));
+      ndl = max(dot(nG, L), 0.0);
+      microShade = 1.0;
+    }
+
+    float shG = shadowAt(vW, n);
+    vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG);
     col = surf * vC * light * microShade;
   } else if (uMd == 2) {
     // Lake Bolmen Water: multi-layered animated waves, Fresnel sky reflection, sun sparkles & shore shimmer
@@ -555,14 +651,54 @@ void main() {
     al = mix(0.76, 0.96, fr) * uA;
   } else {
     // Mode 0: Opaque geometry (elk, trees, buildings, foliage, cars, police, particles)
+    vec3 base = vC;
+    vec3 transl = vec3(0.0);
+    if (uMatOn > 0.5 && vU.y < -0.5 && vU.x > 10.5) {
+      // Procedural foliage (11 = conifer needles, 12 = broadleaf): rounded crown normals, needle clumps, sun glow through branches
+      bool leaf = vU.x > 11.5;
+      vec3 radial = vec3(vW.x - vO.x, 0.0, vW.z - vO.z);
+      float rl = length(radial);
+      vec3 sn = normalize((rl > 0.02 ? radial / rl : n) + vec3(0.0, leaf ? 0.85 : 0.5, 0.0));
+      n = normalize(mix(n, sn, 0.7));
+      float detail = 1.0 - smoothstep(35.0, 150.0, camDist);
+      float f1 = vnoise(vW.xz * (leaf ? 2.3 : 3.4) + vW.y * 1.9);
+      float f2 = vnoise(vec2(vW.x + vW.z, vW.y) * (leaf ? 4.1 : 6.3));
+      float clump = f1 * 0.6 + f2 * 0.4;
+      base = vC * mix(1.0, 0.62 + 0.62 * clump, detail);
+      base *= mix(vec3(1.0), vec3(1.04, 1.02, 0.86), smoothstep(0.55, 0.9, f1) * 0.5);
+      vec3 jit = vec3(vnoise(vW.yz * 5.3) - 0.5, 0.0, vnoise(vW.xy * 5.7) - 0.5);
+      n = normalize(n + jit * 0.7 * detail);
+      ndl = max(dot(n, L) * 0.72 + 0.28, 0.0);
+      transl = vC * vec3(0.9, 1.15, 0.55) * pow(max(dot(-V, L), 0.0), 4.0) * (leaf ? 0.55 : 0.35);
+    } else if (uMatOn > 0.5 && vU.y < -0.5) {
+      // Realistic material: triplanar photo texture modulates the model's own colour (keeps falu red, roof colours etc.)
+      float l = vU.x;
+      vec3 an = abs(n);
+      vec2 uv; vec3 Ta, Ba;
+      if (an.y > max(an.x, an.z)) { uv = vW.xz; Ta = vec3(1.0, 0.0, 0.0); Ba = vec3(0.0, 0.0, 1.0); }
+      else if (an.x > an.z)       { uv = vW.zy; Ta = vec3(0.0, 0.0, 1.0); Ba = vec3(0.0, 1.0, 0.0); }
+      else                        { uv = vW.xy; Ta = vec3(1.0, 0.0, 0.0); Ba = vec3(0.0, 1.0, 0.0); }
+      float sc = l > 7.5 && l < 8.5 ? 0.9 : (l > 5.5 && l < 6.5 ? 0.45 : 0.38);
+      uv *= sc;
+      vec3 td = matD(l, uv);
+      vec3 avg = max(textureLod(uDiff, vec3(0.5, 0.5, l), 12.0).rgb, vec3(0.04));
+      vec3 ratio = clamp(td / avg, 0.0, 2.4);
+      float lr = dot(ratio, vec3(0.299, 0.587, 0.114));
+      base = vC * mix(vec3(lr), ratio, 0.35);
+      vec3 tn = matN(l, uv);
+      n = normalize(n + (Ta * tn.x + Ba * tn.y) * 0.9);
+      ndl = max(dot(n, L), 0.0);
+    }
+    float sh0 = shadowAt(vW, n);
+    transl *= sh0;
     float bounce = max(dot(n, normalize(vec3(-L.x, 0.25, -L.z))), 0.0) * 0.14;
     float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0) * 0.22;
-    vec3 light = hemi * 0.62
-               + sunCol * (ndl * 0.72)
+    vec3 light = hemi * 0.62 * hemiK
+               + sunCol * (ndl * 0.72 * sh0)
                + vec3(0.36, 0.42, 0.34) * bounce
                + vec3(1.0, 0.92, 0.76) * rim
                + evalSpotlight(vW, n);
-    col = vC * light;
+    col = base * light + transl;
   }
 
   // Atmospheric distance fog with subtle warm sun-side horizon glow (modes 0, 1, 2)
@@ -571,7 +707,7 @@ void main() {
   vec3 fogCol = mix(uFC, mix(uFC, vec3(0.96, 0.88, 0.75), 0.42), sunAmt);
   col = mix(col, fogCol, fogF);
 
-  o = vec4(col, al);
+  o = vec4(filmic(col), al);
 }
 `;
 
@@ -726,7 +862,8 @@ void main() {
     const names = [
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
-      'uSpotPos', 'uSpotDir', 'uSpotOn'
+      'uSpotPos', 'uSpotDir', 'uSpotOn',
+      'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -752,8 +889,198 @@ void main() {
     gl.uniform1i(U.uTx, 0);
 
     initParticles();
+    initRealistic();
 
     return { gl, ok: true };
+  }
+
+  // ---------- Realistic mode: texture arrays, shadow map, quality ----------
+  // All uploads go through a spare unit so they never disturb the biome map bound on unit 0
+  function scratchUnit() { gl.activeTexture(gl.TEXTURE7); }
+
+  function depthTex(size) {
+    scratchUnit();
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  }
+
+  function flatArray(rgba) {
+    scratchUnit();
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  }
+
+  function initRealistic() {
+    dummyDepth = depthTex(1);
+    diffArr = flatArray([128, 128, 128, 255]);
+    norArr = flatArray([128, 128, 255, 255]);
+    bindRealisticUnits(false);
+    gl.uniform1i(U.uShadowMap, 1);
+    gl.uniform1i(U.uDiff, 2);
+    gl.uniform1i(U.uNor, 3);
+    gl.uniform1f(U.uMatOn, 0);
+    gl.uniform1f(U.uShadowOn, 0);
+    gl.uniform1f(U.uShadowPass, 0);
+    gl.uniform1f(U.uTone, 0);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  function bindRealisticUnits(withShadow) {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, withShadow && shadowTex ? shadowTex : dummyDepth);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, diffArr);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, norArr);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  function setupShadows(size) {
+    if (shadowFBO) { gl.deleteFramebuffer(shadowFBO); gl.deleteTexture(shadowTex); shadowFBO = null; shadowTex = null; }
+    shadowSize = 0;
+    if (!size) return;
+    shadowTex = depthTex(size);
+    shadowFBO = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowTex, 0);
+    const okFB = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!okFB) { gl.deleteFramebuffer(shadowFBO); gl.deleteTexture(shadowTex); shadowFBO = null; shadowTex = null; return; }
+    shadowSize = size;
+  }
+
+  function loadImage(url) {
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = url;
+    });
+  }
+
+  async function loadArray(suffix, size, fallback, onProgress) {
+    const levels = Math.floor(Math.log2(size)) + 1;
+    scratchUnit();
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, size, size, MAT_FILES.length);
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const cx = c.getContext('2d');
+    for (let i = 0; i < MAT_FILES.length; i++) {
+      const im = await loadImage('assets/textures/' + MAT_FILES[i] + suffix);
+      if (im) cx.drawImage(im, 0, 0, size, size);
+      else { cx.fillStyle = fallback; cx.fillRect(0, 0, size, size); }
+      scratchUnit();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      if (onProgress) onProgress();
+    }
+    scratchUnit();
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    if (anisoExt) {
+      const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1;
+      gl.texParameterf(gl.TEXTURE_2D_ARRAY, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+    }
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  }
+
+  let matLoading = null;
+  // quality: 'high' (photo textures + sun shadows + filmic grading) or 'low' (original stylised look)
+  async function setQuality(q, opts = {}) {
+    if (!gl) return;
+    quality = q === 'low' ? 'low' : 'high';
+    const mobile = !!opts.mobile;
+    if (quality === 'low') {
+      matOn = 0; shadowOn = 0;
+      setupShadows(0);
+      return;
+    }
+    setupShadows(mobile ? 1024 : 2048);
+    shadowOn = shadowSize ? 1 : 0;
+    if (!matLoading) {
+      const size = mobile ? 512 : 1024;
+      let done = 0;
+      const total = MAT_FILES.length * 2;
+      const prog = () => { done++; if (opts.onProgress) opts.onProgress(done / total); };
+      matLoading = Promise.all([
+        loadArray('_diff.jpg', size, '#808080', prog),
+        loadArray('_nor.jpg', size, '#8080ff', prog)
+      ]).then(([d, n]) => { diffArr = d; norArr = n; });
+    }
+    await matLoading;
+    if (quality === 'high') matOn = 1;
+  }
+
+  function shadowsEnabled() {
+    return !!(gl && shadowOn && shadowFBO);
+  }
+
+  // Render shadow casters from the sun into the depth map, centred on `center` (the elk)
+  function beginShadow(center, sun) {
+    if (!shadowsEnabled()) return false;
+    const L = norm3(sun, DEFAULT_SUN);
+    const R = SHADOW_RADIUS;
+    const view = M4.look([center[0] + L[0] * 220, center[1] + L[1] * 220, center[2] + L[2] * 220], center, [0, 1, 0]);
+    const proj = M4.ortho(-R, R, -R, R, 20, 480);
+    let vp = M4.mul(proj, view);
+    // Snap to whole shadow texels so shadows don't shimmer while the camera moves
+    const o = tp(vp, [0, 0, 0]);
+    const half = shadowSize / 2;
+    proj[12] += (Math.round(o[0] * half) - o[0] * half) / half;
+    proj[13] += (Math.round(o[1] * half) - o[1] * half) / half;
+    vp = M4.mul(proj, view);
+    lightVP = vp;
+    shadowCenter = center;
+    inShadowPass = true;
+    bindRealisticUnits(false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
+    gl.viewport(0, 0, shadowSize, shadowSize);
+    gl.colorMask(false, false, false, false);
+    gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(2.0, 3.0);
+    gl.uniformMatrix4fv(U.uVP, false, vp);
+    gl.uniform1f(U.uShadowPass, 1);
+    gl.uniform1f(U.uSw, 0);
+    gl.uniform1f(U.uFade, 0);
+    return true;
+  }
+
+  function endShadow() {
+    if (!inShadowPass) return;
+    inShadowPass = false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.enable(gl.CULL_FACE);
+    gl.uniform1f(U.uShadowPass, 0);
   }
 
   function setBiomeTexture(img) {
@@ -814,10 +1141,19 @@ void main() {
     gl.uniform1i(U.uTx, 0);
     gl.uniform1f(U.uSw, 0);
     gl.uniform1f(U.uFade, 0);
+    const useShadow = shadowsEnabled();
+    bindRealisticUnits(useShadow);
+    gl.uniform1f(U.uShadowPass, 0);
+    gl.uniform1f(U.uShadowOn, useShadow ? 1 : 0);
+    gl.uniform1f(U.uShadowTexel, shadowSize ? 1 / shadowSize : 0);
+    gl.uniformMatrix4fv(U.uLightVP, false, lightVP);
+    gl.uniform1f(U.uMatOn, matOn);
+    gl.uniform1f(U.uTone, quality === 'high' ? 1 : 0);
   }
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
+    if (inShadowPass && (md >= 2 || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);
@@ -841,13 +1177,14 @@ void main() {
     gl.uniform1f(U.uFade, fadeCam ? 1 : 0);
 
     const list = instObj.list;
-    const ex = eye[0], ez = eye[2];
+    const ex = inShadowPass ? shadowCenter[0] : eye[0], ez = inShadowPass ? shadowCenter[2] : eye[2];
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       const dx = c.cx - ex;
       const dz = c.cz - ez;
       const d = Math.hypot(dx, dz);
-      if (d > maxDist || (d > 65 && (dx * fwdX + dz * fwdZ) / d < 0.02)) continue;
+      if (inShadowPass) { if (d > SHADOW_RADIUS * 1.45 + 30) continue; }
+      else if (d > maxDist || (d > 65 && (dx * fwdX + dz * fwdZ) / d < 0.02)) continue;
       gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, c.off * 32);
       gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, c.off * 32 + 16);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, ms.n, c.n);
@@ -859,7 +1196,7 @@ void main() {
   }
 
   function setBlend(enabled, additive = false, depthWrite = true) {
-    if (!gl) return;
+    if (!gl || inShadowPass) return;
     if (enabled) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
@@ -870,7 +1207,7 @@ void main() {
   }
 
   function setCull(enabled) {
-    if (!gl) return;
+    if (!gl || inShadowPass) return;
     if (enabled) gl.enable(gl.CULL_FACE);
     else gl.disable(gl.CULL_FACE);
   }
@@ -993,6 +1330,12 @@ void main() {
     setBlend,
     setCull,
     setFog,
-    particles
+    particles,
+    MAT,
+    setQuality,
+    shadowsEnabled,
+    beginShadow,
+    endShadow,
+    getQuality: () => quality
   };
 })();

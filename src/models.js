@@ -44,6 +44,7 @@ const MODELS = (() => {
     const tipGreen = [0.19, 0.37, 0.19];
 
     // Flared root base + 3 subtle buttress roots
+    g.mat = ENG.MAT.BARK;
     g.cyl(M4.id(), 0.44, 0.27, 0.7, 6, barkDark, false);
     for (let i = 0; i < 3; i++) {
       const a = i * (TAU / 3) + 0.35;
@@ -52,6 +53,7 @@ const MODELS = (() => {
     }
     // Tapered main trunk
     g.cyl(M4.T(0, 0.6, 0), 0.27, 0.11, 4.2, 6, barkMid, false);
+    g.mat = -1;
 
     // 6 stacked, slightly offset/rotated scalloped bough layers
     // Alternating dark inner shadow skirts & brighter outer scalloped cones
@@ -64,6 +66,7 @@ const MODELS = (() => {
       { y: 8.75, r: 0.88, h: 1.70, seg: 6, rot: 2.20, ox: -0.02, oz: 0.03, col: outerB, inCol: innerDark }
     ];
 
+    g.mat = ENG.MAT.NEEDLES;
     for (const L of layers) {
       // Inner slightly wider dark-needled shadow layer underneath
       const mIn = M4.ch(M4.T(L.ox, L.y - 0.16, L.oz), M4.RY(L.rot + PI / L.seg));
@@ -92,6 +95,7 @@ const MODELS = (() => {
 
     // Slender spire tip (~11.8m total height)
     g.cone(M4.T(0, 9.75, 0), 0.56, 2.05, 6, tipGreen);
+    g.mat = -1;
     return g;
   }
 
@@ -145,10 +149,12 @@ const MODELS = (() => {
       { p: [-0.65, 7.3, 0.25], r: 1.38, sy: 0.80, col: [0.29, 0.52, 0.18] },
       { p: [0.05, 8.1, -0.05], r: 1.25, sy: 0.84, col: [0.40, 0.61, 0.23] }
     ];
+    g.mat = ENG.MAT.LEAVES;
     for (let idx = 0; idx < clusters.length; idx++) {
       const c = clusters[idx];
       g.sph(M4.ch(M4.T(c.p[0], c.p[1], c.p[2]), M4.S(1, c.sy, 1)), c.r, idx === 0 ? 7 : 6, 4, c.col);
     }
+    g.mat = -1;
     return g;
   }
 
@@ -161,6 +167,7 @@ const MODELS = (() => {
     const redBarkLt = [0.74, 0.40, 0.22];
 
     // Flared base
+    g.mat = ENG.MAT.BARK;
     g.cyl(M4.id(), 0.42, 0.29, 0.75, 6, lowBark, false);
     // Lower gnarled dark-grey/brown trunk
     const s1 = M4.ch(M4.T(0, 0.68, 0), M4.RZ(0.05), M4.RX(-0.02));
@@ -184,6 +191,7 @@ const MODELS = (() => {
       const lm = M4.ch(M4.T(-0.10, lb.y, 0.0), M4.RY(lb.yaw), M4.RZ(lb.tilt));
       g.cyl(lm, lb.r, lb.r * 0.45, lb.len, 5, redBarkLt, false);
     }
+    g.mat = -1;
 
     // 5 broad flat-topped umbrella pine needle crowns (deep blue-green; total height ~11.6m)
     const crowns = [
@@ -193,9 +201,11 @@ const MODELS = (() => {
       { p: [0.85, 10.05, -1.15], rx: 1.60, ry: 0.66, rz: 1.55, col: [0.15, 0.30, 0.21] },
       { p: [-0.05, 10.85, 0.05], rx: 2.25, ry: 0.78, rz: 2.10, col: [0.17, 0.33, 0.23] }
     ];
+    g.mat = ENG.MAT.NEEDLES;
     for (const c of crowns) {
       g.sph(M4.ch(M4.T(c.p[0], c.p[1], c.p[2]), M4.S(c.rx, c.ry, c.rz)), 1.0, 8, 5, c.col);
     }
+    g.mat = -1;
     return g;
   }
 
@@ -329,12 +339,15 @@ const MODELS = (() => {
     const mossA = [0.22, 0.41, 0.17];
     const mossB = [0.27, 0.46, 0.19];
 
+    g.mat = ENG.MAT.ROCK;
     g.sph(M4.ch(M4.T(0, 0.28, 0), M4.RY(0.4), M4.S(0.68, 0.46, 0.58)), 1.0, 6, 4, granA);
     g.box(M4.ch(M4.T(0.32, 0.20, 0.18), M4.RY(0.7), M4.RZ(-0.22)), 0.62, 0.46, 0.54, granB);
     g.box(M4.ch(M4.T(-0.28, 0.24, -0.15), M4.RY(-0.5), M4.RX(0.18)), 0.58, 0.52, 0.52, granC);
     // Green moss caps clinging to upper granite faces
+    g.mat = ENG.MAT.MOSS;
     g.sph(M4.ch(M4.T(0.02, 0.62, 0.02), M4.S(0.48, 0.14, 0.40)), 1.0, 6, 3, mossA);
     g.sph(M4.ch(M4.T(-0.24, 0.46, -0.14), M4.S(0.28, 0.10, 0.26)), 1.0, 5, 3, mossB);
+    g.mat = -1;
     return g;
   }
 
@@ -420,8 +433,10 @@ const MODELS = (() => {
     const M0 = M4.mul(B, M4.T(0, baseY, 0));
     const gL0 = tp(M0, [-hw, 0, -hd]), gL1 = tp(M0, [-hw, 0, hd]), gL2 = tp(M0, [-hw, rh, 0]);
     const gR0 = tp(M0, [hw, 0, hd]), gR1 = tp(M0, [hw, 0, -hd]), gR2 = tp(M0, [hw, rh, 0]);
+    g.mat = ENG.MAT.WOOD;
     g.tri(gL0, gL1, gL2, wallCol);
     g.tri(gR0, gR1, gR2, wallCol);
+    g.mat = -1;
 
     // Two overhanging sloped roof planes (front +Z slope and back -Z slope)
     for (const sd of [-1, 1]) {
@@ -430,7 +445,9 @@ const MODELS = (() => {
       const tilt = sd * slopeAngle;
       const sm = M4.ch(B, M4.T(0, midY, midZ), M4.RX(tilt));
       // Main colored roof deck
+      g.mat = ENG.MAT.ROOF;
       g.box(sm, rw, roofThick, slopeLen + 0.12, roofCol);
+      g.mat = -1;
       // Darker underside eave soffit
       g.box(M4.mul(sm, M4.T(0, -roofThick * 0.55, 0)), rw - 0.08, 0.04, slopeLen + 0.06, eaveUnder);
       // White/trim gable bargeboards (vindskivor) on both gable ends
@@ -481,7 +498,9 @@ const MODELS = (() => {
       const trim = isWhiteWall ? [0.32, 0.25, 0.20] : [0.95, 0.94, 0.91];
 
       // 1. Stone plinth foundation (stenfot) + corner granite quoins
+      g.mat = ENG.MAT.ROCK;
       g.box(M4.mul(B, M4.T(0, plinthTop - plinthH / 2, 0)), b.w + 0.24, plinthH, b.d + 0.24, stoneMain);
+      g.mat = -1;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         g.box(
           M4.mul(B, M4.T(u * (b.w / 2 + 0.08), plinthTop - plinthH / 2 + 0.04, v * (b.d / 2 + 0.08))),
@@ -490,7 +509,9 @@ const MODELS = (() => {
       }
 
       // 2. Main walls + corner trim boards (knutbrädor) + eave fascia & drip board
+      g.mat = ENG.MAT.WOOD;
       g.box(M4.mul(B, M4.T(0, wallBaseY + b.h / 2, 0)), b.w, b.h, b.d, b.wall);
+      g.mat = -1;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         g.box(
           M4.mul(B, M4.T(u * (b.w / 2 + 0.01), wallBaseY + b.h / 2, v * (b.d / 2 + 0.01))),
@@ -643,7 +664,9 @@ const MODELS = (() => {
             }
             // Small pitched porch roof overhanging steps (ridge along Z)
             const prm = M4.ch(pm, M4.T(0, 2.25, pd / 2 + 0.08), M4.RY(PI / 2));
+            g.mat = ENG.MAT.ROOF;
             g.roof(prm, pd + 0.45, pw + 0.48, 0.72, b.roof);
+            g.mat = -1;
             g.box(M4.mul(pm, M4.T(0, 2.24, pd + 0.22)), pw + 0.46, 0.10, 0.08, trim);
           } else {
             addWindow(g, M4.mul(B, M4.T(u, wallBaseY + b.h * 0.54, b.d / 2)), 1.12, 1.26, trim);
@@ -767,11 +790,15 @@ const MODELS = (() => {
           const mR = [p[0] - ux * 0.08, yBase + 0.018, p[1] - uz * 0.08];
 
           if (prev) {
+            g.mat = ENG.MAT.ASPHALT;
             addUpQuad(g, prev.oL, prev.iL, iL, oL, shoulderCol);
+            g.mat = ENG.MAT.ASPHALT;
             addUpQuad(g, prev.iL, prev.iR, iR, iL, asphaltCol);
+            g.mat = ENG.MAT.ASPHALT;
             addUpQuad(g, prev.iR, prev.oR, oR, iR, shoulderCol);
             // Dashed pale center line (2 segments on, 3 segments off)
             if (k % 5 === 1 || k % 5 === 2) {
+              g.mat = -1;
               addUpQuad(g, prev.mL, prev.mR, mR, mL, dashCol);
             }
           }
@@ -784,8 +811,11 @@ const MODELS = (() => {
           const eR = [p[0] - ux * hw, yBase - 0.02, p[1] - uz * hw];
 
           if (prev) {
+            g.mat = ENG.MAT.GRAVEL;
             addUpQuad(g, prev.eL, prev.cL, cL, eL, gravelEdge);
+            g.mat = ENG.MAT.GRAVEL;
             addUpQuad(g, prev.cL, prev.cR, cR, cL, gravelCrown);
+            g.mat = ENG.MAT.GRAVEL;
             addUpQuad(g, prev.cR, prev.eR, eR, cR, gravelEdge);
           }
           prev = { eL, cL, cR, eR };

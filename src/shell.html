@@ -127,6 +127,11 @@ body.touch #touch-ui{display:block}
 .card li{margin:4px 0}
 .cta{width:100%;height:50px;border:0;border-radius:12px;background:var(--red);color:#fff;font:700 17px inherit;box-shadow:0 4px 0 var(--red-d);cursor:pointer;margin-top:6px}
 .cta:disabled{opacity:.6;cursor:wait}
+.gfx{display:flex;align-items:center;gap:6px;margin:10px 0 2px;font-size:14px;flex-wrap:wrap}
+.gfx span{font-weight:700;margin-right:4px}
+.gfx .seg{height:36px;padding:0 14px;border-radius:18px;border:2px solid #2d3d33;background:transparent;color:inherit;font:600 14px inherit;cursor:pointer}
+.gfx .seg.on{background:#2d3d33;color:#fff}
+.gfx em{font-style:normal;font-size:12px;opacity:.7}
 .cta.sec{background:#2d3d33;box-shadow:0 4px 0 #18221c;height:42px;font-size:15px}
 .row-ctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;font-size:14px;font-weight:600;color:#222}
 .row-ctrl input[type=range]{flex:1;accent-color:var(--red)}
@@ -198,6 +203,7 @@ body.touch #touch-ui{display:block}
     <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
   </ul>
   <button class="cta" id="go" disabled>Loading Bolmsö…</button>
+  <div class="gfx" role="group" aria-label="Graphics quality"><span>Graphics</span><button id="gfxHigh" class="seg" type="button">Realistic</button><button id="gfxLow" class="seg" type="button">Classic</button><em id="gfxNote"></em></div>
   <h2>High scores</h2>
   <ol class="hs" id="hs"></ol>
   <p class="where"></p>

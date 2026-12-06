@@ -9,6 +9,28 @@
     return;
   }
 
+  // ---------- Graphics quality: Realistic (photo textures, sun shadows, filmic colour) or Classic ----------
+  const gfxMobile = matchMedia('(pointer:coarse)').matches;
+  let gfxPref = 'high';
+  try { gfxPref = localStorage.getItem('elkGfx') || 'high'; } catch (e) {}
+  function applyGfx(q) {
+    gfxPref = q;
+    try { localStorage.setItem('elkGfx', q); } catch (e) {}
+    const hi = document.getElementById('gfxHigh'), lo = document.getElementById('gfxLow'), note = document.getElementById('gfxNote');
+    if (hi) hi.classList.toggle('on', q === 'high');
+    if (lo) lo.classList.toggle('on', q === 'low');
+    ENG.setQuality(q, {
+      mobile: gfxMobile,
+      onProgress: f => { if (note) note.textContent = f < 1 ? 'Loading textures ' + Math.round(f * 100) + '%' : ''; }
+    }).then(() => { if (note) note.textContent = ''; });
+  }
+  ['gfxHigh', 'gfxLow'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', e => { e.stopPropagation(); applyGfx(id === 'gfxHigh' ? 'high' : 'low'); });
+  });
+  applyGfx(gfxPref);
+  let shadowTick = 0;
+
   // ---------- World Heightmap ----------
   const Wd = WORLD;
   const ox = Wd.ox, oz = Wd.oz, cell = Wd.cell, GW = Wd.gw, GH = Wd.gh;
@@ -1398,6 +1420,20 @@
     const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
     const h = Math.max(1, Math.round(cv.clientHeight * dpr));
+
+    // Sun shadow pass (Realistic graphics): everything solid near the elk casts a real shadow
+    shadowTick = (shadowTick + 1) % (gfxMobile ? 2 : 1); // phones refresh the shadow map every other frame
+    if (ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(tgt)) {
+      ENG.draw(terrainMesh, M4.id(), 1);
+      ENG.draw(models.buildingsMesh, M4.id(), 0);
+      ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+      if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
+      for (let i = 0; i < treeBatches.length; i++) ENG.drawInstanced(treeBatches[i], eye, 0, 0, 290, 0.75, false);
+      drawElk();
+      WOLVES.draw(ENG, T);
+      POLICE.draw(ENG, T);
+      ENG.endShadow();
+    }
 
     ENG.beginFrame(w, h, eye, tgt, T, {
       elkPos: tgt,
