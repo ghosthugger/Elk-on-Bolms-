@@ -106,13 +106,21 @@ def ph_assets(kind):
     return get(f"{PH}/assets", params={"type": kind}).json()
 
 
+def tokens(text):
+    import re
+    return set(t for t in re.split(r"[^a-z0-9]+", text.lower()) if t)
+
+
 def score(aid, a, words):
-    hay = " ".join([aid, a.get("name", "")] + a.get("tags", []) + a.get("categories", [])).lower().replace("-", "_")
+    """Whole-word matches only, so 'fir' never matches 'fire' and 'tree' never matches 'street'."""
+    idt = tokens(aid.replace("_", " "))
+    hay = idt | tokens(" ".join([a.get("name", "")] + a.get("tags", []) + a.get("categories", [])))
     s = 0
     for i, w in enumerate(words):
-        if w in aid.lower():
+        wt = tokens(w)
+        if wt <= idt:
             s += 10 - i * 0.5
-        elif w in hay:
+        elif wt <= hay:
             s += 4 - i * 0.2
     return s
 
