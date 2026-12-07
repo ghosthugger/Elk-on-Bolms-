@@ -11,10 +11,10 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 
 ## stac-vektor
 - 6 collections
+- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 - `byggnader` Byggnader: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 - `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
 - `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
-- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 - `marktacke` Marktäcke: 4 items in area · ACCESS OK · asset `data` application/zip · item `1315`
 - `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
 
@@ -197,7 +197,7 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `orto-are-2021` Ortofoto Åre (2021): 0 items in area · no items here
 - `orto-u2-2016` Ortofoto U2 (2016): 0 items in area · no items here
 - `orto-t2-2019` Ortofoto T2 (2019): 0 items in area · no items here
-- `orto-e2-2025` Ortofoto E2 (2025): 7 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4225_25_mr25`
+- `orto-e2-2025` Ortofoto E2 (2025): 0 items in area · no items here
 - `orto-e4-2013` Ortofoto E4 (2013): 0 items in area · no items here
 - `orto-k2-2014` Ortofoto K2 (2014): 0 items in area · no items here
 - `orto-sunne-2020` Ortofoto Sunne (2020): 0 items in area · no items here
@@ -222,9 +222,9 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `orto-a6-2017` Ortofoto A6 (2017): 0 items in area · no items here
 - `orto-r2-2021` Ortofoto R2 (2021): 0 items in area · no items here
 - `orto-f2-2012` Ortofoto F2 (2012): 0 items in area · no items here
-- `orto-e2-2013` Ortofoto E2 (2013): 14 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4225_25_im13`
+- `orto-e2-2013` Ortofoto E2 (2013): 0 items in area · no items here
 - `orto-i6-2022` Ortofoto I6 (2022): 0 items in area · no items here
-- `orto-e2-2011` Ortofoto E2 (2011): 6 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4150_50_ii11`
+- `orto-e2-2011` Ortofoto E2 (2011): 0 items in area · no items here
 - `orto-arvika-2022` Ortofoto Arvika (2022): 0 items in area · no items here
 - `orto-m4-2018` Ortofoto M4 (2018): 0 items in area · no items here
 - `orto-b6-2020` Ortofoto B6 (2020): 0 items in area · no items here
@@ -780,18 +780,15 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - NO  stac-hojd/dsm-cog (Ythöjdmodell) HTTP 403
 - NO  stac-hojd/dsm-skoglig-copc (Laserdata Skog) HTTP 403
 - OK  stac-hojd/dtm-cog (Markhöjdmodell)
+- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
 - NO  stac-vektor/byggnader (Byggnader) HTTP 403
 - OK  stac-vektor/ortnamn (Ortnamn)
 - NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
-- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
 - OK  stac-vektor/marktacke (Marktäcke)
 - NO  stac-vektor/kommun-lan-rike (Kommun, län och rike) HTTP 403
 - NO  stac-bild/orto-e2-2019 (Ortofoto E2 (2019)) HTTP 403
 - NO  stac-bild/orto-e2-2023 (Ortofoto E2 (2023)) HTTP 403
 - NO  stac-bild/orto-e2-2021 (Ortofoto E2 (2021)) HTTP 403
-- NO  stac-bild/orto-e2-2025 (Ortofoto E2 (2025)) HTTP 403
-- NO  stac-bild/orto-e2-2013 (Ortofoto E2 (2013)) HTTP 403
-- NO  stac-bild/orto-e2-2011 (Ortofoto E2 (2011)) HTTP 403
 - NO  stac-bild/orto-e2-2017 (Ortofoto E2 (2017)) HTTP 403
 - NO  stac-bild/orto-e2-2015 (Ortofoto E2 (2015)) HTTP 403
 - NO  stac-bild/orto-c-2009 (Ortofoto C (2009)) HTTP 403
