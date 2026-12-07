@@ -28,6 +28,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #hp-bar{background:linear-gradient(90deg,#39b54a,#7ed957)}
 #hp-bar.low{background:linear-gradient(90deg,#d92b2b,#ff6b4a)}
 #stam-bar{background:linear-gradient(90deg,#e09f1f,#ffd65a)}
+#stam-bar.low{animation:stamPulse .5s ease-in-out infinite alternate}
+#stam-bar.winded{background:linear-gradient(90deg,#7a7f86,#b4bac2)}
+@keyframes stamPulse{from{opacity:1}to{opacity:.35}}
+.stam-row{display:flex;align-items:center;gap:6px}
+.stam-row .bar-wrap{flex:1;height:12px}
+#gait{font:700 10px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;min-width:44px;letter-spacing:.3px;text-transform:uppercase}
 
 /* Top-right Wanted Stars & Minimap */
 .hud-right{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:10}
@@ -155,7 +161,7 @@ body.touch #touch-ui{display:block}
   </div>
   <div class="bars">
     <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
-    <div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div>
+    <div class="stam-row"><div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Rest</span></div>
   </div>
   <div id="fika-pill">FIKA TURBO <span id="fika-t">14s</span></div>
   <button id="stop" type="button">Stop &amp; save</button>
@@ -175,7 +181,7 @@ body.touch #touch-ui{display:block}
 
 <div id="keys-bar">
   <span><b>WASD</b> Move</span>
-  <span><b>Shift</b> Gallop</span>
+  <span><b>Shift</b> Gallop · <b>Alt</b> Walk</span>
   <span><b>Space</b> Jump</span>
   <span><b>Click / F</b> Antler Ram</span>
   <span><b>Q</b> Bellow</span>
@@ -186,7 +192,7 @@ body.touch #touch-ui{display:block}
 <div id="touch-ui">
   <div id="joy"><div id="knob"></div></div>
   <button class="btn" id="pause-btn" aria-label="Pause">❚❚</button>
-  <div id="touch-hint">Drag left to run (push far to gallop) · Drag right to look</div>
+  <div id="touch-hint">Drag left to trot (push far to gallop) · Drag right to look</div>
   <button class="btn" id="bellow">Call</button>
   <button class="btn" id="zoom">Zoom</button>
   <button class="btn" id="bash">Ram</button>
@@ -197,7 +203,7 @@ body.touch #touch-ui{display:block}
   <h1>The Elk of Bolmsö</h1>
   <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
   <ul>
-    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD move, <b>Shift</b> gallop, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
+    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD trot (never tires), <b>Shift</b> gallop (uses stamina, about 20 s), <b>Alt</b> walk, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
     <li><b>Peaceful vs. Outlaw:</b> Forest apples never trigger police — you can forage peacefully. Or rob locals (amber dots on map) with <b>Q / Click / F</b> for a huge shortcut: <b>+2 bonus apples &amp; 14s Fika Turbo</b> (triggers POLIS!).</li>
     <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
     <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>

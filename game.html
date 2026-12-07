@@ -28,6 +28,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #hp-bar{background:linear-gradient(90deg,#39b54a,#7ed957)}
 #hp-bar.low{background:linear-gradient(90deg,#d92b2b,#ff6b4a)}
 #stam-bar{background:linear-gradient(90deg,#e09f1f,#ffd65a)}
+#stam-bar.low{animation:stamPulse .5s ease-in-out infinite alternate}
+#stam-bar.winded{background:linear-gradient(90deg,#7a7f86,#b4bac2)}
+@keyframes stamPulse{from{opacity:1}to{opacity:.35}}
+.stam-row{display:flex;align-items:center;gap:6px}
+.stam-row .bar-wrap{flex:1;height:12px}
+#gait{font:700 10px/1 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;min-width:44px;letter-spacing:.3px;text-transform:uppercase}
 
 /* Top-right Wanted Stars & Minimap */
 .hud-right{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:10}
@@ -155,7 +161,7 @@ body.touch #touch-ui{display:block}
   </div>
   <div class="bars">
     <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
-    <div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div>
+    <div class="stam-row"><div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Rest</span></div>
   </div>
   <div id="fika-pill">FIKA TURBO <span id="fika-t">14s</span></div>
   <button id="stop" type="button">Stop &amp; save</button>
@@ -175,7 +181,7 @@ body.touch #touch-ui{display:block}
 
 <div id="keys-bar">
   <span><b>WASD</b> Move</span>
-  <span><b>Shift</b> Gallop</span>
+  <span><b>Shift</b> Gallop · <b>Alt</b> Walk</span>
   <span><b>Space</b> Jump</span>
   <span><b>Click / F</b> Antler Ram</span>
   <span><b>Q</b> Bellow</span>
@@ -186,7 +192,7 @@ body.touch #touch-ui{display:block}
 <div id="touch-ui">
   <div id="joy"><div id="knob"></div></div>
   <button class="btn" id="pause-btn" aria-label="Pause">❚❚</button>
-  <div id="touch-hint">Drag left to run (push far to gallop) · Drag right to look</div>
+  <div id="touch-hint">Drag left to trot (push far to gallop) · Drag right to look</div>
   <button class="btn" id="bellow">Call</button>
   <button class="btn" id="zoom">Zoom</button>
   <button class="btn" id="bash">Ram</button>
@@ -197,7 +203,7 @@ body.touch #touch-ui{display:block}
   <h1>The Elk of Bolmsö</h1>
   <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
   <ul>
-    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD move, <b>Shift</b> gallop, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
+    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD trot (never tires), <b>Shift</b> gallop (uses stamina, about 20 s), <b>Alt</b> walk, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
     <li><b>Peaceful vs. Outlaw:</b> Forest apples never trigger police — you can forage peacefully. Or rob locals (amber dots on map) with <b>Q / Click / F</b> for a huge shortcut: <b>+2 bonus apples &amp; 14s Fika Turbo</b> (triggers POLIS!).</li>
     <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
     <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
@@ -9459,6 +9465,7 @@ const FARM = (() => {
   const chaosVal = document.getElementById('chaos-val');
   const hpBar = document.getElementById('hp-bar');
   const stamBar = document.getElementById('stam-bar');
+  const gaitEl = document.getElementById('gait');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
   const chaseStatus = document.getElementById('chase-status');
@@ -9632,7 +9639,7 @@ const FARM = (() => {
     elk.x = -5; elk.z = 9.5;
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
-    elk.swim = false; elk.hp = 100; elk.stam = 100;
+    elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
@@ -9690,7 +9697,7 @@ const FARM = (() => {
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
     K[e.code] = 1;
@@ -9898,7 +9905,7 @@ const FARM = (() => {
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
     if (elk.fikaT > 0) {
       elk.fikaT = Math.max(0, elk.fikaT - dt);
-      elk.stam = 100;
+      elk.stam = 100; elk.winded = false;
       if (fikaPill) {
         fikaPill.classList.toggle('on', elk.fikaT > 0);
         if (fikaTEl) fikaTEl.textContent = Math.ceil(elk.fikaT) + 's';
@@ -9924,16 +9931,26 @@ const FARM = (() => {
     const rawLen = Math.hypot(ix, iz);
     if (rawLen > 1) { ix /= rawLen; iz /= rawLen; }
 
+    // Gaits: walk (light stick push / Alt), trot (default long-distance pace, never tires),
+    // gallop (Shift / stick pushed far) which spends stamina. Running out leaves the elk winded
+    // until the bar has refilled to 30 %, so the sprint can't be feathered at zero.
     let mag = Math.min(1, Math.hypot(ix, iz));
-    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
-    const canGallop = wantGallop && (elk.stam > 2 || elk.fikaT > 0) && !elk.swim;
+    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.78);
+    if (elk.winded && elk.stam >= 30) elk.winded = false;
+    const canGallop = wantGallop && (elk.fikaT > 0 || (!elk.winded && elk.stam > 0)) && !elk.swim;
+    let gait;
     if (canGallop) {
-      mag = 1.0;
-      if (elk.fikaT <= 0) elk.stam = Math.max(0, elk.stam - dt * 15);
+      gait = 'gallop';
+      if (elk.fikaT <= 0) {
+        elk.stam = Math.max(0, elk.stam - dt * 4.5);          // ~22 s of full gallop from a full bar
+        if (elk.stam <= 0) { elk.winded = true; say('Winded! Trot to get your breath back', 1600); }
+      }
     } else {
-      if (mag > 0 && !joy) mag = 0.58;
-      elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
+      const walking = joy ? mag < 0.42 : (K.AltLeft || K.AltRight);
+      gait = mag < 0.08 ? 'stand' : (walking ? 'walk' : 'trot');
+      elk.stam = Math.min(100, elk.stam + dt * (gait === 'stand' ? 14 : gait === 'walk' ? 9 : 4));
     }
+    elk.gait = gait;
 
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
     const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
@@ -9951,7 +9968,9 @@ const FARM = (() => {
     const surf = deck ? deck.surf : surfaceAt(elk.x, elk.z);
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
-    let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
+    // Trot 7 m/s (25 km/h) can be held forever; gallop 14.4 m/s (52 km/h) as before
+    let target = gait === 'stand' ? 0 : gait === 'walk' ? (joy ? Math.max(1.2, mag / 0.42 * 4.2) : 3.6)
+      : gait === 'trot' ? 7.0 : 14.4;
     target *= pathBoost;
     if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
@@ -10199,7 +10218,7 @@ const FARM = (() => {
         lootDrops.splice(i, 1);
         if (d.kind === 'fika') {
           elk.fikaT = 14.0;
-          elk.stam = 100;
+          elk.stam = 100; elk.winded = false;
           elk.hp = Math.min(100, elk.hp + 25);
           AUDIO.fika();
           ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
@@ -10217,6 +10236,11 @@ const FARM = (() => {
     hpBar.style.width = Math.round(elk.hp) + '%';
     hpBar.classList.toggle('low', elk.hp < 40);
     stamBar.style.width = Math.round(elk.stam) + '%';
+    stamBar.classList.toggle('winded', !!elk.winded);
+    stamBar.classList.toggle('low', !elk.winded && elk.stam < 25 && elk.gait === 'gallop');
+    const gl = elk.fikaT > 0 ? 'Turbo' : elk.winded ? 'Winded' : elk.swim ? 'Swim'
+      : ({ gallop: 'Gallop', trot: 'Trot', walk: 'Walk', stand: 'Rest' })[elk.gait] || '';
+    if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
   // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------

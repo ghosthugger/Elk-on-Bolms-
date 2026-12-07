@@ -348,6 +348,7 @@
   const chaosVal = document.getElementById('chaos-val');
   const hpBar = document.getElementById('hp-bar');
   const stamBar = document.getElementById('stam-bar');
+  const gaitEl = document.getElementById('gait');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
   const chaseStatus = document.getElementById('chase-status');
@@ -521,7 +522,7 @@
     elk.x = -5; elk.z = 9.5;
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
-    elk.swim = false; elk.hp = 100; elk.stam = 100;
+    elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
@@ -579,7 +580,7 @@
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
-    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
     K[e.code] = 1;
@@ -787,7 +788,7 @@
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
     if (elk.fikaT > 0) {
       elk.fikaT = Math.max(0, elk.fikaT - dt);
-      elk.stam = 100;
+      elk.stam = 100; elk.winded = false;
       if (fikaPill) {
         fikaPill.classList.toggle('on', elk.fikaT > 0);
         if (fikaTEl) fikaTEl.textContent = Math.ceil(elk.fikaT) + 's';
@@ -813,16 +814,26 @@
     const rawLen = Math.hypot(ix, iz);
     if (rawLen > 1) { ix /= rawLen; iz /= rawLen; }
 
+    // Gaits: walk (light stick push / Alt), trot (default long-distance pace, never tires),
+    // gallop (Shift / stick pushed far) which spends stamina. Running out leaves the elk winded
+    // until the bar has refilled to 30 %, so the sprint can't be feathered at zero.
     let mag = Math.min(1, Math.hypot(ix, iz));
-    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.72);
-    const canGallop = wantGallop && (elk.stam > 2 || elk.fikaT > 0) && !elk.swim;
+    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.78);
+    if (elk.winded && elk.stam >= 30) elk.winded = false;
+    const canGallop = wantGallop && (elk.fikaT > 0 || (!elk.winded && elk.stam > 0)) && !elk.swim;
+    let gait;
     if (canGallop) {
-      mag = 1.0;
-      if (elk.fikaT <= 0) elk.stam = Math.max(0, elk.stam - dt * 15);
+      gait = 'gallop';
+      if (elk.fikaT <= 0) {
+        elk.stam = Math.max(0, elk.stam - dt * 4.5);          // ~22 s of full gallop from a full bar
+        if (elk.stam <= 0) { elk.winded = true; say('Winded! Trot to get your breath back', 1600); }
+      }
     } else {
-      if (mag > 0 && !joy) mag = 0.58;
-      elk.stam = Math.min(100, elk.stam + dt * (mag < 0.1 ? 26 : 12));
+      const walking = joy ? mag < 0.42 : (K.AltLeft || K.AltRight);
+      gait = mag < 0.08 ? 'stand' : (walking ? 'walk' : 'trot');
+      elk.stam = Math.min(100, elk.stam + dt * (gait === 'stand' ? 14 : gait === 'walk' ? 9 : 4));
     }
+    elk.gait = gait;
 
     const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
     const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
@@ -840,7 +851,9 @@
     const surf = deck ? deck.surf : surfaceAt(elk.x, elk.z);
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
-    let target = mag < 0.08 ? 0 : (mag < 0.65 ? (mag / 0.65) * 6.2 : 6.2 + ((mag - 0.65) / 0.35) * 8.2);
+    // Trot 7 m/s (25 km/h) can be held forever; gallop 14.4 m/s (52 km/h) as before
+    let target = gait === 'stand' ? 0 : gait === 'walk' ? (joy ? Math.max(1.2, mag / 0.42 * 4.2) : 3.6)
+      : gait === 'trot' ? 7.0 : 14.4;
     target *= pathBoost;
     if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
@@ -1088,7 +1101,7 @@
         lootDrops.splice(i, 1);
         if (d.kind === 'fika') {
           elk.fikaT = 14.0;
-          elk.stam = 100;
+          elk.stam = 100; elk.winded = false;
           elk.hp = Math.min(100, elk.hp + 25);
           AUDIO.fika();
           ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
@@ -1106,6 +1119,11 @@
     hpBar.style.width = Math.round(elk.hp) + '%';
     hpBar.classList.toggle('low', elk.hp < 40);
     stamBar.style.width = Math.round(elk.stam) + '%';
+    stamBar.classList.toggle('winded', !!elk.winded);
+    stamBar.classList.toggle('low', !elk.winded && elk.stam < 25 && elk.gait === 'gallop');
+    const gl = elk.fikaT > 0 ? 'Turbo' : elk.winded ? 'Winded' : elk.swim ? 'Swim'
+      : ({ gallop: 'Gallop', trot: 'Trot', walk: 'Walk', stand: 'Rest' })[elk.gait] || '';
+    if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
   // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
