@@ -53,7 +53,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 @keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
 @keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
 #mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20;touch-action:none}
-#mm.big{width:min(70vw,340px);height:min(78vh,calc(min(70vw,340px)*1.6))}
+#mm.big{width:min(86vw,420px);height:min(80vh,calc(min(86vw,420px)*1.6))}
 
 /* Center reticle & alerts */
 #reticle{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 0 1.5px #00000088;pointer-events:none;opacity:0;transition:opacity .15s;z-index:8}
@@ -170,7 +170,7 @@ body.touch #touch-ui{display:block}
 <div class="hud-right">
   <div id="stars" aria-label="Wanted level"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
   <div id="chase-status"><span id="chase-lbl">SPOTTED</span><div id="chase-track"><div id="chase-bar"></div></div></div>
-  <canvas id="mm" width="360" height="576" title="Click or press M to enlarge map"></canvas>
+  <canvas id="mm" width="360" height="576" title="Click or press M for the big map: drag to pan, scroll or pinch to zoom, tap to close"></canvas>
 </div>
 
 <div id="warn-stack">

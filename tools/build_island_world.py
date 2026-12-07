@@ -103,6 +103,18 @@ dwg = cv2.resize(DW, (GW, GH), interpolation=cv2.INTER_LINEAR)
 dlg = cv2.resize(DL, (GW, GH), interpolation=cv2.INTER_LINEAR)
 H = np.where(wg > 0.5, -(0.35 + np.minimum(dwg * 0.05, 4.4)), np.maximum(D, 0.18 + np.minimum(dlg * 0.02, 0.4)))
 H = cv2.GaussianBlur(H.astype(np.float32), (0, 0), 0.6)
+# Granite rocks showing above the water off Bollstad (placed from a satellite view the user marked up)
+LAKE_ROCKS = [{"x": -140.8, "z": -122.6, "l": 3.6, "w": 3.0, "r": 0.6, "top": 1.0}, {"x": -176.4, "z": -77.0, "l": 3.2, "w": 2.7, "r": 0.6, "top": 0.9}, {"x": -93.8, "z": -35.4, "l": 13.3, "w": 3.6, "r": -0.513, "top": 1.2}, {"x": -42.3, "z": -36.1, "l": 10.3, "w": 3.4, "r": 0.0, "top": 1.1}]
+# rocky shoal around each rock: the bed rises towards it
+_gx = OX + np.arange(GW) * CELL
+_gz = OZ + np.arange(GH) * CELL
+for _r in LAKE_ROCKS:
+    _c0, _c1 = int((_r["x"] - 60 - OX) / CELL), int((_r["x"] + 60 - OX) / CELL) + 1
+    _r0, _r1 = int((_r["z"] - 60 - OZ) / CELL), int((_r["z"] + 60 - OZ) / CELL) + 1
+    _X, _Z = np.meshgrid(_gx[_c0:_c1], _gz[_r0:_r1])
+    _d = np.maximum(0, np.hypot(_X - _r["x"], _Z - _r["z"]) - _r["l"] / 2)
+    _sub = H[_r0:_r1, _c0:_c1]
+    H[_r0:_r1, _c0:_c1] = np.where(_sub < 0, np.maximum(_sub, -0.9 - _d * 0.06), _sub)
 HMIN, HSTEP = -5.0, 0.25
 q = (H - HMIN) / HSTEP
 # error-diffusion along rows hides 0.25 m terracing
@@ -357,6 +369,7 @@ for r in traced_roads:
             links += 1
 print(f"joined {links} dead-end traced roads onto the network")
 print(f"{len(roads)} roads, {len(trails)} trails, {len(bridges)} bridges, routing graph {len(graph)} nodes")
+
 
 # ---------------- key places ----------------
 PL = META["places"]
@@ -622,6 +635,7 @@ data = {
     "jetty": old.get("jetty", {"p": [-72.0, 29.0], "r": 3.14}),
     "bridge": {"x": -90000, "z": -90000, "dirX": 0, "dirZ": -1, "len": 60, "blockDist": 40},
     "realBridges": bridges,
+    "lakeRocks": LAKE_ROCKS,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],

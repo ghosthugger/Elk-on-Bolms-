@@ -151,7 +151,42 @@
   const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
   const logColliders = models.logColliders || [];
 
+  // Granite rocks breaking the surface off Bollstad: drawn as low weathered domes, and the elk can climb onto them
+  const LAKE_ROCKS = Wd.lakeRocks || [];
+  let lakeRockMesh = null;
+  if (LAKE_ROCKS.length) {
+    const rg = new Geo();
+    LAKE_ROCKS.forEach((k, i) => {
+      const base = M4.ch(M4.T(k.x, 0, k.z), M4.RY(k.r));
+      const gr = [[0.47, 0.46, 0.45], [0.40, 0.40, 0.41], [0.53, 0.51, 0.48]];
+      rg.mat = ENG.MAT.ROCK;
+      rg.sph(M4.ch(base, M4.S(k.w / 2, k.top, k.l / 2)), 1.0, 12, 7, gr[i % 3]);
+      // a few lumps so the outline isn't a perfect ellipse
+      for (let j = 0; j < 3; j++) {
+        const f = (j - 1) * 0.32, side = (j % 2 ? 1 : -1) * 0.18;
+        rg.sph(M4.ch(base, M4.T(side * k.w, 0, f * k.l), M4.S(k.w * 0.34, k.top * 0.82, k.l * 0.22)), 1.0, 8, 5, gr[(i + j + 1) % 3]);
+      }
+      rg.mat = ENG.MAT.MOSS;   // pale lichen patches on top
+      rg.sph(M4.ch(base, M4.T(k.w * 0.08, k.top * 0.93, -k.l * 0.12), M4.S(k.w * 0.22, 0.06, k.l * 0.16)), 1.0, 6, 3, [0.58, 0.60, 0.48]);
+      rg.mat = -1;
+    });
+    lakeRockMesh = ENG.mesh(rg);
+  }
+  function lakeRockAt(x, z) {
+    for (const k of LAKE_ROCKS) {
+      const dx = x - k.x, dz = z - k.z;
+      if (Math.abs(dx) > k.l || Math.abs(dz) > k.l) continue;
+      const c = Math.cos(k.r), s = Math.sin(k.r);
+      const lx = (dx * c - dz * s) / (k.w / 2 + 0.2), lz = (dx * s + dz * c) / (k.l / 2 + 0.2);
+      const u = lx * lx + lz * lz;
+      if (u < 1) return k.top * Math.sqrt(1 - u);
+    }
+    return null;
+  }
+
   function deckInfoAt(x, z, curY) {
+    const ry = lakeRockAt(x, z);
+    if (ry !== null && ry > 0.05 && curY >= ry - 2.4) return { y: ry, surf: 'asphalt' };
     if (FARMX) {
       const wd = FARMX.deckAt(x, z, curY);
       if (wd) return { y: wd.y, surf: wd.surf };
@@ -403,6 +438,9 @@
   let mouseSens = 1.0;
   let isLocked = false;
   let mmBig = false;
+  // zoomable big map: width of the view in metres (300 m up to the whole island), optional pan centre
+  const MM_MIN = 300, MM_MAX = 12500;
+  let mmZoom = 4200, mmCenter = null;
   let borderWarnCd = 0;
   let vignetteT = 0;
 
@@ -589,9 +627,12 @@
     else if (e.code === 'KeyQ') doBellow();
     else if (e.code === 'KeyM' || e.code === 'Tab') {
       if (started && !paused && !ended) {
-        mmBig = !mmBig;
-        mm.classList.toggle('big', mmBig);
+        setMapBig(!mmBig);
       }
+    } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && mmBig) {
+      mmZoomBy(1 / 1.6);
+    } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && mmBig) {
+      mmZoomBy(1.6);
     } else if (e.code === 'KeyR' && ended) {
       resetGame(true);
     } else if (e.code === 'Escape' && started && !ended) {
@@ -725,7 +766,69 @@
       pauseOv.classList.toggle('on', paused);
     });
   }
-  mm.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); mmBig = !mmBig; mm.classList.toggle('big', mmBig); });
+  // Big map: drag to pan, pinch / mouse wheel / + − buttons to zoom, tap to close, ◎ re-centres on the elk
+  const mmPtrs = new Map();
+  let mmMoved = false, mmPinch0 = 0, mmZoom0 = 0;
+  const mmK = () => mm.width / Math.max(40, mm.clientWidth || mm.width);
+  function mmButtons() {
+    const W = mm.width, H = mm.height, r = 26, x = W - r - 12;
+    return [{ id: 'in', x, y: H - r * 5.4 - 12, r }, { id: 'out', x, y: H - r * 3.2 - 12, r }, { id: 'me', x, y: H - r - 12, r }];
+  }
+  function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
+  function setMapBig(b) {
+    mmBig = b; mm.classList.toggle('big', b);
+    if (!b) mmCenter = null;
+  }
+  mm.addEventListener('pointerdown', e => {
+    e.stopPropagation(); e.preventDefault();
+    if (!mmBig) { setMapBig(true); return; }
+    const k = mmK(), cx = e.offsetX * k, cy = e.offsetY * k;
+    for (const b of mmButtons()) {
+      if (Math.hypot(cx - b.x, cy - b.y) < b.r + 8) {
+        if (b.id === 'in') mmZoomBy(1 / 1.6); else if (b.id === 'out') mmZoomBy(1.6); else mmCenter = null;
+        return;
+      }
+    }
+    try { mm.setPointerCapture(e.pointerId); } catch (_) {}
+    mmPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    mmMoved = mmPtrs.size > 1;
+    if (mmPtrs.size === 2) {
+      const [a, b] = [...mmPtrs.values()];
+      mmPinch0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; mmZoom0 = mmZoom;
+    }
+  });
+  mm.addEventListener('pointermove', e => {
+    const p = mmPtrs.get(e.pointerId);
+    if (!p || !mmBig) return;
+    e.preventDefault();
+    if (mmPtrs.size === 1) {
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (!mmMoved && Math.hypot(dx, dy) < 6) return;
+      mmMoved = true;
+      const mPerPx = mmZoom / Math.max(40, mm.clientWidth);
+      const c = mmCenter || { x: elk.x, z: elk.z };
+      mmCenter = { x: c.x - dx * mPerPx, z: c.z - dy * mPerPx };
+      p.x = e.clientX; p.y = e.clientY;
+    } else {
+      p.x = e.clientX; p.y = e.clientY;
+      const [a, b] = [...mmPtrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom0 * mmPinch0 / d));
+    }
+  });
+  const mmUp = e => {
+    if (!mmPtrs.has(e.pointerId)) return;
+    mmPtrs.delete(e.pointerId);
+    if (mmPtrs.size === 0 && !mmMoved && e.type === 'pointerup') setMapBig(false);
+    if (mmPtrs.size === 1) mmMoved = true;
+  };
+  mm.addEventListener('pointerup', mmUp);
+  mm.addEventListener('pointercancel', mmUp);
+  mm.addEventListener('wheel', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!mmBig) return;
+    mmZoomBy(Math.exp(e.deltaY * 0.0015));
+  }, { passive: false });
 
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {
@@ -963,7 +1066,9 @@
     const deckNext = deckInfoAt(nx, nz, elk.y);
     const hNext = hAt(nx, nz);
     const nearOuterEdge = nx < PLAY.x0 + 42 || nx > PLAY.x1 - 42 || nz < PLAY.z0 + 42 || nz > PLAY.z1 - 42;
-    if (!deckNext && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
+    // ...except out to the granite rocks off Bollstad, which you're welcome to swim to
+    const nearLakeRock = LAKE_ROCKS.some(k => Math.hypot(nx - k.x, nz - k.z) < 80);
+    if (!deckNext && !nearLakeRock && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
       // Compute uphill gradient back toward Bolmsö shore (plus gentle nudge toward island interior)
       const eps = 6.0;
       let gx = hAt(nx + eps, nz) - hAt(nx - eps, nz);
@@ -1249,8 +1354,9 @@
     let P;
     if (Wd.stream) {
       // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
-      const viewW = mmBig ? 4200 : 900, viewH = viewW * H / W;
-      const vx0 = elk.x - viewW / 2, vz0 = elk.z - viewH / 2;
+      const viewW = mmBig ? mmZoom : 900, viewH = viewW * H / W;
+      const cen = mmBig && mmCenter ? mmCenter : { x: elk.x, z: elk.z };
+      const vx0 = cen.x - viewW / 2, vz0 = cen.z - viewH / 2;
       const iw = mapImg.naturalWidth, ih = mapImg.naturalHeight;
       mx.fillStyle = '#76aad6';
       mx.fillRect(0, 0, W, H);
@@ -1274,6 +1380,37 @@
       mx.arc(x, y, mmBig ? 4.2 : 3.2, 0, 7);
       mx.fill();
       mx.stroke();
+    }
+
+    // Nearest remaining apple: arrow on the map edge when it's outside the view
+    {
+      let best = null, bd = Infinity;
+      for (const a of APPLES) {
+        if (a.got) continue;
+        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
+        if (d < bd) { bd = d; best = a; }
+      }
+      if (best) {
+        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
+        const m = 14;
+        if (ax < m || ay < m || ax > W - m || ay > H - m) {
+          const dx = ax - ex, dy = ay - ey;
+          const cx = W / 2, cy = H / 2;
+          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
+          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
+          const s = mmBig ? 13 : 11;
+          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
+          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
+          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
+          mx.fill(); mx.stroke(); mx.restore();
+          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
+          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
+          mx.textAlign = 'center'; mx.textBaseline = 'middle';
+          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
+          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
+          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
+        }
+      }
     }
 
     // Home pin
@@ -1436,6 +1573,25 @@
     mx.closePath();
     mx.stroke(); mx.fill();
     mx.restore();
+
+    if (mmBig && Wd.stream) {
+      // zoom buttons and a scale bar
+      mx.textAlign = 'center'; mx.textBaseline = 'middle';
+      for (const b of mmButtons()) {
+        mx.fillStyle = 'rgba(20,28,24,0.78)'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
+        mx.beginPath(); mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); mx.stroke();
+        mx.fillStyle = '#fff'; mx.font = '700 30px system-ui,sans-serif';
+        mx.fillText(b.id === 'in' ? '+' : b.id === 'out' ? '−' : '◎', b.x, b.y + 1);
+      }
+      const mPerPx = mmZoom / W;
+      const nice = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v / mPerPx > 70) || 5000;
+      const bw = nice / mPerPx, bx = 14, by = H - 22;
+      mx.fillStyle = 'rgba(20,28,24,0.7)'; mx.fillRect(bx - 6, by - 24, bw + 12, 34);
+      mx.strokeStyle = '#fff'; mx.lineWidth = 3;
+      mx.beginPath(); mx.moveTo(bx, by - 4); mx.lineTo(bx, by + 2); mx.lineTo(bx + bw, by + 2); mx.lineTo(bx + bw, by - 4); mx.stroke();
+      mx.fillStyle = '#fff'; mx.font = '700 15px system-ui,sans-serif';
+      mx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + bw / 2, by - 13);
+    }
   }
 
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
@@ -1562,6 +1718,7 @@
         for (let i = 0; i < treeBatches.length; i++) ENG.drawInstanced(treeBatches[i], eye, 0, 0, 290, 0.75, false);
       }
       ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+      if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       drawElk();
@@ -1614,6 +1771,7 @@
       ENG.draw(models.buildingsMesh, M4.id(), 0);
     }
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
