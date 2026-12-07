@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Python packages
-        run: pip install requests numpy rasterio pyproj shapely pyogrio pillow
+        run: pip install requests numpy rasterio pyproj shapely pyogrio pillow geopandas pandas
       - name: Probe access
         env:
           LM_USER: ${{ secrets.LM_USER }}
