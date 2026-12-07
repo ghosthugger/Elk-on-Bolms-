@@ -226,9 +226,194 @@ def download():
     open(os.path.join(OUT, "DOWNLOAD.md"), "w").write("\n".join(lines) + "\n")
 
 
+# ---------------- whole island ----------------
+ISLAND_SEARCH = [13.60, 56.84, 13.92, 57.06]   # generous WGS84 box around Bolmsö, Sunnaryd and Tannåker
+KEY_PLACES = ["Bolmsö kyrkby", "Bolmsö", "Bakarebo", "Tannåker", "Sunnaryd", "Håringe", "Bollstad", "Hjärtstorp", "Kyrkbyn"]
+
+
+def all_items(svc, col, bbox):
+    url = f"{BASE.format(svc)}/search"
+    params = {"collections": col, "bbox": ",".join(map(str, bbox)), "limit": 100}
+    out = []
+    while url:
+        r = get(url, auth=True, params=params)
+        r.raise_for_status()
+        j = r.json()
+        out += j.get("features", [])
+        nxt = [l for l in j.get("links", []) if l.get("rel") == "next"]
+        url, params = (nxt[0]["href"], None) if nxt else (None, None)
+    return out
+
+
+def island():
+    import zipfile
+    import numpy as np
+    import geopandas as gpd
+    import pandas as pd
+    import pyogrio
+    import rasterio
+    from PIL import Image
+    from pyproj import Transformer
+    from shapely.geometry import Point, Polygon, mapping, box
+    from shapely.ops import unary_union
+    o = os.path.join(OUT, "island")
+    os.makedirs(o, exist_ok=True)
+    t = Transformer.from_crs("EPSG:4326", "EPSG:3006", always_xy=True)
+    sx0, sy0 = t.transform(ISLAND_SEARCH[0], ISLAND_SEARCH[1])
+    sx1, sy1 = t.transform(ISLAND_SEARCH[2], ISLAND_SEARCH[3])
+    S = box(min(sx0, sx1), min(sy0, sy1), max(sx0, sx1), max(sy0, sy1))
+    pe, pn = t.transform(PIN[1], PIN[0])
+    say("")
+    say("# Whole island")
+
+    # 1. land cover for the whole search box
+    parts = []
+    for it in all_items("stac-vektor", "marktacke", ISLAND_SEARCH):
+        z = fetch_file(it["assets"]["data"]["href"], f"marktacke_{it['id']}.zip")
+        d = z[:-4]
+        if not os.path.isdir(d):
+            zipfile.ZipFile(z).extractall(d)
+        for dp, _, fs in os.walk(d):
+            for fn in fs:
+                if fn.endswith(".gpkg"):
+                    fp = os.path.join(dp, fn)
+                    for layer, _gt in pyogrio.list_layers(fp):
+                        if layer not in ("mark", "sankmark"):
+                            continue
+                        g = gpd.read_file(fp, layer=layer, bbox=S.bounds, engine="pyogrio")
+                        if len(g):
+                            g = g.to_crs("EPSG:3006")
+                            g["layer"] = layer
+                            parts.append(g[["objekttyp", "layer", "geometry"]])
+    mk = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs="EPSG:3006").clip(S)
+    say(f"- land cover: {len(mk)} polygons")
+
+    # 2. island outline = the hole in Bolmen's water polygon that contains the pin
+    lake = unary_union(mk[mk["objekttyp"] == "Sjö"].geometry)
+    pin = Point(pe, pn)
+    isl = None
+    geoms = list(lake.geoms) if hasattr(lake, "geoms") else [lake]
+    for g in geoms:
+        for ring in g.interiors:
+            poly = Polygon(ring)
+            if poly.contains(pin):
+                isl = poly if isl is None or poly.area < isl.area else isl
+    if isl is None:
+        raise RuntimeError("could not find Bolmsö as a hole in the lake")
+    say(f"- island: {isl.area / 1e6:.1f} km², bounds {[round(v) for v in isl.bounds]}")
+
+    # 3. place names
+    nz = fetch_file(all_items("stac-vektor", "ortnamn", ISLAND_SEARCH)[0]["assets"]["data"]["href"], "ortnamn_se.zip")
+    nd = nz[:-4]
+    if not os.path.isdir(nd):
+        zipfile.ZipFile(nz).extractall(nd)
+    names = None
+    for dp, _, fs in os.walk(nd):
+        for fn in fs:
+            if fn.endswith(".gpkg"):
+                fp = os.path.join(dp, fn)
+                for layer, _gt in pyogrio.list_layers(fp):
+                    g = gpd.read_file(fp, layer=layer, bbox=S.bounds, engine="pyogrio").to_crs("EPSG:3006")
+                    names = g if names is None else pd.concat([names, g])
+    names = names.clip(S)
+    places = {}
+    for _, r in names.iterrows():
+        n = r["ortnamn"]
+        if n in KEY_PLACES or "kyrka" in n.lower() or "färj" in n.lower() or "bro" == n.lower()[-3:]:
+            places.setdefault(n, []).append({"e": r.geometry.x, "n": r.geometry.y, "typ": str(r.get("detaljtyp", ""))})
+    for k, v in places.items():
+        say(f"- place `{k}`: " + "; ".join(f"E {p['e']:.0f} N {p['n']:.0f} ({p['typ']})" for p in v[:4]))
+
+    # 4. game area = island + 1.2 km of lake, plus Tannåker (east of the bridge) and Sunnaryd (ferry, west)
+    ext = isl.buffer(1200).bounds
+    xs, ys = [ext[0], ext[2]], [ext[1], ext[3]]
+    for k in ("Tannåker", "Sunnaryd"):
+        for p in places.get(k, []):
+            if S.contains(Point(p["e"], p["n"])):
+                xs += [p["e"] - 600, p["e"] + 600]; ys += [p["n"] - 600, p["n"] + 600]
+    res = 4.0
+    x0 = math.floor(min(xs) / 100) * 100; x1 = math.ceil(max(xs) / 100) * 100
+    y0 = math.floor(min(ys) / 100) * 100; y1 = math.ceil(max(ys) / 100) * 100
+    W, H = int((x1 - x0) / res), int((y1 - y0) / res)
+    say(f"- game area (EPSG:3006): {x0},{y0} - {x1},{y1} = {(x1 - x0) / 1000:.1f} x {(y1 - y0) / 1000:.1f} km")
+
+    # 5. elevation at 4 m, read from the cloud-optimised GeoTIFF overviews (no full 1 m downloads)
+    from pyproj import Transformer as Tr
+    back = Tr.from_crs("EPSG:3006", "EPSG:4326", always_xy=True)
+    la0, lo0 = back.transform(x0, y0)[::-1]
+    la1, lo1 = back.transform(x1, y1)[::-1]
+    dem = np.full((H, W), np.nan, np.float32)
+    items_ = all_items("stac-hojd", "dtm-cog", [min(lo0, lo1), min(la0, la1), max(lo0, lo1), max(la0, la1)])
+    say(f"- elevation tiles: {len(items_)}")
+    env = dict(GDAL_HTTP_AUTH="BASIC", GDAL_HTTP_USERPWD=f"{AUTH[0]}:{AUTH[1]}", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+               CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="2")
+    from rasterio.enums import Resampling
+    from rasterio.windows import from_bounds
+    with rasterio.Env(**env):
+        for k, it in enumerate(items_):
+            href = it["assets"]["data"]["href"]
+            try:
+                with rasterio.open("/vsicurl/" + href) as src:
+                    l, b, r_, t_ = src.bounds
+                    il, ib, ir, it_ = max(l, x0), max(b, y0), min(r_, x1), min(t_, y1)
+                    if ir <= il or it_ <= ib:
+                        continue
+                    win = from_bounds(il, ib, ir, it_, src.transform)
+                    ow, oh = int(round((ir - il) / res)), int(round((it_ - ib) / res))
+                    a = src.read(1, window=win, out_shape=(oh, ow), resampling=Resampling.average).astype(np.float32)
+                    if src.nodata is not None:
+                        a[a == src.nodata] = np.nan
+                    c0, r0 = int(round((il - x0) / res)), int(round((y1 - it_) / res))
+                    dem[r0:r0 + oh, c0:c0 + ow] = a
+            except Exception as e:
+                say(f"  - tile {it['id']}: {type(e).__name__} {str(e)[:120]}")
+            if k % 10 == 0:
+                print(f"  tiles {k + 1}/{len(items_)}", flush=True)
+    valid = np.isfinite(dem)
+    lo = float(np.nanmin(dem)) if valid.any() else 0.0
+    q = np.where(valid, np.round((dem - lo) * 100), 65535).clip(0, 65535).astype("uint16")
+    Image.fromarray(q).save(os.path.join(o, "dtm_4m.png"), optimize=True)
+    say(f"- elevation: {W}x{H} at {res} m, {100 * valid.mean():.1f}% covered, {lo:.1f}-{float(np.nanmax(dem)):.1f} m")
+
+    # 6. write vectors clipped to the game area
+    G = box(x0, y0, x1, y1)
+    mk.clip(G).to_file(os.path.join(o, "marktacke.geojson"), driver="GeoJSON", engine="pyogrio", COORDINATE_PRECISION=1)
+    names.clip(G)[["ortnamn", "detaljtyp", "geometry"]].to_file(os.path.join(o, "ortnamn.geojson"), driver="GeoJSON", engine="pyogrio")
+    gpd.GeoDataFrame({"name": ["Bolmsö"]}, geometry=[isl], crs="EPSG:3006").to_file(os.path.join(o, "island.geojson"), driver="GeoJSON", engine="pyogrio", COORDINATE_PRECISION=1)
+    meta = {"source": "(c) Lantmäteriet", "crs": "EPSG:3006", "area": [x0, y0, x1, y1], "res_m": res, "width": W, "height": H,
+            "dtm": {"file": "dtm_4m.png", "base_m": lo, "units": "cm above base_m, 65535 = no data"},
+            "pin": {"e3006": pe, "n3006": pn}, "places": places, "island_km2": isl.area / 1e6}
+    json.dump(meta, open(os.path.join(o, "meta.json"), "w"), indent=1, ensure_ascii=False)
+    open(os.path.join(o, "LOG.md"), "w").write("\n".join(lines) + "\n")
+
+
+def osm_island():
+    """Roads, paths, bridges and ferry routes for the whole search box from OpenStreetMap."""
+    b = f"({ISLAND_SEARCH[1]},{ISLAND_SEARCH[0]},{ISLAND_SEARCH[3]},{ISLAND_SEARCH[2]})"
+    q = f'''[out:json][timeout:180];(way["highway"]{b};way["route"="ferry"]{b};way["building"]{b};node["amenity"]{b};node["shop"]{b};node["place"]{b};);out geom;'''
+    for host in ["https://overpass-api.de/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+                 "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]:
+        for attempt in range(3):
+            try:
+                r = requests.post(host, data={"data": q}, headers=UA, timeout=300)
+                r.raise_for_status()
+                j = r.json()
+                os.makedirs(os.path.join(OUT, "island"), exist_ok=True)
+                json.dump(j, open(os.path.join(OUT, "island", "osm.json"), "w"), separators=(",", ":"), ensure_ascii=False)
+                say(f"- osm: {len(j.get('elements', []))} elements via {host}")
+                return
+            except Exception as e:
+                say(f"- osm: {host} attempt {attempt + 1} failed: {str(e)[:100]}")
+                time.sleep(10)
+
+
 if __name__ == "__main__":
+    import math
     mode = sys.argv[1] if len(sys.argv) > 1 else "probe"
     if mode == "probe":
         probe()
+    elif mode == "island":
+        osm_island()
+        island()
     else:
         download()
