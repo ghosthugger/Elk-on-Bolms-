@@ -1,0 +1,82 @@
+{
+ "source": "(c) Lantmäteriet",
+ "area_wgs84": [
+  13.685,
+  56.935,
+  13.75,
+  56.975
+ ],
+ "area_3006": [
+  419980.1621331832,
+  6310845.869415416,
+  424016.68726264127,
+  6315372.181026609
+ ],
+ "pin": {
+  "lat": 56.95284,
+  "lon": 13.71612,
+  "e3006": 421911.03238114173,
+  "n3006": 6312869.724133765
+ },
+ "game_axes": "game x = E - pin.e3006, game z = -(N - pin.n3006)",
+ "dtm": {
+  "file": "assets/lm/dtm_2m.png",
+  "crs": "EPSG:3006",
+  "res_m": 2.0,
+  "west": 419980.1621331832,
+  "north": 6315372.181026609,
+  "width": 2018,
+  "height": 2263,
+  "base_m": 141.47975158691406,
+  "units": "cm above base_m, 65535 = no data",
+  "min_m": 141.47975158691406,
+  "max_m": 165.4286651611328
+ },
+ "marktacke": {
+  "file": "assets/lm/marktacke.geojson",
+  "crs": "EPSG:3006",
+  "features": 872,
+  "layers": [
+   "mark",
+   "markkantlinje",
+   "sankmark"
+  ],
+  "columns": [
+   "objektidentitet",
+   "versiongiltigfran",
+   "lagesosakerhetplan",
+   "lagesosakerhethojd",
+   "ursprunglig_organisation",
+   "objektversion",
+   "objekttypnr",
+   "objekttyp",
+   "vattenytaid",
+   "hojd_over_havet",
+   "reglerat_vatten",
+   "layer",
+   "diffus"
+  ]
+ },
+ "ortnamn": {
+  "file": "assets/lm/ortnamn.geojson",
+  "crs": "EPSG:3006",
+  "features": 87,
+  "layers": [
+   "ortnamn"
+  ],
+  "columns": [
+   "ortnamn",
+   "kvartsruta",
+   "nkoordinat",
+   "ekoordinat",
+   "lanskod",
+   "kommunkod",
+   "detaljtyp",
+   "sprak",
+   "lopnummer",
+   "sockenstadkod",
+   "sockenstadnamn",
+   "layer"
+  ]
+ }
+}
