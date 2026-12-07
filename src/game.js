@@ -1433,10 +1433,15 @@
 
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms));
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
+      const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;
       if (started && !ended) {
-        const dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        let dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        if (!(dk && Math.abs(elk.y - dk.y) < 0.35)) {
+          const bt = FARMX.tryBoard(elk);
+          if (bt) dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        }
         if (dk && Math.abs(elk.y - dk.y) < 0.35) {
           const m = moves.find(q => q.t === dk.tractor);
           if (m) {
@@ -1450,13 +1455,18 @@
             camYaw += dh;
             elk.y = dk.y;
             dk.tractor.rider = true;
+            dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Hop on! Church, Tannåker shop, Bakarebo."', 3000);
+              say(dk.tractor.name + ': "Välkommen ombord! Church, Tannåker shop, Bakarebo." Jump to hop off.', 3400);
             }
           }
         } else {
-          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) t.greeted = false;
+          // just hopped off: don't pull the elk straight back on
+          for (const t of wasRiding) t.boardCd = 2.5;
+          const [nt, nd] = FARMX.nearest(elk.x, elk.z);
+          if (nt && nd < 14 && !nt.promptShown) { nt.promptShown = true; say('Jump to hop onto ' + nt.name + "'s hay wagon!", 2200); }
+          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) { t.greeted = false; t.promptShown = false; }
         }
       }
     }

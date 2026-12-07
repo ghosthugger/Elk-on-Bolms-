@@ -130,10 +130,19 @@ const FARM = (() => {
       const dd = Math.hypot(path[k][0], path[k][1]);
       if (dd < best) { best = dd; homeD = cum[k]; }
     }
-    const tractors = R ? [
-      { d: Math.max(0, homeD - 700), dir: 1, wait: 2, name: 'Farmer Sven' },
-      { d: Math.min(total, homeD + 900), dir: -1, wait: 2, name: 'Farmer Karin' },
-    ] : [];
+    // Ten tractors spread evenly over the whole back-and-forth loop, so one is never far away.
+    // The first two start on the main road east of Bollstad, close to the elk's home.
+    const NAMES = ['Sven', 'Karin', 'Olle', 'Britt', 'Gunnar', 'Maj', 'Nils', 'Inga', 'Bosse', 'Elsa'];
+    const tractors = [];
+    if (R) {
+      const loop = total * 2;
+      for (let k = 0; k < NAMES.length; k++) {
+        let u = ((homeD - 600) + (k * loop) / NAMES.length) % loop;
+        if (u < 0) u += loop;
+        const fwd = u < total;
+        tractors.push({ d: fwd ? u : loop - u, dir: fwd ? 1 : -1, wait: 1 + k * 0.3, name: 'Farmer ' + NAMES[k], hold: 0, holdCd: 0, boardCd: 0 });
+      }
+    }
     for (const t of tractors) {
       t.x = 0; t.z = 0; t.h = 0; t.wx = 0; t.wz = 0; t.wh = 0;
       t.lastStop = null;
@@ -150,12 +159,20 @@ const FARM = (() => {
       t.wx = wx; t.wz = wz; t.wh = Math.atan2(wx2 - wx, wz2 - wz);
     }
 
-    function update(dt, say) {
+    function update(dt, say, elk) {
       const moves = [];
       for (const t of tractors) {
         const before = { x: t.wx, z: t.wz, h: t.wh };
+        t.holdCd = Math.max(0, t.holdCd - dt);
+        t.boardCd = Math.max(0, t.boardCd - dt);
+        // a farmer who sees an elk waiting nearby stops for up to 8 s so it can hop on
+        const near = elk && !t.rider && Math.hypot(elk.x - t.wx, elk.z - t.wz) < 30;
+        if (near && t.hold <= 0 && t.holdCd <= 0 && t.wait <= 0) { t.hold = 8; t.holdCd = 20; }
+        if (t.hold > 0) { t.hold -= dt; if (t.rider) t.hold = 0; }
         if (t.wait > 0) {
           t.wait -= dt;
+        } else if (t.hold > 0) {
+          // stopped for the elk
         } else {
           const prevD = t.d;
           t.d += t.dir * speed * dt;
@@ -186,6 +203,35 @@ const FARM = (() => {
         }
       }
       return null;
+    }
+
+    // Easy boarding: an elk jumping near a wagon (or walking up to a stopped one) lands on the bed
+    function tryBoard(elk) {
+      for (const t of tractors) {
+        if (t.boardCd > 0) continue;
+        const dx = elk.x - t.wx, dz = elk.z - t.wz;
+        const c = Math.cos(t.wh), s = Math.sin(t.wh);
+        const u = dx * c - dz * s, v = dx * s + dz * c;
+        const deckY = Math.max(hAt(t.wx, t.wz), 0) + DECK;
+        const airborne = elk.y > elk.gy + 0.25;
+        const stopped = t.wait > 0 || t.hold > 0;
+        const reach = airborne ? 4.5 : (stopped ? 2.6 : 0);
+        if (reach && Math.abs(u) < WAG_W / 2 + reach && v > -WAG_L / 2 - reach && v < WAG_L / 2 + 0.5 && elk.y > deckY - 2.2) {
+          const bv = -1.6;               // back of the bed, behind the hay bales
+          elk.x = t.wx + bv * s;
+          elk.z = t.wz + bv * c;
+          elk.y = deckY;
+          elk.vy = 0;
+          return t;
+        }
+      }
+      return null;
+    }
+
+    function nearest(x, z) {
+      let best = null, bd = Infinity;
+      for (const t of tractors) { const d = Math.hypot(t.wx - x, t.wz - z); if (d < bd) { bd = d; best = t; } }
+      return [best, bd];
     }
 
     // keep the elk out of the tractor body
@@ -253,7 +299,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, deckAt, update, draw, pushOut, minimap, tractors, total };
+    return { decks, deckAt, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
   }
 
   return { create };

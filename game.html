@@ -8545,6 +8545,33 @@ const STREAM = (() => {
       return false;
     }
 
+    // exact road / track lookup so no tree or bush ever stands on a road (the 6 m biome map is too coarse for that)
+    const RC = 32, RH = new Map();
+    for (const r of (Wd.roads || []).concat(Wd.trails || [])) {
+      const half = (r.w || 4) / 2;
+      for (let k = 0; k < r.p.length - 1; k++) {
+        const [x1, z1] = r.p[k], [x2, z2] = r.p[k + 1];
+        const seg = [x1, z1, x2, z2, half];
+        const a0 = Math.floor((Math.min(x1, x2) - half - 4) / RC), a1 = Math.floor((Math.max(x1, x2) + half + 4) / RC);
+        const c0 = Math.floor((Math.min(z1, z2) - half - 4) / RC), c1 = Math.floor((Math.max(z1, z2) + half + 4) / RC);
+        for (let a = a0; a <= a1; a++) for (let c = c0; c <= c1; c++) {
+          const k2 = a + ',' + c;
+          if (!RH.has(k2)) RH.set(k2, []);
+          RH.get(k2).push(seg);
+        }
+      }
+    }
+    function onRoad(x, z, pad) {
+      const L = RH.get(Math.floor(x / RC) + ',' + Math.floor(z / RC));
+      if (!L) return false;
+      for (const [x1, z1, x2, z2, half] of L) {
+        const vx = x2 - x1, vz = z2 - z1, l2 = vx * vx + vz * vz || 1;
+        const t = Math.max(0, Math.min(1, ((x - x1) * vx + (z - z1) * vz) / l2));
+        if (Math.hypot(x - (x1 + t * vx), z - (z1 + t * vz)) < half + pad) return true;
+      }
+      return false;
+    }
+
     // ---------- shared model buffers for instancing ----------
     const treeMs = [ENG.mesh(models.trees.birch), ENG.mesh(models.trees.spruce), ENG.mesh(models.trees.pine)]; // species 0,1,2
     const F = models.foliage;
@@ -8625,7 +8652,7 @@ const STREAM = (() => {
           } else if (b[3] > 0.5 && roll < 0.05) {           // garden trees
             sp = 0; s *= 0.8;
           } else continue;
-          if (inBuilding(px, pz, 3.5)) continue;
+          if (inBuilding(px, pz, 3.5) || onRoad(px, pz, 2.6)) continue;
           const v = 0.86 + r() * 0.28, gv = 0.92 + r() * 0.18;
           per[sp].push([px, y - 0.12, pz, s, v, v * gv, v, r() * Math.PI * 2]);
           list.push([px, pz, sp, s]);
@@ -8651,7 +8678,7 @@ const STREAM = (() => {
         if (!b) continue;
         const y = hAt(x, z);
         if (y < -0.15 && y > -0.9) { if (roll < 0.5) sets.reed.push([x, y - 0.04, z, s, 0.95, 1, 0.9, r() * 6.28]); continue; }
-        if (y < 0.3 || b[2] > 0.3 || inBuilding(x, z, 0.6)) continue;
+        if (y < 0.3 || b[2] > 0.3 || inBuilding(x, z, 0.6) || onRoad(x, z, 0.8)) continue;
         if (b[1] > 0.5) {
           if (roll < 0.42) sets.fern.push([x, y - 0.04, z, s, 0.92, 1, 0.9, r() * 6.28]);
           else if (roll < 0.52) sets.bush.push([x, y - 0.04, z, s, 0.95, 1, 0.92, r() * 6.28]);
@@ -8905,10 +8932,19 @@ const FARM = (() => {
       const dd = Math.hypot(path[k][0], path[k][1]);
       if (dd < best) { best = dd; homeD = cum[k]; }
     }
-    const tractors = R ? [
-      { d: Math.max(0, homeD - 700), dir: 1, wait: 2, name: 'Farmer Sven' },
-      { d: Math.min(total, homeD + 900), dir: -1, wait: 2, name: 'Farmer Karin' },
-    ] : [];
+    // Ten tractors spread evenly over the whole back-and-forth loop, so one is never far away.
+    // The first two start on the main road east of Bollstad, close to the elk's home.
+    const NAMES = ['Sven', 'Karin', 'Olle', 'Britt', 'Gunnar', 'Maj', 'Nils', 'Inga', 'Bosse', 'Elsa'];
+    const tractors = [];
+    if (R) {
+      const loop = total * 2;
+      for (let k = 0; k < NAMES.length; k++) {
+        let u = ((homeD - 600) + (k * loop) / NAMES.length) % loop;
+        if (u < 0) u += loop;
+        const fwd = u < total;
+        tractors.push({ d: fwd ? u : loop - u, dir: fwd ? 1 : -1, wait: 1 + k * 0.3, name: 'Farmer ' + NAMES[k], hold: 0, holdCd: 0, boardCd: 0 });
+      }
+    }
     for (const t of tractors) {
       t.x = 0; t.z = 0; t.h = 0; t.wx = 0; t.wz = 0; t.wh = 0;
       t.lastStop = null;
@@ -8925,12 +8961,20 @@ const FARM = (() => {
       t.wx = wx; t.wz = wz; t.wh = Math.atan2(wx2 - wx, wz2 - wz);
     }
 
-    function update(dt, say) {
+    function update(dt, say, elk) {
       const moves = [];
       for (const t of tractors) {
         const before = { x: t.wx, z: t.wz, h: t.wh };
+        t.holdCd = Math.max(0, t.holdCd - dt);
+        t.boardCd = Math.max(0, t.boardCd - dt);
+        // a farmer who sees an elk waiting nearby stops for up to 8 s so it can hop on
+        const near = elk && !t.rider && Math.hypot(elk.x - t.wx, elk.z - t.wz) < 30;
+        if (near && t.hold <= 0 && t.holdCd <= 0 && t.wait <= 0) { t.hold = 8; t.holdCd = 20; }
+        if (t.hold > 0) { t.hold -= dt; if (t.rider) t.hold = 0; }
         if (t.wait > 0) {
           t.wait -= dt;
+        } else if (t.hold > 0) {
+          // stopped for the elk
         } else {
           const prevD = t.d;
           t.d += t.dir * speed * dt;
@@ -8961,6 +9005,35 @@ const FARM = (() => {
         }
       }
       return null;
+    }
+
+    // Easy boarding: an elk jumping near a wagon (or walking up to a stopped one) lands on the bed
+    function tryBoard(elk) {
+      for (const t of tractors) {
+        if (t.boardCd > 0) continue;
+        const dx = elk.x - t.wx, dz = elk.z - t.wz;
+        const c = Math.cos(t.wh), s = Math.sin(t.wh);
+        const u = dx * c - dz * s, v = dx * s + dz * c;
+        const deckY = Math.max(hAt(t.wx, t.wz), 0) + DECK;
+        const airborne = elk.y > elk.gy + 0.25;
+        const stopped = t.wait > 0 || t.hold > 0;
+        const reach = airborne ? 4.5 : (stopped ? 2.6 : 0);
+        if (reach && Math.abs(u) < WAG_W / 2 + reach && v > -WAG_L / 2 - reach && v < WAG_L / 2 + 0.5 && elk.y > deckY - 2.2) {
+          const bv = -1.6;               // back of the bed, behind the hay bales
+          elk.x = t.wx + bv * s;
+          elk.z = t.wz + bv * c;
+          elk.y = deckY;
+          elk.vy = 0;
+          return t;
+        }
+      }
+      return null;
+    }
+
+    function nearest(x, z) {
+      let best = null, bd = Infinity;
+      for (const t of tractors) { const d = Math.hypot(t.wx - x, t.wz - z); if (d < bd) { bd = d; best = t; } }
+      return [best, bd];
     }
 
     // keep the elk out of the tractor body
@@ -9028,7 +9101,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, deckAt, update, draw, pushOut, minimap, tractors, total };
+    return { decks, deckAt, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
   }
 
   return { create };
@@ -10471,10 +10544,15 @@ const FARM = (() => {
 
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms));
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
+      const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;
       if (started && !ended) {
-        const dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        let dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        if (!(dk && Math.abs(elk.y - dk.y) < 0.35)) {
+          const bt = FARMX.tryBoard(elk);
+          if (bt) dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        }
         if (dk && Math.abs(elk.y - dk.y) < 0.35) {
           const m = moves.find(q => q.t === dk.tractor);
           if (m) {
@@ -10488,13 +10566,18 @@ const FARM = (() => {
             camYaw += dh;
             elk.y = dk.y;
             dk.tractor.rider = true;
+            dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Hop on! Church, Tannåker shop, Bakarebo."', 3000);
+              say(dk.tractor.name + ': "Välkommen ombord! Church, Tannåker shop, Bakarebo." Jump to hop off.', 3400);
             }
           }
         } else {
-          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) t.greeted = false;
+          // just hopped off: don't pull the elk straight back on
+          for (const t of wasRiding) t.boardCd = 2.5;
+          const [nt, nd] = FARMX.nearest(elk.x, elk.z);
+          if (nt && nd < 14 && !nt.promptShown) { nt.promptShown = true; say('Jump to hop onto ' + nt.name + "'s hay wagon!", 2200); }
+          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) { t.greeted = false; t.promptShown = false; }
         }
       }
     }

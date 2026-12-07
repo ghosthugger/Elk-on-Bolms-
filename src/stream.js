@@ -103,6 +103,33 @@ const STREAM = (() => {
       return false;
     }
 
+    // exact road / track lookup so no tree or bush ever stands on a road (the 6 m biome map is too coarse for that)
+    const RC = 32, RH = new Map();
+    for (const r of (Wd.roads || []).concat(Wd.trails || [])) {
+      const half = (r.w || 4) / 2;
+      for (let k = 0; k < r.p.length - 1; k++) {
+        const [x1, z1] = r.p[k], [x2, z2] = r.p[k + 1];
+        const seg = [x1, z1, x2, z2, half];
+        const a0 = Math.floor((Math.min(x1, x2) - half - 4) / RC), a1 = Math.floor((Math.max(x1, x2) + half + 4) / RC);
+        const c0 = Math.floor((Math.min(z1, z2) - half - 4) / RC), c1 = Math.floor((Math.max(z1, z2) + half + 4) / RC);
+        for (let a = a0; a <= a1; a++) for (let c = c0; c <= c1; c++) {
+          const k2 = a + ',' + c;
+          if (!RH.has(k2)) RH.set(k2, []);
+          RH.get(k2).push(seg);
+        }
+      }
+    }
+    function onRoad(x, z, pad) {
+      const L = RH.get(Math.floor(x / RC) + ',' + Math.floor(z / RC));
+      if (!L) return false;
+      for (const [x1, z1, x2, z2, half] of L) {
+        const vx = x2 - x1, vz = z2 - z1, l2 = vx * vx + vz * vz || 1;
+        const t = Math.max(0, Math.min(1, ((x - x1) * vx + (z - z1) * vz) / l2));
+        if (Math.hypot(x - (x1 + t * vx), z - (z1 + t * vz)) < half + pad) return true;
+      }
+      return false;
+    }
+
     // ---------- shared model buffers for instancing ----------
     const treeMs = [ENG.mesh(models.trees.birch), ENG.mesh(models.trees.spruce), ENG.mesh(models.trees.pine)]; // species 0,1,2
     const F = models.foliage;
@@ -183,7 +210,7 @@ const STREAM = (() => {
           } else if (b[3] > 0.5 && roll < 0.05) {           // garden trees
             sp = 0; s *= 0.8;
           } else continue;
-          if (inBuilding(px, pz, 3.5)) continue;
+          if (inBuilding(px, pz, 3.5) || onRoad(px, pz, 2.6)) continue;
           const v = 0.86 + r() * 0.28, gv = 0.92 + r() * 0.18;
           per[sp].push([px, y - 0.12, pz, s, v, v * gv, v, r() * Math.PI * 2]);
           list.push([px, pz, sp, s]);
@@ -209,7 +236,7 @@ const STREAM = (() => {
         if (!b) continue;
         const y = hAt(x, z);
         if (y < -0.15 && y > -0.9) { if (roll < 0.5) sets.reed.push([x, y - 0.04, z, s, 0.95, 1, 0.9, r() * 6.28]); continue; }
-        if (y < 0.3 || b[2] > 0.3 || inBuilding(x, z, 0.6)) continue;
+        if (y < 0.3 || b[2] > 0.3 || inBuilding(x, z, 0.6) || onRoad(x, z, 0.8)) continue;
         if (b[1] > 0.5) {
           if (roll < 0.42) sets.fern.push([x, y - 0.04, z, s, 0.92, 1, 0.9, r() * 6.28]);
           else if (roll < 0.52) sets.bush.push([x, y - 0.04, z, s, 0.95, 1, 0.92, r() * 6.28]);
