@@ -730,6 +730,7 @@
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
     started = true;
+    if (FARMX) setTimeout(() => say('Tractor rides pass on the main road east of Bollstad. Follow the green arrow on the map and jump onto the hay wagon!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -1237,7 +1238,7 @@
       mx.fillRect(0, 0, W, H);
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
-      if (FARMX) FARMX.minimap(P, mx, mmBig);
+      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];

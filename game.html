@@ -8885,7 +8885,7 @@ const FARM = (() => {
     for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
     const total = cum[cum.length - 1] || 1;
     const stopD = R ? R.stops.map(s => ({ d: cum[s.i], name: s.name })) : [];
-    const speed = (R && R.speed) || 11;
+    const speed = 11; // ~40 km/h
     const WAIT = (R && R.wait) || 14;
 
     function at(d) {
@@ -8898,13 +8898,20 @@ const FARM = (() => {
     }
 
     // two tractors: one starting at the church, one at Bakarebo
+    // Start both tractors where the route passes closest to the elk's home (the main road east of Bollstad),
+    // one heading for Tannåker/Bakarebo and one heading for the church, so a ride comes by within a minute or two
+    let homeD = 0, best = Infinity;
+    for (let k = 0; k < path.length; k++) {
+      const dd = Math.hypot(path[k][0], path[k][1]);
+      if (dd < best) { best = dd; homeD = cum[k]; }
+    }
     const tractors = R ? [
-      { d: 0, dir: 1, wait: 4, name: 'Farmer Sven' },
-      { d: total, dir: -1, wait: 8, name: 'Farmer Karin' },
+      { d: Math.max(0, homeD - 700), dir: 1, wait: 2, name: 'Farmer Sven' },
+      { d: Math.min(total, homeD + 900), dir: -1, wait: 2, name: 'Farmer Karin' },
     ] : [];
     for (const t of tractors) {
       t.x = 0; t.z = 0; t.h = 0; t.wx = 0; t.wz = 0; t.wh = 0;
-      t.lastStop = stopD.length ? (t.dir > 0 ? stopD[0].name : stopD[stopD.length - 1].name) : null; // already parked at the first stop
+      t.lastStop = null;
       place(t);
     }
 
@@ -8987,13 +8994,35 @@ const FARM = (() => {
       }
     }
 
-    function minimap(P, mx, big) {
+    function minimap(P, mx, big, W, H, ex, ez, k = 1) {   // k = canvas pixels per screen pixel
+      // arrow at the map edge towards the nearest tractor when none is on the map
+      let near = null, nd = Infinity;
+      for (const t of tractors) { const d = Math.hypot(t.x - ex, t.z - ez); if (d < nd) { nd = d; near = t; } }
+      if (near) {
+        const [x, y] = P(near.x, near.z);
+        if (x < 0 || y < 0 || x > W || y > H) {
+          const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx);
+          const m = 14 * k;
+          const e = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
+          const ax = cx + Math.cos(a) * e, ay = cy + Math.sin(a) * e;
+          mx.save(); mx.translate(ax, ay); mx.rotate(a); mx.scale(k, k);
+          mx.fillStyle = '#2f8f3a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.6;
+          mx.beginPath(); mx.moveTo(9, 0); mx.lineTo(-6, -7); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.stroke();
+          mx.restore();
+          mx.font = `700 ${Math.round(10 * k)}px sans-serif`; mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 3 * k;
+          const label = 'Tractor ' + (nd / 1000).toFixed(1) + ' km';
+          const tw = mx.measureText(label).width;
+          const lx = Math.max(3 * k, Math.min(W - tw - 3 * k, ax - tw / 2)), ly = Math.max(14 * k, Math.min(H - 4 * k, ay + (ay > H / 2 ? -14 * k : 22 * k)));
+          mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+        }
+      }
       for (const t of tractors) {
         const [x, y] = P(t.x, t.z);
         mx.fillStyle = '#2f8f3a';
         mx.strokeStyle = '#fff';
         mx.lineWidth = 1.5;
-        const r = big ? 5 : 4;
+        const r = (big ? 4 : 3.5) * k;
+        mx.lineWidth = 1.5 * k;
         mx.fillRect(x - r, y - r, r * 2, r * 2);
         mx.strokeRect(x - r, y - r, r * 2, r * 2);
       }
@@ -9739,6 +9768,7 @@ const FARM = (() => {
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
     started = true;
+    if (FARMX) setTimeout(() => say('Tractor rides pass on the main road east of Bollstad. Follow the green arrow on the map and jump onto the hay wagon!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -10246,7 +10276,7 @@ const FARM = (() => {
       mx.fillRect(0, 0, W, H);
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
-      if (FARMX) FARMX.minimap(P, mx, mmBig);
+      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
