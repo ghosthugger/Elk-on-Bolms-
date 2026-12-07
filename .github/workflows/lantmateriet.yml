@@ -23,6 +23,11 @@ jobs:
           python-version: "3.12"
       - name: Install Python packages
         run: pip install requests numpy rasterio pyproj shapely pyogrio pillow geopandas pandas
+      - name: Probe access (which Lantmäteriet products this login can download)
+        env:
+          LM_USER: ${{ secrets.LM_USER }}
+          LM_PASS: ${{ secrets.LM_PASS }}
+        run: python tools/fetch_lantmateriet.py probe
       - name: Whole island (elevation, land cover, names, OpenStreetMap)
         env:
           LM_USER: ${{ secrets.LM_USER }}

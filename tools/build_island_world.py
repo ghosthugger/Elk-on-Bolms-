@@ -132,6 +132,48 @@ nodexz = {}
 pois = {}
 
 
+def clip_t(a, b):
+    """Parameter t where segment a->b crosses the core rectangle edge (Liang-Barsky entry/exit)."""
+    ts = []
+    for k, (lo, hi) in ((0, (CORE["x0"], CORE["x1"])), (1, (CORE["z0"], CORE["z1"]))):
+        d = b[k] - a[k]
+        if abs(d) > 1e-9:
+            for edge in (lo, hi):
+                t = (edge - a[k]) / d
+                if 0 < t < 1:
+                    p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                    o = p[1 - k]
+                    if (CORE["z0"] if k == 0 else CORE["x0"]) - 1e-6 <= o <= (CORE["z1"] if k == 0 else CORE["x1"]) + 1e-6:
+                        ts.append(t)
+    return sorted(ts)
+
+
+def outside_core_pieces(pts):
+    """Split a polyline into the parts that lie outside the Bollstad core, cut exactly at its edge."""
+    pieces, cur = [], []
+    for k in range(len(pts)):
+        p = pts[k]
+        if k == 0:
+            if not in_core(*p):
+                cur.append(p)
+            continue
+        a = pts[k - 1]
+        for t in clip_t(a, p):
+            q = (a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t)
+            m = (a[0] + (p[0] - a[0]) * (t - 1e-4), a[1] + (p[1] - a[1]) * (t - 1e-4))
+            if in_core(*m):       # entering the outside world
+                cur = [q]
+            else:                 # leaving it
+                cur.append(q)
+                pieces.append(cur)
+                cur = []
+        if not in_core(*p):
+            cur.append(p)
+    if len(cur) >= 2:
+        pieces.append(cur)
+    return pieces
+
+
 def inside(x, z, pad=0):
     return OX + pad < x < OX + WM - pad and OZ + pad < z < OZ + HM - pad
 
@@ -165,16 +207,22 @@ for el in OSM["elements"]:
     if t.get("bridge") == "yes" and hw in ROADW:
         bridges.append({"a": [round(good[0][0], 1), round(good[0][1], 1)], "b": [round(good[-1][0], 1), round(good[-1][1], 1)], "w": ROADW[hw][1] + 1.2})
         continue
-    if in_core(*mid, 40):
-        continue   # Bollstad uses the precisely traced roads instead
-    P = [[round(x, 1), round(z, 1)] for x, z in good]
-    if hw in ROADW:
-        n, w = ROADW[hw]
-        if hw == "service" and sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1)) < 120:
+    # Inside the Bollstad core the precisely traced roads are used, so cut each OSM way exactly at the core edge
+    # and keep the parts outside (dropping whole ways left gaps between Hjärtstorp and the main road)
+    for piece in outside_core_pieces(good):
+        P = [[round(x, 1), round(z, 1)] for x, z in piece]
+        if len(P) < 2:
             continue
-        roads.append({"n": n if n == "paved" else f"r{len(roads)}", "w": w, "p": P})
-    elif hw in ("track", "path", "footway"):
-        trails.append({"n": t.get("name", hw), "w": 2.8 if hw == "track" else 1.8, "p": P})
+        L = sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1))
+        if L < 3:
+            continue
+        if hw in ROADW:
+            n, w = ROADW[hw]
+            if hw == "service" and L < 120:
+                continue
+            roads.append({"n": n if n == "paved" else f"r{len(roads)}", "w": w, "p": P})
+        elif hw in ("track", "path", "footway"):
+            trails.append({"n": t.get("name", hw), "w": 2.8 if hw == "track" else 1.8, "p": P})
 
 TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
 for k, r in enumerate(TR):
