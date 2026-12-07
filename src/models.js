@@ -2055,5 +2055,5 @@ const MODELS = (() => {
     };
   }
 
-  return { buildAll };
+  return { buildAll, buildBuildings, buildRoadsGeo };
 })();

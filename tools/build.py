@@ -10,6 +10,8 @@ MODULES = [
     "src/audio.js",
     "src/wolves.js",
     "src/police.js",
+    "src/stream.js",
+    "src/farm.js",
     "src/game.js",
 ]
 
@@ -27,4 +29,6 @@ out = (
     .replace("/*GAME*/", game_bundle)
 )
 (ROOT / "game.html").write_text(out, encoding="utf-8")
+import hashlib
+(ROOT / "version.txt").write_text(hashlib.sha1(out.encode("utf-8")).hexdigest()[:12] + "\n", encoding="utf-8")
 print(f"Built game.html ({round(len(out)/1024)} KB) from scores.js + {len(MODULES)} modules + world.js")

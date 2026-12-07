@@ -1,0 +1,460 @@
+"""Build src/world.js for the WHOLE of Bolmsö at real 1:1 scale (streamed by src/stream.js).
+
+Inputs (assets/lm/island/, from .github/workflows/lantmateriet.yml):
+  dtm_4m.png + meta.json   Lantmäteriet Markhöjdmodell, 4 m
+  marktacke.geojson        Lantmäteriet land cover
+  ortnamn.geojson          Lantmäteriet place names
+  osm.json                 OpenStreetMap roads, tracks, bridges, ferry route, shops
+Plus the detailed Bollstad map (assets/lm/traced/*.json and the current Bollstad gameplay objects).
+
+Run:  python3 tools/build_island_world.py && python3 tools/build.py
+"""
+import base64, heapq, io, json, math, pathlib, random, sys
+import numpy as np
+import cv2
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from sweref import to3006  # noqa: E402
+
+I = ROOT / "assets" / "lm" / "island"
+META = json.load(open(I / "meta.json"))
+PE, PN = META["pin"]["e3006"], META["pin"]["n3006"]
+AE0, AN0, AE1, AN1 = META["area"]
+LAKE = 141.48
+rng = random.Random(42)
+np.random.seed(42)
+
+# Bollstad core (the detailed area traced from Min karta) in game coordinates
+CORE = dict(x0=-296.0, z0=-910.0, x1=603.0, z1=783.0)
+
+
+def g(e, n):
+    return e - PE, -(n - PN)
+
+
+def ll(lat, lon):
+    return g(*to3006(lat, lon))
+
+
+OX, OZ = g(AE0, AN1)
+WM, HM = AE1 - AE0, AN1 - AN0
+CELL = 8.0
+GW, GH = int(WM / CELL) + 1, int(HM / CELL) + 1
+print(f"area {WM / 1000:.1f} x {HM / 1000:.1f} km, origin ({OX:.0f},{OZ:.0f}), height grid {GW}x{GH}")
+
+
+def in_core(x, z, pad=0):
+    return CORE["x0"] - pad < x < CORE["x1"] + pad and CORE["z0"] - pad < z < CORE["z1"] + pad
+
+
+# ---------------- land cover raster ----------------
+MKR = 6.0   # biome resolution (m)
+BW, BH = int(WM / MKR), int(HM / MKR)
+CL = {"Sjö": 1, "Barr- och blandskog": 2, "Lövskog": 3, "Åker": 4, "Öppen mark": 5, "Bebyggelse": 5, "Låg bebyggelse": 5,
+      "Sankmark, fast": 6, "Sankmark, våt": 7, "Fruktodling": 5, "Vattendragsyta": 1, "Anlagt vatten": 1}
+LC = np.full((BH, BW), 2, np.uint8)
+MK = json.load(open(I / "marktacke.geojson"))
+
+
+def px(e, n):
+    return ((e - AE0) / MKR, (AN1 - n) / MKR)
+
+
+order = ["Barr- och blandskog", "Lövskog", "Öppen mark", "Bebyggelse", "Låg bebyggelse", "Fruktodling", "Åker",
+         "Sankmark, fast", "Sankmark, våt", "Sjö", "Vattendragsyta", "Anlagt vatten"]
+for cls in order:
+    for f in MK["features"]:
+        if f["properties"]["objekttyp"] != cls:
+            continue
+        geom = f["geometry"]
+        polys = [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"] if geom["type"] == "MultiPolygon" else []
+        for poly in polys:
+            rings = [np.round(np.array([px(q[0], q[1]) for q in r], np.float32) * 4).astype(np.int32) for r in poly]
+            cv2.fillPoly(LC, [rings[0]], CL[cls], shift=2)
+            for h in rings[1:]:
+                cv2.fillPoly(LC, [h], 2, shift=2)
+WATER = (LC == 1).astype(np.uint8)
+DW = cv2.distanceTransform(WATER, cv2.DIST_L2, 5) * MKR
+DL = cv2.distanceTransform(1 - WATER, cv2.DIST_L2, 5) * MKR
+
+
+def lc_at(x, z):
+    c, r = int((x - OX) / MKR), int((z - OZ) / MKR)
+    return int(LC[r, c]) if 0 <= r < BH and 0 <= c < BW else 1
+
+
+def water_d(x, z):
+    c, r = int((x - OX) / MKR), int((z - OZ) / MKR)
+    if not (0 <= r < BH and 0 <= c < BW):
+        return 99.0
+    return float(DW[r, c]) if WATER[r, c] else -float(DL[r, c])
+
+
+# ---------------- heights (8 m grid, 0.25 m steps, uint8) ----------------
+D = np.asarray(Image.open(I / META["dtm"]["file"])).astype(np.float32)
+nod = D == 65535
+D = D / 100 + META["dtm"]["base_m"]
+D[nod] = LAKE
+D = cv2.resize(D, (GW, GH), interpolation=cv2.INTER_AREA) - LAKE
+wg = cv2.resize(WATER.astype(np.float32), (GW, GH), interpolation=cv2.INTER_AREA)
+dwg = cv2.resize(DW, (GW, GH), interpolation=cv2.INTER_LINEAR)
+dlg = cv2.resize(DL, (GW, GH), interpolation=cv2.INTER_LINEAR)
+H = np.where(wg > 0.5, -(0.35 + np.minimum(dwg * 0.05, 4.4)), np.maximum(D, 0.18 + np.minimum(dlg * 0.02, 0.4)))
+H = cv2.GaussianBlur(H.astype(np.float32), (0, 0), 0.6)
+HMIN, HSTEP = -5.0, 0.25
+q = (H - HMIN) / HSTEP
+# error-diffusion along rows hides 0.25 m terracing
+qi = np.zeros_like(q, dtype=np.uint8)
+err = np.zeros(GW, np.float32)
+for j in range(GH):
+    row = q[j] + err * 0.5
+    r = np.clip(np.round(row), 0, 255)
+    err = row - r
+    qi[j] = r.astype(np.uint8)
+print(f"heights {H.min():.1f}..{H.max():.1f} m (lake = 0)")
+
+
+def h_at(x, z):
+    fx, fz = (x - OX) / CELL, (z - OZ) / CELL
+    i, j = int(np.clip(math.floor(fx), 0, GW - 2)), int(np.clip(math.floor(fz), 0, GH - 2))
+    a, b = fx - i, fz - j
+    return float(H[j, i] * (1 - a) * (1 - b) + H[j, i + 1] * a * (1 - b) + H[j + 1, i] * (1 - a) * b + H[j + 1, i + 1] * a * b)
+
+
+# ---------------- OpenStreetMap roads, tracks, bridges, ferry, POIs ----------------
+OSM = json.load(open(I / "osm.json"))
+ROADW = {"tertiary": ("paved", 6.0), "secondary": ("paved", 6.5), "unclassified": ("road", 4.8), "residential": ("road", 4.4), "service": ("road", 3.6)}
+roads, trails, bridges = [], [], []
+graph = {}          # node id -> list of (node id, metres)
+nodexz = {}
+pois = {}
+
+
+def inside(x, z, pad=0):
+    return OX + pad < x < OX + WM - pad and OZ + pad < z < OZ + HM - pad
+
+
+for el in OSM["elements"]:
+    t = el.get("tags", {})
+    if el["type"] == "node":
+        nm = t.get("name")
+        if nm:
+            pois[nm] = ll(el["lat"], el["lon"])
+        continue
+    if el["type"] != "way" or "geometry" not in el:
+        continue
+    hw = t.get("highway")
+    pts = [ll(p["lat"], p["lon"]) if p else None for p in el["geometry"]]
+    ids = el.get("nodes", [])
+    # routing graph (roads drivable by a tractor, bridges included)
+    if hw in ROADW or (hw == "track" and t.get("tracktype") in (None, "grade1", "grade2")):
+        for k in range(len(ids) - 1):
+            a, b = pts[k], pts[k + 1]
+            if a is None or b is None:
+                continue
+            d = math.hypot(a[0] - b[0], a[1] - b[1])
+            nodexz[ids[k]], nodexz[ids[k + 1]] = a, b
+            graph.setdefault(ids[k], []).append((ids[k + 1], d))
+            graph.setdefault(ids[k + 1], []).append((ids[k], d))
+    good = [p for p in pts if p and inside(*p)]
+    if len(good) < 2:
+        continue
+    mid = good[len(good) // 2]
+    if t.get("bridge") == "yes" and hw in ROADW:
+        bridges.append({"a": [round(good[0][0], 1), round(good[0][1], 1)], "b": [round(good[-1][0], 1), round(good[-1][1], 1)], "w": ROADW[hw][1] + 1.2})
+        continue
+    if in_core(*mid, 40):
+        continue   # Bollstad uses the precisely traced roads instead
+    P = [[round(x, 1), round(z, 1)] for x, z in good]
+    if hw in ROADW:
+        n, w = ROADW[hw]
+        if hw == "service" and sum(math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]) for i in range(len(P) - 1)) < 120:
+            continue
+        roads.append({"n": n if n == "paved" else f"r{len(roads)}", "w": w, "p": P})
+    elif hw in ("track", "path", "footway"):
+        trails.append({"n": t.get("name", hw), "w": 2.8 if hw == "track" else 1.8, "p": P})
+
+TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
+for k, r in enumerate(TR):
+    roads.append({"n": "main" if r["main"] else ("paved" if not r.get("small") else f"t{k}"),
+                  "w": 6.5 if r["main"] else (5.2 if not r.get("small") else 4.2), "p": r["p"]})
+print(f"{len(roads)} roads, {len(trails)} trails, {len(bridges)} bridges, routing graph {len(graph)} nodes")
+
+# ---------------- key places ----------------
+PL = META["places"]
+church = g(PL["Bolmsö kyrka"][0]["e"], PL["Bolmsö kyrka"][0]["n"])
+bakarebo = g(PL["Bakarebo"][0]["e"], PL["Bakarebo"][0]["n"])
+if "Bakarebo" in PL and len(PL["Bakarebo"]) > 1:
+    bakarebo = g(PL["Bakarebo"][1]["e"], PL["Bakarebo"][1]["n"])
+batbaren = pois.get("Båtbaren i Tannåker", (3440.0, -467.0))
+ferry_a = None
+for el in OSM["elements"]:
+    if el.get("tags", {}).get("route") == "ferry" and "geometry" in el:
+        pts = [ll(p["lat"], p["lon"]) for p in el["geometry"] if p]
+        ferry_a, ferry_b = (pts[0], pts[-1]) if math.hypot(pts[0][0] - church[0], pts[0][1] - church[1]) < math.hypot(pts[-1][0] - church[0], pts[-1][1] - church[1]) else (pts[-1], pts[0])
+print(f"church {church[0]:.0f},{church[1]:.0f} · shop by Båtbaren {batbaren[0]:.0f},{batbaren[1]:.0f} · Bakarebo {bakarebo[0]:.0f},{bakarebo[1]:.0f} · ferry pier {ferry_a[0]:.0f},{ferry_a[1]:.0f}")
+
+
+def nearest_road_dir(x, z):
+    best = (1e9, 0.0, x, z)
+    for r in roads:
+        p = r["p"]
+        for (x1, z1), (x2, z2) in zip(p, p[1:]):
+            vx, vz = x2 - x1, z2 - z1
+            L2 = vx * vx + vz * vz or 1
+            t = max(0, min(1, ((x - x1) * vx + (z - z1) * vz) / L2))
+            qx, qz = x1 + t * vx, z1 + t * vz
+            d = math.hypot(qx - x, qz - z)
+            if d < best[0]:
+                best = (d, math.atan2(vz, vx), qx, qz)
+    return best
+
+
+# ---------------- buildings: traced Bollstad + the Tannåker shop ----------------
+bld = []
+WALL_HOUSE = [[0.55, 0.13, 0.10]] * 10 + [[0.92, 0.91, 0.87]] * 5 + [[0.90, 0.80, 0.50]] * 3 + [[0.66, 0.68, 0.66]] * 2
+WALL_OUT = [[0.52, 0.14, 0.10]] * 8 + [[0.58, 0.58, 0.56]] * 2
+ROOFS = [[0.21, 0.21, 0.23]] * 5 + [[0.50, 0.21, 0.16]] * 3 + [[0.30, 0.27, 0.26]] * 2
+for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "buildings.json"))["buildings"]:
+    big = max(b["w"], b["d"])
+    if big / max(min(b["w"], b["d"]), 0.1) > 3.6 or b.get("fill", 1) < 0.45:
+        continue
+    if b["kind"] == "house":
+        typ, h, wall = "house", (3.4 if big > 13 else 3.0), rng.choice(WALL_HOUSE)
+    else:
+        typ = "barn" if big >= 10 else "shed"
+        h, wall = (4.2 if typ == "barn" else 2.4), rng.choice(WALL_OUT)
+    bld.append({"p": [b["x"], b["z"]], "w": max(3.0, b["w"]), "d": max(2.6, b["d"]), "r": round(b["ang"], 3),
+                "roof": rng.choice(ROOFS), "wall": wall, "h": h, "type": typ})
+# the shop: across the Tannåker bridge, next to Båtbaren
+d, ang, qx, qz = nearest_road_dir(batbaren[0] + 18, batbaren[1] - 14)
+sx, sz = batbaren[0] + 18, batbaren[1] - 14
+ux, uz = (sx - qx) / (d or 1), (sz - qz) / (d or 1)
+sx, sz = qx + ux * 13, qz + uz * 13
+shop = {"p": [round(sx, 1), round(sz, 1)], "w": 14.0, "d": 9.0, "r": round(ang, 3), "roof": [0.21, 0.21, 0.23],
+        "wall": [0.55, 0.13, 0.10], "h": 3.6, "type": "shop"}
+bld.append(shop)
+houses = [b for b in bld if b["type"] in ("house", "shop")]
+
+# ---------------- tractor route: church -> bridge -> shop -> Bakarebo (and back) ----------------
+def nearest_node(x, z):
+    return min(nodexz, key=lambda k: (nodexz[k][0] - x) ** 2 + (nodexz[k][1] - z) ** 2)
+
+
+def route(a, b):
+    dist, prev, pq = {a: 0.0}, {}, [(0.0, a)]
+    while pq:
+        d0, u = heapq.heappop(pq)
+        if u == b:
+            break
+        if d0 > dist.get(u, 1e18):
+            continue
+        for v, w in graph.get(u, []):
+            nd = d0 + w
+            if nd < dist.get(v, 1e18):
+                dist[v], prev[v] = nd, u
+                heapq.heappush(pq, (nd, v))
+    path = [b]
+    while path[-1] != a:
+        path.append(prev[path[-1]])
+    return [nodexz[k] for k in reversed(path)], dist[b]
+
+
+stops_xy = [("Bolmsö kyrka", church), ("Tannåker shop", (sx, sz)), ("Bakarebo", bakarebo)]
+legs, total = [], 0.0
+tr_path, stops = [], []
+for (n1, p1), (n2, p2) in zip(stops_xy, stops_xy[1:]):
+    pts, L = route(nearest_node(*p1), nearest_node(*p2))
+    total += L
+    if not tr_path:
+        stops.append({"i": 0, "name": n1})
+        tr_path += pts
+    else:
+        tr_path += pts[1:]
+    stops.append({"i": len(tr_path) - 1, "name": n2})
+
+
+# snap the tractor onto the traced Bollstad roads where it passes through the core
+def snap_core(p):
+    if not in_core(*p):
+        return p
+    best = (12.0, p)
+    for r in roads:
+        if r["n"].startswith("r"):
+            continue
+        for (x1, z1), (x2, z2) in zip(r["p"], r["p"][1:]):
+            vx, vz = x2 - x1, z2 - z1
+            L2 = vx * vx + vz * vz or 1
+            t = max(0, min(1, ((p[0] - x1) * vx + (p[1] - z1) * vz) / L2))
+            qx2, qz2 = x1 + t * vx, z1 + t * vz
+            dd = math.hypot(qx2 - p[0], qz2 - p[1])
+            if dd < best[0]:
+                best = (dd, (qx2, qz2))
+    return best[1]
+
+
+tr_path = [snap_core(p) for p in tr_path]
+# thin to points >= 6 m apart
+thin = [tr_path[0]]
+idx_map = {0: 0}
+for k, p in enumerate(tr_path[1:], 1):
+    if math.hypot(p[0] - thin[-1][0], p[1] - thin[-1][1]) >= 6 or any(s["i"] == k for s in stops):
+        thin.append(p)
+    idx_map[k] = len(thin) - 1
+for s in stops:
+    s["i"] = idx_map[s["i"]]
+tractor = {"path": [[round(x, 1), round(z, 1)] for x, z in thin], "stops": stops, "speed": 7.5, "wait": 14}
+print(f"tractor route {total / 1000:.1f} km one way, {len(thin)} points, stops {[s['name'] for s in stops]}")
+
+# ---------------- biome (r meadow, g forest floor, b gravel/dirt, a mown lawn) ----------------
+rgba = np.zeros((BH, BW, 4), np.float32)
+rgba[..., 1] = np.isin(LC, (2, 3))
+rgba[..., 0] = np.isin(LC, (4, 5)) * 1.0 + np.isin(LC, (6, 7)) * 0.55 + (LC == 3) * 0.3 + (LC == 1) * 1.0
+rgba[..., 1] += np.isin(LC, (6, 7)) * 0.45
+yard = np.zeros((BH, BW), np.uint8)
+for b in houses:
+    cv2.circle(yard, (int((b["p"][0] - OX) / MKR), int((b["p"][1] - OZ) / MKR)), int(24 / MKR), 1, -1)
+# alpha never 0: browsers wipe the colour of fully transparent pixels when reading images on the CPU
+rgba[..., 3] = 0.5 + 0.5 * ((yard > 0) & np.isin(LC, (4, 5)))
+rimg = Image.new("L", (BW, BH), 0)
+dr = ImageDraw.Draw(rimg)
+for r in roads + trails:
+    dr.line([((x - OX) / MKR, (z - OZ) / MKR) for x, z in r["p"]], fill=255, width=max(1, int(round((r["w"] + 1.5) / MKR))))
+rb = np.asarray(rimg, np.float32) / 255
+rgba[..., 2] = rb
+rgba[..., :2] *= (1 - rb[..., None] * 0.8)
+for k in range(3):
+    rgba[..., k] = cv2.GaussianBlur(rgba[..., k], (0, 0), 0.7)
+buf = io.BytesIO()
+Image.fromarray(np.clip(rgba * 255, 0, 255).astype(np.uint8), "RGBA").save(buf, "PNG", optimize=True)
+BIOME_B64 = base64.b64encode(buf.getvalue()).decode()
+
+# ---------------- gameplay objects ----------------
+OLD = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
+old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not in OLD[:2000] else json.load(open(ROOT / "tools" / "bollstad_objects.json"))
+json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty")}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
+props = [p for p in old["props"] if in_core(p["x"], p["z"])]
+npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
+buoys = [b for b in old["buoys"] if in_core(*b)]
+apples = [a for a in old["apples"] if in_core(a[0], a[1])][:12]
+
+
+def land(pred, box=None, tries=20000):
+    for _ in range(tries):
+        x0, z0, x1, z1 = box or (OX + 200, OZ + 200, OX + WM - 200, OZ + HM - 200)
+        x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
+        if water_d(x, z) < -6 and pred(x, z):
+            return x, z
+    return None
+
+
+for _ in range(400):
+    if len(apples) >= 30:
+        break
+    p = land(lambda x, z: not in_core(x, z, 200) and lc_at(x, z) in (2, 3, 5))
+    if p and all(math.hypot(p[0] - a[0], p[1] - a[1]) > 700 for a in apples):
+        apples.append([round(p[0], 1), round(p[1], 1), 0])
+for name, (px_, pz_) in (("church", church), ("shop", (sx, sz))):
+    for k in range(3):
+        a = rng.uniform(0, 6.28)
+        npcs.append({"x": round(px_ + math.cos(a) * 14, 1), "z": round(pz_ + math.sin(a) * 14, 1), "r": round(a, 2),
+                     "homeX": round(px_ + math.cos(a) * 14, 1), "homeZ": round(pz_ + math.sin(a) * 14, 1)})
+wolves = []
+while len(wolves) < 10:
+    p = land(lambda x, z: lc_at(x, z) == 2 and not in_core(x, z, 400) and math.hypot(x - church[0], z - church[1]) > 500)
+    if p and all(math.hypot(p[0] - w["x"], p[1] - w["z"]) > 900 for w in wolves):
+        wolves.append({"x": round(p[0], 1), "z": round(p[1], 1), "homeX": round(p[0], 1), "homeZ": round(p[1], 1), "patrolR": 70.0})
+sanct = [s for s in old["sanctuaries"] if s["name"] == "Änga berget"]
+kx, kz = land(lambda x, z: lc_at(x, z) in (4, 5), (church[0] + 60, church[1] - 150, church[0] + 260, church[1] + 150)) or (church[0] + 120, church[1])
+bx, bz = land(lambda x, z: lc_at(x, z) in (2, 5), (bakarebo[0] - 250, bakarebo[1] - 250, bakarebo[0] + 250, bakarebo[1] + 250)) or bakarebo
+sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Kyrkbyns gravfält"},
+          {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Bakarebo stensättning"}]
+
+names = []
+for f in json.load(open(I / "ortnamn.geojson"))["features"]:
+    x, z = g(*f["geometry"]["coordinates"][:2])
+    if inside(x, z):
+        names.append({"n": f["properties"]["ortnamn"], "x": round(x, 1), "z": round(z, 1), "t": f["properties"].get("detaljtyp", "")})
+
+# ---------------- minimap (whole area) ----------------
+MW = 1400
+MHt = int(round(MW * HM / WM))
+S = MW / WM
+cols = {1: (118, 170, 214), 2: (64, 104, 64), 3: (88, 132, 72), 4: (205, 196, 120), 5: (156, 176, 112), 6: (112, 140, 110), 7: (100, 130, 120)}
+Lm = cv2.resize(LC, (MW, MHt), interpolation=cv2.INTER_NEAREST)
+rgb = np.zeros((MHt, MW, 3), np.float32)
+for k, c in cols.items():
+    rgb[Lm == k] = c
+Hm = cv2.resize(H, (MW, MHt), interpolation=cv2.INTER_LINEAR)
+gy_, gx_ = np.gradient(Hm)
+rgb *= np.clip(1 + (-gx_ + gy_) * 0.12, 0.75, 1.2)[..., None]
+mimg = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+md = ImageDraw.Draw(mimg)
+P = lambda x, z: ((x - OX) * S, (z - OZ) * S)
+for r in trails:
+    md.line([P(x, z) for x, z in r["p"]], fill=(190, 175, 140), width=1)
+for r in roads:
+    md.line([P(x, z) for x, z in r["p"]], fill=(250, 246, 235), width=3 if r["n"] in ("main", "paved") else 2)
+for b in bridges:
+    md.line([P(*b["a"]), P(*b["b"])], fill=(250, 246, 235), width=4)
+md.line([P(*ferry_a), P(*ferry_b)], fill=(255, 255, 255), width=1)
+for b in bld:
+    c_, s_ = math.cos(b["r"]), math.sin(b["r"])
+    hw, hd = b["w"] / 2, b["d"] / 2
+    md.polygon([P(b["p"][0] + c_ * u * hw - s_ * v * hd, b["p"][1] + s_ * u * hw + c_ * v * hd) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+               fill=(176, 64, 48) if b["type"] in ("house", "shop") else (150, 120, 100))
+try:
+    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 11)
+except Exception:
+    font = ImageFont.load_default()
+for nm in names:
+    if nm["t"] not in ("BEBTX", "TRAKTTX", "KYRKATX", "TERRTX"):
+        continue
+    x, y = P(nm["x"], nm["z"])
+    md.text((x + 1, y + 1), nm["n"], fill=(20, 30, 20), font=font)
+    md.text((x, y), nm["n"], fill=(255, 255, 250), font=font)
+buf = io.BytesIO()
+mimg.save(buf, "JPEG", quality=82)
+MAP_B64 = base64.b64encode(buf.getvalue()).decode()
+mimg.resize((MW // 2, MHt // 2)).save(ROOT / ".map_preview.png")
+
+# ---------------- far landscape (whole area, 48 m, forest canopy silhouettes) ----------------
+FC = 48.0
+fgw, fgh = int(WM / FC) + 1, int(HM / FC) + 1
+FH = cv2.resize(H, (fgw, fgh), interpolation=cv2.INTER_AREA)
+FL = cv2.resize(LC, (fgw, fgh), interpolation=cv2.INTER_NEAREST)
+noise = cv2.GaussianBlur(np.random.rand(fgh, fgw).astype(np.float32), (0, 0), 1.0)
+FH = np.where(FL == 1, np.minimum(FH, -1.5), FH) + np.where(np.isin(FL, (2, 3)), 10.0 + noise * 9.0, 0.0) - 1.0
+fcol = np.zeros((fgh, fgw, 3), np.uint8)
+for k, c in {1: (60, 90, 110), 2: (40, 66, 42), 3: (58, 88, 48), 4: (150, 146, 92), 5: (104, 122, 76), 6: (80, 100, 80), 7: (74, 96, 88)}.items():
+    fcol[FL == k] = c
+far = {"ox": OX, "oz": OZ, "cell": FC, "gw": fgw, "gh": fgh, "hole": 360,
+       "hgt": base64.b64encode(np.clip(np.round(FH * 10), -32767, 32767).astype("<i2").tobytes()).decode(),
+       "col": base64.b64encode(fcol.tobytes()).decode()}
+
+# ---------------- write ----------------
+fdx, fdz = ferry_b[0] - ferry_a[0], ferry_b[1] - ferry_a[1]
+fl = math.hypot(fdx, fdz)
+data = {
+    "S": 0.3, "W": WM, "H": HM, "ox": OX, "oz": OZ, "cell": CELL, "gw": GW, "gh": GH,
+    "real": True, "stream": {"chunk": 128, "sub": 4}, "hfmt": "u8", "hmin": HMIN, "hstep": HSTEP,
+    "play": {"x0": OX + 60, "z0": OZ + 60, "x1": OX + WM - 60, "z1": OZ + HM - 60},
+    "hgt": base64.b64encode(qi.tobytes()).decode(),
+    "roads": roads, "trails": trails, "bld": bld, "trees": [], "apples": apples,
+    "jetty": old.get("jetty", {"p": [-72.0, 29.0], "r": 3.14}),
+    "bridge": {"x": -90000, "z": -90000, "dirX": 0, "dirZ": -1, "len": 60, "blockDist": 40},
+    "realBridges": bridges,
+    "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
+    "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
+    "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],
+    "wolves": wolves, "names": names, "far": far, "tractor": tractor,
+    "places": {"church": [round(church[0], 1), round(church[1], 1)], "shop": [round(sx, 1), round(sz, 1)], "bakarebo": [round(bakarebo[0], 1), round(bakarebo[1], 1)]},
+    "credits": "Elevation, land cover and place names (c) Lantmäteriet. Roads (c) OpenStreetMap contributors.",
+}
+js = ("const WORLD=" + json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda o: o.item())
+      + ';\nconst BIOME_IMG="data:image/png;base64,' + BIOME_B64 + '";\nconst MAP_IMG="data:image/jpeg;base64,' + MAP_B64 + '";\n')
+(ROOT / "src" / "world.js").write_text(js, encoding="utf-8")
+print(f"world.js {len(js) / 1e6:.2f} MB (heights {len(data['hgt']) / 1e6:.2f}, biome {len(BIOME_B64) / 1e6:.2f}, map {len(MAP_B64) / 1e6:.2f}, far {len(far['hgt']) / 1e6:.2f} MB) · "
+      f"{len(apples)} apples, {len(npcs)} npcs, {len(wolves)} wolves, {len(names)} names")

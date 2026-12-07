@@ -44,3 +44,16 @@ Phones automatically get smaller textures and a lighter shadow map. Textures com
 - **Gameplay objects:** apples, villagers, wolves, sanctuaries and props are placed on the real ground.
 
 Lantmäteriet data is fetched by `.github/workflows/lantmateriet.yml` using the `LM_USER` / `LM_PASS` repository secrets. Erik's stylised island builder (`tools/build_island.py`) is unchanged and can still regenerate the old map.
+
+
+## Whole island (current map)
+`src/world.js` now covers all of Bolmsö at real 1:1 scale: 9.8 × 18.4 km including the surrounding lake, Tannåker across the bridge, and the ferry to Sunnaryd. It is built by `tools/build_island_world.py`.
+- **Terrain:** Lantmäteriet's ground model at 4 m, stored on an 8 m grid.
+- **Ground types:** Lantmäteriet Marktäcke land cover.
+- **Roads, bridges, ferry route:** OpenStreetMap.
+- **Bollstad core:** keeps the detailed traced roads and buildings.
+- **Landmarks:** the church at Bolmsö kyrka (northwest, by the Sunnaryd ferry), the two real Tannåker bridges, and the village shop next to Båtbaren in Tannåker.
+- **Tractors:** two drive the real roads between Bolmsö kyrka, the Tannåker shop and Bakarebo (`src/farm.js`). The elk can jump onto a hay wagon and ride along.
+- **Streaming:** `src/stream.js` builds terrain, forest and ground cover in 128 m tiles around the elk and frees tiles left behind. Buildings and roads are grouped in 512 m tiles, and a low-detail far landscape fills the view beyond.
+- **Houses outside Bollstad** are not added yet. OpenStreetMap or Lantmäteriet Byggnader can supply them later.
+- **Loading:** `index.html` reads `version.txt` and only re-downloads the game when it has changed.

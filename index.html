@@ -6,8 +6,10 @@
 </head><body>
 <p id="s">Loading the island…</p>
 <script>
-// Always load the newest game.html, skipping the browser's cache, so this plain link never shows an old version.
-fetch('game.html?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw r.status;return r.text()})
+// Ask (uncached) which build is current, then load that build. The big game file is only re-downloaded when it changes.
+fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():String(Date.now())).catch(()=>String(Date.now()))
+ .then(v=>fetch('game.html?v='+encodeURIComponent(v.trim())))
+ .then(r=>{if(!r.ok)throw r.status;return r.text()})
  .then(h=>{document.open();document.write(h);document.close()})
  .catch(()=>{document.getElementById('s').innerHTML='Could not load. <a href="game.html">Open the game</a>'});
 </script>

@@ -37,7 +37,10 @@
   const WM = Wd.W, HM = Wd.H;
   const hraw = Uint8Array.from(atob(Wd.hgt), c => c.charCodeAt(0));
   const HG = new Float32Array(GW * GH);
-  if (Wd.hbits === 16) {
+  if (Wd.hfmt === 'u8') {
+    // Whole-island map: 8 m grid, 0.25 m steps
+    for (let i = 0; i < HG.length; i++) HG[i] = Wd.hmin + hraw[i] * Wd.hstep;
+  } else if (Wd.hbits === 16) {
     // Real terrain (Lantmäteriet laser data) needs more range: little-endian int16, 5 cm steps
     const dv = new DataView(hraw.buffer);
     for (let i = 0; i < HG.length; i++) HG[i] = dv.getInt16(i * 2, true) / 20;
@@ -97,7 +100,7 @@
 
   // ---------- Build Terrain, Outer Land, Water & Sky ----------
   const tg = new Geo();
-  {
+  if (!Wd.stream) {
     const nrm = (i, j) => {
       const dx = hg(i + 1, j) - hg(i - 1, j);
       const dz = hg(i, j + 1) - hg(i, j - 1);
@@ -113,7 +116,7 @@
       }
     }
   }
-  const terrainMesh = ENG.mesh(tg);
+  const terrainMesh = Wd.stream ? null : ENG.mesh(tg);
 
   // Huge Lake Bolmen water plane stretching cleanly to the surrounding low-detail mainland shores
   const wg = new Geo();
@@ -138,15 +141,21 @@
   const skyMesh = ENG.mesh(sg);
 
   // ---------- Build All 3D Models & Full Island Landmarks / Surrounding Mainland ----------
-  const models = MODELS.buildAll(ENG, Wd, hAt);
+  const models = MODELS.buildAll(ENG, Wd.stream ? Object.assign({}, Wd, { bld: [], roads: [] }) : Wd, hAt);
+  const STR = (Wd.stream && typeof STREAM !== 'undefined') ? STREAM.create(ENG, Wd, hAt, models, MODELS) : null;
+  const FARMX = (Wd.tractor && typeof FARM !== 'undefined') ? FARM.create(ENG, Wd, hAt) : null;
   const island = (typeof ISLAND !== 'undefined') ? ISLAND.build(ENG, Wd, hAt) : null;
-  const BLD = (models.buildingColliders || []).slice();
+  const BLD = (STR ? STR.colliders : (models.buildingColliders || [])).slice();
   const ISLAND_COLS = island && island.colliders ? island.colliders : [];
-  const WALK_DECKS = island && island.walkableDecks ? island.walkableDecks : [];
+  const WALK_DECKS = (island && island.walkableDecks ? island.walkableDecks : []).concat(FARMX ? FARMX.decks : []);
   const jettyBox = models.jettyBox || { x0: -86.5, x1: -71.0, z0: 27.5, z1: 30.5, deckY: 0.52 };
   const logColliders = models.logColliders || [];
 
   function deckInfoAt(x, z, curY) {
+    if (FARMX) {
+      const wd = FARMX.deckAt(x, z, curY);
+      if (wd) return { y: wd.y, surf: wd.surf };
+    }
     if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1 && curY >= jettyBox.deckY - 0.65) {
       return { y: jettyBox.deckY, surf: 'wood' };
     }
@@ -189,7 +198,7 @@
   ];
 
   // Spatial hash for playable tree trunks (collision & camera spring-arm)
-  const TH = new Map();
+  const TH = STR ? STR.TH : new Map();
   for (let i = 0; i < Wd.trees.length; i++) {
     const t = Wd.trees[i];
     const k = Math.floor(t[0] / 6) + ',' + Math.floor(t[1] / 6);
@@ -279,12 +288,23 @@
       allPaths.push([tr.p[k][0], tr.p[k][1], tr.p[k + 1][0], tr.p[k + 1][1], tr.w * 0.65, 'gravel']);
     }
   }
+  const PATHCELL = 40, pathHash = new Map();
+  for (const p of allPaths) {
+    const x0 = Math.floor((Math.min(p[0], p[2]) - p[4]) / PATHCELL), x1 = Math.floor((Math.max(p[0], p[2]) + p[4]) / PATHCELL);
+    const z0 = Math.floor((Math.min(p[1], p[3]) - p[4]) / PATHCELL), z1 = Math.floor((Math.max(p[1], p[3]) + p[4]) / PATHCELL);
+    for (let a = x0; a <= x1; a++) for (let c = z0; c <= z1; c++) {
+      const k = a + ',' + c;
+      if (!pathHash.has(k)) pathHash.set(k, []);
+      pathHash.get(k).push(p);
+    }
+  }
   function surfaceAt(x, z) {
     if (x >= jettyBox.x0 && x <= jettyBox.x1 && z >= jettyBox.z0 && z <= jettyBox.z1) return 'wood';
     const h = hAt(x, z);
     if (h < 0.08) return 'water';
-    for (let i = 0; i < allPaths.length; i++) {
-      const p = allPaths[i];
+    const near = pathHash.get(Math.floor(x / PATHCELL) + ',' + Math.floor(z / PATHCELL)) || [];
+    for (let i = 0; i < near.length; i++) {
+      const p = near[i];
       const dx = p[2] - p[0], dz = p[3] - p[1];
       const l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2));
@@ -874,6 +894,7 @@
     }
 
     // Tree trunk collisions
+    if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
     const trP = collideTrees(nx, nz, 0.55);
     nx = trP[0]; nz = trP[1];
 
@@ -1206,9 +1227,21 @@
   function drawMap(T) {
     const W = mm.width, H = mm.height;
     if (!mapImg.complete) return;
-    mx.drawImage(mapImg, 0, 0, W, H);
-
-    const P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
+    let P;
+    if (Wd.stream) {
+      // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
+      const viewW = mmBig ? 4200 : 900, viewH = viewW * H / W;
+      const vx0 = elk.x - viewW / 2, vz0 = elk.z - viewH / 2;
+      const iw = mapImg.naturalWidth, ih = mapImg.naturalHeight;
+      mx.fillStyle = '#76aad6';
+      mx.fillRect(0, 0, W, H);
+      mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
+      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
+      if (FARMX) FARMX.minimap(P, mx, mmBig);
+    } else {
+      mx.drawImage(mapImg, 0, 0, W, H);
+      P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
+    }
 
     // Remaining apples (golden dots; orange ring for yard/orchard apples)
     for (let i = 0; i < APPLES.length; i++) {
@@ -1397,6 +1430,38 @@
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
 
+    // Tractors drive; an elk standing on a hay wagon rides along with it
+    if (FARMX && !paused) {
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms));
+      for (const t of FARMX.tractors) t.rider = false;
+      if (started && !ended) {
+        const dk = FARMX.deckAt(elk.x, elk.z, elk.y);
+        if (dk && Math.abs(elk.y - dk.y) < 0.35) {
+          const m = moves.find(q => q.t === dk.tractor);
+          if (m) {
+            let dh = m.dh;
+            dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+            const rx = elk.x - m.ox, rz = elk.z - m.oz;
+            const c = Math.cos(dh), sn = Math.sin(dh);
+            elk.x = m.ox + m.dx + rx * c + rz * sn;
+            elk.z = m.oz + m.dz - rx * sn + rz * c;
+            elk.h += dh;
+            camYaw += dh;
+            elk.y = dk.y;
+            dk.tractor.rider = true;
+            if (!dk.tractor.greeted) {
+              dk.tractor.greeted = true;
+              say(dk.tractor.name + ': "Hop on! Church, Tannåker shop, Bakarebo."', 3000);
+            }
+          }
+        } else {
+          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) t.greeted = false;
+        }
+      }
+    }
+    if (STR) STR.update(elk.x, elk.z);
+    window.__farm = FARMX; window.__str = STR;
+
     const { tgt, eye } = computeCamera(dt);
 
     if (started && !paused && !ended) {
@@ -1458,11 +1523,18 @@
     // Sun shadow pass (Realistic graphics): everything solid near the elk casts a real shadow
     shadowTick = (shadowTick + 1) % (gfxMobile ? 2 : 1); // phones refresh the shadow map every other frame
     if (ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(tgt)) {
-      ENG.draw(terrainMesh, M4.id(), 1);
-      ENG.draw(models.buildingsMesh, M4.id(), 0);
+      if (STR) {
+        STR.drawTerrain(eye, true, tgt);
+        STR.drawStatic(eye, true, tgt);
+        STR.drawTrees(eye, 0, 0, 0.75, false);
+      } else {
+        ENG.draw(terrainMesh, M4.id(), 1);
+        ENG.draw(models.buildingsMesh, M4.id(), 0);
+        for (let i = 0; i < treeBatches.length; i++) ENG.drawInstanced(treeBatches[i], eye, 0, 0, 290, 0.75, false);
+      }
       ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
-      for (let i = 0; i < treeBatches.length; i++) ENG.drawInstanced(treeBatches[i], eye, 0, 0, 290, 0.75, false);
+      if (FARMX) FARMX.draw(tgt, true);
       drawElk();
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
@@ -1474,9 +1546,10 @@
       spotPos: lastPolState.spotPos,
       spotDir: lastPolState.spotDir,
       spotOn: lastPolState.spotOn ? 1 : 0,
-      fogNear: 140,
-      fogFar: 420,
+      fogNear: Wd.stream ? 170 : 140,
+      fogFar: Wd.stream ? 1500 : 420,
     });
+    const FOG0 = Wd.stream ? 170 : 140, FOG1 = Wd.stream ? 1500 : 420;
 
     // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
     ENG.setBlend(false, false, false);
@@ -1487,9 +1560,11 @@
 
     // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
     if (farMesh) {
-      ENG.setFog(300, 2300);
+      if (!Wd.stream) ENG.setFog(300, 2300);
+      ENG.setHole(Wd.far.hole || 0);
       ENG.draw(farMesh, M4.id(), 0);
-      ENG.setFog(140, 420);
+      ENG.setHole(0);
+      ENG.setFog(FOG0, FOG1);
     } else if (island && island.mainlandMesh) {
       ENG.setFog(440, 2650);
       ENG.draw(island.mainlandMesh, M4.id(), 0);
@@ -1501,14 +1576,20 @@
     }
 
     // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
-    ENG.draw(terrainMesh, M4.id(), 1);
-    ENG.draw(models.roadsMesh, M4.id(), 0);
-    ENG.draw(models.buildingsMesh, M4.id(), 0);
+    if (STR) {
+      STR.drawTerrain(eye, false);
+      STR.drawStatic(eye, false);
+    } else {
+      ENG.draw(terrainMesh, M4.id(), 1);
+      ENG.draw(models.roadsMesh, M4.id(), 0);
+      ENG.draw(models.buildingsMesh, M4.id(), 0);
+    }
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    if (FARMX) FARMX.draw(eye, false);
     if (island && island.landmarksMesh) {
-      ENG.setFog(180, 620);
+      if (!Wd.stream) ENG.setFog(180, 620);
       ENG.draw(island.landmarksMesh, M4.id(), 0);
-      ENG.setFog(140, 420);
+      ENG.setFog(FOG0, FOG1);
     }
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
@@ -1541,12 +1622,14 @@
     }
 
     // 5. Instanced Trees (fadeCam = false -> trees NEVER vanish!)
+    if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, false);
     for (let i = 0; i < treeBatches.length; i++) {
       ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, false);
     }
 
     // 6. Instanced Classified Foliage (grass, wildflowers, ferns, bilberry bushes, boulders, reeds)
     ENG.setCull(false); // double-sided thin grass/fern/reed blades
+    if (STR) STR.drawFoliage(eye, fwdX, fwdZ);
     for (let i = 0; i < folBatches.length; i++) {
       const fb = folBatches[i];
       if (fb.batch) ENG.drawInstanced(fb.batch, eye, fwdX, fwdZ, fb.dist, fb.sway, false);
@@ -1605,7 +1688,7 @@
       const alpha = Math.max(0.12, 0.45 - alt * 0.14);
       ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
     }
-    ENG.draw(waterMesh, M4.id(), 2);
+    ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
     ENG.setBlend(false, false, true);
 
     drawMap(T);
@@ -1626,7 +1709,7 @@
   }
 
   const bmImg = new Image();
-  bmImg.onload = () => { ENG.setBiomeTexture(bmImg); onAssetReady(); };
+  bmImg.onload = () => { ENG.setBiomeTexture(bmImg); if (STR) STR.decodeBiome(bmImg); onAssetReady(); };
   bmImg.src = BIOME_IMG;
 
   mapImg.onload = onAssetReady;

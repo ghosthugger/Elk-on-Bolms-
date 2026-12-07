@@ -275,7 +275,7 @@ layout(location=4) in vec4 iP; // xyz = world offset, w = uniform scale
 layout(location=5) in vec4 iT; // rgb = tint, w = rotY (radians)
 
 uniform mat4 uVP, uM;
-uniform float uT, uSw, uFade;
+uniform float uT, uSw, uFade, uHole;
 uniform vec3 uCam, uEl;
 
 out vec3 vC, vN, vW, vO;
@@ -319,6 +319,11 @@ void main() {
   vCamFade = fade;
 
   vec4 w = uM * vec4(p + iP.xyz, 1.0);
+  if (uHole > 0.5) {
+    // Low-detail far landscape sinks away inside the streamed high-detail radius around the camera
+    float dh = length(w.xz - uCam.xz);
+    w.y -= 60.0 * (1.0 - smoothstep(uHole * 0.82, uHole, dh));
+  }
   vW = w.xyz;
   vN = mat3(uM) * n;
   vC = aC * iT.rgb;
@@ -745,7 +750,52 @@ void main() {
     gl.enableVertexAttribArray(3);
     gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 36);
     gl.bindVertexArray(null);
-    return { vao, n: geo.d.length / 11 };
+    return { vao, n: geo.d.length / 11, buf };
+  }
+
+  function setHole(r) {
+    if (gl) gl.uniform1f(U.uHole, r || 0);
+  }
+
+  function freeMesh(ms) {
+    if (!gl || !ms) return;
+    if (ms.vao) gl.deleteVertexArray(ms.vao);
+    if (ms.buf) gl.deleteBuffer(ms.buf);
+  }
+
+  // Streamed instancing: many small batches share ONE copy of a model's vertex buffer (no per-tile geometry copies)
+  function instancedFrom(ms, instances) {
+    if (!gl || !ms || !instances.length) return null;
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ms.buf);
+    const stride = 44;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 36);
+    const data = new Float32Array(instances.length * 8);
+    let cx = 0, cz = 0;
+    for (let i = 0; i < instances.length; i++) {
+      const t = instances[i];
+      data.set([t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7] || 0], i * 8);
+      cx += t[0]; cz += t[2];
+    }
+    const ib = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 16);
+    gl.vertexAttribDivisor(4, 1);
+    gl.vertexAttribDivisor(5, 1);
+    gl.bindVertexArray(null);
+    return { ms: { vao, n: ms.n }, ib, list: [{ cx: cx / instances.length, cz: cz / instances.length, off: 0, n: instances.length }] };
+  }
+
+  function freeInstanced(obj) {
+    if (!gl || !obj) return;
+    gl.deleteVertexArray(obj.ms.vao);
+    gl.deleteBuffer(obj.ib);
   }
 
   function buildInstanced(geo, instances, chunkSize = 40) {
@@ -863,7 +913,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1332,6 +1382,10 @@ void main() {
     setFog,
     particles,
     MAT,
+    freeMesh,
+    setHole,
+    instancedFrom,
+    freeInstanced,
     setQuality,
     shadowsEnabled,
     beginShadow,
