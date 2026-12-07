@@ -751,7 +751,8 @@ const MODELS = (() => {
     const gravelEdge = [0.50, 0.46, 0.39];
 
     (WORLD.roads || []).forEach((r) => {
-      const isMain = r.n === 'main';
+      const isMain = r.n === 'main' || r.n === 'paved'; // paved = asphalt without centre line
+      const hasDash = r.n === 'main';
       const pts = [];
       for (let k = 0; k < r.p.length - 1; k++) {
         const a = r.p[k], b = r.p[k + 1];
@@ -797,7 +798,7 @@ const MODELS = (() => {
             g.mat = ENG.MAT.ASPHALT;
             addUpQuad(g, prev.iR, prev.oR, oR, iR, shoulderCol);
             // Dashed pale center line (2 segments on, 3 segments off)
-            if (k % 5 === 1 || k % 5 === 2) {
+            if (hasDash && (k % 5 === 1 || k % 5 === 2)) {
               g.mat = -1;
               addUpQuad(g, prev.mL, prev.mR, mR, mL, dashCol);
             }

@@ -1396,7 +1396,8 @@ const ISLAND = (() => {
     const ferryInfo = buildFerry(landmarksGeo, W, heightFn, walkableDecks, colliders);
     buildChurch(landmarksGeo, W, heightFn, colliders);
 
-    const mainlandGeo = buildMainlandGeo(W, bridgeInfo, ferryInfo);
+    // Real-data worlds bring their own surroundings (WORLD.far), so skip the stylised mainland
+    const mainlandGeo = W.real ? new Geo() : buildMainlandGeo(W, bridgeInfo, ferryInfo);
 
     const mainlandMesh = eng.mesh(mainlandGeo);
     const landmarksMesh = eng.mesh(landmarksGeo);

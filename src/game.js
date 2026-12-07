@@ -37,11 +37,19 @@
   const WM = Wd.W, HM = Wd.H;
   const hraw = Uint8Array.from(atob(Wd.hgt), c => c.charCodeAt(0));
   const HG = new Float32Array(GW * GH);
-  for (let i = 0; i < HG.length; i++) {
-    let v = hraw[i];
-    if (v > 127) v -= 256;
-    HG[i] = v / 20;
+  if (Wd.hbits === 16) {
+    // Real terrain (Lantmäteriet laser data) needs more range: little-endian int16, 5 cm steps
+    const dv = new DataView(hraw.buffer);
+    for (let i = 0; i < HG.length; i++) HG[i] = dv.getInt16(i * 2, true) / 20;
+  } else {
+    for (let i = 0; i < HG.length; i++) {
+      let v = hraw[i];
+      if (v > 127) v -= 256;
+      HG[i] = v / 20;
+    }
   }
+  // Playable area (real-data worlds have scenery margins around it)
+  const PLAY = Wd.play || { x0: ox, z0: oz, x1: ox + Wd.W, z1: oz + Wd.H };
   const hg = (i, j) => HG[Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))];
 
   function hAt(x, z) {
@@ -64,6 +72,27 @@
       }
     }
     return h;
+  }
+
+  // ---------- Real surroundings beyond the playable map (Lantmäteriet terrain + land cover, low detail) ----------
+  let farMesh = null;
+  if (Wd.far) {
+    const F = Wd.far;
+    const fb = Uint8Array.from(atob(F.hgt), c => c.charCodeAt(0));
+    const fdv = new DataView(fb.buffer);
+    const fcol = Uint8Array.from(atob(F.col), c => c.charCodeAt(0));
+    const fh = (i, j) => fdv.getInt16((Math.max(0, Math.min(F.gh - 1, j)) * F.gw + Math.max(0, Math.min(F.gw - 1, i))) * 2, true) / 10;
+    const fc = (i, j) => { const k = (j * F.gw + i) * 3; return [fcol[k] / 255, fcol[k + 1] / 255, fcol[k + 2] / 255]; };
+    const fg = new Geo();
+    const FP = (i, j) => [F.ox + i * F.cell, fh(i, j), F.oz + j * F.cell];
+    for (let j = 0; j < F.gh - 1; j++) {
+      for (let i = 0; i < F.gw - 1; i++) {
+        const c = fc(i, j);
+        fg.tri(FP(i, j), FP(i, j + 1), FP(i + 1, j + 1), c);
+        fg.tri(FP(i, j), FP(i + 1, j + 1), FP(i + 1, j), c);
+      }
+    }
+    farMesh = ENG.mesh(fg);
   }
 
   // ---------- Build Terrain, Outer Land, Water & Sky ----------
@@ -898,7 +927,7 @@
     // 360-degree Lake Bolmen Deep-Water Current — prevents the elk from swimming off Bolmsö Island!
     const deckNext = deckInfoAt(nx, nz, elk.y);
     const hNext = hAt(nx, nz);
-    const nearOuterEdge = nx < ox + 42 || nx > ox + WM - 42 || nz < oz + 42 || nz > oz + HM - 42;
+    const nearOuterEdge = nx < PLAY.x0 + 42 || nx > PLAY.x1 - 42 || nz < PLAY.z0 + 42 || nz > PLAY.z1 - 42;
     if (!deckNext && (hNext < -2.35 || (nearOuterEdge && hNext < -0.5))) {
       // Compute uphill gradient back toward Bolmsö shore (plus gentle nudge toward island interior)
       const eps = 6.0;
@@ -919,8 +948,13 @@
       }
     }
 
-    nx = Math.max(ox + 10, Math.min(ox + WM - 10, nx));
-    nz = Math.max(oz + 10, Math.min(oz + HM - 10, nz));
+    const edgePad = Wd.play ? 2 : 10;
+    if (Wd.play && (nx < PLAY.x0 + edgePad || nx > PLAY.x1 - edgePad || nz < PLAY.z0 + edgePad || nz > PLAY.z1 - edgePad) && borderWarnCd <= 0) {
+      borderWarnCd = 3.8;
+      say('That is the edge of the map. Bolmsö goes on, but this game ends here.', 2400);
+    }
+    nx = Math.max(PLAY.x0 + edgePad, Math.min(PLAY.x1 - edgePad, nx));
+    nz = Math.max(PLAY.z0 + edgePad, Math.min(PLAY.z1 - edgePad, nz));
 
     if (Math.hypot(nx - elk.x, nz - elk.z) < elk.sp * dt * 0.25) elk.sp *= 0.88;
     elk.x = nx; elk.z = nz;
@@ -1452,7 +1486,11 @@
     ENG.setBlend(false, false, true);
 
     // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
-    if (island && island.mainlandMesh) {
+    if (farMesh) {
+      ENG.setFog(300, 2300);
+      ENG.draw(farMesh, M4.id(), 0);
+      ENG.setFog(140, 420);
+    } else if (island && island.mainlandMesh) {
       ENG.setFog(440, 2650);
       ENG.draw(island.mainlandMesh, M4.id(), 0);
       ENG.setFog(140, 420);
