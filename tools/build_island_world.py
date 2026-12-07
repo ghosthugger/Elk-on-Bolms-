@@ -132,6 +132,87 @@ nodexz = {}
 pois = {}
 
 
+TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
+# grid hash of the traced Bollstad road segments, for removing OSM duplicates of them
+TRSEG = {}
+for r in TR:
+    for a, b in zip(r["p"], r["p"][1:]):
+        for gx in range(int(min(a[0], b[0]) // 32) - 1, int(max(a[0], b[0]) // 32) + 2):
+            for gz in range(int(min(a[1], b[1]) // 32) - 1, int(max(a[1], b[1]) // 32) + 2):
+                TRSEG.setdefault((gx, gz), []).append((a, b))
+
+
+def near_traced(x, z):
+    """(distance, closest point) to the traced road network, or (inf, None)."""
+    best, bp = float("inf"), None
+    for a, b in TRSEG.get((int(x // 32), int(z // 32)), ()):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        L2 = dx * dx + dz * dz or 1e-9
+        t = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2))
+        px, pz = a[0] + dx * t, a[1] + dz * t
+        d = math.hypot(x - px, z - pz)
+        if d < best:
+            best, bp = d, (px, pz)
+    return best, bp
+
+
+def uncovered_pieces(pts, cover=14.0):
+    """Split an OSM polyline into the parts NOT already drawn by a traced Bollstad road. Each part is
+    extended onto the traced road it leaves from / runs into, so junctions join with no gap."""
+    dense = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / 4.0)))
+        dense += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+    dense.append(tuple(pts[-1]))
+    info = [near_traced(x, z) for x, z in dense]
+    cov = [d < cover for d, _ in info]
+    pieces, k = [], 0
+    while k < len(dense):
+        if cov[k]:
+            k += 1
+            continue
+        j = k
+        while j + 1 < len(dense) and not cov[j + 1]:
+            j += 1
+        piece = dense[k:j + 1]
+        # an OSM copy of a traced road drawn a few tens of metres off: drop it rather than show a parallel road
+        if sum(info[q][0] < 38 for q in range(k, j + 1)) > 0.7 * (j + 1 - k):
+            k = j + 1
+            continue
+        if k > 0:
+            piece = [info[k - 1][1]] + piece
+        if j + 1 < len(dense):
+            piece = piece + [info[j + 1][1]]
+        # thin the 4 m resampling back out where the line is straight
+        out = [piece[0]]
+        for q in range(1, len(piece) - 1):
+            a, b, c = out[-1], piece[q], piece[q + 1]
+            cr = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+            if cr > 0.6 * math.hypot(c[0] - a[0], c[1] - a[1]) or math.hypot(b[0] - a[0], b[1] - a[1]) > 40:
+                out.append(b)
+        out.append(piece[-1])
+        both_asphalt = k > 0 and j + 1 < len(dense) and is_asph(info[k - 1][1]) and is_asph(info[j + 1][1])
+        pieces.append((out, both_asphalt))
+        k = j + 1
+    return pieces
+
+
+def is_asph(pt):
+    """Is the traced road nearest this point an asphalt one?"""
+    best, asph = float("inf"), False
+    for r in TR:
+        if r.get("small"):
+            continue
+        for a, b in zip(r["p"], r["p"][1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            L2 = dx * dx + dz * dz or 1e-9
+            t = max(0.0, min(1.0, ((pt[0] - a[0]) * dx + (pt[1] - a[1]) * dz) / L2))
+            d = math.hypot(pt[0] - a[0] - dx * t, pt[1] - a[1] - dz * t)
+            if d < best:
+                best = d
+    return best < 1.0
+
+
 def clip_t(a, b):
     """Parameter t where segment a->b crosses the core rectangle edge (Liang-Barsky entry/exit)."""
     ts = []
@@ -207,9 +288,10 @@ for el in OSM["elements"]:
     if t.get("bridge") == "yes" and hw in ROADW:
         bridges.append({"a": [round(good[0][0], 1), round(good[0][1], 1)], "b": [round(good[-1][0], 1), round(good[-1][1], 1)], "w": ROADW[hw][1] + 1.2})
         continue
-    # Inside the Bollstad core the precisely traced roads are used, so cut each OSM way exactly at the core edge
-    # and keep the parts outside (dropping whole ways left gaps between Hjärtstorp and the main road)
-    for piece in outside_core_pieces(good):
+    # Around Bollstad the precisely traced roads are drawn; OSM fills in whatever they don't cover and is
+    # joined onto them (cutting OSM at the area edge left gaps and dead-end stubs)
+    surf = t.get("surface", "")
+    for piece, link in uncovered_pieces(good):
         P = [[round(x, 1), round(z, 1)] for x, z in piece]
         if len(P) < 2:
             continue
@@ -220,14 +302,60 @@ for el in OSM["elements"]:
             n, w = ROADW[hw]
             if hw == "service" and L < 120:
                 continue
+            if surf in ("asphalt", "paved", "chipseal", "concrete"):
+                n = "paved"
+            elif link and not surf:
+                n = "paved"     # untagged link between two asphalt roads: same road, keep it asphalt
+            elif surf in ("gravel", "fine_gravel", "unpaved", "compacted", "dirt", "pebblestone", "ground", "grass"):
+                n = "road"
             roads.append({"n": n if n == "paved" else f"r{len(roads)}", "w": w, "p": P})
         elif hw in ("track", "path", "footway"):
             trails.append({"n": t.get("name", hw), "w": 2.8 if hw == "track" else 1.8, "p": P})
 
-TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
 for k, r in enumerate(TR):
     roads.append({"n": "main" if r["main"] else ("paved" if not r.get("small") else f"t{k}"),
                   "w": 6.5 if r["main"] else (5.2 if not r.get("small") else 4.2), "p": r["p"]})
+# Traced roads stop where the Min karta screenshot stopped. Join each such dead end onto the nearest road
+# ahead of it (any distance up to 130 m at the edge of the traced area, 35 m inside it).
+def _closest_on(r, x, z):
+    best, bp = float("inf"), None
+    for a, b in zip(r["p"], r["p"][1:]):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        L2 = dx * dx + dz * dz or 1e-9
+        t = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2))
+        px, pz = a[0] + dx * t, a[1] + dz * t
+        d = math.hypot(x - px, z - pz)
+        if d < best:
+            best, bp = d, (px, pz)
+    return best, bp
+
+
+ntr = len(TR)
+traced_roads = roads[-ntr:]
+links = 0
+for r in traced_roads:
+    for end, prev in ((r["p"][0], r["p"][1]), (r["p"][-1], r["p"][-2])):
+        ex, ez = end
+        ux, uz = ex - prev[0], ez - prev[1]
+        ul = math.hypot(ux, uz) or 1
+        ux, uz = ux / ul, uz / ul
+        edge = min(abs(ex - CORE["x0"]), abs(ex - CORE["x1"]), abs(ez - CORE["z0"]), abs(ez - CORE["z1"])) < 8
+        reach = 130 if edge else 35
+        best = None
+        for o in roads:
+            if o is r:
+                continue
+            d, q = _closest_on(o, ex, ez)
+            if d < 3:          # already touches another road
+                best = None
+                break
+            if d < reach and ((q[0] - ex) * ux + (q[1] - ez) * uz) / d > 0.6 and (best is None or d < best[0]):
+                best = (d, q)
+        if best:
+            roads.append({"n": r["n"] if not r["n"].startswith("t") else f"t{len(roads)}", "w": r["w"],
+                          "p": [[round(ex, 1), round(ez, 1)], [round(best[1][0], 1), round(best[1][1], 1)]]})
+            links += 1
+print(f"joined {links} dead-end traced roads onto the network")
 print(f"{len(roads)} roads, {len(trails)} trails, {len(bridges)} bridges, routing graph {len(graph)} nodes")
 
 # ---------------- key places ----------------
