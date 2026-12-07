@@ -1,0 +1,806 @@
+# Lantmäteriet access probe
+
+Login provided: yes
+Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
+
+## stac-hojd
+- 3 collections
+- `dsm-cog` Ythöjdmodell: 28 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `2025_e2-631_42_5025`
+- `dsm-skoglig-copc` Laserdata Skog: 14 items in area · NO ACCESS (HTTP 403) · asset `data` application/vnd.laszip+copc · item `25a032-63150_4225_25`
+- `dtm-cog` Markhöjdmodell: 2 items in area · ACCESS OK · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `631_41`
+
+## stac-vektor
+- 6 collections
+- `byggnader` Byggnader: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
+- `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
+- `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
+- `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
+- `marktacke` Marktäcke: 4 items in area · ACCESS OK · asset `data` application/zip · item `1315`
+- `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
+
+## stac-bild
+- 740 collections
+- `orto-h-2010` Ortofoto H (2010): 0 items in area · no items here
+- `orto-grano-2024` Ortofoto Granö (2024): 0 items in area · no items here
+- `orto-arvidsjaur-2024` Ortofoto Arvidsjaur (2024): 0 items in area · no items here
+- `orto-q2-2011` Ortofoto Q2 (2011): 0 items in area · no items here
+- `orto-norrkoping-2013` Ortofoto Norrköping (2013): 0 items in area · no items here
+- `orto-u2-2014` Ortofoto U2 (2014): 0 items in area · no items here
+- `orto-pitea-2010` Ortofoto Piteå (2010): 0 items in area · no items here
+- `orto-k2-2018` Ortofoto K2 (2018): 0 items in area · no items here
+- `orto-stromsund-2016` Ortofoto Strömsund (2016): 0 items in area · no items here
+- `orto-are-2024` Ortofoto Åre (2024): 0 items in area · no items here
+- `orto-orebro-2010` Ortofoto Örebro (2010): 0 items in area · no items here
+- `orto-g2-2024` Ortofoto G2 (2024): 0 items in area · no items here
+- `orto-o4-2021` Ortofoto O4 (2021): 0 items in area · no items here
+- `orto-j-2010` Ortofoto J (2010): 0 items in area · no items here
+- `orto-dorotea-2023` Ortofoto Dorotea (2023): 0 items in area · no items here
+- `orto-x2-2023` Ortofoto X2 (2023): 0 items in area · no items here
+- `orto-jokkmokk-2018` Ortofoto Jokkmokk (2018): 0 items in area · no items here
+- `orto-skelleftea-2010` Ortofoto Skellefteå (2010): 0 items in area · no items here
+- `orto-d2-2019` Ortofoto D2 (2019): 0 items in area · no items here
+- `orto-umea-2010` Ortofoto Umeå (2010): 0 items in area · no items here
+- `orto-h6-2020` Ortofoto H6 (2020): 0 items in area · no items here
+- `orto-r-2010` Ortofoto R (2010): 0 items in area · no items here
+- `orto-d2-2017` Ortofoto D2 (2017): 0 items in area · no items here
+- `orto-a2-2018` Ortofoto A2 (2018): 0 items in area · no items here
+- `orto-sunne-2011` Ortofoto Sunne (2011): 0 items in area · no items here
+- `orto-jonkoping-2013` Ortofoto Jönköping (2013): 0 items in area · no items here
+- `orto-k2-2024` Ortofoto K2 (2024): 0 items in area · no items here
+- `orto-arvika-2016` Ortofoto Arvika (2016): 0 items in area · no items here
+- `orto-m2-2011` Ortofoto M2 (2011): 0 items in area · no items here
+- `orto-gallivare-2016` Ortofoto Gällivare (2016): 0 items in area · no items here
+- `orto-e2-2019` Ortofoto E2 (2019): 7 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63150_4225_25_mr19`
+- `orto-u2-2024` Ortofoto U2 (2024): 0 items in area · no items here
+- `orto-bracke-2023` Ortofoto Bräcke (2023): 0 items in area · no items here
+- `orto-edsbyn-2023` Ortofoto Edsbyn (2023): 0 items in area · no items here
+- `orto-f-2010` Ortofoto F (2010): 0 items in area · no items here
+- `orto-norrkoping-2010` Ortofoto Norrköping (2010): 0 items in area · no items here
+- `orto-l6-2016` Ortofoto L6 (2016): 0 items in area · no items here
+- `orto-v2-2024` Ortofoto V2 (2024): 0 items in area · no items here
+- `orto-j2-2022` Ortofoto J2 (2022): 0 items in area · no items here
+- `orto-v2-2016` Ortofoto V2 (2016): 0 items in area · no items here
+- `orto-d2-2023` Ortofoto D2 (2023): 0 items in area · no items here
+- `orto-ostersund-2013` Ortofoto Östersund (2013): 0 items in area · no items here
+- `orto-p2-2013` Ortofoto P2 (2013): 0 items in area · no items here
+- `orto-m2-2019` Ortofoto M2 (2019): 0 items in area · no items here
+- `orto-g6-2021` Ortofoto G6 (2021): 0 items in area · no items here
+- `orto-f2-2020` Ortofoto F2 (2020): 0 items in area · no items here
+- `orto-s2-2021` Ortofoto S2 (2021): 0 items in area · no items here
+- `orto-p4-2022` Ortofoto P4 (2022): 0 items in area · no items here
+- `orto-s2-2023` Ortofoto S2 (2023): 0 items in area · no items here
+- `orto-c6-2013` Ortofoto C6 (2013): 0 items in area · no items here
+- `orto-i4-2013` Ortofoto I4 (2013): 0 items in area · no items here
+- `orto-jokkmokk-2022` Ortofoto Jokkmokk (2022): 0 items in area · no items here
+- `orto-jonkoping-2007` Ortofoto Jönköping (2007): 0 items in area · no items here
+- `orto-arjeplog-2021` Ortofoto Arjeplog (2021): 0 items in area · no items here
+- `orto-i6-2021` Ortofoto I6 (2021): 0 items in area · no items here
+- `orto-f6-2013` Ortofoto F6 (2013): 0 items in area · no items here
+- `orto-w2-2016` Ortofoto W2 (2016): 0 items in area · no items here
+- `orto-l4-2013` Ortofoto L4 (2013): 0 items in area · no items here
+- `orto-ljusdal-2023` Ortofoto Ljusdal (2023): 0 items in area · no items here
+- `orto-c-2010` Ortofoto C (2010): 0 items in area · no items here
+- `orto-a6-2013` Ortofoto A6 (2013): 0 items in area · no items here
+- `orto-mora-2015` Ortofoto Mora (2015): 0 items in area · no items here
+- `orto-g2-2014` Ortofoto G2 (2014): 0 items in area · no items here
+- `orto-p2-2025` Ortofoto P2 (2025): 0 items in area · no items here
+- `orto-n2-2024` Ortofoto N2 (2024): 0 items in area · no items here
+- `orto-s2-2025` Ortofoto S2 (2025): 0 items in area · no items here
+- `orto-m2-2013` Ortofoto M2 (2013): 0 items in area · no items here
+- `orto-n2-2014` Ortofoto N2 (2014): 0 items in area · no items here
+- `orto-ostersund-krokom-2023` Ortofoto Östersund-Krokom (2023): 0 items in area · no items here
+- `orto-s2-2019` Ortofoto S2 (2019): 0 items in area · no items here
+- `orto-t2-2025` Ortofoto T2 (2025): 0 items in area · no items here
+- `orto-stromsund-2023` Ortofoto Strömsund (2023): 0 items in area · no items here
+- `orto-sunne-2016` Ortofoto Sunne (2016): 0 items in area · no items here
+- `orto-l6-2021` Ortofoto L6 (2021): 0 items in area · no items here
+- `orto-s2-2015` Ortofoto S2 (2015): 0 items in area · no items here
+- `orto-d4-2020` Ortofoto D4 (2020): 0 items in area · no items here
+- `orto-b6-2013` Ortofoto B6 (2013): 0 items in area · no items here
+- `orto-d4-2023` Ortofoto D4 (2023): 0 items in area · no items here
+- `orto-f6-2021` Ortofoto F6 (2021): 0 items in area · no items here
+- `orto-a4-2023` Ortofoto A4 (2023): 0 items in area · no items here
+- `orto-h6-2021` Ortofoto H6 (2021): 0 items in area · no items here
+- `orto-e-2010` Ortofoto E (2010): 0 items in area · no items here
+- `orto-k4-2021` Ortofoto K4 (2021): 0 items in area · no items here
+- `orto-s2-2013` Ortofoto S2 (2013): 0 items in area · no items here
+- `orto-lycksele-2015` Ortofoto Lycksele (2015): 0 items in area · no items here
+- `orto-o4-2013` Ortofoto O4 (2013): 0 items in area · no items here
+- `orto-x2-2019` Ortofoto X2 (2019): 0 items in area · no items here
+- `orto-stromsund-2018` Ortofoto Strömsund (2018): 0 items in area · no items here
+- `orto-gallivare-2018` Ortofoto Gällivare (2018): 0 items in area · no items here
+- `orto-k-2010` Ortofoto K (2010): 0 items in area · no items here
+- `orto-n4-2013` Ortofoto N4 (2013): 0 items in area · no items here
+- `orto-k6-2021` Ortofoto K6 (2021): 0 items in area · no items here
+- `orto-f4-2016` Ortofoto F4 (2016): 0 items in area · no items here
+- `orto-j2-2020` Ortofoto J2 (2020): 0 items in area · no items here
+- `orto-l-2010` Ortofoto L (2010): 0 items in area · no items here
+- `orto-sunne-2022` Ortofoto Sunne (2022): 0 items in area · no items here
+- `orto-o-2010` Ortofoto O (2010): 0 items in area · no items here
+- `orto-p4-2013` Ortofoto P4 (2013): 0 items in area · no items here
+- `orto-r2-2023` Ortofoto R2 (2023): 0 items in area · no items here
+- `orto-e2-2023` Ortofoto E2 (2023): 7 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63150_4225_25_mr23`
+- `orto-m2-2025` Ortofoto M2 (2025): 0 items in area · no items here
+- `orto-r2-2013` Ortofoto R2 (2013): 0 items in area · no items here
+- `orto-arjeplog-2024` Ortofoto Arjeplog (2024): 0 items in area · no items here
+- `orto-e4-2023` Ortofoto E4 (2023): 0 items in area · no items here
+- `orto-q2-2014` Ortofoto Q2 (2014): 0 items in area · no items here
+- `orto-s-2010` Ortofoto S (2010): 0 items in area · no items here
+- `orto-e2-2021` Ortofoto E2 (2021): 7 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4175_25_mr21`
+- `orto-e6-2013` Ortofoto E6 (2013): 0 items in area · no items here
+- `orto-f4-2023` Ortofoto F4 (2023): 0 items in area · no items here
+- `orto-h4-2023` Ortofoto H4 (2023): 0 items in area · no items here
+- `orto-c2-2025` Ortofoto C2 (2025): 0 items in area · no items here
+- `orto-q4-2021` Ortofoto Q4 (2021): 0 items in area · no items here
+- `orto-d2-2025` Ortofoto D2 (2025): 0 items in area · no items here
+- `orto-i2-2019` Ortofoto I2 (2019): 0 items in area · no items here
+- `orto-t-2010` Ortofoto T (2010): 0 items in area · no items here
+- `orto-gallivare-2022` Ortofoto Gällivare (2022): 0 items in area · no items here
+- `orto-stromsund-2011` Ortofoto Strömsund (2011): 0 items in area · no items here
+- `orto-i2-2025` Ortofoto I2 (2025): 0 items in area · no items here
+- `orto-d2-2021` Ortofoto D2 (2021): 0 items in area · no items here
+- `orto-h4-2013` Ortofoto H4 (2013): 0 items in area · no items here
+- `orto-lycksele-2019` Ortofoto Lycksele (2019): 0 items in area · no items here
+- `orto-ostersund-2019` Ortofoto Östersund (2019): 0 items in area · no items here
+- `orto-alvsbyn-2011` Ortofoto Älvsbyn (2011): 0 items in area · no items here
+- `orto-w2-2024` Ortofoto W2 (2024): 0 items in area · no items here
+- `orto-o4-2018` Ortofoto O4 (2018): 0 items in area · no items here
+- `orto-l2-2021` Ortofoto L2 (2021): 0 items in area · no items here
+- `orto-x2-2013` Ortofoto X2 (2013): 0 items in area · no items here
+- `orto-p-2010` Ortofoto P (2010): 0 items in area · no items here
+- `orto-a4-2011` Ortofoto A4 (2011): 0 items in area · no items here
+- `orto-g6-2020` Ortofoto G6 (2020): 0 items in area · no items here
+- `orto-q4-2020` Ortofoto Q4 (2020): 0 items in area · no items here
+- `orto-h2-2013` Ortofoto H2 (2013): 0 items in area · no items here
+- `orto-t2-2021` Ortofoto T2 (2021): 0 items in area · no items here
+- `orto-a-2007` Ortofoto A (2007): 0 items in area · no items here
+- `orto-d4-2011` Ortofoto D4 (2011): 0 items in area · no items here
+- `orto-r2-2017` Ortofoto R2 (2017): 0 items in area · no items here
+- `orto-h2-2021` Ortofoto H2 (2021): 0 items in area · no items here
+- `orto-c4-2011` Ortofoto C4 (2011): 0 items in area · no items here
+- `orto-f2-2016` Ortofoto F2 (2016): 0 items in area · no items here
+- `orto-i2-2013` Ortofoto I2 (2013): 0 items in area · no items here
+- `orto-f4-2020` Ortofoto F4 (2020): 0 items in area · no items here
+- `orto-i2-2023` Ortofoto I2 (2023): 0 items in area · no items here
+- `orto-w2-2020` Ortofoto W2 (2020): 0 items in area · no items here
+- `orto-i2-2021` Ortofoto I2 (2021): 0 items in area · no items here
+- `orto-w2-2022` Ortofoto W2 (2022): 0 items in area · no items here
+- `orto-c2-2021` Ortofoto C2 (2021): 0 items in area · no items here
+- `orto-v2-2020` Ortofoto V2 (2020): 0 items in area · no items here
+- `orto-d2-2011` Ortofoto D2 (2011): 0 items in area · no items here
+- `orto-l2-2013` Ortofoto L2 (2013): 0 items in area · no items here
+- `orto-j2-2016` Ortofoto J2 (2016): 0 items in area · no items here
+- `orto-b2-2014` Ortofoto B2 (2014): 0 items in area · no items here
+- `orto-n2-2020` Ortofoto N2 (2020): 0 items in area · no items here
+- `orto-b2-2020` Ortofoto B2 (2020): 0 items in area · no items here
+- `orto-k2-2020` Ortofoto K2 (2020): 0 items in area · no items here
+- `orto-d-2007` Ortofoto D (2007): 0 items in area · no items here
+- `orto-r2-2025` Ortofoto R2 (2025): 0 items in area · no items here
+- `orto-q2-2020` Ortofoto Q2 (2020): 0 items in area · no items here
+- `orto-a2-2020` Ortofoto A2 (2020): 0 items in area · no items here
+- `orto-arjeplog-2019` Ortofoto Arjeplog (2019): 0 items in area · no items here
+- `orto-o2-2023` Ortofoto O2 (2023): 0 items in area · no items here
+- `orto-i2-2011` Ortofoto I2 (2011): 0 items in area · no items here
+- `orto-d4-2019` Ortofoto D4 (2019): 0 items in area · no items here
+- `orto-e4-2019` Ortofoto E4 (2019): 0 items in area · no items here
+- `orto-k2-2016` Ortofoto K2 (2016): 0 items in area · no items here
+- `orto-p4-2018` Ortofoto P4 (2018): 0 items in area · no items here
+- `orto-l2-2011` Ortofoto L2 (2011): 0 items in area · no items here
+- `orto-a2-2016` Ortofoto A2 (2016): 0 items in area · no items here
+- `orto-b2-2022` Ortofoto B2 (2022): 0 items in area · no items here
+- `orto-lycksele-2021` Ortofoto Lycksele (2021): 0 items in area · no items here
+- `orto-p2-2019` Ortofoto P2 (2019): 0 items in area · no items here
+- `orto-a6-2022` Ortofoto A6 (2022): 0 items in area · no items here
+- `orto-b6-2025` Ortofoto B6 (2025): 0 items in area · no items here
+- `orto-l4-2022` Ortofoto L4 (2022): 0 items in area · no items here
+- `orto-o2-2019` Ortofoto O2 (2019): 0 items in area · no items here
+- `orto-are-2021` Ortofoto Åre (2021): 0 items in area · no items here
+- `orto-u2-2016` Ortofoto U2 (2016): 0 items in area · no items here
+- `orto-t2-2019` Ortofoto T2 (2019): 0 items in area · no items here
+- `orto-e2-2025` Ortofoto E2 (2025): 7 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4225_25_mr25`
+- `orto-e4-2013` Ortofoto E4 (2013): 0 items in area · no items here
+- `orto-k2-2014` Ortofoto K2 (2014): 0 items in area · no items here
+- `orto-sunne-2020` Ortofoto Sunne (2020): 0 items in area · no items here
+- `orto-arvidsjaur-2015` Ortofoto Arvidsjaur (2015): 0 items in area · no items here
+- `orto-arjeplog-2017` Ortofoto Arjeplog (2017): 0 items in area · no items here
+- `orto-arvika-2020` Ortofoto Arvika (2020): 0 items in area · no items here
+- `orto-s2-2011` Ortofoto S2 (2011): 0 items in area · no items here
+- `orto-d2-2013` Ortofoto D2 (2013): 0 items in area · no items here
+- `orto-arjeplog-2014` Ortofoto Arjeplog (2014): 0 items in area · no items here
+- `orto-r4-2022` Ortofoto R4 (2022): 0 items in area · no items here
+- `orto-sunne-2018` Ortofoto Sunne (2018): 0 items in area · no items here
+- `orto-stromsund-2022` Ortofoto Strömsund (2022): 0 items in area · no items here
+- `orto-gallivare-2020` Ortofoto Gällivare (2020): 0 items in area · no items here
+- `orto-n4-2018` Ortofoto N4 (2018): 0 items in area · no items here
+- `orto-m4-2025` Ortofoto M4 (2025): 0 items in area · no items here
+- `orto-v2-2018` Ortofoto V2 (2018): 0 items in area · no items here
+- `orto-r2-2019` Ortofoto R2 (2019): 0 items in area · no items here
+- `orto-x2-2011` Ortofoto X2 (2011): 0 items in area · no items here
+- `orto-g2-2022` Ortofoto G2 (2022): 0 items in area · no items here
+- `orto-arvika-2018` Ortofoto Arvika (2018): 0 items in area · no items here
+- `orto-i4-2018` Ortofoto I4 (2018): 0 items in area · no items here
+- `orto-a6-2017` Ortofoto A6 (2017): 0 items in area · no items here
+- `orto-r2-2021` Ortofoto R2 (2021): 0 items in area · no items here
+- `orto-f2-2012` Ortofoto F2 (2012): 0 items in area · no items here
+- `orto-e2-2013` Ortofoto E2 (2013): 14 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4225_25_im13`
+- `orto-i6-2022` Ortofoto I6 (2022): 0 items in area · no items here
+- `orto-e2-2011` Ortofoto E2 (2011): 6 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4150_50_ii11`
+- `orto-arvika-2022` Ortofoto Arvika (2022): 0 items in area · no items here
+- `orto-m4-2018` Ortofoto M4 (2018): 0 items in area · no items here
+- `orto-b6-2020` Ortofoto B6 (2020): 0 items in area · no items here
+- `orto-x2-2021` Ortofoto X2 (2021): 0 items in area · no items here
+- `orto-l4-2018` Ortofoto L4 (2018): 0 items in area · no items here
+- `orto-r4-2018` Ortofoto R4 (2018): 0 items in area · no items here
+- `orto-m4-2022` Ortofoto M4 (2022): 0 items in area · no items here
+- `orto-nybro-2012` Ortofoto Nybro (2012): 0 items in area · no items here
+- `orto-linkoping-2012` Ortofoto Linköping (2012): 0 items in area · no items here
+- `orto-p2-2021` Ortofoto P2 (2021): 0 items in area · no items here
+- `orto-k6-2017` Ortofoto K6 (2017): 0 items in area · no items here
+- `orto-kumla-2012` Ortofoto Kumla (2012): 0 items in area · no items here
+- `orto-n2-2018` Ortofoto N2 (2018): 0 items in area · no items here
+- `orto-karlskoga-2012` Ortofoto Karlskoga (2012): 0 items in area · no items here
+- `orto-i4-2022` Ortofoto I4 (2022): 0 items in area · no items here
+- `orto-amal-2012` Ortofoto Åmål (2012): 0 items in area · no items here
+- `orto-u2-2022` Ortofoto U2 (2022): 0 items in area · no items here
+- `orto-f2-2018` Ortofoto F2 (2018): 0 items in area · no items here
+- `orto-nynashamn-2012` Ortofoto Nynäshamn (2012): 0 items in area · no items here
+- `orto-ulricehamn-2012` Ortofoto Ulricehamn (2012): 0 items in area · no items here
+- `orto-lycksele-2017` Ortofoto Lycksele (2017): 0 items in area · no items here
+- `orto-ostersund-2015` Ortofoto Östersund (2015): 0 items in area · no items here
+- `orto-j2-2017` Ortofoto J2 (2017): 0 items in area · no items here
+- `orto-arvidsjaur-2017` Ortofoto Arvidsjaur (2017): 0 items in area · no items here
+- `orto-kiruna-2017` Ortofoto Kiruna (2017): 0 items in area · no items here
+- `orto-l2-2019` Ortofoto L2 (2019): 0 items in area · no items here
+- `orto-skara-2012` Ortofoto Skara (2012): 0 items in area · no items here
+- `orto-g4-2012` Ortofoto G4 (2012): 0 items in area · no items here
+- `orto-b2-2018` Ortofoto B2 (2018): 0 items in area · no items here
+- `orto-a4-2015` Ortofoto A4 (2015): 0 items in area · no items here
+- `orto-p2-2017` Ortofoto P2 (2017): 0 items in area · no items here
+- `orto-are-2015` Ortofoto Åre (2015): 0 items in area · no items here
+- `orto-t2-2017` Ortofoto T2 (2017): 0 items in area · no items here
+- `orto-j4-2022` Ortofoto J4 (2022): 0 items in area · no items here
+- `orto-ostersund-2017` Ortofoto Östersund (2017): 0 items in area · no items here
+- `orto-d4-2012` Ortofoto D4 (2012): 0 items in area · no items here
+- `orto-f2-2022` Ortofoto F2 (2022): 0 items in area · no items here
+- `orto-h2-2017` Ortofoto H2 (2017): 0 items in area · no items here
+- `orto-e2-2017` Ortofoto E2 (2017): 14 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4175_25_im17`
+- `orto-n2-2022` Ortofoto N2 (2022): 0 items in area · no items here
+- `orto-b6-2012` Ortofoto B6 (2012): 0 items in area · no items here
+- `orto-u2-2020` Ortofoto U2 (2020): 0 items in area · no items here
+- `orto-i2-2017` Ortofoto I2 (2017): 0 items in area · no items here
+- `orto-l2-2017` Ortofoto L2 (2017): 0 items in area · no items here
+- `orto-jokkmokk-2016` Ortofoto Jokkmokk (2016): 0 items in area · no items here
+- `orto-o4-2012` Ortofoto O4 (2012): 0 items in area · no items here
+- `orto-b4-2022` Ortofoto B4 (2022): 0 items in area · no items here
+- `orto-n4-2022` Ortofoto N4 (2022): 0 items in area · no items here
+- `orto-j6-2018` Ortofoto J6 (2018): 0 items in area · no items here
+- `orto-c2-2023` Ortofoto C2 (2023): 0 items in area · no items here
+- `orto-h2-2015` Ortofoto H2 (2015): 0 items in area · no items here
+- `orto-c6-2025` Ortofoto C6 (2025): 0 items in area · no items here
+- `orto-q2-2022` Ortofoto Q2 (2022): 0 items in area · no items here
+- `orto-g2-2020` Ortofoto G2 (2020): 0 items in area · no items here
+- `orto-m2-2015` Ortofoto M2 (2015): 0 items in area · no items here
+- `orto-gavle-2012` Ortofoto Gävle (2012): 0 items in area · no items here
+- `orto-g4-2016` Ortofoto G4 (2016): 0 items in area · no items here
+- `orto-d6-2012` Ortofoto D6 (2012): 0 items in area · no items here
+- `orto-a2-2022` Ortofoto A2 (2022): 0 items in area · no items here
+- `orto-sveg-svenstavik-2023` Ortofoto Sveg-Svenstavik (2023): 0 items in area · no items here
+- `orto-o2-2013` Ortofoto O2 (2013): 0 items in area · no items here
+- `orto-ange-2023` Ortofoto Ånge (2023): 0 items in area · no items here
+- `orto-a6-2012` Ortofoto A6 (2012): 0 items in area · no items here
+- `orto-jokkmokk-2014` Ortofoto Jokkmokk (2014): 0 items in area · no items here
+- `orto-m4-2014` Ortofoto M4 (2014): 0 items in area · no items here
+- `orto-o2-2021` Ortofoto O2 (2021): 0 items in area · no items here
+- `orto-n2-2016` Ortofoto N2 (2016): 0 items in area · no items here
+- `orto-v2-2022` Ortofoto V2 (2022): 0 items in area · no items here
+- `orto-g2-2016` Ortofoto G2 (2016): 0 items in area · no items here
+- `orto-q2-2016` Ortofoto Q2 (2016): 0 items in area · no items here
+- `orto-l4-2012` Ortofoto L4 (2012): 0 items in area · no items here
+- `orto-q2-2015` Ortofoto Q2 (2015): 0 items in area · no items here
+- `orto-h4-2012` Ortofoto H4 (2012): 0 items in area · no items here
+- `orto-b2-2016` Ortofoto B2 (2016): 0 items in area · no items here
+- `orto-s2-2017` Ortofoto S2 (2017): 0 items in area · no items here
+- `orto-sala-2010` Ortofoto Sala (2010): 0 items in area · no items here
+- `orto-k4-2012` Ortofoto K4 (2012): 0 items in area · no items here
+- `orto-w2-2012` Ortofoto W2 (2012): 0 items in area · no items here
+- `orto-c4-2015` Ortofoto C4 (2015): 0 items in area · no items here
+- `orto-i6-2015` Ortofoto I6 (2015): 0 items in area · no items here
+- `orto-sunne-2014` Ortofoto Sunne (2014): 0 items in area · no items here
+- `orto-c2-2015` Ortofoto C2 (2015): 0 items in area · no items here
+- `orto-n2-2015` Ortofoto N2 (2015): 0 items in area · no items here
+- `orto-b4-2018` Ortofoto B4 (2018): 0 items in area · no items here
+- `orto-f6-2015` Ortofoto F6 (2015): 0 items in area · no items here
+- `orto-g6-2015` Ortofoto G6 (2015): 0 items in area · no items here
+- `orto-arvidsjaur-2021` Ortofoto Arvidsjaur (2021): 0 items in area · no items here
+- `orto-stromsund-2014` Ortofoto Strömsund (2014): 0 items in area · no items here
+- `orto-k2-2022` Ortofoto K2 (2022): 0 items in area · no items here
+- `orto-d4-2015` Ortofoto D4 (2015): 0 items in area · no items here
+- `orto-q2-2012` Ortofoto Q2 (2012): 0 items in area · no items here
+- `orto-kiruna-2021` Ortofoto Kiruna (2021): 0 items in area · no items here
+- `orto-g2-2012` Ortofoto G2 (2012): 0 items in area · no items here
+- `orto-jokkmokk-2020` Ortofoto Jokkmokk (2020): 0 items in area · no items here
+- `orto-q4-2015` Ortofoto Q4 (2015): 0 items in area · no items here
+- `orto-ostersund-2021` Ortofoto Östersund (2021): 0 items in area · no items here
+- `orto-v2-2012` Ortofoto V2 (2012): 0 items in area · no items here
+- `orto-j4-2015` Ortofoto J4 (2015): 0 items in area · no items here
+- `orto-k4-2017` Ortofoto K4 (2017): 0 items in area · no items here
+- `orto-p2-2015` Ortofoto P2 (2015): 0 items in area · no items here
+- `orto-r2-2015` Ortofoto R2 (2015): 0 items in area · no items here
+- `orto-t2-2015` Ortofoto T2 (2015): 0 items in area · no items here
+- `orto-d6-2018` Ortofoto D6 (2018): 0 items in area · no items here
+- `orto-h4-2017` Ortofoto H4 (2017): 0 items in area · no items here
+- `orto-d2-2015` Ortofoto D2 (2015): 0 items in area · no items here
+- `orto-e4-2017` Ortofoto E4 (2017): 0 items in area · no items here
+- `orto-h2-2023` Ortofoto H2 (2023): 0 items in area · no items here
+- `orto-j2-2018` Ortofoto J2 (2018): 0 items in area · no items here
+- `orto-e2-2015` Ortofoto E2 (2015): 14 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63100_4225_25_im15`
+- `orto-u2-2012` Ortofoto U2 (2012): 0 items in area · no items here
+- `orto-stromsund-2020` Ortofoto Strömsund (2020): 0 items in area · no items here
+- `orto-c4-2019` Ortofoto C4 (2019): 0 items in area · no items here
+- `orto-i2-2015` Ortofoto I2 (2015): 0 items in area · no items here
+- `orto-ammarnas-2024` Ortofoto Ammarnäs (2024): 0 items in area · no items here
+- `orto-f4-2012` Ortofoto F4 (2012): 0 items in area · no items here
+- `orto-arvika-2014` Ortofoto Arvika (2014): 0 items in area · no items here
+- `orto-h4-2024` Ortofoto H4 (2024): 0 items in area · no items here
+- `orto-arvidsjaur-2019` Ortofoto Arvidsjaur (2019): 0 items in area · no items here
+- `orto-a4-2019` Ortofoto A4 (2019): 0 items in area · no items here
+- `orto-tarnaby-2024` Ortofoto Tärnaby (2024): 0 items in area · no items here
+- `orto-lycksele-2024` Ortofoto Lycksele (2024): 0 items in area · no items here
+- `orto-gallivare-2014` Ortofoto Gällivare (2014): 0 items in area · no items here
+- `orto-j4-2023` Ortofoto J4 (2023): 0 items in area · no items here
+- `orto-n2-2012` Ortofoto N2 (2012): 0 items in area · no items here
+- `orto-e4-2021` Ortofoto E4 (2021): 0 items in area · no items here
+- `orto-g2-2018` Ortofoto G2 (2018): 0 items in area · no items here
+- `orto-storgoteborg-2012` Ortofoto Storgöteborg (2012): 0 items in area · no items here
+- `orto-h2-2019` Ortofoto H2 (2019): 0 items in area · no items here
+- `orto-are-2019` Ortofoto Åre (2019): 0 items in area · no items here
+- `orto-x2-2015` Ortofoto X2 (2015): 0 items in area · no items here
+- `orto-l2-2023` Ortofoto L2 (2023): 0 items in area · no items here
+- `orto-b2-2012` Ortofoto B2 (2012): 0 items in area · no items here
+- `orto-o2-2015` Ortofoto O2 (2015): 0 items in area · no items here
+- `orto-mala-2024` Ortofoto Malå (2024): 0 items in area · no items here
+- `orto-k2-2012` Ortofoto K2 (2012): 0 items in area · no items here
+- `orto-kiruna-2014` Ortofoto Kiruna (2014): 0 items in area · no items here
+- `orto-q2-2018` Ortofoto Q2 (2018): 0 items in area · no items here
+- `orto-k4-2024` Ortofoto K4 (2024): 0 items in area · no items here
+- `orto-g6-2014` Ortofoto G6 (2014): 0 items in area · no items here
+- `orto-j6-2024` Ortofoto J6 (2024): 0 items in area · no items here
+- `orto-kiruna-2019` Ortofoto Kiruna (2019): 0 items in area · no items here
+- `orto-d6-2023` Ortofoto D6 (2023): 0 items in area · no items here
+- `orto-h4-2021` Ortofoto H4 (2021): 0 items in area · no items here
+- `orto-g4-2020` Ortofoto G4 (2020): 0 items in area · no items here
+- `orto-mora-2017` Ortofoto Mora (2017): 0 items in area · no items here
+- `orto-e6-2019` Ortofoto E6 (2019): 0 items in area · no items here
+- `orto-j4-2019` Ortofoto J4 (2019): 0 items in area · no items here
+- `orto-o4-2017` Ortofoto O4 (2017): 0 items in area · no items here
+- `orto-p2-2023` Ortofoto P2 (2023): 0 items in area · no items here
+- `orto-f2-2024` Ortofoto F2 (2024): 0 items in area · no items here
+- `orto-m2-2021` Ortofoto M2 (2021): 0 items in area · no items here
+- `orto-l2-2015` Ortofoto L2 (2015): 0 items in area · no items here
+- `orto-u2-2018` Ortofoto U2 (2018): 0 items in area · no items here
+- `orto-borlange-2010` Ortofoto Borlänge (2010): 0 items in area · no items here
+- `orto-h6-2014` Ortofoto H6 (2014): 0 items in area · no items here
+- `orto-b2-2024` Ortofoto B2 (2024): 0 items in area · no items here
+- `orto-c6-2019` Ortofoto C6 (2019): 0 items in area · no items here
+- `orto-e6-2020` Ortofoto E6 (2020): 0 items in area · no items here
+- `orto-are-2017` Ortofoto Åre (2017): 0 items in area · no items here
+- `orto-w2-2018` Ortofoto W2 (2018): 0 items in area · no items here
+- `orto-j2-2024` Ortofoto J2 (2024): 0 items in area · no items here
+- `orto-m2-2023` Ortofoto M2 (2023): 0 items in area · no items here
+- `orto-a2-2024` Ortofoto A2 (2024): 0 items in area · no items here
+- `orto-r2-2011` Ortofoto R2 (2011): 0 items in area · no items here
+- `orto-j2-2012` Ortofoto J2 (2012): 0 items in area · no items here
+- `orto-a2-2012` Ortofoto A2 (2012): 0 items in area · no items here
+- `orto-q2-2024` Ortofoto Q2 (2024): 0 items in area · no items here
+- `orto-asele-2023` Ortofoto Åsele (2023): 0 items in area · no items here
+- `orto-g4-2023` Ortofoto G4 (2023): 0 items in area · no items here
+- `orto-b6-2019` Ortofoto B6 (2019): 0 items in area · no items here
+- `orto-hammarstrand-2023` Ortofoto Hammarstrand (2023): 0 items in area · no items here
+- `orto-t2-2023` Ortofoto T2 (2023): 0 items in area · no items here
+- `orto-x2-2017` Ortofoto X2 (2017): 0 items in area · no items here
+- `orto-katrineholm-2013` Ortofoto Katrineholm (2013): 0 items in area · no items here
+- `orto-nykoping-2010` Ortofoto Nyköping (2010): 0 items in area · no items here
+- `orto-are-2013` Ortofoto Åre (2013): 0 items in area · no items here
+- `orto-vilhelmina-2024` Ortofoto Vilhelmina (2024): 0 items in area · no items here
+- `orto-mjolby-2013` Ortofoto Mjölby (2013): 0 items in area · no items here
+- `orto-c2-2019` Ortofoto C2 (2019): 0 items in area · no items here
+- `orto-ornskoldsvik-2013` Ortofoto Örnsköldsvik (2013): 0 items in area · no items here
+- `orto-arjeplog-2011` Ortofoto Arjeplog (2011): 0 items in area · no items here
+- `orto-vadstena-2011` Ortofoto Vadstena (2011): 0 items in area · no items here
+- `orto-o2-2017` Ortofoto O2 (2017): 0 items in area · no items here
+- `orto-h2-2011` Ortofoto H2 (2011): 0 items in area · no items here
+- `orto-angelholm-2011` Ortofoto Ängelholm (2011): 0 items in area · no items here
+- `orto-karlstad-skoghall-2010` Ortofoto Karlstad-Skoghall (2010): 0 items in area · no items here
+- `orto-nassjo-2013` Ortofoto Nässjö (2013): 0 items in area · no items here
+- `orto-c2-2017` Ortofoto C2 (2017): 0 items in area · no items here
+- `orto-vetlanda-2013` Ortofoto Vetlanda (2013): 0 items in area · no items here
+- `orto-mariestad-2013` Ortofoto Mariestad (2013): 0 items in area · no items here
+- `orto-t2-2013` Ortofoto T2 (2013): 0 items in area · no items here
+- `orto-jokkmokk-2011` Ortofoto Jokkmokk (2011): 0 items in area · no items here
+- `orto-finspang-2011` Ortofoto Finspång (2011): 0 items in area · no items here
+- `orto-norsjo-2024` Ortofoto Norsjö (2024): 0 items in area · no items here
+- `orto-eksjo-2013` Ortofoto Eksjö (2013): 0 items in area · no items here
+- `orto-c4-2023` Ortofoto C4 (2023): 0 items in area · no items here
+- `orto-k6-2016` Ortofoto K6 (2016): 0 items in area · no items here
+- `orto-vastervik-2013` Ortofoto Västervik (2013): 0 items in area · no items here
+- `orto-b4-2014` Ortofoto B4 (2014): 0 items in area · no items here
+- `orto-enkoping-2011` Ortofoto Enköping (2011): 0 items in area · no items here
+- `orto-ludvika-2011` Ortofoto Ludvika (2011): 0 items in area · no items here
+- `orto-o2-2011` Ortofoto O2 (2011): 0 items in area · no items here
+- `orto-n-2010` Ortofoto N (2010): 0 items in area · no items here
+- `orto-boras-2011` Ortofoto Borås (2011): 0 items in area · no items here
+- `orto-jonkoping-2010` Ortofoto Jönköping (2010): 0 items in area · no items here
+- `orto-haparanda-2011` Ortofoto Haparanda (2011): 0 items in area · no items here
+- `orto-kalix-2011` Ortofoto Kalix (2011): 0 items in area · no items here
+- `orto-fagersta-2010` Ortofoto Fagersta (2010): 0 items in area · no items here
+- `orto-b-2010` Ortofoto B (2010): 0 items in area · no items here
+- `orto-soderhamn-2013` Ortofoto Söderhamn (2013): 0 items in area · no items here
+- `orto-q-2009` Ortofoto Q (2009): 0 items in area · no items here
+- `orto-norrtalje-2011` Ortofoto Norrtälje (2011): 0 items in area · no items here
+- `orto-g-2010` Ortofoto G (2010): 0 items in area · no items here
+- `orto-motala-2011` Ortofoto Motala (2011): 0 items in area · no items here
+- `orto-katrineholm-2010` Ortofoto Katrineholm (2010): 0 items in area · no items here
+- `orto-koping-2011` Ortofoto Köping (2011): 0 items in area · no items here
+- `orto-hallstahammar-2006` Ortofoto Hallstahammar (2006): 0 items in area · no items here
+- `orto-saffle-2011` Ortofoto Säffle (2011): 0 items in area · no items here
+- `orto-arvika-2011` Ortofoto Arvika (2011): 0 items in area · no items here
+- `orto-gallivare-2011` Ortofoto Gällivare (2011): 0 items in area · no items here
+- `orto-hallstahammar-2010` Ortofoto Hallstahammar (2010): 0 items in area · no items here
+- `orto-alingsas-2011` Ortofoto Alingsas (2011): 0 items in area · no items here
+- `orto-kristinehamn-2011` Ortofoto Kristinehamn (2011): 0 items in area · no items here
+- `orto-sundsvall-timra-2010` Ortofoto Sundsvall-Timrå (2010): 0 items in area · no items here
+- `orto-x2-2025` Ortofoto X2 (2025): 0 items in area · no items here
+- `orto-oskarshamn-2011` Ortofoto Oskarshamn (2011): 0 items in area · no items here
+- `orto-mjolby-2010` Ortofoto Mjölby (2010): 0 items in area · no items here
+- `orto-strangnas-2011` Ortofoto Strängnäs (2011): 0 items in area · no items here
+- `orto-stenungsund-2011` Ortofoto Stenungsund (2011): 0 items in area · no items here
+- `orto-o4-2025` Ortofoto O4 (2025): 0 items in area · no items here
+- `orto-m-2010` Ortofoto M (2010): 0 items in area · no items here
+- `orto-kristianstad-2011` Ortofoto Kristianstad (2011): 0 items in area · no items here
+- `orto-hudiksvall-2010` Ortofoto Hudiksvall (2010): 0 items in area · no items here
+- `orto-ronneby-2011` Ortofoto Ronneby (2011): 0 items in area · no items here
+- `orto-lulea-2010` Ortofoto Luleå (2010): 0 items in area · no items here
+- `orto-kinna-2011` Ortofoto Kinna (2011): 0 items in area · no items here
+- `orto-almhult-2010` Ortofoto Älmhult (2010): 0 items in area · no items here
+- `orto-jokkmokk-2025` Ortofoto jokkmokk (2025): 0 items in area · no items here
+- `orto-hassleholm-2011` Ortofoto Hässleholm (2011): 0 items in area · no items here
+- `orto-g4-2011` Ortofoto G4 (2011): 0 items in area · no items here
+- `orto-h2-2025` Ortofoto H2 (2025): 0 items in area · no items here
+- `orto-ornskoldsvik-2010` Ortofoto Örnsköldsvik (2010): 0 items in area · no items here
+- `orto-d-2010` Ortofoto D (2010): 0 items in area · no items here
+- `orto-gislaved-anderstorp-2011` Ortofoto Gislaved-Anderstorp (2011): 0 items in area · no items here
+- `orto-i-2010` Ortofoto I (2010): 0 items in area · no items here
+- `orto-karlshamn-2011` Ortofoto Karlshamn (2011): 0 items in area · no items here
+- `orto-eskilstuna-2011` Ortofoto Eskilstuna (2011): 0 items in area · no items here
+- `orto-j4-2025` Ortofoto J4 (2025): 0 items in area · no items here
+- `orto-u-2010` Ortofoto U (2010): 0 items in area · no items here
+- `orto-landskrona-2011` Ortofoto Landskrona (2011): 0 items in area · no items here
+- `orto-nassjo-2010` Ortofoto Nässjö (2010): 0 items in area · no items here
+- `orto-varberg-2011` Ortofoto Varberg (2011): 0 items in area · no items here
+- `orto-q-2010` Ortofoto Q (2010): 0 items in area · no items here
+- `orto-lund-2011` Ortofoto Lund (2011): 0 items in area · no items here
+- `orto-falkoping-2013` Ortofoto Falköping (2013): 0 items in area · no items here
+- `orto-l6-2011` Ortofoto L6 (2011): 0 items in area · no items here
+- `orto-eslov-2010` Ortofoto Eslöv (2010): 0 items in area · no items here
+- `orto-mariestad-2010` Ortofoto Mariestad (2010): 0 items in area · no items here
+- `orto-lidkoping-2010` Ortofoto Lidköping (2010): 0 items in area · no items here
+- `orto-mora-2013` Ortofoto Mora (2013): 0 items in area · no items here
+- `orto-visby-2011` Ortofoto Visby (2011): 0 items in area · no items here
+- `orto-harnosand-2013` Ortofoto Härnösand (2013): 0 items in area · no items here
+- `orto-a-2010` Ortofoto A (2010): 0 items in area · no items here
+- `orto-sandviken-2010` Ortofoto Sandviken (2010): 0 items in area · no items here
+- `orto-skovde-2010` Ortofoto Skövde (2010): 0 items in area · no items here
+- `orto-lycksele-2013` Ortofoto Lycksele (2013): 0 items in area · no items here
+- `orto-boden-2011` Ortofoto Boden (2011): 0 items in area · no items here
+- `orto-skelleftea-2013` Ortofoto Skellefteå (2013): 0 items in area · no items here
+- `orto-hedemora-2010` Ortofoto Hedemora (2010): 0 items in area · no items here
+- `orto-r4-2014` Ortofoto R4 (2014): 0 items in area · no items here
+- `orto-overkalix-2025` Ortofoto overkalix (2025): 0 items in area · no items here
+- `orto-karlskrona-2011` Ortofoto Karlskrona (2011): 0 items in area · no items here
+- `orto-arvidsjaur-2013` Ortofoto Arvidsjaur (2013): 0 items in area · no items here
+- `orto-klippan-astorp-2011` Ortofoto Klippan-Åstorp (2011): 0 items in area · no items here
+- `orto-uddevalla-2011` Ortofoto Uddevalla (2011): 0 items in area · no items here
+- `orto-hudiksvall-2013` Ortofoto Hudiksvall (2013): 0 items in area · no items here
+- `orto-lulea-2013` Ortofoto Luleå (2013): 0 items in area · no items here
+- `orto-vetlanda-2010` Ortofoto Vetlanda (2010): 0 items in area · no items here
+- `orto-tranas-2013` Ortofoto Tranås (2013): 0 items in area · no items here
+- `orto-avesta-2010` Ortofoto Avesta (2010): 0 items in area · no items here
+- `orto-falun-2010` Ortofoto Falun (2010): 0 items in area · no items here
+- `orto-vaxjo-2010` Ortofoto Växjö (2010): 0 items in area · no items here
+- `orto-c2-2013` Ortofoto C2 (2013): 0 items in area · no items here
+- `orto-kiruna-2011` Ortofoto Kiruna (2011): 0 items in area · no items here
+- `orto-oxelosund-2011` Ortofoto Oxelösund (2011): 0 items in area · no items here
+- `orto-uppsala-2011` Ortofoto Uppsala (2011): 0 items in area · no items here
+- `orto-c2-2011` Ortofoto C2 (2011): 0 items in area · no items here
+- `orto-arboga-2010` Ortofoto Arboga (2010): 0 items in area · no items here
+- `orto-bollnas-2013` Ortofoto Bollnäs (2013): 0 items in area · no items here
+- `orto-kalmar-2011` Ortofoto Kalmar (2011): 0 items in area · no items here
+- `orto-eksjo-2010` Ortofoto Eksjö (2010): 0 items in area · no items here
+- `orto-soderhamn-2010` Ortofoto Söderhamn (2010): 0 items in area · no items here
+- `orto-nykoping-2013` Ortofoto Nyköping (2013): 0 items in area · no items here
+- `orto-karlstad-skoghall-2013` Ortofoto Karlstad-Skoghall (2013): 0 items in area · no items here
+- `orto-bollnas-2010` Ortofoto Bollnäs (2010): 0 items in area · no items here
+- `orto-vanersborg-trollhattan-2011` Ortofoto Vänersborg-Trollhättan (2011): 0 items in area · no items here
+- `orto-malmo-2011` Ortofoto Malmö (2011): 0 items in area · no items here
+- `orto-p2-2011` Ortofoto P2 (2011): 0 items in area · no items here
+- `orto-helsingborg-hoganas-2011` Ortofoto Helsingborg-Höganäs (2011): 0 items in area · no items here
+- `orto-ystad-2010` Ortofoto Ystad (2010): 0 items in area · no items here
+- `orto-f2-2014` Ortofoto F2 (2014): 0 items in area · no items here
+- `orto-halmstad-2011` Ortofoto Halmstad (2011): 0 items in area · no items here
+- `orto-vasteras-2011` Ortofoto Västerås (2011): 0 items in area · no items here
+- `orto-falkoping-2010` Ortofoto Falköping (2010): 0 items in area · no items here
+- `orto-falkenberg-2010` Ortofoto Falkenberg (2010): 0 items in area · no items here
+- `orto-w2-2011` Ortofoto W2 (2011): 0 items in area · no items here
+- `orto-lidkoping-2013` Ortofoto Lidköping (2013): 0 items in area · no items here
+- `orto-harnosand-2010` Ortofoto Härnösand (2010): 0 items in area · no items here
+- `orto-skovde-2013` Ortofoto Skövde (2013): 0 items in area · no items here
+- `orto-kungalv-2010` Ortofoto Kungälv (2010): 0 items in area · no items here
+- `orto-d6-2013` Ortofoto D6 (2013): 0 items in area · no items here
+- `orto-varnamo-2010` Ortofoto Värnamo (2010): 0 items in area · no items here
+- `orto-w2-2014` Ortofoto W2 (2014): 0 items in area · no items here
+- `orto-a6-2011` Ortofoto A6 (2011): 0 items in area · no items here
+- `orto-pitea-2013` Ortofoto Piteå (2013): 0 items in area · no items here
+- `orto-vastervik-2010` Ortofoto Västervik (2010): 0 items in area · no items here
+- `orto-sundsvall-timra-2013` Ortofoto Sundsvall-Timrå (2013): 0 items in area · no items here
+- `orto-v2-2014` Ortofoto V2 (2014): 0 items in area · no items here
+- `orto-tranas-2010` Ortofoto Tranås (2010): 0 items in area · no items here
+- `orto-t2-2011` Ortofoto T2 (2011): 0 items in area · no items here
+- `orto-trelleborg-2010` Ortofoto Trelleborg (2010): 0 items in area · no items here
+- `orto-ljungby-2010` Ortofoto Ljungby (2010): 0 items in area · no items here
+- `orto-mora-2010` Ortofoto Mora (2010): 0 items in area · no items here
+- `orto-umea-2013` Ortofoto Umeå (2013): 0 items in area · no items here
+- `orto-j2-2014` Ortofoto J2 (2014): 0 items in area · no items here
+- `orto-a2-2014` Ortofoto A2 (2014): 0 items in area · no items here
+- `orto-overtornea-2025` Ortofoto overtornea (2025): 0 items in area · no items here
+- `orto-karlskoga-2009` Ortofoto Karlskoga (2009): 0 items in area · no items here
+- `orto-e-2009` Ortofoto E (2009): 0 items in area · no items here
+- `orto-kiruna-2025` Ortofoto kiruna (2025): 0 items in area · no items here
+- `orto-q4-2025` Ortofoto Q4 (2025): 0 items in area · no items here
+- `orto-e6-2025` Ortofoto E6 (2025): 0 items in area · no items here
+- `orto-pajala-2025` Ortofoto pajala (2025): 0 items in area · no items here
+- `orto-l-2009` Ortofoto L (2009): 0 items in area · no items here
+- `orto-oskarshamn-2008` Ortofoto Oskarshamn (2008): 0 items in area · no items here
+- `orto-arvidsjaur-2008` Ortofoto Arvidsjaur (2008): 0 items in area · no items here
+- `orto-motala-2008` Ortofoto Motala (2008): 0 items in area · no items here
+- `orto-kiruna-2008` Ortofoto Kiruna (2008): 0 items in area · no items here
+- `orto-balsta-2009` Ortofoto Bålsta (2009): 0 items in area · no items here
+- `orto-r-2009` Ortofoto R (2009): 0 items in area · no items here
+- `orto-o2-2025` Ortofoto O2 (2025): 0 items in area · no items here
+- `orto-linkoping-2009` Ortofoto Linköping (2009): 0 items in area · no items here
+- `orto-h-2009` Ortofoto H (2009): 0 items in area · no items here
+- `orto-j-2009` Ortofoto J (2009): 0 items in area · no items here
+- `orto-k-2009` Ortofoto K (2009): 0 items in area · no items here
+- `orto-o-2009` Ortofoto O (2009): 0 items in area · no items here
+- `orto-d-2009` Ortofoto D (2009): 0 items in area · no items here
+- `orto-c-2009` Ortofoto C (2009): 6 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63150_4200_50_ii09`
+- `orto-ludvika-2008` Ortofoto Ludvika (2008): 0 items in area · no items here
+- `orto-l2-2025` Ortofoto L2 (2025): 0 items in area · no items here
+- `orto-i-2009` Ortofoto I (2009): 0 items in area · no items here
+- `orto-trollhattan-2008` Ortofoto Trollhättan (2008): 0 items in area · no items here
+- `orto-goteborg-lerum-2008` Ortofoto Göteborg-Lerum (2008): 0 items in area · no items here
+- `orto-umea-2006` Ortofoto Umeå (2006): 0 items in area · no items here
+- `orto-b-2009` Ortofoto B (2009): 0 items in area · no items here
+- `orto-g6-2025` Ortofoto G6 (2025): 0 items in area · no items here
+- `orto-finspang-2008` Ortofoto Finspång (2008): 0 items in area · no items here
+- `orto-lund-2008` Ortofoto Lund (2008): 0 items in area · no items here
+- `orto-alvsbyn-2008` Ortofoto Älvsbyn (2008): 0 items in area · no items here
+- `orto-alingsas-2008` Ortofoto Alingsas (2008): 0 items in area · no items here
+- `orto-visby-2008` Ortofoto Visby (2008): 0 items in area · no items here
+- `orto-boras-2008` Ortofoto Borås (2008): 0 items in area · no items here
+- `orto-l-2008` Ortofoto L (2008): 0 items in area · no items here
+- `orto-gallivare-2025` Ortofoto Gällivare (2025): 0 items in area · no items here
+- `orto-koping-2008` Ortofoto Köping (2008): 0 items in area · no items here
+- `orto-landskrona-2008` Ortofoto Landskrona (2008): 0 items in area · no items here
+- `orto-halmstad-2008` Ortofoto Halmstad (2008): 0 items in area · no items here
+- `orto-h-2008` Ortofoto H (2008): 0 items in area · no items here
+- `orto-e2-2008` Ortofoto E2 (2008): 0 items in area · no items here
+- `orto-i4-2025` Ortofoto I4 (2025): 0 items in area · no items here
+- `orto-onsala-2008` Ortofoto Onsala (2008): 0 items in area · no items here
+- `orto-eskilstuna-2008` Ortofoto Eskilstuna (2008): 0 items in area · no items here
+- `orto-e3-2008` Ortofoto E3 (2008): 0 items in area · no items here
+- `orto-kinna-2008` Ortofoto Kinna (2008): 0 items in area · no items here
+- `orto-kristianstad-2008` Ortofoto Kristianstad (2008): 0 items in area · no items here
+- `orto-kalmar-2008` Ortofoto Kalmar (2008): 0 items in area · no items here
+- `orto-a-2008` Ortofoto A (2008): 0 items in area · no items here
+- `orto-i2-2008` Ortofoto I2 (2008): 0 items in area · no items here
+- `orto-j-2007` Ortofoto J (2007): 0 items in area · no items here
+- `orto-helsingborg-2008` Ortofoto helsingborg (2008): 0 items in area · no items here
+- `orto-e1-2008` Ortofoto E1 (2008): 0 items in area · no items here
+- `orto-f-2008` Ortofoto F (2008): 0 items in area · no items here
+- `orto-i1-2008` Ortofoto I1 (2008): 0 items in area · no items here
+- `orto-c-2008` Ortofoto C (2008): 0 items in area · no items here
+- `orto-m-2008` Ortofoto M (2008): 0 items in area · no items here
+- `orto-i-2008` Ortofoto I (2008): 0 items in area · no items here
+- `orto-f2-2026` Ortofoto F2 (2026): 0 items in area · no items here
+- `orto-g-2008` Ortofoto G (2008): 0 items in area · no items here
+- `orto-j-2008` Ortofoto J (2008): 0 items in area · no items here
+- `orto-sunne-2007` Ortofoto Sunne (2007): 0 items in area · no items here
+- `orto-o-2008` Ortofoto O (2008): 0 items in area · no items here
+- `orto-alvesta-2007` Ortofoto Alvesta (2007): 0 items in area · no items here
+- `orto-stromsund-2007` Ortofoto Strömsund (2007): 0 items in area · no items here
+- `orto-vetlanda-2007` Ortofoto Vetlanda (2007): 0 items in area · no items here
+- `orto-angelholm-2007` Ortofoto Ängelholm (2007): 0 items in area · no items here
+- `orto-astorp-2007` Ortofoto Åstorp (2007): 0 items in area · no items here
+- `orto-falun-2007` Ortofoto Falun (2007): 0 items in area · no items here
+- `orto-nybro-2006` Ortofoto Nybro (2006): 0 items in area · no items here
+- `orto-h-2007` Ortofoto H (2007): 0 items in area · no items here
+- `orto-m-2007` Ortofoto M (2007): 0 items in area · no items here
+- `orto-kungsbacka-2007` Ortofoto Kungsbacka (2007): 0 items in area · no items here
+- `orto-lycksele-2007` Ortofoto Lycksele (2007): 0 items in area · no items here
+- `orto-avesta-2007` Ortofoto Avesta (2007): 0 items in area · no items here
+- `orto-are-2007` Ortofoto Åre (2007): 0 items in area · no items here
+- `orto-f-2007` Ortofoto F (2007): 0 items in area · no items here
+- `orto-saffle-2007` Ortofoto Säffle (2007): 0 items in area · no items here
+- `orto-tranas-2007` Ortofoto Tranås (2007): 0 items in area · no items here
+- `orto-karlskrona-2007` Ortofoto Karlskrona (2007): 0 items in area · no items here
+- `orto-boden-2007` Ortofoto Boden (2007): 0 items in area · no items here
+- `orto-i-2006` Ortofoto I (2006): 0 items in area · no items here
+- `orto-eksjo-2007` Ortofoto Eksjö (2007): 0 items in area · no items here
+- `orto-enkoping-2007` Ortofoto Enköping (2007): 0 items in area · no items here
+- `orto-haparanda-2007` Ortofoto Haparanda (2007): 0 items in area · no items here
+- `orto-norrtalje-2007` Ortofoto Norrtälje (2007): 0 items in area · no items here
+- `orto-kristinehamn-2007` Ortofoto Kristinehamn (2007): 0 items in area · no items here
+- `orto-kalix-2007` Ortofoto Kalix (2007): 0 items in area · no items here
+- `orto-klippan-2007` Ortofoto Klippan (2007): 0 items in area · no items here
+- `orto-kungalv-2007` Ortofoto Kungälv (2007): 0 items in area · no items here
+- `orto-nassjo-2007` Ortofoto Nässjö (2007): 0 items in area · no items here
+- `orto-gislaved-2007` Ortofoto Gislaved (2007): 0 items in area · no items here
+- `orto-hoganas-2007` Ortofoto Höganäs (2007): 0 items in area · no items here
+- `orto-b2-2026` Ortofoto B2 (2026): 0 items in area · no items here
+- `orto-c-2007` Ortofoto C (2007): 0 items in area · no items here
+- `orto-ljungby-2007` Ortofoto Ljungby (2007): 0 items in area · no items here
+- `orto-varberg-2007` Ortofoto Varberg (2007): 0 items in area · no items here
+- `orto-karlshamn-2007` Ortofoto Karlshamn (2007): 0 items in area · no items here
+- `orto-b-2007` Ortofoto B (2007): 0 items in area · no items here
+- `orto-gallivare-2007` Ortofoto Gällivare (2007): 0 items in area · no items here
+- `orto-varnamo-2007` Ortofoto Värnamo (2007): 0 items in area · no items here
+- `orto-uppsala-2007` Ortofoto Uppsala (2007): 0 items in area · no items here
+- `orto-vasteras-2007` Ortofoto Västerås (2007): 0 items in area · no items here
+- `orto-mjolby-2006` Ortofoto Mjölby (2006): 0 items in area · no items here
+- `orto-g-2007` Ortofoto G (2007): 0 items in area · no items here
+- `orto-i-2007` Ortofoto I (2007): 0 items in area · no items here
+- `orto-sodertalje-2007` Ortofoto Södertälje (2007): 0 items in area · no items here
+- `orto-n2-2026` Ortofoto N2 (2026): 0 items in area · no items here
+- `orto-borlange-2007` Ortofoto Borlänge (2007): 0 items in area · no items here
+- `orto-falkenberg-2007` Ortofoto Falkenberg (2007): 0 items in area · no items here
+- `orto-skoghall-2006` Ortofoto Skoghall (2006): 0 items in area · no items here
+- `orto-sala-2006` Ortofoto Sala (2006): 0 items in area · no items here
+- `orto-pitea-2006` Ortofoto Piteå (2006): 0 items in area · no items here
+- `orto-ostersund-2007` Ortofoto Östersund (2007): 0 items in area · no items here
+- `orto-malmo-2007` Ortofoto Malmö (2007): 0 items in area · no items here
+- `orto-l-2007` Ortofoto L (2007): 0 items in area · no items here
+- `orto-katrineholm-2006` Ortofoto Katrineholm (2006): 0 items in area · no items here
+- `orto-soderhamn-2006` Ortofoto Söderhamn (2006): 0 items in area · no items here
+- `orto-mora-2006` Ortofoto Mora (2006): 0 items in area · no items here
+- `orto-e-2007` Ortofoto E (2007): 0 items in area · no items here
+- `orto-falkoping-2006` Ortofoto Falköping (2006): 0 items in area · no items here
+- `orto-arboga-2006` Ortofoto Arboga (2006): 0 items in area · no items here
+- `orto-vastervik-2006` Ortofoto Västervik (2006): 0 items in area · no items here
+- `orto-g2-2026` Ortofoto G2 (2026): 0 items in area · no items here
+- `orto-k-2007` Ortofoto K (2007): 0 items in area · no items here
+- `orto-eslov-2006` Ortofoto Eslöv (2006): 0 items in area · no items here
+- `orto-bollnas-2006` Ortofoto Bollnäs (2006): 0 items in area · no items here
+- `orto-nykoping-2006` Ortofoto Nyköping (2006): 0 items in area · no items here
+- `orto-mariestad-2006` Ortofoto Mariestad (2006): 0 items in area · no items here
+- `orto-hudiksvall-2006` Ortofoto Hudiksvall (2006): 0 items in area · no items here
+- `orto-lidkoping-2006` Ortofoto Lidköping (2006): 0 items in area · no items here
+- `orto-skovde-2006` Ortofoto Skövde (2006): 0 items in area · no items here
+- `orto-linkoping-2006` Ortofoto Linköping (2006): 0 items in area · no items here
+- `orto-harnosand-2006` Ortofoto Härnösand (2006): 0 items in area · no items here
+- `orto-trelleborg-2006` Ortofoto Trelleborg (2006): 0 items in area · no items here
+- `orto-ystad-2006` Ortofoto Ystad (2006): 0 items in area · no items here
+- `orto-sandviken-2006` Ortofoto Sandviken (2006): 0 items in area · no items here
+- `orto-timra-2006` Ortofoto Timrå (2006): 0 items in area · no items here
+- `orto-lulea-2006` Ortofoto Luleå (2006): 0 items in area · no items here
+- `orto-historiska-2005-2009` Ortofoto historiska RT90 (2005-2009): 0 items in area · no items here
+- `orto-ornskoldsvik-2006` Ortofoto Örnsköldsvik (2006): 0 items in area · no items here
+- `orto-b-2006` Ortofoto B (2006): 0 items in area · no items here
+- `orto-a2-2026` Ortofoto A2 (2026): 0 items in area · no items here
+- `orto-vaxjo-2006` Ortofoto Växjö (2006): 0 items in area · no items here
+- `orto-skelleftea-2006` Ortofoto Skellefteå (2006): 0 items in area · no items here
+- `orto-orebro-2006` Ortofoto Örebro (2006): 0 items in area · no items here
+- `orto-karlstad-2006` Ortofoto Karlstad (2006): 0 items in area · no items here
+- `orto-sundsvall-2006` Ortofoto Sundsvall (2006): 0 items in area · no items here
+- `orto-g-2006` Ortofoto G (2006): 0 items in area · no items here
+- `orto-historiska-2000-2004` Ortofoto historiska RT90 (2000-2004): 5 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o05d3e_c04`
+- `orto-norrkoping-2006` Ortofoto Norrköping (2006): 0 items in area · no items here
+- `orto-gavle-2006` Ortofoto Gävle (2006): 0 items in area · no items here
+- `orto-k-2006` Ortofoto K (2006): 0 items in area · no items here
+- `orto-e-2006` Ortofoto E (2006): 0 items in area · no items here
+- `orto-m-2006` Ortofoto M (2006): 0 items in area · no items here
+- `orto-c-2006` Ortofoto C (2006): 0 items in area · no items here
+- `orto-g-2009` Ortofoto G (2009): 0 items in area · no items here
+- `orto-d-2006` Ortofoto D (2006): 0 items in area · no items here
+- `orto-a-2006` Ortofoto A (2006): 6 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o63150_4200_50_ii06`
+- `orto-staffanstorp-2009` Ortofoto Staffanstorp (2009): 0 items in area · no items here
+- `orto-amal-2009` Ortofoto Åmål (2009): 0 items in area · no items here
+- `orto-kumla-2009` Ortofoto Kumla (2009): 0 items in area · no items here
+- `orto-m2-2017` Ortofoto M2 (2017): 0 items in area · no items here
+- `orto-historiska-1990-1999` Ortofoto historiska RT90 (1990-1999): 3 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o05d3f_c94`
+- `orto-dsm-cog` Sant ortofoto: 28 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `2025_e2-631_42_5025`
+- `orto-n-2009` Ortofoto N (2009): 0 items in area · no items here
+- `orto-nynashamn-2009` Ortofoto Nynäshamn (2009): 0 items in area · no items here
+- `orto-nybro-2009` Ortofoto Nybro (2009): 0 items in area · no items here
+- `orto-skara-2009` Ortofoto Skara (2009): 0 items in area · no items here
+- `orto-alvesta-2010` Ortofoto Alvesta (2010): 0 items in area · no items here
+- `orto-vadstena-2008` Ortofoto Vadstena (2008): 0 items in area · no items here
+- `orto-ulricehamn-2009` Ortofoto Ulricehamn (2009): 0 items in area · no items here
+- `orto-skanor-falsterbo-hollviken-2009` Ortofoto Skanör-Falsterbo-Höllviken (2009): 0 items in area · no items here
+- `orto-gavle-2009` Ortofoto Gävle (2009): 0 items in area · no items here
+- `orto-m-2009` Ortofoto M (2009): 0 items in area · no items here
+- `orto-malmo-2009` Ortofoto Malmö (2009): 0 items in area · no items here
+- `orto-historiska-1980-1989` Ortofoto historiska RT90 (1980-1989): 0 items in area · no items here
+- `orto-f-2009` Ortofoto F (2009): 0 items in area · no items here
+- `orto-storstockholm-2009` Ortofoto Storstockholm (2009): 0 items in area · no items here
+- `orto-b-2008` Ortofoto B (2008): 0 items in area · no items here
+- `orto-a-2009` Ortofoto A (2009): 0 items in area · no items here
+- `orto-jokkmokk-2008` Ortofoto Jokkmokk (2008): 0 items in area · no items here
+- `orto-arjeplog-2008` Ortofoto Arjeplog (2008): 0 items in area · no items here
+- `orto-historiska-1970-1979` Ortofoto historiska RT90 (1970-1979): 3 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o05d3f_c78`
+- `orto-j2-2026` Ortofoto J2 (2026): 0 items in area · no items here
+- `orto-q2-2026` Ortofoto Q2 (2026): 0 items in area · no items here
+- `orto-d-2008` Ortofoto D (2008): 0 items in area · no items here
+- `orto-k2-2026` Ortofoto K2 (2026): 0 items in area · no items here
+- `orto-hassleholm-2008` Ortofoto Hässleholm (2008): 0 items in area · no items here
+- `orto-ronneby-2008` Ortofoto Ronneby (2008): 0 items in area · no items here
+- `orto-e6-2026` Ortofoto E6 (2026): 0 items in area · no items here
+- `orto-n-2008` Ortofoto N (2008): 0 items in area · no items here
+- `orto-sigtuna-2007` Ortofoto Sigtuna (2007): 0 items in area · no items here
+- `orto-k-2008` Ortofoto K (2008): 0 items in area · no items here
+- `orto-e4-2008` Ortofoto E4 (2008): 0 items in area · no items here
+- `orto-e-2008` Ortofoto E (2008): 0 items in area · no items here
+- `orto-historiska-1960-1969` Ortofoto historiska RT90 (1960-1969): 3 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff; profile=cloud-optimized · item `o05d3e_c64`
+- `orto-hedemora-2007` Ortofoto Hedemora (2007): 0 items in area · no items here
+- `orto-strangnas-2007` Ortofoto Strängnäs (2007): 0 items in area · no items here
+- `orto-stenungsund-2007` Ortofoto Stenungsund (2007): 0 items in area · no items here
+- `orto-fagersta-2007` Ortofoto Fagersta (2007): 0 items in area · no items here
+- `orto-almhult-2007` Ortofoto Älmhult (2007): 0 items in area · no items here
+- `orto-historiska-1940-1959` Ortofoto historiska RT90 (1940-1959): 0 items in area · no items here
+- `orto-uddevalla-2007` Ortofoto Uddevalla (2007): 0 items in area · no items here
+- `orto-arvika-2007` Ortofoto Arvika (2007): 0 items in area · no items here
+- `orto-oxelosund-2007` Ortofoto Oxelösund (2007): 0 items in area · no items here
+- `orto-vanersborg-2007` Ortofoto Vänersborg (2007): 0 items in area · no items here
+
+## stac-karta
+- 3 collections
+- `nmk250` Nationell militär karta i skala 1:250 000: 1 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff · item `63_4`
+- `topowebb` Topografisk webbkarta Nedladdning, raster: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/geopackage+sqlite3 · item `topowebb-3006`
+- `nmk50` Nationell militär karta i skala 1:50 000: 1 items in area · NO ACCESS (HTTP 403) · asset `data` image/tiff; application=geotiff · item `62124`
+
+## stac-ortofoto
+- collections: HTTP 404
+
+## stac-ortnamn
+- collections: HTTP 404
+
+## stac-topografi
+- collections: HTTP 404
+
+## Summary
+- NO  stac-hojd/dsm-cog (Ythöjdmodell) HTTP 403
+- NO  stac-hojd/dsm-skoglig-copc (Laserdata Skog) HTTP 403
+- OK  stac-hojd/dtm-cog (Markhöjdmodell)
+- NO  stac-vektor/byggnader (Byggnader) HTTP 403
+- OK  stac-vektor/ortnamn (Ortnamn)
+- NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
+- NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
+- OK  stac-vektor/marktacke (Marktäcke)
+- NO  stac-vektor/kommun-lan-rike (Kommun, län och rike) HTTP 403
+- NO  stac-bild/orto-e2-2019 (Ortofoto E2 (2019)) HTTP 403
+- NO  stac-bild/orto-e2-2023 (Ortofoto E2 (2023)) HTTP 403
+- NO  stac-bild/orto-e2-2021 (Ortofoto E2 (2021)) HTTP 403
+- NO  stac-bild/orto-e2-2025 (Ortofoto E2 (2025)) HTTP 403
+- NO  stac-bild/orto-e2-2013 (Ortofoto E2 (2013)) HTTP 403
+- NO  stac-bild/orto-e2-2011 (Ortofoto E2 (2011)) HTTP 403
+- NO  stac-bild/orto-e2-2017 (Ortofoto E2 (2017)) HTTP 403
+- NO  stac-bild/orto-e2-2015 (Ortofoto E2 (2015)) HTTP 403
+- NO  stac-bild/orto-c-2009 (Ortofoto C (2009)) HTTP 403
+- NO  stac-bild/orto-historiska-2000-2004 (Ortofoto historiska RT90 (2000-2004)) HTTP 403
+- NO  stac-bild/orto-a-2006 (Ortofoto A (2006)) HTTP 403
+- NO  stac-bild/orto-historiska-1990-1999 (Ortofoto historiska RT90 (1990-1999)) HTTP 403
+- NO  stac-bild/orto-dsm-cog (Sant ortofoto) HTTP 403
+- NO  stac-bild/orto-historiska-1970-1979 (Ortofoto historiska RT90 (1970-1979)) HTTP 403
+- NO  stac-bild/orto-historiska-1960-1969 (Ortofoto historiska RT90 (1960-1969)) HTTP 403
+- NO  stac-karta/nmk250 (Nationell militär karta i skala 1:250 000) HTTP 403
+- NO  stac-karta/topowebb (Topografisk webbkarta Nedladdning, raster) HTTP 403
+- NO  stac-karta/nmk50 (Nationell militär karta i skala 1:50 000) HTTP 403
