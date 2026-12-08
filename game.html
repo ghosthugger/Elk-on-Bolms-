@@ -8951,7 +8951,7 @@ const FARM = (() => {
     for (let k = 1; k < path.length; k++) cum.push(cum[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
     const total = cum[cum.length - 1] || 1;
     const stopD = R ? R.stops.map(s => ({ d: cum[s.i], name: s.name })) : [];
-    const speed = 11; // ~40 km/h
+    const speed = 15.5; // ~56 km/h
     const WAIT = (R && R.wait) || 14;
 
     function at(d) {
