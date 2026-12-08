@@ -1065,7 +1065,7 @@
     if (canGallop) {
       gait = 'gallop';
       if (elk.fikaT <= 0) {
-        elk.stam = Math.max(0, elk.stam - dt * 4.5);          // ~22 s of full gallop from a full bar
+        elk.stam = Math.max(0, elk.stam - dt * 3.75);         // ~27 s of full gallop from a full bar
         if (elk.stam <= 0) { elk.winded = true; say('Winded! Trot to get your breath back', 1600); }
       }
     } else {
@@ -1091,9 +1091,9 @@
     const surf = deck ? deck.surf : surfaceAt(elk.x, elk.z);
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
-    // Trot 7 m/s (25 km/h) can be held forever; gallop 14.4 m/s (52 km/h) as before
+    // Trot 7 m/s (25 km/h) can be held forever; gallop 17.3 m/s (62 km/h)
     let target = gait === 'stand' ? 0 : gait === 'walk' ? (joy ? Math.max(1.2, mag / 0.42 * 4.2) : 3.6)
-      : gait === 'trot' ? 7.0 : 14.4;
+      : gait === 'trot' ? 7.0 : 17.3;
     target *= pathBoost;
     if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;

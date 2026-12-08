@@ -203,7 +203,7 @@ body.touch #touch-ui{display:block}
   <h1>The Elk of Bolmsö</h1>
   <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
   <ul>
-    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD trot (never tires), <b>Shift</b> gallop (uses stamina, about 20 s), <b>Alt</b> walk, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
+    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD trot (never tires), <b>Shift</b> gallop (uses stamina, about 25 s), <b>Alt</b> walk, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
     <li><b>Peaceful vs. Outlaw:</b> Forest apples never trigger police — you can forage peacefully. Or rob locals (amber dots on map) with <b>Q / Click / F</b> for a huge shortcut: <b>+2 bonus apples &amp; 14s Fika Turbo</b> (triggers POLIS!).</li>
     <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
     <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
@@ -10456,7 +10456,7 @@ const BOAT = (() => {
     if (canGallop) {
       gait = 'gallop';
       if (elk.fikaT <= 0) {
-        elk.stam = Math.max(0, elk.stam - dt * 4.5);          // ~22 s of full gallop from a full bar
+        elk.stam = Math.max(0, elk.stam - dt * 3.75);         // ~27 s of full gallop from a full bar
         if (elk.stam <= 0) { elk.winded = true; say('Winded! Trot to get your breath back', 1600); }
       }
     } else {
@@ -10482,9 +10482,9 @@ const BOAT = (() => {
     const surf = deck ? deck.surf : surfaceAt(elk.x, elk.z);
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
-    // Trot 7 m/s (25 km/h) can be held forever; gallop 14.4 m/s (52 km/h) as before
+    // Trot 7 m/s (25 km/h) can be held forever; gallop 17.3 m/s (62 km/h)
     let target = gait === 'stand' ? 0 : gait === 'walk' ? (joy ? Math.max(1.2, mag / 0.42 * 4.2) : 3.6)
-      : gait === 'trot' ? 7.0 : 14.4;
+      : gait === 'trot' ? 7.0 : 17.3;
     target *= pathBoost;
     if (elk.fikaT > 0) target *= 1.32;
     if (elk.swim) target *= 0.38;
