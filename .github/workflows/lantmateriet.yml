@@ -2,6 +2,12 @@ name: Lantmäteriet data
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "probe = only check which products this login can download; island = probe + download"
+        default: island
+        type: choice
+        options: [island, probe]
   push:
     branches: [main]
     paths:
@@ -29,6 +35,7 @@ jobs:
           LM_PASS: ${{ secrets.LM_PASS }}
         run: python tools/fetch_lantmateriet.py probe
       - name: Whole island (elevation, land cover, names, OpenStreetMap)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'probe' }}
         env:
           LM_USER: ${{ secrets.LM_USER }}
           LM_PASS: ${{ secrets.LM_PASS }}
@@ -38,6 +45,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git add assets/lm
+          git restore --staged assets/lm/PROBE.md 2>/dev/null || true
+          git add assets/lm/PROBE.md 2>/dev/null || true
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Update Lantmäteriet data"
           git pull --rebase
