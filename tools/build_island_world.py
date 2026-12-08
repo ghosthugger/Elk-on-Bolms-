@@ -522,6 +522,11 @@ sx, sz = qx + ux * 13, qz + uz * 13
 shop = {"p": [round(sx, 1), round(sz, 1)], "w": 14.0, "d": 9.0, "r": round(ang, 3), "roof": [0.21, 0.21, 0.23],
         "wall": [0.55, 0.13, 0.10], "h": 3.6, "type": "shop"}
 bld.append(shop)
+# roofs are drawn with the ridge along the "w" side: make w the long side so ridges run lengthwise
+for o in bld:
+    if o["d"] > o["w"]:
+        o["w"], o["d"] = o["d"], o["w"]
+        o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
 houses = [b for b in bld if b["type"] in ("house", "shop")]
 
 # ---------------- tractor route: church -> bridge -> shop -> Bakarebo (and back) ----------------
