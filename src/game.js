@@ -204,6 +204,35 @@
     return null;
   }
 
+  // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
+  const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
+    pole: { x: -22, z: -34, h: -Math.PI / 2 },
+    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null ||
+      x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
+    bed: (x, z) => hAt(x, z),
+    bump: () => { try { AUDIO.land(); } catch (_) {} },
+  }) : null;
+  window.__boat = BOATX;
+  function boatMove(dt) {
+    let fwd = jz, turn = jx;
+    if (K.KeyW || K.ArrowUp) fwd += 1;
+    if (K.KeyS || K.ArrowDown) fwd -= 1;
+    if (K.KeyA || K.ArrowLeft) turn -= 1;
+    if (K.KeyD || K.ArrowRight) turn += 1;
+    fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
+    const motor = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
+    const r = BOATX.drive(dt, fwd, turn, motor);
+    camYaw += r.dh;
+    const st = BOATX.seat();
+    elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
+    elk.sp = 0; elk.swim = false; elk.idle = 0;
+    elk.gait = motor ? 'motor' : 'row';
+    elk.stam = Math.min(100, elk.stam + dt * 6);
+    stamBar.style.width = Math.round(elk.stam) + '%';
+    const gl = motor ? 'Motor' : 'Rowing';
+    if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
+  }
+
   function deckInfoAt(x, z, curY) {
     const ry = lakeRockAt(x, z);
     if (ry !== null && ry > 0.05 && curY >= ry - 2.4) return { y: ry, surf: 'asphalt' };
@@ -581,6 +610,7 @@
     elk.gy = hAt(-5, 9.5); elk.y = elk.gy;
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
+    if (BOATX) BOATX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
@@ -603,6 +633,11 @@
   // ---------- Actions: Jump, Antler Ram, Bellow ----------
   function doJump() {
     if (!started || paused || ended) return;
+    if (BOATX && BOATX.aboard) {
+      BOATX.leave(elk);
+      say(BOATX.state.tieBack ? 'Boat tied back to its pole.' : 'You hopped out of the boat.', 1800);
+      return;
+    }
     if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
       elk.vy = 6.6;
       elk.stam = Math.max(0, elk.stam - 8);
@@ -1247,7 +1282,7 @@
     stamBar.classList.toggle('winded', !!elk.winded);
     stamBar.classList.toggle('low', !elk.winded && elk.stam < 25 && elk.gait === 'gallop');
     const gl = elk.fikaT > 0 ? 'Turbo' : elk.winded ? 'Winded' : elk.swim ? 'Swim'
-      : ({ gallop: 'Gallop', trot: 'Trot', walk: 'Walk', stand: 'Rest' })[elk.gait] || '';
+      : ({ gallop: 'Gallop', trot: 'Trot', walk: 'Walk', stand: 'Rest', row: 'Rowing', motor: 'Motor' })[elk.gait] || '';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
@@ -1669,8 +1704,14 @@
 
     const { tgt, eye } = computeCamera(dt);
 
+    if (BOATX && !paused) {
+      BOATX.update(dt);
+      if (started && !ended && !BOATX.aboard && BOATX.tryBoard(elk)) {
+        say('In the boat! W/S row, A/D steer, hold Shift for the electric motor. Jump to step out.', 4500);
+      }
+    }
     if (started && !paused && !ended) {
-      move(dt);
+      if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
       runT += dt;
       const sc = Math.floor(runT);
       if (sc !== lastSec) {
@@ -1741,6 +1782,7 @@
       if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
+      if (BOATX) BOATX.draw(tgt, true);
       drawElk();
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
@@ -1793,6 +1835,7 @@
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
+    if (BOATX) BOATX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
       ENG.draw(island.landmarksMesh, M4.id(), 0);

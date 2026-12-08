@@ -76,6 +76,16 @@ These came from options the owner was offered for getting around faster without 
 - **The elk can jump onto the wagon** and ride along. Getting on must be **easy**.
 - Players need help **finding a ride**.
 
+### The boat
+- On the shore right below the house where the game starts, a **small wooden boat** is moored. It looks like the owner's photo:
+  - light, varnished yellow wood;
+  - room for 2–3 people;
+  - two oars;
+  - a small electric motor at the back.
+- When not in use it is **tied to a pole standing in the water**, between the shore and the innermost of the lake rocks.
+- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water.
+- It has **no real function in the game**. It is just for fun.
+
 ## 6. Map (radar)
 
 - A minimap in the corner. It can be **enlarged**.

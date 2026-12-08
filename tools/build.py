@@ -12,6 +12,7 @@ MODULES = [
     "src/police.js",
     "src/stream.js",
     "src/farm.js",
+    "src/boat.js",
     "src/game.js",
 ]
 
