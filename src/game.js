@@ -55,7 +55,20 @@
   const PLAY = Wd.play || { x0: ox, z0: oz, x1: ox + Wd.W, z1: oz + Wd.H };
   const hg = (i, j) => HG[Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))];
 
+  // 4 m detail heights around Bollstad / Hjärtstorp (the banks between houses and roads)
+  const HP = Wd.hpatch ? (() => {
+    const P = Wd.hpatch, bin = atob(P.u8), a = new Float32Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i) * 0.25 - 5;
+    return { x0: P.x0, z0: P.z0, c: P.cell, w: P.w, h: P.h, a };
+  })() : null;
   function hAt(x, z) {
+    if (HP) {
+      const px = (x - HP.x0) / HP.c, pz = (z - HP.z0) / HP.c;
+      if (px >= 0 && pz >= 0 && px < HP.w - 1 && pz < HP.h - 1) {
+        const i = Math.floor(px), j = Math.floor(pz), fx = px - i, fz = pz - j, w = HP.w, A = HP.a;
+        return A[j * w + i] * (1 - fx) * (1 - fz) + A[j * w + i + 1] * fx * (1 - fz) + A[(j + 1) * w + i] * (1 - fx) * fz + A[(j + 1) * w + i + 1] * fx * fz;
+      }
+    }
     const gx = (x - ox) / cell;
     const gz = (z - oz) / cell;
     // Outside bounds: smoothly clamp to edge height (no sharp cliff artifact!), deepening into Lake Bolmen on NW water side
@@ -2147,7 +2160,7 @@
   mapImg.src = MAP_IMG;
 
   // Debug hooks
-  window.__elk = elk;
+  window.__elk = elk; window.__hAt = hAt;
   window.__apples = APPLES;
   window.__police = POLICE;
   window.__wolves = WOLVES;

@@ -162,6 +162,29 @@ dwg = cv2.resize(DW, (GW, GH), interpolation=cv2.INTER_LINEAR)
 dlg = cv2.resize(DL, (GW, GH), interpolation=cv2.INTER_LINEAR)
 H = np.where(wg > 0.5, -(0.35 + np.minimum(dwg * 0.05, 4.4)), np.maximum(D, 0.18 + np.minimum(dlg * 0.02, 0.4)))
 H = cv2.GaussianBlur(H.astype(np.float32), (0, 0), 0.6)
+# 4 m detail patch around Bollstad / Hjärtstorp straight from the elevation model (the 8 m grid smooths away the
+# banks between the houses and the roads). Water keeps the lake bed from the 8 m grid; the border blends into it.
+_D4 = np.asarray(Image.open(I / META["dtm"]["file"])).astype(np.float32)
+_D4 = np.where(_D4 == 65535, LAKE, _D4 / 100 + META["dtm"]["base_m"]) - LAKE
+_P0x, _P0z, _P1x, _P1z = -460.0, -980.0, 820.0, 880.0
+_pi0, _pj0 = int((_P0x - OX) / 4), int((_P0z - OZ) / 4)
+_pw, _ph = int((_P1x - _P0x) / 4), int((_P1z - _P0z) / 4)
+_px0, _pz0 = OX + (_pi0 + 0.5) * 4, OZ + (_pj0 + 0.5) * 4
+_xs = _px0 + np.arange(_pw) * 4
+_zs = _pz0 + np.arange(_ph) * 4
+_gx = (_xs - OX) / CELL
+_gz = (_zs - OZ) / CELL
+_Hup = cv2.remap(H.astype(np.float32), *np.meshgrid(_gx.astype(np.float32), _gz.astype(np.float32)), cv2.INTER_LINEAR)
+_Dp = _D4[_pj0:_pj0 + _ph, _pi0:_pi0 + _pw]
+_patch = np.where(_Hup < 0, _Hup, np.maximum(_Dp, 0.18))
+_bx = np.minimum(np.arange(_pw), np.arange(_pw)[::-1])[None, :] * 4
+_bz = np.minimum(np.arange(_ph), np.arange(_ph)[::-1])[:, None] * 4
+_wb = np.clip(np.minimum(_bx, _bz) / 40.0, 0, 1)
+_patch = _patch * _wb + _Hup * (1 - _wb)
+HPATCH = {"x0": round(float(_px0), 2), "z0": round(float(_pz0), 2), "cell": 4, "w": int(_pw), "h": int(_ph),
+          "u8": base64.b64encode(np.clip(np.round((_patch + 5) / 0.25), 0, 255).astype(np.uint8).tobytes()).decode()}
+print(f"height patch {_pw}x{_ph} at 4 m")
+
 # Granite rocks showing above the water off Bollstad (placed from a satellite view the user marked up)
 LAKE_ROCKS = [{"x": -140.8, "z": -122.6, "l": 3.6, "w": 3.0, "r": 0.6, "top": 1.0}, {"x": -176.4, "z": -77.0, "l": 3.2, "w": 2.7, "r": 0.6, "top": 0.9}, {"x": -93.8, "z": -35.4, "l": 13.3, "w": 3.6, "r": -0.513, "top": 1.2}, {"x": -42.3, "z": -36.1, "l": 10.3, "w": 3.4, "r": 0.0, "top": 1.1}]
 for _r in LAKE_ROCKS:   # placed from a satellite view lined up with the hand-traced roads
@@ -233,8 +256,11 @@ pois = {}
 
 
 TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
-for _r in TR:
-    _r["p"] = [list(W2(*q)) for q in _r["p"]]
+_snapf = ROOT / "assets" / "lm" / "traced" / "roads_snapped.json"
+_snapped = json.load(open(_snapf))["roads"] if _snapf.exists() else None
+for _i, _r in enumerate(TR):
+    # snapped onto the road centrelines of Lantmäteriet's map; otherwise just the smooth correction
+    _r["p"] = _snapped[_i] if _snapped and _i < len(_snapped) else [list(W2(*q)) for q in _r["p"]]
 # grid hash of the traced Bollstad road segments, for removing OSM duplicates of them
 TRSEG = {}
 for r in TR:
@@ -1143,6 +1169,7 @@ data = {
     "lakeRocks": LAKE_ROCKS,
     "ponds": PONDS,
     "stoneWalls": STONE_WALLS,
+    "hpatch": HPATCH,
     "boatPole": list(W2(-22, -34)),
     "urban": URBAN,
     "barnTractor": BARN_T,
