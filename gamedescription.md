@@ -32,7 +32,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 
 ### Buildings
 - Real buildings around Bollstad and the start.
-- Houses elsewhere on the island are **skipped for now, to be added later.**
+- **All the houses on the island** are traced from Lantmäteriet's Min karta: their positions, sizes, orientations, and house versus outbuilding. The owner asked for this after the earlier "skip for now".
 
 ### The road from Hjärtstorp/Haga to the main road
 - **From the intersection to the main road** where the tractors pass, trees and other details should **match Google Street View as closely as possible**.

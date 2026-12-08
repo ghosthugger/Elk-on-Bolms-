@@ -559,6 +559,46 @@ for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "buildings.json"))["
         h, wall = (4.2 if typ == "barn" else 2.4), rng.choice(WALL_OUT)
     bld.append({"p": [b["x"], b["z"]], "w": max(3.0, b["w"]), "d": max(2.6, b["d"]), "r": round(b["ang"], 3),
                 "roof": rng.choice(ROOFS), "wall": wall, "h": h, "type": typ})
+# Every building on the island, traced from Lantmäteriet's Min karta map tiles (topowebb, 0.5 m/px; houses are
+# brown, outbuildings tan). A building already traced here keeps its colours; the rest get Swedish ones.
+_mk_rng = random.Random(4711)
+def _inside_rect(px, pz, o, pad):
+    c, s_ = math.cos(o["r"]), math.sin(o["r"])
+    dx, dz = px - o["p"][0], pz - o["p"][1]
+    return abs(dx * c + dz * s_) < o["w"] / 2 + pad and abs(-dx * s_ + dz * c) < o["d"] / 2 + pad
+_mk = []
+for line in open(ROOT / "assets" / "lm" / "traced" / "minkarta_buildings.csv"):
+    f = line.strip().split(",")
+    if len(f) != 6:
+        continue
+    x, z, w, d = (int(v) / 2 for v in f[:4])
+    ang, kind = math.radians(int(f[4])), f[5]
+    if math.dist((x, z), (555.0, -6171.3)) < 35 or math.dist((x, z), (3449.6, -470.6)) < 18:
+        continue   # the church and the shop are modelled separately
+    _ci, _cj = int(round((x - OX) / CELL)), int(round((z - OZ) / CELL))
+    if 0 <= _cj < GH and 0 <= _ci < GW and H[_cj, _ci] < -0.3:
+        continue   # out in the water on our 8 m height grid (jetties, boathouses right on the shoreline)
+    _mk.append({"p": [round(x, 1), round(z, 1)], "w": max(3.0, w), "d": max(2.6, d), "r": round(ang, 3), "kind": kind})
+_old = bld
+bld = []
+for m in _mk:
+    big = max(m["w"], m["d"])
+    if m["kind"] == "h":
+        typ, h = "house", (3.4 if big > 13 else 3.0)
+    else:
+        typ = "barn" if big >= 10 else "shed"
+        h = 4.2 if typ == "barn" else 2.4
+    same = next((o for o in _old if math.dist(o["p"], m["p"]) < 7 and o["type"] == typ), None)
+    bld.append({"p": m["p"], "w": m["w"], "d": m["d"], "r": m["r"],
+                "roof": same["roof"] if same else _mk_rng.choice(ROOFS),
+                "wall": same["wall"] if same else (_mk_rng.choice(WALL_HOUSE) if typ == "house" else _mk_rng.choice(WALL_OUT)),
+                "h": h, "type": typ})
+# keep older traced buildings only where the new tracing has nothing
+for o in _old:
+    if not any(_inside_rect(o["p"][0], o["p"][1], n, 1.5) for n in bld):
+        bld.append(o)
+print(f"Min karta buildings: {len(_mk)} traced, {len(bld)} in total")
+
 # Hjärtsvik / Hjärtstorp / Haga traced from the owner's Min karta map: replaces the older tracing nearby
 # (keeping an older building's colours when it is the same building), adds the ones that were missing
 for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartstorp.json"))["buildings"]:
