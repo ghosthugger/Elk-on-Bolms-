@@ -535,6 +535,62 @@ for o in bld:
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
 houses = [b for b in bld if b["type"] in ("house", "shop")]
 
+# ---------------- Urban and the barn with the old tractor (Hjärtstorp) ----------------
+# Urban hangs around house 2 (the start house) and house 10, biking between them along the road.
+# The long barn next to house 10 has a door at its northern end with a tractor inside; Urban has the keys.
+HOUSE2, HOUSE10 = (6.6, -1.2), (265.2, 212.7)
+def _road_graph():
+    nodes, adj = [], {}
+    def nid(x, z):
+        for k, (a, b) in enumerate(nodes):
+            if abs(a - x) < 2.5 and abs(b - z) < 2.5:
+                return k
+        nodes.append((x, z)); return len(nodes) - 1
+    near = lambda p, r: abs(p[0] - 140) < r and abs(p[1] - 100) < r
+    rs = [r for r in roads if any(near(q, 420) for q in r["p"])]
+    for r in rs:
+        # densify so other roads' ends can join mid-segment
+        P = []
+        for a, b in zip(r["p"], r["p"][1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) // 6))
+            P += [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n)]
+        P.append(tuple(r["p"][-1]))
+        ids = [nid(*q) for q in P]
+        for i, j in zip(ids, ids[1:]):
+            if i != j:
+                w = math.dist(nodes[i], nodes[j])
+                adj.setdefault(i, []).append((j, w)); adj.setdefault(j, []).append((i, w))
+    return nodes, adj
+_nodes, _adj = _road_graph()
+def _closest_node(p):
+    return min((k for k in _adj), key=lambda k: math.dist(_nodes[k], p))
+_s, _t = _closest_node(HOUSE2), _closest_node(HOUSE10)
+_dist, _prev, _pq = {_s: 0.0}, {}, [(0.0, _s)]
+while _pq:
+    d0, u = heapq.heappop(_pq)
+    if u == _t:
+        break
+    if d0 > _dist.get(u, 1e18):
+        continue
+    for v, w in _adj.get(u, ()):
+        if d0 + w < _dist.get(v, 1e18):
+            _dist[v] = d0 + w; _prev[v] = u; heapq.heappush(_pq, (d0 + w, v))
+_path = [_t]
+while _path[-1] != _s and _path[-1] in _prev:
+    _path.append(_prev[_path[-1]])
+_path = [[round(_nodes[k][0], 1), round(_nodes[k][1], 1)] for k in reversed(_path)]
+# yard spots: a few metres off the road towards each house
+def _yard(h, q):
+    dx, dz = h[0] - q[0], h[1] - q[1]; L = math.hypot(dx, dz) or 1
+    return [round(q[0] + dx / L * min(L - 7, 12), 1), round(q[1] + dz / L * min(L - 7, 12), 1)]
+URBAN = {"path": [_yard(HOUSE2, _path[0])] + _path + [_yard(HOUSE10, _path[-1])], "homes": [list(HOUSE2), list(HOUSE10)]}
+print(f"Urban's bike route {sum(math.dist(a, b) for a, b in zip(URBAN['path'], URBAN['path'][1:])):.0f} m, {len(URBAN['path'])} points")
+_barn = min((b for b in bld if b["type"] == "barn"), key=lambda b: math.dist(b["p"], (316.6, 206.2)))
+_bc, _bs = math.cos(_barn["r"]), math.sin(_barn["r"])
+_door = 1 if (_barn["p"][1] + _bs * _barn["w"] / 2) < (_barn["p"][1] - _bs * _barn["w"] / 2) else -1   # end with the smaller z = north
+BARN_T = {"x": _barn["p"][0], "z": _barn["p"][1], "r": _barn["r"], "w": _barn["w"], "d": _barn["d"], "h": _barn["h"], "door": _door}
+
+
 # ---------------- tractor route: church -> bridge -> shop -> Bakarebo (and back) ----------------
 def nearest_node(x, z):
     return min(nodexz, key=lambda k: (nodexz[k][0] - x) ** 2 + (nodexz[k][1] - z) ** 2)
@@ -746,6 +802,8 @@ data = {
     "lakeRocks": LAKE_ROCKS,
     "ponds": PONDS,
     "stoneWalls": STONE_WALLS,
+    "urban": URBAN,
+    "barnTractor": BARN_T,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],

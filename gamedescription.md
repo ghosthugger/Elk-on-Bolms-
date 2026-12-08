@@ -46,6 +46,11 @@ It deliberately leaves out choices made during implementation (engines, numbers,
   - north of the road loop at Hjärtsvik, either side of the forest track;
   - inside the road bend west of Hjärtstorp.
 
+### Urban, the barn and the tractor
+- **The barn by house 10:** at its **northern end** there is a **door that can be opened**, with a **tractor inside that the elk can drive around**.
+- **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
+- **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
+
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
 - **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:

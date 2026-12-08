@@ -13,6 +13,7 @@ MODULES = [
     "src/stream.js",
     "src/farm.js",
     "src/boat.js",
+    "src/barn.js",
     "src/game.js",
 ]
 

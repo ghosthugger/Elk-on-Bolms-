@@ -293,6 +293,39 @@
     bump: () => { try { AUDIO.land(); } catch (_) {} },
   }) : null;
   window.__boat = BOATX;
+
+  // Urban, his barn keys, and the old grey tractor in the long barn by house 10
+  function inAnyBuilding(x, z) {
+    for (let i = 0; i < BLD.length; i++) {
+      const b = BLD[i], dx = x - b.x, dz = z - b.z;
+      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
+      const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
+      if (Math.abs(u) < b.hw + 0.3 && Math.abs(v) < b.hd + 0.3) return true;
+    }
+    return false;
+  }
+  const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
+    U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+  }) : null;
+  window.__barn = BARNX;
+  function tractorMove(dt) {
+    let fwd = jz, turn = jx;
+    if (K.KeyW || K.ArrowUp) fwd += 1;
+    if (K.KeyS || K.ArrowDown) fwd -= 1;
+    if (K.KeyA || K.ArrowLeft) turn -= 1;
+    if (K.KeyD || K.ArrowRight) turn += 1;
+    fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
+    const fast = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
+    const r = BARNX.drive(dt, fwd, turn, fast);
+    camYaw += r.dh;
+    const st = BARNX.seat();
+    elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
+    elk.sp = 0; elk.swim = false; elk.idle = 0;
+    elk.stam = Math.min(100, elk.stam + dt * 6);
+    stamBar.style.width = Math.round(elk.stam) + '%';
+    const gl = 'Tractor';
+    if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
+  }
   function boatMove(dt) {
     let fwd = jz, turn = jx;
     if (K.KeyW || K.ArrowUp) fwd += 1;
@@ -693,6 +726,7 @@
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     if (BOATX) BOATX.reset();
+    if (BARNX) BARNX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
@@ -715,6 +749,11 @@
   // ---------- Actions: Jump, Antler Ram, Bellow ----------
   function doJump() {
     if (!started || paused || ended) return;
+    if (BARNX && BARNX.aboard) {
+      BARNX.leave(elk);
+      say('You hopped off the tractor.', 1600);
+      return;
+    }
     if (BOATX && BOATX.aboard) {
       BOATX.leave(elk);
       say(BOATX.state.tieBack ? 'Boat tied back to its pole.' : 'You hopped out of the boat.', 1800);
@@ -1500,6 +1539,7 @@
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
+      if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
@@ -1788,12 +1828,14 @@
 
     if (BOATX && !paused) {
       BOATX.update(dt);
-      if (started && !ended && !BOATX.aboard && BOATX.tryBoard(elk)) {
+      if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         say('In the boat! W/S row, A/D steer, hold Shift for the electric motor. Jump to step out.', 4500);
       }
     }
+    if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     if (started && !paused && !ended) {
-      if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
+      if (BARNX && BARNX.aboard) tractorMove(dt);
+      else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
       runT += dt;
       const sc = Math.floor(runT);
       if (sc !== lastSec) {
@@ -1866,6 +1908,7 @@
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
+      if (BARNX) BARNX.draw(tgt, true);
       drawElk();
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
@@ -1920,6 +1963,7 @@
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
+    if (BARNX) BARNX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
       ENG.draw(island.landmarksMesh, M4.id(), 0);
