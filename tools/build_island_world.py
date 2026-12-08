@@ -75,6 +75,12 @@ for cls in order:
             cv2.fillPoly(LC, [rings[0]], CL[cls], shift=2)
             for h in rings[1:]:
                 cv2.fillPoly(LC, [h], 2, shift=2)
+# Areas the owner circled as mainly birch and other broad-leaved trees
+_dec = np.zeros((BH, BW), np.uint8)
+for _poly in json.load(open(ROOT / "assets" / "lm" / "traced" / "deciduous.json"))["polygons"]:
+    cv2.fillPoly(_dec, [np.array([[(x - OX) / MKR, (z - OZ) / MKR] for x, z in _poly], np.int32)], 1)
+LC[(_dec > 0) & (LC != 1)] = 3
+
 # Land-cover "Sjö" also marks small inland ponds and pits lying well above Lake Bolmen. The game has one water
 # level (Bolmen's), so treating those as lake dug 10-20 m deep holes into the land. Lake surface in the
 # elevation model sits at Bolmen's level, so anything clearly higher becomes wet marsh at its real height.

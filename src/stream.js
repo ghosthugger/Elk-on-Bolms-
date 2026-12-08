@@ -131,7 +131,7 @@ const STREAM = (() => {
     }
 
     // ---------- shared model buffers for instancing ----------
-    const treeMs = [ENG.mesh(models.trees.birch), ENG.mesh(models.trees.spruce), ENG.mesh(models.trees.pine)]; // species 0,1,2
+    const treeMs = [ENG.mesh(models.trees.birch), ENG.mesh(models.trees.spruce), ENG.mesh(models.trees.pine), ENG.mesh(models.trees.broadleaf || models.trees.birch)]; // species 0..3
     const F = models.foliage;
     const folMs = {
       grass: ENG.mesh(F.grass), flower: ENG.mesh(F.flower), fern: ENG.mesh(F.fern),
@@ -189,7 +189,7 @@ const STREAM = (() => {
 
     function buildTrees(t) {
       const r = rng(tileSeed(t.i, t.j, 0x51ed));
-      const per = [[], [], []];
+      const per = [[], [], [], []];
       const list = [];
       const step = 7.6;
       for (let z = t.j * C + step / 2; z < (t.j + 1) * C; z += step) {
@@ -204,7 +204,8 @@ const STREAM = (() => {
           if (b[1] > 0.5) {                                  // forest
             if (roll > b[1] * 0.93) continue;
             const decid = b[0] > 0.15;                       // deciduous forest is encoded with a little meadow
-            sp = decid ? (roll2 < 0.7 ? 0 : 1) : (roll2 < 0.58 ? 1 : (roll2 < 0.86 ? 2 : 0));
+            // broad-leaved forest: mostly birch and other deciduous trees, the odd spruce
+            sp = decid ? (roll2 < 0.55 ? 0 : (roll2 < 0.9 ? 3 : 1)) : (roll2 < 0.58 ? 1 : (roll2 < 0.86 ? 2 : 0));
           } else if (b[1] > 0.25 && roll < 0.2) {           // wetland edge: sparse birch / pine
             sp = roll2 < 0.6 ? 0 : 2; s *= 0.7;
           } else if (b[3] > 0.5 && roll < 0.05) {           // garden trees

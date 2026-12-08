@@ -158,6 +158,36 @@ const MODELS = (() => {
     return g;
   }
 
+  function buildBroadleafGeo() {
+    // Broad-leaved tree (oak / maple / aspen type): sturdy grey-brown trunk, a few limbs, a wide rounded dark-green crown
+    const g = new Geo();
+    const bark = [0.30, 0.26, 0.22], barkLt = [0.38, 0.33, 0.28];
+    g.mat = ENG.MAT.BARK;
+    g.cyl(M4.id(), 0.42, 0.32, 0.6, 7, bark, false);
+    const t1 = M4.ch(M4.T(0, 0.55, 0), M4.RZ(0.04), M4.RX(0.03));
+    g.cyl(t1, 0.32, 0.25, 2.6, 7, bark, false);
+    const limbs = [[0.3, -0.62, 3.0, 2.3], [2.4, -0.55, 3.1, 2.1], [4.4, -0.66, 2.9, 2.2], [1.3, -0.25, 3.2, 2.0]];
+    for (const [ry, rz, y, L] of limbs) {
+      g.cyl(M4.ch(M4.T(0, y, 0), M4.RY(ry), M4.RZ(rz)), 0.17, 0.08, L, 5, barkLt, false);
+    }
+    const clusters = [
+      { p: [0.0, 5.3, 0.0], r: 2.6, sy: 0.78, col: [0.20, 0.40, 0.14] },
+      { p: [1.7, 4.6, 0.5], r: 1.9, sy: 0.75, col: [0.24, 0.44, 0.15] },
+      { p: [-1.6, 4.7, 0.7], r: 1.9, sy: 0.74, col: [0.18, 0.37, 0.12] },
+      { p: [-0.4, 4.5, -1.7], r: 1.85, sy: 0.76, col: [0.22, 0.42, 0.14] },
+      { p: [0.9, 4.3, -1.3], r: 1.6, sy: 0.75, col: [0.26, 0.46, 0.16] },
+      { p: [0.6, 6.4, 0.6], r: 1.8, sy: 0.8, col: [0.25, 0.45, 0.16] },
+      { p: [-0.7, 6.5, -0.5], r: 1.7, sy: 0.8, col: [0.21, 0.41, 0.13] }
+    ];
+    g.mat = ENG.MAT.LEAVES;
+    for (let i = 0; i < clusters.length; i++) {
+      const c = clusters[i];
+      g.sph(M4.ch(M4.T(c.p[0], c.p[1], c.p[2]), M4.S(1, c.sy, 1)), c.r, i === 0 ? 7 : 6, 4, c.col);
+    }
+    g.mat = -1;
+    return g;
+  }
+
   function buildPineGeo() {
     // Iconic Småland Scots pine (tall): grey-brown lower bark -> warm reddish-orange upper bark + flat umbrella crowns
     const g = new Geo();
@@ -1995,7 +2025,8 @@ const MODELS = (() => {
     const trees = {
       spruce: buildSpruceGeo(),
       birch: buildBirchGeo(),
-      pine: buildPineGeo()
+      pine: buildPineGeo(),
+      broadleaf: buildBroadleafGeo()
     };
 
     const foliage = {

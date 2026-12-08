@@ -42,6 +42,9 @@ It deliberately leaves out choices made during implementation (engines, numbers,
   - It is made of rounded stones about 2–5 dm across.
   - It stands about 1 m from the side of the road and follows the road.
   - Flowers and grass grow beside it, and sometimes on top of it.
+- **Broad-leaved woods.** The areas the owner circled on the map should be mainly birch and other broad-leaved trees:
+  - north of the road loop at Hjärtsvik, either side of the forest track;
+  - inside the road bend west of Hjärtstorp.
 
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
