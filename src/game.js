@@ -306,6 +306,8 @@
   }
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+    // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
+    deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__barn = BARNX;
   function tractorMove(dt) {

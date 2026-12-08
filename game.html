@@ -9396,7 +9396,8 @@ const BOAT = (() => {
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
   function create(ENG, opts) {
-    const { U, B, hAt, inBuilding, say } = opts;   // U = Wd.urban, B = Wd.barnTractor
+    const { U, B, hAt, inBuilding, say } = opts;
+    const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
 
     // ---------- barn frame: u along the long side (towards the door), v across ----------
     const ux = Math.cos(B.r) * B.door, uz = Math.sin(B.r) * B.door;   // points out of the door end
@@ -9537,8 +9538,9 @@ const BARN = (() => {
         const outside = Math.abs(u) > HL + 0.25 || Math.abs(v) > HW + 0.25;
         if (interior || doorway) return true;
         if (!outside) return false;
-        return hAt(x, z) >= 0.15;
+        return hAt(x, z) >= 0.15 || deckY(x, z, (tr.y || 0) + 2.5) !== null;
       }
+      if (deckY(x, z, (tr.y || 0) + 2.5) !== null) return true;   // bridges
       if (inBuilding(x, z)) return false;
       if (hAt(x, z) < 0.15) return false;   // no driving into the lake
       return true;
@@ -9628,14 +9630,19 @@ const BARN = (() => {
         tr.v = -tr.v * 0.2;
       }
       // follow the ground
-      const hf = Math.max(0.15, hAt(tr.x + Math.sin(tr.h) * 1.3, tr.z + Math.cos(tr.h) * 1.3));
-      const hb = Math.max(0.15, hAt(tr.x - Math.sin(tr.h) * 0.9, tr.z - Math.cos(tr.h) * 0.9));
+      tr.y = groundY();
+      const hf = surfY(tr.x + Math.sin(tr.h) * 1.3, tr.z + Math.cos(tr.h) * 1.3);
+      const hb = surfY(tr.x - Math.sin(tr.h) * 0.9, tr.z - Math.cos(tr.h) * 0.9);
       tr.pitch = -Math.atan2(hf - hb, 2.2);
-      const hr = hAt(tr.x + Math.cos(tr.h) * 0.8, tr.z - Math.sin(tr.h) * 0.8), hl = hAt(tr.x - Math.cos(tr.h) * 0.8, tr.z + Math.sin(tr.h) * 0.8);
+      const hr = surfY(tr.x + Math.cos(tr.h) * 0.8, tr.z - Math.sin(tr.h) * 0.8), hl = surfY(tr.x - Math.cos(tr.h) * 0.8, tr.z + Math.sin(tr.h) * 0.8);
       tr.roll = Math.atan2(hr - hl, 1.6) * 0.8;
       return { dx: tr.x - ox, dz: tr.z - oz, dh };
     }
-    function groundY() { return insideBarn(tr.x, tr.z, 0) ? doorY : Math.max(0.15, hAt(tr.x, tr.z)); }
+    function surfY(x, z) {
+      const g = Math.max(0.15, hAt(x, z)), d = deckY(x, z, (tr.y || g) + 2.5);
+      return d !== null ? Math.max(d, g) : g;
+    }
+    function groundY() { return insideBarn(tr.x, tr.z, 0) ? doorY : surfY(tr.x, tr.z); }
     function matrix() { return M4.ch(M4.T(tr.x, groundY(), tr.z), M4.RY(tr.h), M4.RX(tr.pitch), M4.RZ(tr.roll)); }
     function seat() {
       // the elk sits on the seat (this is where its hips go) and holds the steering wheel with its front hooves
@@ -10015,6 +10022,8 @@ const BARN = (() => {
   }
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+    // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
+    deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__barn = BARNX;
   function tractorMove(dt) {
