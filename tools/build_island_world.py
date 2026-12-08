@@ -81,6 +81,10 @@ for _poly in json.load(open(ROOT / "assets" / "lm" / "traced" / "deciduous.json"
     cv2.fillPoly(_dec, [np.array([[(x - OX) / MKR, (z - OZ) / MKR] for x, z in _poly], np.int32)], 1)
 LC[(_dec > 0) & (LC != 1)] = 3
 
+# open gravel/grass parking spot for the family's three cars by the access road (no trees there)
+for _cx, _cz in ((33.9, -16.8), (47.2, -15.1), (35.6, -3.6), (41.0, -10.0)):
+    cv2.circle(LC, (int((_cx - OX) / MKR), int((_cz - OZ) / MKR)), 2, 5, -1)
+
 # Roadside detail from Street View: strips of field / broad-leaved / spruce / mixed woods along a route
 ROADSIDE = json.load(open(ROOT / "assets" / "lm" / "traced" / "roadside_hjartstorp.json"))
 def _along(route, d, side, off):
@@ -412,6 +416,9 @@ def _near_route(p, r=7.0):
 for r in roads:
     if sum(_near_route(q) for q in r["p"]) >= 0.6 * len(r["p"]):
         r["n"], r["w"] = "paved", 4.6
+
+# The short access road the owner drew by house 2: from the road loop up to the forest track north through Hjärtsvik
+roads.append({"n": f"t{len(roads)}", "w": 3.2, "p": [[48.9, 5.5], [48.2, -2.0], [47.0, -9.5]]})
 
 # The old stone wall at Hjärtstorp: the owner's line snapped to run 1 m outside the edge of the road it follows
 _wl = json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]
@@ -787,7 +794,26 @@ _mtb = [_spots["upperYard"]] + _mtb + [_spots["upperYard"]]
 # Åsa's run: from the upper house along the roads to Perstorp in the north and back
 RUN = _route_on_roads(_spots["upperYard"], (420.0, -2870.3), (-900, -3300, 1500, 600))
 print(f"family: run {sum(math.dist(a, b) for a, b in zip(RUN, RUN[1:])):.0f} m, swim ring {len(SWIM)} pts, mtb {len(_mtb)} pts, spots {_spots}")
-FAMILY = {"lower": LOWER, "upper": UPPER, "bikePath": URBAN["path"], "run": RUN, "swim": SWIM, "mtb": _mtb, "spots": _spots}
+# The family's three cars, parked where the owner marked them by the access road. Trips leave the island
+# over the bridge (towards Halmstad for surfing); a surf trip first stops at house 10 for the surfboard.
+_cars_raw = {"ford": (33.9, -16.8, -2.328), "volvo": (47.2, -15.1, -2.006), "kia": (35.6, -3.6, -1.947)}
+_entry = (48.9, 5.5)
+CARS = {}
+for k, (x, z, ang) in _cars_raw.items():
+    # face the access road
+    h = ang if math.cos(ang - math.atan2(_entry[0] - x, _entry[1] - z)) > 0 else ang + math.pi
+    CARS[k] = {"x": x, "z": z, "h": round(math.atan2(math.sin(h), math.cos(h)), 3)}
+_box = (-600, -1600, 3700, 1200)
+_away = (3449.6, -470.6)   # past the bridge, by the shop: out of sight towards the mainland
+_to10 = _route_on_roads(_entry, tuple(URBAN["path"][-1]), _box)
+CAR_ROUTES = {"out": [list(_entry)] + _route_on_roads(_entry, _away, _box),
+              "surf": None}
+_r10 = _route_on_roads(tuple(URBAN["path"][-1]), _away, _box)
+if sum(math.dist(a, b) for a, b in zip(_r10, _r10[1:])) < 500:   # fall back: back down past the houses and out
+    _r10 = list(reversed(_to10)) + CAR_ROUTES["out"]
+CAR_ROUTES["surf"] = [list(_entry)] + _to10 + _r10[1:]
+print("car routes", {k: round(sum(math.dist(a, b) for a, b in zip(v, v[1:]))) for k, v in CAR_ROUTES.items()})
+FAMILY = {"cars": CARS, "carRoutes": CAR_ROUTES, "surfStop": URBAN["path"][-1], "lower": LOWER, "upper": UPPER, "bikePath": URBAN["path"], "run": RUN, "swim": SWIM, "mtb": _mtb, "spots": _spots}
 
 
 # ---------------- tractor route: church -> bridge -> shop -> Bakarebo (and back) ----------------
@@ -888,6 +914,8 @@ OLD = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
 old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not in OLD[:2000] else json.load(open(ROOT / "tools" / "bollstad_objects.json"))
 json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty")}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
+# the owner: around houses 2 and 10 there should be no other cars than the family's own three
+props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), (6.6, -1.2)), math.dist((p["x"], p["z"]), (265.2, 212.7))) < 60)]
 npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
 buoys = [b for b in old["buoys"] if in_core(*b)]
 apples = [a for a in old["apples"] if in_core(a[0], a[1])][:12]

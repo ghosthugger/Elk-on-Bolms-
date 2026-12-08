@@ -87,6 +87,16 @@ The people living around the start, as the owner described them. Their exact act
   - sometimes they **go fishing**;
   - sometimes they **play in the woods** or **bike around**.
 
+### The family's cars
+- **The access road:** a short access road, about 30 m, runs near house 2, from the road loop up to the forest track going north through Hjärtsvik.
+- **Three cars park there**, in the spots the owner marked:
+  - a **red Ford**, owned by Åsa and Oskar;
+  - an **ocean-race blue Volvo XC90**, owned by Gösta;
+  - a **black Kia EV6**, owned by Urban and Lisa.
+- **No other cars** should be around these houses.
+- **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
+- **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
+
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
 - **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:

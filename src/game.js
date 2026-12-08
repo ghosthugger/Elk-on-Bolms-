@@ -330,6 +330,7 @@
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX,
+    deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__fam = FAMX;
   function tractorMove(dt) {

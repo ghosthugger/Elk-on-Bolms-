@@ -9,6 +9,7 @@
 const FAMILY = (() => {
   function create(ENG, opts) {
     const { F, hAt, inBuilding, say, boat } = opts;
+    const deckY = opts.deckY || (() => null);
     const S = F.spots;
     let seed = 4242;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -260,12 +261,140 @@ const FAMILY = (() => {
       });
     }
 
+    // ---------- the family's cars ----------
+    // Ford (red, Åsa & Oskar), Volvo XC90 in ocean-race blue (Gösta), Kia EV6 in black (Urban & Lisa).
+    function carMesh(kind) {
+      const g = new Geo();
+      const GLASS = [0.10, 0.13, 0.16], TYRE = [0.06, 0.06, 0.06], RIM = [0.62, 0.63, 0.65], CHROME = [0.75, 0.76, 0.78];
+      const spec = {
+        ford:  { col: [0.68, 0.07, 0.06], L: 4.6, W: 1.82, bodyH: 0.72, y0: 0.32, cab: [-1.7, 0.8], cabH: 0.62, slope: 0.25 },
+        volvo: { col: [0.17, 0.31, 0.42], L: 4.95, W: 1.96, bodyH: 0.86, y0: 0.42, cab: [-2.15, 0.95], cabH: 0.72, slope: 0.12, rails: true },
+        kia:   { col: [0.05, 0.05, 0.06], L: 4.68, W: 1.88, bodyH: 0.66, y0: 0.36, cab: [-1.55, 0.75], cabH: 0.58, slope: 0.55, strip: true },
+      }[kind];
+      const { col, L, W, bodyH, y0, cab, cabH, slope } = spec;
+      g.box(M4.T(0, y0 + bodyH / 2, 0), W, bodyH, L, col);                               // body
+      g.box(M4.T(0, y0 + 0.08, L / 2 - 0.05), W * 0.96, 0.18, 0.12, [0.12, 0.12, 0.13]);  // front bumper
+      g.box(M4.T(0, y0 + 0.08, -L / 2 + 0.05), W * 0.96, 0.18, 0.12, [0.12, 0.12, 0.13]);
+      const cl = cab[1] - cab[0], cz = (cab[0] + cab[1]) / 2, cy = y0 + bodyH + cabH / 2;
+      g.box(M4.T(0, cy, cz), W * 0.9, cabH, cl, col);                                     // cabin
+      g.box(M4.T(0, cy + 0.02, cz), W * 0.92, cabH * 0.7, cl * 0.96, GLASS);              // side windows band
+      g.box(M4.ch(M4.T(0, cy, cab[1] + 0.25), M4.RX(0.9)), W * 0.86, 0.05, cabH * 1.25, GLASS);   // windscreen
+      g.box(M4.ch(M4.T(0, cy - 0.02, cab[0] - 0.12 * (1 + slope * 3)), M4.RX(-0.4 - slope)), W * 0.84, 0.05, cabH * 1.1, GLASS); // rear window
+      g.box(M4.T(0, y0 + bodyH + cabH + 0.01, cz), W * 0.86, 0.04, cl * 0.9, col);        // roof
+      if (spec.rails) for (const sx of [-1, 1]) g.box(M4.T(sx * W * 0.38, y0 + bodyH + cabH + 0.07, cz), 0.05, 0.05, cl * 0.85, CHROME);
+      for (const sx of [-1, 1]) {
+        g.box(M4.T(sx * W * 0.33, y0 + bodyH - 0.12, L / 2 + 0.005), 0.36, 0.1, 0.02, [0.95, 0.95, 0.9]);      // headlights
+        if (!spec.strip) g.box(M4.T(sx * W * 0.38, y0 + bodyH - 0.1, -L / 2 - 0.005), 0.26, 0.14, 0.02, [0.8, 0.08, 0.06]);
+        for (const wz of [L * 0.32, -L * 0.32]) {
+          g.cyl(M4.ch(M4.T(sx * (W / 2 - 0.1), 0.36, wz), M4.RZ(Math.PI / 2)), 0.36, 0.36, 0.24, 12, TYRE);
+          g.cyl(M4.ch(M4.T(sx * (W / 2 - 0.09), 0.36, wz), M4.RZ(Math.PI / 2)), 0.22, 0.22, 0.26, 8, RIM);
+        }
+      }
+      if (spec.strip) g.box(M4.T(0, y0 + bodyH - 0.1, -L / 2 - 0.005), W * 0.9, 0.06, 0.02, [0.85, 0.06, 0.06]);   // EV6 light bar
+      if (kind === 'volvo') g.box(M4.T(0, y0 + bodyH - 0.25, L / 2 + 0.01), 0.9, 0.3, 0.02, [0.1, 0.1, 0.12]);   // big grille
+      return ENG.mesh(g);
+    }
+    const sbg = new Geo();
+    sbg.sph(M4.S(0.28, 0.04, 1.15), 1, 10, 4, [0.96, 0.94, 0.86]);
+    sbg.box(M4.T(0, 0.04, 0), 0.03, 0.01, 2.1, [0.95, 0.55, 0.1]);
+    const surfboard = ENG.mesh(sbg);
+    const SURF_AT = F.surfStop || S.upperYard;
+    const CARS = ['ford', 'volvo', 'kia'].map(k => {
+      const c = F.cars[k];
+      return { kind: k, mesh: carMesh(k), park: c, x: c.x, z: c.z, h: c.h, y: Math.max(0.2, hAt(c.x, c.z)), state: 'parked', t: 120 + rnd() * 400,
+        drivers: { ford: ['Åsa', 'Oskar'], volvo: ['Gösta'], kia: ['Lisa'] }[k], board: false, label: { ford: 'the red Ford', volvo: 'the blue Volvo XC90', kia: 'the black Kia EV6' }[k] };
+    });
+    let boardHome = true;   // the surfboard leans against house 10 unless it is out on a roof
+    const routeLen = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; };
+    function startTrip(car) {
+      const surf = boardHome && car.kind !== 'kia' && rnd() < 0.5;
+      const pts = [[car.park.x, car.park.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
+      car.path = pts; car.cum = routeLen(pts); car.d = 0; car.dir = 1; car.surf = surf; car.stopped = false;
+      car.state = 'out'; car.v = 0;
+      car.away = surf ? 900 + rnd() * 900 : 180 + rnd() * 240;    // surf in Halmstad: hours in real life, a long while here
+      if (surf) {   // where along the route is the stop at house 10?
+        let bi = 0, bd = 1e9;
+        pts.forEach((p, i) => { const dd = Math.hypot(p[0] - SURF_AT[0], p[1] - SURF_AT[1]); if (dd < bd && i < pts.length / 2) { bd = dd; bi = i; } });
+        car.stopD = car.cum[bi]; car.stopT = 18;
+      }
+    }
+    function carAt(car, d) {
+      const P2 = car.path, cum = car.cum;
+      d = Math.max(0, Math.min(cum[cum.length - 1], d));
+      let i = 1; while (i < P2.length - 1 && cum[i] < d) i++;
+      const f = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+      return [P2[i - 1][0] + (P2[i][0] - P2[i - 1][0]) * f, P2[i - 1][1] + (P2[i][1] - P2[i - 1][1]) * f, Math.atan2(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1])];
+    }
+    function updateCars(dt, elk) {
+      for (const car of CARS) {
+        if (car.state === 'parked') {
+          car.t -= dt;
+          if (car.t <= 0) {
+            // the owner walks over and gets in
+            const who = car.drivers.map(byName).filter(a => a && !a.inCar && a.mode !== 'swim' && a.act !== 'boat');
+            if (!who.length) { car.t = 60; continue; }
+            const a = pick(who);
+            a.q = []; travel(a, car.park.x + 2, car.park.z + 1); a.q.push({ t: 'car', car });
+            car.state = 'waiting'; car.driver = a; car.t = 120;
+          }
+        } else if (car.state === 'waiting') {
+          car.t -= dt;
+          if (car.t <= 0) { car.state = 'parked'; car.t = 300; }
+        } else if (car.state === 'out' || car.state === 'back') {
+          const total = car.cum[car.cum.length - 1];
+          // stop at house 10 to load (or unload) the surfboard
+          if (car.surf && !car.stopped && ((car.dir > 0 && car.d >= car.stopD) || (car.dir < 0 && car.d <= car.stopD))) {
+            car.v = 0; car.stopT -= dt;
+            if (car.stopT <= 0) { car.stopped = true; if (car.dir > 0) { car.board = true; boardHome = false; } else { car.board = false; boardHome = true; } }
+            continue;
+          }
+          const [x0, z0] = carAt(car, car.d);
+          // brake for the elk
+          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6 * car.dir), elk.z - (z0 + Math.cos(car.h) * 6 * car.dir));
+          const nearEnds = Math.min(car.d, total - car.d) < 50;
+          let target = nearEnds ? 6 : 16;
+          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Someone') + ' in ' + car.label + ': *beep beep* "Move, älgen!"', 2600); } }
+          else car.honked = false;
+          car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
+          car.d += car.dir * car.v * dt;
+          const [x, z, h] = carAt(car, car.d);
+          car.x = x; car.z = z; car.h = car.dir > 0 ? h : h + Math.PI;
+          const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
+          car.y = dk !== null ? Math.max(dk, g) : g;
+          if (car.dir > 0 && car.d >= total) { car.state = 'away'; car.t = car.away; }
+          if (car.dir < 0 && car.d <= 0) {
+            car.state = 'parked'; car.x = car.park.x; car.z = car.park.z; car.h = car.park.h; car.y = Math.max(0.2, hAt(car.x, car.z));
+            car.t = 400 + rnd() * 600;
+            const a = car.driver;
+            if (a) { a.inCar = null; a.x = car.park.x + 2.2; a.z = car.park.z + 1; a.q = []; }
+          }
+        } else if (car.state === 'away') {
+          car.t -= dt;
+          if (car.t <= 0) { car.state = 'back'; car.dir = -1; car.stopped = false; car.stopT = 18; car.d = car.cum[car.cum.length - 1]; }
+        }
+      }
+    }
+    function drawCars(eye, far) {
+      for (const car of CARS) {
+        if (car.state === 'away') continue;
+        if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
+        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h));
+        ENG.draw(car.mesh, Mc);
+        if (car.board) ENG.draw(surfboard, M4.ch(Mc, M4.T(0, car.kind === 'volvo' ? 2.1 : 1.85, -0.2)));
+      }
+      if (boardHome && Math.hypot(eye[0] - SURF_AT[0], eye[2] - SURF_AT[1]) < far) {
+        const bx = SURF_AT[0] + 3, bz = SURF_AT[1] + 2;
+        ENG.draw(surfboard, M4.ch(M4.T(bx, Math.max(0.2, hAt(bx, bz)) + 1.1, bz), M4.RY(0.6), M4.RX(-1.35)));
+      }
+    }
+
     // ---------- per-frame ----------
     let gTalk = 0;
     function update(dt, elk, started) {
       gTalk = Math.max(0, gTalk - dt);
       kidsT -= dt;
       if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
+      updateCars(dt, elk);
       for (const a of P) {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
@@ -274,12 +403,18 @@ const FAMILY = (() => {
           a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
           say(a.name + ': ' + pick(a.lines), 3600);
         }
+        if (a.inCar) continue;
         if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }
         if (!a.q.length && !a.kid) adultPlan(a);
         if (!a.q.length) { a.act = 'stand'; continue; }
         const s = a.q[0];
         a.ph += dt;
         if (s.t === 'fn') { s.f(); a.q.shift(); continue; }
+        if (s.t === 'car') {   // get in and drive off
+          a.q.shift();
+          if (s.car.state === 'waiting') { a.inCar = s.car; s.car.driver = a; startTrip(s.car); }
+          continue;
+        }
         if (s.t === 'walk') {
           a.mode = s.mode; a.act = 'move';
           if (stepToward(a, s.x, s.z, SPEED[s.mode], dt)) a.q.shift();
@@ -380,7 +515,8 @@ const FAMILY = (() => {
     }
     function draw(eye, shadow) {
       const far = shadow ? 90 : 260;
-      for (const a of P) if (Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye);
+      for (const a of P) if (!a.inCar && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye);
+      drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
         ENG.draw(b.mesh, M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0)));
@@ -391,13 +527,14 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       for (const a of P) {
+        if (a.inCar) continue;
         const [x, y] = P2(a.x, a.z);
         mx.fillStyle = a.kid ? '#9fd0ff' : '#6aa8ff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1;
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
       }
     }
     function reset() { /* the family just carries on */ }
-    return { people: P, update, draw, minimap, reset };
+    return { people: P, cars: CARS, update, draw, minimap, reset };
   }
   return { create };
 })();
