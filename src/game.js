@@ -123,6 +123,26 @@
   wg.quad([-3400, 0, 3400], [3400, 0, 3400], [3400, 0, -3400], [-3400, 0, -3400], [1, 1, 1]);
   const waterMesh = ENG.mesh(wg);
 
+  // Inland ponds sit above Lake Bolmen: each gets its own water sheet at its own level. The builder gives
+  // grid-point runs covering the pond plus its shore ring; a square is water when all four corners are listed.
+  let pondMesh = null;
+  if (Wd.ponds && Wd.ponds.length) {
+    const pg = new Geo();
+    const C = Wd.cell;
+    for (const pd of Wd.ponds) {
+      const S = new Set();
+      for (const [r, c0, c1] of pd.runs) for (let c = c0; c <= c1; c++) S.add(r * 100000 + c);
+      for (const key of S) {
+        const r = Math.floor(key / 100000), c = key - r * 100000;
+        if (S.has(key + 1) && S.has(key + 100000) && S.has(key + 100001)) {
+          const x0 = Wd.ox + c * C, z0 = Wd.oz + r * C, x1 = x0 + C, z1 = z0 + C, y = pd.y;
+          pg.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [1, 1, 1]);
+        }
+      }
+    }
+    pondMesh = ENG.mesh(pg);
+  }
+
   // Sky Dome (mode 3 renders gradient + sun + clouds from ray dir)
   const sg = new Geo();
   {
@@ -1876,6 +1896,7 @@
       ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
     }
     ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
+    if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
     ENG.setBlend(false, false, true);
 
     drawMap(T);

@@ -75,7 +75,19 @@ for cls in order:
             cv2.fillPoly(LC, [rings[0]], CL[cls], shift=2)
             for h in rings[1:]:
                 cv2.fillPoly(LC, [h], 2, shift=2)
-WATER = (LC == 1).astype(np.uint8)
+# Land-cover "Sjö" also marks small inland ponds and pits lying well above Lake Bolmen. The game has one water
+# level (Bolmen's), so treating those as lake dug 10-20 m deep holes into the land. Lake surface in the
+# elevation model sits at Bolmen's level, so anything clearly higher becomes wet marsh at its real height.
+_dtm0 = np.asarray(Image.open(I / META["dtm"]["file"])).astype(np.float32)
+_dtm0 = np.where(_dtm0 == 65535, np.nan, _dtm0 / 100 + META["dtm"]["base_m"] - LAKE)
+_dtmLC = cv2.resize(np.nan_to_num(_dtm0, nan=0.0), (BW, BH), interpolation=cv2.INTER_AREA)
+_nc, _lab = cv2.connectedComponents((LC == 1).astype(np.uint8), connectivity=8)
+_med = np.zeros(_nc, np.float32)
+for _k in range(1, _nc):
+    _med[_k] = np.median(_dtmLC[_lab == _k])
+_pond = (_lab > 0) & (_med[_lab] > 1.2)
+print(f"inland ponds above lake level: {int(_pond.sum() * MKR * MKR / 1e4)} ha (kept as shallow ponds at their own level)")
+WATER = ((LC == 1) & ~_pond).astype(np.uint8)
 DW = cv2.distanceTransform(WATER, cv2.DIST_L2, 5) * MKR
 DL = cv2.distanceTransform(1 - WATER, cv2.DIST_L2, 5) * MKR
 
@@ -105,6 +117,33 @@ H = np.where(wg > 0.5, -(0.35 + np.minimum(dwg * 0.05, 4.4)), np.maximum(D, 0.18
 H = cv2.GaussianBlur(H.astype(np.float32), (0, 0), 0.6)
 # Granite rocks showing above the water off Bollstad (placed from a satellite view the user marked up)
 LAKE_ROCKS = [{"x": -140.8, "z": -122.6, "l": 3.6, "w": 3.0, "r": 0.6, "top": 1.0}, {"x": -176.4, "z": -77.0, "l": 3.2, "w": 2.7, "r": 0.6, "top": 0.9}, {"x": -93.8, "z": -35.4, "l": 13.3, "w": 3.6, "r": -0.513, "top": 1.2}, {"x": -42.3, "z": -36.1, "l": 10.3, "w": 3.4, "r": 0.0, "top": 1.1}]
+# Inland ponds: water surface at the pond's own height (median of the elevation model over it, which
+# measures the water surface), bed shallow: 0.4 m at the edge sloping to at most 1.2 m
+_pg = cv2.resize(_pond.astype(np.float32), (GW, GH), interpolation=cv2.INTER_AREA) > 0.45
+_pn, _plab = cv2.connectedComponents(_pg.astype(np.uint8), connectivity=8)
+_pdist = cv2.distanceTransform(_pg.astype(np.uint8), cv2.DIST_L2, 3) * CELL
+PONDS = []
+for _k in range(1, _pn):
+    _m = _plab == _k
+    if _m.sum() < 2:
+        continue
+    _y = float(np.median(D[_m]))
+    H[_m] = np.minimum(H[_m], _y - np.minimum(1.2, 0.4 + 0.06 * _pdist[_m]))
+    # the ring of land around it must not dip below the water, or the water sheet would show through
+    _ring = cv2.dilate(_m.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) & ~_m
+    H[_ring] = np.maximum(H[_ring], _y + 0.12)
+    _rows, _cols = np.nonzero(_m | _ring)   # water sheet spans the pond and its shore ring (hidden under the ring's land)
+    runs = []
+    for _r in np.unique(_rows):
+        cs = np.sort(_cols[_rows == _r])
+        st = cs[0]
+        for a, b in zip(cs, list(cs[1:]) + [None]):
+            if b is None or b != a + 1:
+                runs.append([int(_r), int(st), int(a)])
+                st = b
+    PONDS.append({"y": round(_y, 2), "runs": runs})
+print(f"{len(PONDS)} ponds")
+
 # rocky shoal around each rock: the bed rises towards it
 _gx = OX + np.arange(GW) * CELL
 _gz = OZ + np.arange(GH) * CELL
@@ -636,6 +675,7 @@ data = {
     "bridge": {"x": -90000, "z": -90000, "dirX": 0, "dirZ": -1, "len": 60, "blockDist": 40},
     "realBridges": bridges,
     "lakeRocks": LAKE_ROCKS,
+    "ponds": PONDS,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],
