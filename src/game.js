@@ -192,6 +192,86 @@
     });
     lakeRockMesh = ENG.mesh(rg);
   }
+  // The 200-year-old stone wall along the road at Hjärtstorp: rounded field stones (2-5 dm) piled about
+  // 0.85 m high, grown over with grass and flowers beside it and here and there on top
+  const STONE_WALLS = Wd.stoneWalls || [];
+  let stoneWallMesh = null;
+  const WALL_SEGS = [];
+  if (STONE_WALLS.length) {
+    const g = new Geo();
+    let seed = 1;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const GRANITE = [[0.52, 0.50, 0.48], [0.44, 0.43, 0.42], [0.58, 0.54, 0.50], [0.40, 0.39, 0.40], [0.55, 0.47, 0.42], [0.48, 0.47, 0.44]];
+    const FLOWERS = [[0.97, 0.97, 0.92], [0.98, 0.86, 0.18], [0.52, 0.42, 0.86], [0.90, 0.42, 0.66], [0.96, 0.96, 0.98], [0.86, 0.22, 0.18]];
+    for (const W of STONE_WALLS) {
+      seed = (W.seed || 7) * 7919;
+      const P = W.p;
+      for (let i = 0; i < P.length - 1; i++) WALL_SEGS.push([P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]]);
+      // walk along the wall in small steps
+      let acc = 0;
+      for (let i = 0; i < P.length - 1; i++) {
+        const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1];
+        const L = Math.hypot(bx - ax, bz - az);
+        if (L < 0.01) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+        for (let t = acc; t < L; t += 0.34) {
+          const cx = ax + ux * t, cz = az + uz * t;
+          const stone = (o, y, r0, r1) => {
+            const r = r0 + (r1 - r0) * rnd();
+            const sx = cx + nx * (o + (rnd() - 0.5) * 0.08) + ux * (rnd() - 0.5) * 0.12;
+            const sz = cz + nz * (o + (rnd() - 0.5) * 0.08) + uz * (rnd() - 0.5) * 0.12;
+            const gy = hAt(sx, sz);
+            const mossy = y > 0.5 && rnd() < 0.35;
+            g.mat = mossy ? ENG.MAT.MOSS : ENG.MAT.ROCK;
+            const c = mossy ? [0.42, 0.48, 0.30] : GRANITE[Math.floor(rnd() * GRANITE.length)];
+            g.sph(M4.ch(M4.T(sx, gy + y + (rnd() - 0.5) * 0.05, sz), M4.RY(rnd() * 6.28), M4.S(r * (0.95 + rnd() * 0.3), r * (0.75 + rnd() * 0.2), r * (0.9 + rnd() * 0.25))), 1.0, 6, 4, c);
+          };
+          stone(-0.36, 0.17, 0.18, 0.25);
+          stone(0.36, 0.17, 0.18, 0.25);
+          if (rnd() < 0.85) stone(-0.18, 0.44, 0.14, 0.21);
+          if (rnd() < 0.85) stone(0.18, 0.44, 0.14, 0.21);
+          if (rnd() < 0.8) stone((rnd() - 0.5) * 0.12, 0.66, 0.11, 0.18);
+          if (rnd() < 0.5) stone(0, 0.28, 0.24, 0.3);           // filler in the core
+          g.mat = -1;
+          // grass and flowers along the foot of the wall, now and then on top
+          for (let k = 0; k < 3; k++) {
+            const top = rnd() < 0.18;
+            const side = rnd() < 0.5 ? -1 : 1;
+            const o = top ? (rnd() - 0.5) * 0.3 : side * (0.5 + rnd() * 0.45);
+            const fx = cx + nx * o + ux * (rnd() - 0.5) * 0.3, fz = cz + nz * o + uz * (rnd() - 0.5) * 0.3;
+            const fy = hAt(fx, fz) + (top ? 0.74 : 0);
+            const hgt = 0.18 + rnd() * (top ? 0.2 : 0.45);
+            if (rnd() < 0.55) {
+              // flower: thin stem and a small head
+              const col = FLOWERS[Math.floor(rnd() * FLOWERS.length)];
+              g.box(M4.T(fx, fy + hgt / 2, fz), 0.015, hgt, 0.015, [0.30, 0.48, 0.18]);
+              g.sph(M4.T(fx, fy + hgt, fz), 0.035 + rnd() * 0.03, 5, 3, col);
+            } else {
+              // grass tuft
+              const gc = [0.32 + rnd() * 0.1, 0.50 + rnd() * 0.12, 0.20];
+              for (let q = 0; q < 3; q++) {
+                const a = rnd() * 6.28, lx = Math.cos(a) * 0.07, lz = Math.sin(a) * 0.07;
+                g.triDouble([fx - lz, fy, fz + lx], [fx + lz, fy, fz - lx], [fx + lx * 2, fy + hgt, fz + lz * 2], gc);
+              }
+            }
+          }
+        }
+        acc = 0;
+      }
+    }
+    stoneWallMesh = ENG.mesh(g);
+  }
+  function stoneWallAt(x, z) {
+    let best = 1e9;
+    for (const [ax, az, bx, bz] of WALL_SEGS) {
+      if (x < Math.min(ax, bx) - 1 || x > Math.max(ax, bx) + 1 || z < Math.min(az, bz) - 1 || z > Math.max(az, bz) + 1) continue;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return best < 0.55 ? hAt(x, z) + 0.82 * Math.sqrt(1 - (best / 0.55) ** 2) : null;
+  }
+
   function lakeRockAt(x, z) {
     for (const k of LAKE_ROCKS) {
       const dx = x - k.x, dz = z - k.z;
@@ -234,6 +314,8 @@
   }
 
   function deckInfoAt(x, z, curY) {
+    const wy = stoneWallAt(x, z);
+    if (wy !== null && curY >= wy - 1.15) return { y: wy, surf: 'asphalt' };
     const ry = lakeRockAt(x, z);
     if (ry !== null && ry > 0.05 && curY >= ry - 2.4) return { y: ry, surf: 'asphalt' };
     if (FARMX) {
@@ -1780,6 +1862,7 @@
       }
       ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
       if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
+      if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
@@ -1834,6 +1917,7 @@
     }
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
+    if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     if (island && island.landmarksMesh) {

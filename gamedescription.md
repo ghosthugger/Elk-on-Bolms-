@@ -34,6 +34,15 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 - Real buildings around Bollstad and the start.
 - Houses elsewhere on the island are **skipped for now, to be added later.**
 
+### Hjärtsvik, Hjärtstorp and Haga
+- The houses and outbuildings around Hjärtsvik, Hjärtstorp and Haga follow a Lantmäteriet map the owner supplied (Min karta).
+- **House 2 and house 10 on that map, and the buildings around them, are Falu red.** House 2 is the start house.
+- **The old stone wall.** It runs along the road through Hjärtstorp, on the north-east side of the road. It is shown as a blue line on the owner's map, from the bend above Hjärtstorp down towards the junction.
+  - It was built about 200 years ago and has grown into a beautiful wall.
+  - It is made of rounded stones about 2–5 dm across.
+  - It stands about 1 m from the side of the road and follows the road.
+  - Flowers and grass grow beside it, and sometimes on top of it.
+
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
 - **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:

@@ -366,6 +366,32 @@ for el in OSM["elements"]:
 for k, r in enumerate(TR):
     roads.append({"n": "main" if r["main"] else ("paved" if not r.get("small") else f"t{k}"),
                   "w": 6.5 if r["main"] else (5.2 if not r.get("small") else 4.2), "p": r["p"]})
+# The old stone wall at Hjärtstorp: the owner's line snapped to run 1 m outside the edge of the road it follows
+_wl = json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]
+def _nearest_road_seg(x, z):
+    best = (1e9, None)
+    for r in roads:
+        for a, b in zip(r["p"], r["p"][1:]):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            L2 = dx * dx + dz * dz or 1e-9
+            t = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2))
+            px, pz = a[0] + dx * t, a[1] + dz * t
+            dd = math.hypot(x - px, z - pz)
+            if dd < best[0]:
+                best = (dd, (px, pz, dx / math.sqrt(L2), dz / math.sqrt(L2), r["w"]))
+    return best[1]
+STONE_WALLS = []
+_w = []
+for x, z in _wl:
+    px, pz, ux, uz, rw = _nearest_road_seg(x, z)
+    side = 1 if (-uz) * (x - px) + ux * (z - pz) > 0 else -1     # which side of the road the owner drew it
+    off = rw / 2 + 1.0 + 0.45                                      # 1 m gap, then the wall's half width
+    _w.append([round(px - uz * off * side, 2), round(pz + ux * off * side, 2)])
+# light smoothing
+_ws = [_w[0]] + [[round((_w[i - 1][0] + 2 * _w[i][0] + _w[i + 1][0]) / 4, 2), round((_w[i - 1][1] + 2 * _w[i][1] + _w[i + 1][1]) / 4, 2)] for i in range(1, len(_w) - 1)] + [_w[-1]]
+STONE_WALLS.append({"p": _ws, "seed": 7})
+print(f"stone wall {sum(math.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(_ws, _ws[1:])):.0f} m")
+
 # Traced roads stop where the Min karta screenshot stopped. Join each such dead end onto the nearest road
 # ahead of it (any distance up to 130 m at the edge of the traced area, 35 m inside it).
 def _closest_on(r, x, z):
@@ -456,6 +482,38 @@ for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "buildings.json"))["
         h, wall = (4.2 if typ == "barn" else 2.4), rng.choice(WALL_OUT)
     bld.append({"p": [b["x"], b["z"]], "w": max(3.0, b["w"]), "d": max(2.6, b["d"]), "r": round(b["ang"], 3),
                 "roof": rng.choice(ROOFS), "wall": wall, "h": h, "type": typ})
+# Hjärtsvik / Hjärtstorp / Haga traced from the owner's Min karta map: replaces the older tracing nearby
+# (keeping an older building's colours when it is the same building), adds the ones that were missing
+for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartstorp.json"))["buildings"]:
+    old = None
+    for o in bld:
+        if math.hypot(o["p"][0] - b["x"], o["p"][1] - b["z"]) < 9:
+            old = o
+            break
+    big = max(b["w"], b["d"])
+    if b["kind"] == "house":
+        typ, h = "house", (3.4 if big > 13 else 3.0)
+    else:
+        typ = "barn" if big >= 10 else "shed"
+        h = 4.2 if typ == "barn" else 2.4
+    nb = {"p": [b["x"], b["z"]], "w": max(3.0, b["w"]), "d": max(2.6, b["d"]), "r": round(b["ang"], 3),
+          "roof": old["roof"] if old else rng.choice(ROOFS),
+          "wall": old["wall"] if old and old["type"] == typ else (rng.choice(WALL_HOUSE) if typ == "house" else rng.choice(WALL_OUT)),
+          "h": h, "type": typ}
+    if b.get("red"):
+        nb["wall"] = [0.55, 0.13, 0.10] if typ == "house" else [0.52, 0.14, 0.10]
+        nb["roof"] = [0.21, 0.21, 0.23] if typ == "house" else nb["roof"]
+    # drop every older building standing inside this one's footprint
+    _c, _s = math.cos(b["ang"]), math.sin(b["ang"])
+    for o in [o for o in bld if o.get("type") != "shop" and not o.get("_hj")]:
+        rx, rz = o["p"][0] - b["x"], o["p"][1] - b["z"]
+        if abs(rx * _c + rz * _s) < b["w"] / 2 + 2.5 and abs(-rx * _s + rz * _c) < b["d"] / 2 + 2.5 or o is old:
+            bld.remove(o)
+    nb["_hj"] = True
+    bld.append(nb)
+for o in bld:
+    o.pop("_hj", None)
+
 # the shop: across the Tannåker bridge, next to Båtbaren
 d, ang, qx, qz = nearest_road_dir(batbaren[0] + 18, batbaren[1] - 14)
 sx, sz = batbaren[0] + 18, batbaren[1] - 14
@@ -676,6 +734,7 @@ data = {
     "realBridges": bridges,
     "lakeRocks": LAKE_ROCKS,
     "ponds": PONDS,
+    "stoneWalls": STONE_WALLS,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],
