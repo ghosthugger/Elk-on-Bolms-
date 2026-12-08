@@ -34,6 +34,16 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 - Real buildings around Bollstad and the start.
 - Houses elsewhere on the island are **skipped for now, to be added later.**
 
+### The road from Hjärtstorp/Haga to the main road
+- **From the intersection to the main road** where the tractors pass, trees and other details should **match Google Street View as closely as possible**.
+- **What Street View shows (2024):**
+  - The road is **narrow asphalt**.
+  - At the intersection there is a **stone wall along the field** on the left, with big birches.
+  - Then comes **dense birch and other broad-leaved woods close to the road**, with bracken along the verges.
+  - Then a stretch with a **spruce plantation on the right**.
+  - Then a **farmyard** with big broad-leaved trees.
+  - Finally **open pastures with a wire fence** and solitary trees, up to the main road.
+
 ### Hjärtsvik, Hjärtstorp and Haga
 - The houses and outbuildings around Hjärtsvik, Hjärtstorp and Haga follow a Lantmäteriet map the owner supplied (Min karta).
 - **House 2 and house 10 on that map, and the buildings around them, are Falu red.** House 2 is the start house.

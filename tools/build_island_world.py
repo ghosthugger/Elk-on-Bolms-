@@ -81,6 +81,39 @@ for _poly in json.load(open(ROOT / "assets" / "lm" / "traced" / "deciduous.json"
     cv2.fillPoly(_dec, [np.array([[(x - OX) / MKR, (z - OZ) / MKR] for x, z in _poly], np.int32)], 1)
 LC[(_dec > 0) & (LC != 1)] = 3
 
+# Roadside detail from Street View: strips of field / broad-leaved / spruce / mixed woods along a route
+ROADSIDE = json.load(open(ROOT / "assets" / "lm" / "traced" / "roadside_hjartstorp.json"))
+def _along(route, d, side, off):
+    """Point at distance d along route, offset sideways (L or R, facing along the route)."""
+    acc = 0.0
+    for a, b in zip(route, route[1:]):
+        L = math.dist(a, b)
+        if acc + L >= d or b is route[-1]:
+            f = max(0.0, min(1.0, (d - acc) / (L or 1)))
+            ux, uz = (b[0] - a[0]) / (L or 1), (b[1] - a[1]) / (L or 1)
+            nx, nz = (uz, -ux) if side == "L" else (-uz, ux)
+            return a[0] + (b[0] - a[0]) * f + nx * off, a[1] + (b[1] - a[1]) * f + nz * off
+        acc += L
+    return route[-1][0], route[-1][1]
+_KIND = {"field": 4, "open": 5, "decid": 3, "spruce": 2}
+for st in ROADSIDE["strips"]:
+    d0, d1 = st["d"]
+    d = d0
+    while d < d1:
+        e = min(d1, d + 4)
+        q = [_along(ROADSIDE["route"], d, st["side"], 3), _along(ROADSIDE["route"], e, st["side"], 3),
+             _along(ROADSIDE["route"], e, st["side"], st["w"]), _along(ROADSIDE["route"], d, st["side"], st["w"])]
+        poly = np.array([[(x - OX) / MKR, (z - OZ) / MKR] for x, z in q], np.int32)
+        m = np.zeros((BH, BW), np.uint8)
+        cv2.fillPoly(m, [poly], 1)
+        sel = (m > 0) & (LC != 1)
+        if st["kind"] == "mixed":   # patches of broad-leaved and spruce
+            yy, xx = np.nonzero(sel)
+            LC[yy, xx] = np.where(((xx // 2 + yy // 2) % 2) == 0, 3, 2)
+        else:
+            LC[sel] = _KIND[st["kind"]]
+        d = e
+
 # Land-cover "Sjö" also marks small inland ponds and pits lying well above Lake Bolmen. The game has one water
 # level (Bolmen's), so treating those as lake dug 10-20 m deep holes into the land. Lake surface in the
 # elevation model sits at Bolmen's level, so anything clearly higher becomes wet marsh at its real height.
@@ -372,6 +405,14 @@ for el in OSM["elements"]:
 for k, r in enumerate(TR):
     roads.append({"n": "main" if r["main"] else ("paved" if not r.get("small") else f"t{k}"),
                   "w": 6.5 if r["main"] else (5.2 if not r.get("small") else 4.2), "p": r["p"]})
+# Street View: the road from the Hjärtstorp/Haga intersection to the main road is narrow asphalt
+def _near_route(p, r=7.0):
+    R = ROADSIDE["route"]
+    return min(math.hypot(p[0] - a[0], p[1] - a[1]) for a in R[::2]) < r
+for r in roads:
+    if sum(_near_route(q) for q in r["p"]) >= 0.6 * len(r["p"]):
+        r["n"], r["w"] = "paved", 4.6
+
 # The old stone wall at Hjärtstorp: the owner's line snapped to run 1 m outside the edge of the road it follows
 _wl = json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]
 def _nearest_road_seg(x, z):
@@ -396,6 +437,29 @@ for x, z in _wl:
 # light smoothing
 _ws = [_w[0]] + [[round((_w[i - 1][0] + 2 * _w[i][0] + _w[i + 1][0]) / 4, 2), round((_w[i - 1][1] + 2 * _w[i][1] + _w[i + 1][1]) / 4, 2)] for i in range(1, len(_w) - 1)] + [_w[-1]]
 STONE_WALLS.append({"p": _ws, "seed": 7})
+# stone wall seen on Street View along the field at the Hjärtstorp/Haga intersection
+for w in ROADSIDE.get("walls", []):
+    pts = [list(map(lambda v: round(v, 2), _along(ROADSIDE["route"], dd, w["side"], 2.6 + 1.0 + 0.45))) for dd in np.arange(w["d"][0], w["d"][1] + 0.1, 3.0)]
+    STONE_WALLS.append({"p": pts, "seed": 11})
+EXTRA_TREES = [[round(v, 1) for v in _along(ROADSIDE["route"], t["d"], t["side"], t["off"])] + [{"birch": 0, "spruce": 1, "pine": 2, "broadleaf": 3}[t["sp"]], t["s"]] for t in ROADSIDE["trees"]]
+# Street View shows the woods standing close and dense along this road: line the wooded strips with trees
+_rs = random.Random(77)
+_MIX = {"decid": [(0, 0.6), (3, 1.0)], "spruce": [(1, 0.85), (0, 1.0)], "mixed": [(1, 0.4), (0, 0.75), (3, 1.0)]}
+for st in ROADSIDE["strips"]:
+    if st["kind"] not in _MIX:
+        continue
+    dd = st["d"][0] + 1.5
+    while dd < st["d"][1]:
+        for off0 in (4.6, 8.5, 12.5):
+            if off0 > st["w"]:
+                continue
+            x, z = _along(ROADSIDE["route"], dd + _rs.uniform(-1.2, 1.2), st["side"], off0 + _rs.uniform(-0.8, 1.0))
+            u = _rs.random()
+            sp = next(k for k, c in _MIX[st["kind"]] if u <= c)
+            EXTRA_TREES.append([round(x, 1), round(z, 1), sp, round(_rs.uniform(0.75, 1.15), 2)])
+        dd += _rs.uniform(3.0, 4.6)
+print(f"roadside trees {len(EXTRA_TREES)}")
+FENCES = [{"p": [[round(v, 2) for v in _along(ROADSIDE["route"], dd, f["side"], f["off"])] for dd in np.arange(f["d"][0], f["d"][1] + 0.1, 4.0)]} for f in ROADSIDE.get("fences", [])]
 print(f"stone wall {sum(math.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(_ws, _ws[1:])):.0f} m")
 
 # Traced roads stop where the Min karta screenshot stopped. Join each such dead end onto the nearest road
@@ -940,6 +1004,8 @@ data = {
     "urban": URBAN,
     "barnTractor": BARN_T,
     "family": FAMILY,
+    "extraTrees": EXTRA_TREES,
+    "fences": FENCES,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],

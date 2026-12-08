@@ -261,6 +261,23 @@
     }
     stoneWallMesh = ENG.mesh(g);
   }
+  // pasture fences: grey wooden posts with two wires
+  let fenceMesh = null;
+  if ((Wd.fences || []).length) {
+    const g = new Geo();
+    for (const f of Wd.fences) {
+      for (let i = 0; i < f.p.length; i++) {
+        const [x, z] = f.p[i], y = hAt(x, z);
+        g.box(M4.T(x, y + 0.6, z), 0.1, 1.2, 0.1, [0.5, 0.47, 0.42]);
+        if (i > 0) {
+          const [px, pz] = f.p[i - 1], py = hAt(px, pz);
+          const L = Math.hypot(x - px, z - pz), yaw = Math.atan2(x - px, z - pz), pit = -Math.atan2(y - py, L);
+          for (const h of [0.55, 0.95]) g.box(M4.ch(M4.T((x + px) / 2, (y + py) / 2 + h, (z + pz) / 2), M4.RY(yaw), M4.RX(pit)), 0.015, 0.015, L, [0.55, 0.55, 0.55]);
+        }
+      }
+    }
+    fenceMesh = ENG.mesh(g);
+  }
   function stoneWallAt(x, z) {
     let best = 1e9;
     for (const [ax, az, bx, bz] of WALL_SEGS) {
@@ -1935,6 +1952,7 @@
       ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
       if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
       if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
+      if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
@@ -1992,6 +2010,7 @@
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
+    if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     if (BARNX) BARNX.draw(eye, false);

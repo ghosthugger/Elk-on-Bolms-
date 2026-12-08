@@ -191,6 +191,13 @@ const STREAM = (() => {
       const r = rng(tileSeed(t.i, t.j, 0x51ed));
       const per = [[], [], [], []];
       const list = [];
+      // individually placed trees (big solitary trees seen on Street View)
+      for (const e of (Wd.extraTrees || [])) {
+        if (e[0] < t.i * C || e[0] >= (t.i + 1) * C || e[1] < t.j * C || e[1] >= (t.j + 1) * C) continue;
+        const y = hAt(e[0], e[1]);
+        per[e[2]].push([e[0], y - 0.12, e[1], e[3], 1, 1, 1, r() * Math.PI * 2]);
+        list.push([e[0], e[1], e[2], e[3]]);
+      }
       const step = 7.6;
       for (let z = t.j * C + step / 2; z < (t.j + 1) * C; z += step) {
         for (let x = t.i * C + step / 2; x < (t.i + 1) * C; x += step) {
