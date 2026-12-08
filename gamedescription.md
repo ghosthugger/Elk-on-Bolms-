@@ -1,0 +1,146 @@
+# Elk on Bolmsö: game description
+
+This is a summary of what the game should be, based on the owner's instructions in the chat where the game was built and on the intent of Erik's pull requests (#1–#3). It is meant to be enough to build a new game that is not identical, but quite similar.
+
+It deliberately leaves out choices made during implementation (engines, numbers, file layouts and so on), unless the owner explicitly chose them.
+
+---
+
+## 1. Core idea
+
+- You are an **elk** running around a 3D world that is a real place.
+- **Start:** Bollstad Hjärtstorp 2, Bolmsö, in Lake Bolmen, Småland, Sweden.
+  - Pin at about 56.95284 N, 13.71612 E.
+  - Google Maps links: https://maps.app.goo.gl/WDjfQkYYszyhBqYp6 and https://maps.app.goo.gl/ronKQDRBkgB8bC518
+- It is a **3D game that runs in the browser**, and it **must run on a phone**. Running well on a phone matters more than fancy graphics. (This was later relaxed; see section 4.)
+- **Real-world detail:** include as much detail from the real place as possible. Use OpenStreetMap, Google Maps or whatever sources can be found, and later Lantmäteriet (section 3).
+
+## 2. The world
+
+### Size and scale
+- The world covers **all of Bolmsö, at real 1:1 scale**. The owner chose 1:1 when asked about scale.
+
+### Real places that must be where they are in reality
+- **The church** in the north-west, close to the **ferry**.
+- **The bridge** on the east side. On the other side of the bridge is **the village shop**.
+- **Bakarebo** in the south.
+
+### Roads
+- Roads follow the real roads.
+- They must be **continuous**, with no gaps or roads that just stop. For example, the road from Hjärtstorp to the main road must connect.
+- **No trees on roads.**
+
+### Buildings
+- Real buildings around Bollstad and the start.
+- Houses elsewhere on the island are **skipped for now, to be added later.**
+
+### Lake and shore
+- Bollstad's shoreline and the small island off the start should look like the satellite view.
+- **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:
+  - Two further out are small, roundish rocks, at about 56.95392 N, 13.71377 E and 56.95350 N, 13.71320 E.
+  - Two closer to the shore are **longer than they are wide**: one at about 56.95314 N, 13.71457 E (running roughly north-north-west), and one at about 56.95316 N, 13.71541 E (running north–south).
+- **Inland ponds** stay as ponds at their own level, but **shallow**, not as deep as the lake.
+
+### Realism
+- The world should look like reality. When map data is available, follow it very closely.
+
+## 3. Map data sources
+
+- **Lantmäteriet** (the Swedish mapping agency): the owner applied for, and got, access through Geotorget. The login is kept as GitHub repository secrets. It is never pasted in chat.
+  - Available: elevation model, land cover (Marktäcke) and place names (Ortnamn).
+  - Not approved yet: buildings (Byggnader), aerial photos and other products. Re-check access when asked.
+- **Lantmäteriet's "Min karta" app** can be zoomed in much further than the satellite screenshot. A Min karta screenshot of Bollstad was used for detail. That screenshot is not committed to the public repo; only data derived from it is.
+- **OpenStreetMap** for roads, tracks, bridges, the ferry route and points of interest.
+- **Owner-supplied Google Maps screenshots**, for reference only.
+
+## 4. Look and feel
+
+- **"More like GTA 6 than Minecraft":** realistic graphics, as realistic as possible while still rendering in a browser.
+- **Free assets** (textures and similar) are fetched by a GitHub Actions script. The owner asked for this script.
+- A **graphics setting** that phones can turn down.
+
+## 5. Moving around
+
+### Controls
+- **Phone:** touch controls.
+- **Desktop:** keyboard and mouse.
+
+### Gaits
+These came from options the owner was offered for getting around faster without ruining the sense of distance; the owner chose these two:
+- **A steady trot that never tires**, for covering long distances.
+- **A gallop that uses a visible stamina bar**, refilled by trotting, walking or resting, and by eating apples.
+
+### Tractors
+- **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
+- **About 10 tractors.**
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**.
+- Players need help **finding a ride**.
+
+## 6. Map (radar)
+
+- A minimap in the corner. It can be **enlarged**.
+- Because the world is large, the big map must be **zoomable** (and pannable) so you can see where the apples are.
+
+## 7. Scores
+
+- A **high score table, shown at the start** of the game.
+- Scores are **shared between players and sessions**. Storage options were discussed and the owner chose **Supabase**; the security risks were reviewed and the owner judged the setup "secure enough".
+- **A run counts even if you only eat a few apples:** you can stop and save a partial run to get onto the scoreboard.
+
+## 8. Hosting
+
+- **GitHub repo:** `ghosthugger/Elk-on-Bolms-`
+- **GitHub Pages:** https://ghosthugger.github.io/Elk-on-Bolms-/
+- The **plain link, without any version parameter, must always start the newest version** of the game.
+
+## 9. Gameplay from Erik's pull requests
+
+The intent of Erik's PRs #1–#3, which build on the above. The world size in PR #3 has since been replaced by the owner's 1:1 decision.
+
+### Controls and camera (PR #1)
+- On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses.
+- Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
+- The camera does not clip through trees or let them vanish.
+
+### Nature (PR #1)
+- Rich Swedish nature: spruce, birch and pine; grass, wildflowers, ferns, bushes, mossy boulders, reeds; forest trails ("skogsstigar").
+- Swedish buildings, dry-stone walls, a sky with a horizon, and the lake.
+
+### Apples (PR #1)
+- Collect apples around the island. The leaderboard counts apples (25 in Erik's version) plus the run time.
+
+### Police (PR #1)
+- A GTA-style 1–5 star wanted system with Swedish police ("Polis"):
+  - Police cars and officers on foot.
+  - Off-road rangers with tranquilliser darts.
+  - A helicopter with a searchlight at the highest levels.
+
+### Wolves (PR #1)
+- Roaming grey wolves as an independent danger.
+- They are scared off by antler rams and car alarms.
+
+### Destruction and sound (PR #1)
+- Things you can break: mailboxes, fences, signs, crates, parked Volvos.
+- Procedural sound effects: hoofsteps, smashes, the elk's bellow, sirens, a helicopter, wolves.
+
+### Peaceful or outlaw play (PR #2)
+- Collecting wild apples never brings the police, so the game can be played peacefully.
+- Robbing villagers with the bellow or the antler ram is rewarded with bonus apples and a fika cinnamon bun (kanelbulle), which gives a turbo gallop. It also calls the police.
+- Taking apples from a yard only causes trouble if a local sees it.
+- Small accidental bumps give a "neighbours are watching" warning instead of instant police.
+
+### Escaping the police (PR #2)
+- Police have vision cones that show on the radar.
+- A "Spotted / Evading" countdown, which runs faster in deep forest and in the lake.
+- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level.
+
+### Phone fix (PR #2)
+- Fast taps must not zoom the page.
+
+### The island and the lake around it (PR #3)
+- The whole island, with low-detail mainland shores around Lake Bolmen.
+- The bridge (Bolmsöbron), the ferry (Bolmsöleden) with a yellow car ferry, and Bolmsö church.
+- The elk cannot leave the island:
+  - The bridge is blocked by roadworks.
+  - The ferry pier has a closed boom gate.
+  - Deep-water currents push you back.
