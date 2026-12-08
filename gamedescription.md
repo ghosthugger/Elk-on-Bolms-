@@ -51,6 +51,32 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
 
+### The family
+The people living around the start, as the owner described them. Their exact activities can be improvised from this.
+
+**Family tree**
+- **Urban and Lisa** are the parents of **Åsa** and **Gösta**.
+- **Åsa** is married to **Oskar**; their sons are **Vidar** and **Jonathan**.
+- **Gösta** is the father of **Elin, Alva and Erik**. He is not married to, but lives with, **Yvonne**.
+
+**Where they live**
+- **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
+- **Urban and Lisa** live in the **big house down by the lake** (house 2) and hang out there. They don't do much, except that Urban sometimes bikes up and down.
+
+**What they do**
+- **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
+- **Oskar** takes his **mountain bike** around the terrain.
+- **Åsa** **runs**, different distances, typically **via Perstorp up north**.
+- **Vidar and Jonathan:**
+  - fight with **tree swords**;
+  - drive around with their **toy tractor**;
+  - shoot at a **shooting range with a soft-air gun**.
+- **Gösta** hangs around the houses. Sometimes he **takes the boat out** for a while and then comes back.
+- **Yvonne** **swims around the small island** outside (the actual island, not the rocks). Sometimes **Gösta swims with her**.
+- **Elin, Alva and Erik** mostly hang out with Vidar and Jonathan and do various things:
+  - sometimes they **go fishing**;
+  - sometimes they **play in the woods** or **bike around**.
+
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
 - **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:

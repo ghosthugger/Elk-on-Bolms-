@@ -590,6 +590,141 @@ _bc, _bs = math.cos(_barn["r"]), math.sin(_barn["r"])
 _door = 1 if (_barn["p"][1] + _bs * _barn["w"] / 2) < (_barn["p"][1] - _bs * _barn["w"] / 2) else -1   # end with the smaller z = north
 BARN_T = {"x": _barn["p"][0], "z": _barn["p"][1], "r": _barn["r"], "w": _barn["w"], "d": _barn["d"], "h": _barn["h"], "door": _door}
 
+# ---------------- the family around Hjärtsvik / Hjärtstorp ----------------
+def _route_on_roads(A, Bp, box):
+    """Shortest road path from A to Bp using roads inside box (x0, z0, x1, z1)."""
+    nodes, idx, adj = [], {}, {}
+    def nid(x, z):
+        k = (round(x / 2.5), round(z / 2.5))
+        if k not in idx:
+            idx[k] = len(nodes); nodes.append((x, z))
+        return idx[k]
+    for r in roads + trails:   # a runner happily takes forest tracks too
+        if not any(box[0] < q[0] < box[2] and box[1] < q[1] < box[3] for q in r["p"]):
+            continue
+        P = []
+        for a, b in zip(r["p"], r["p"][1:]):
+            n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) // 8))
+            P += [(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n)]
+        P.append(tuple(r["p"][-1]))
+        ids = [nid(*q) for q in P]
+        for u, v in zip(ids, ids[1:]):
+            if u != v:
+                w = math.dist(nodes[u], nodes[v])
+                adj.setdefault(u, []).append((v, w)); adj.setdefault(v, []).append((u, w))
+    # snap near-touching nodes together (road ends joined onto other roads)
+    grid = {}
+    for k, (x, z) in enumerate(nodes):
+        grid.setdefault((int(x // 6), int(z // 6)), []).append(k)
+    for k, (x, z) in enumerate(nodes):
+        for gx in (-1, 0, 1):
+            for gz in (-1, 0, 1):
+                for m in grid.get((int(x // 6) + gx, int(z // 6) + gz), ()):
+                    if m != k and math.dist(nodes[k], nodes[m]) < 5:
+                        adj.setdefault(k, []).append((m, math.dist(nodes[k], nodes[m])))
+    cl = lambda p: min(adj, key=lambda k: math.dist(nodes[k], p))
+    s0, t0 = cl(A), cl(Bp)
+    dist, prev, pq = {s0: 0.0}, {}, [(0.0, s0)]
+    while pq:
+        d0, u = heapq.heappop(pq)
+        if u == t0:
+            break
+        if d0 > dist.get(u, 1e18):
+            continue
+        for v, w in adj.get(u, ()):
+            if d0 + w < dist.get(v, 1e18):
+                dist[v] = d0 + w; prev[v] = u; heapq.heappush(pq, (d0 + w, v))
+    path = [t0]
+    while path[-1] != s0 and path[-1] in prev:
+        path.append(prev[path[-1]])
+    pts = [nodes[k] for k in reversed(path)]
+    out = [pts[0]]
+    for q in pts[1:]:
+        if math.dist(q, out[-1]) > 7:
+            out.append(q)
+    return [[round(x, 1), round(z, 1)] for x, z in out]
+
+def _hgrid(x, z):
+    c, r = int(round((x - OX) / CELL)), int(round((z - OZ) / CELL))
+    return float(H[min(GH - 1, max(0, r)), min(GW - 1, max(0, c))])
+def _in_bld(x, z, pad=2.0):
+    for b in bld:
+        c, s_ = math.cos(b["r"]), math.sin(b["r"])
+        dx, dz = x - b["p"][0], z - b["p"][1]
+        if abs(dx * c + dz * s_) < b["w"] / 2 + pad and abs(-dx * s_ + dz * c) < b["d"] / 2 + pad:
+            return True
+    return False
+def _road_d(x, z):
+    best = 1e9
+    for r in roads:
+        for a, b in zip(r["p"], r["p"][1:]):
+            if min(a[0], b[0]) - 30 > x or max(a[0], b[0]) + 30 < x or min(a[1], b[1]) - 30 > z or max(a[1], b[1]) + 30 < z:
+                continue
+            dx, dz = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dz * dz or 1e-9
+            t = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / L2))
+            best = min(best, math.hypot(x - a[0] - dx * t, z - a[1] - dz * t))
+    return best
+_frng = random.Random(1234)
+def _open_spot(cx, cz, r0, r1, avoid=(), need_land=1.0):
+    for _ in range(4000):
+        a, r = _frng.random() * 6.283, r0 + (r1 - r0) * _frng.random()
+        x, z = cx + math.cos(a) * r, cz + math.sin(a) * r
+        if _hgrid(x, z) < need_land or _in_bld(x, z, 4) or _road_d(x, z) < 6:
+            continue
+        if any(math.dist((x, z), q) < 14 for q in avoid):
+            continue
+        return [round(x, 1), round(z, 1)]
+    return [round(cx + r0, 1), round(cz, 1)]
+
+LOWER, UPPER = list(HOUSE2), list(HOUSE10)
+_spots = {}
+_spots["lowerYard"] = URBAN["path"][0]
+_spots["upperYard"] = URBAN["path"][-1]
+_spots["sword"] = _open_spot(UPPER[0], UPPER[1], 16, 40)
+_spots["toyTractor"] = _open_spot(UPPER[0], UPPER[1], 16, 40, [_spots["sword"]])
+_spots["range"] = _open_spot(UPPER[0], UPPER[1], 25, 55, [_spots["sword"], _spots["toyTractor"]])
+# the range's targets: a few metres further from the house
+_ra = math.atan2(_spots["range"][1] - UPPER[1], _spots["range"][0] - UPPER[0])
+_spots["targets"] = [round(_spots["range"][0] + math.cos(_ra) * 12, 1), round(_spots["range"][1] + math.sin(_ra) * 12, 1)]
+_spots["woods"] = [_open_spot(UPPER[0], UPPER[1], 60, 140, [], 1.5) for _ in range(5)]
+# fishing: dry shore just south of the boat's pole
+_best = None
+for _x in range(-40, 10):
+    for _z in range(-60, -10):
+        h = _hgrid(_x, _z)
+        if 0.35 < h < 1.6 and _hgrid(_x - 6, _z) < -0.3 and not _in_bld(_x, _z, 3):
+            d = math.dist((_x, _z), (-12, -24))
+            if _best is None or d < _best[0]:
+                _best = (d, [_x, _z])
+_spots["fish"] = _best[1] if _best else [-8, -30]
+# Yvonne's swim: a ring about 12 m off the shore of the small island in Hjärtstorpsviken
+_land = (H > 0).astype(np.uint8)
+_n, _lab = cv2.connectedComponents(_land, connectivity=4)
+_c, _r = int((-215 - OX) / CELL), int((-190 - OZ) / CELL)
+_k = _lab[_r, _c]
+_isl = (_lab == _k).astype(np.uint8) if _k else np.zeros_like(_land)
+_isl = cv2.dilate(_isl, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+_cs, _ = cv2.findContours(_isl, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+SWIM = []
+if _cs:
+    _ct = max(_cs, key=cv2.contourArea).reshape(-1, 2)
+    step = max(1, len(_ct) // 48)
+    SWIM = [[round(OX + float(p[0]) * CELL, 1), round(OZ + float(p[1]) * CELL, 1)] for p in _ct[::step]]
+# Oskar's mountain-bike loop through the terrain around the upper house
+_mtb = []
+for k in range(14):
+    a = k / 14 * 6.283
+    for _ in range(60):
+        r = 120 + _frng.random() * 220
+        x, z = UPPER[0] + math.cos(a) * r, UPPER[1] + math.sin(a) * r
+        if _hgrid(x, z) > 1.0 and not _in_bld(x, z, 4):
+            _mtb.append([round(x, 1), round(z, 1)]); break
+_mtb = [_spots["upperYard"]] + _mtb + [_spots["upperYard"]]
+# Åsa's run: from the upper house along the roads to Perstorp in the north and back
+RUN = _route_on_roads(_spots["upperYard"], (420.0, -2870.3), (-900, -3300, 1500, 600))
+print(f"family: run {sum(math.dist(a, b) for a, b in zip(RUN, RUN[1:])):.0f} m, swim ring {len(SWIM)} pts, mtb {len(_mtb)} pts, spots {_spots}")
+FAMILY = {"lower": LOWER, "upper": UPPER, "bikePath": URBAN["path"], "run": RUN, "swim": SWIM, "mtb": _mtb, "spots": _spots}
+
 
 # ---------------- tractor route: church -> bridge -> shop -> Bakarebo (and back) ----------------
 def nearest_node(x, z):
@@ -804,6 +939,7 @@ data = {
     "stoneWalls": STONE_WALLS,
     "urban": URBAN,
     "barnTractor": BARN_T,
+    "family": FAMILY,
     "church": {"x": round(church[0], 1), "z": round(church[1], 1), "r": 0.0},
     "ferry": {"x": round(ferry_a[0], 1), "z": round(ferry_a[1], 1), "dirX": round(fdx / fl, 3), "dirZ": round(fdz / fl, 3), "len": 46, "blockDist": 28},
     "sanctuaries": sanct, "foliage": {}, "props": props, "npcs": npcs, "barriers": [], "buoys": buoys, "borderWalls": [],

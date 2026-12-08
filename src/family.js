@@ -1,0 +1,403 @@
+// The family at Hjärtsvik / Hjärtstorp.
+//   Urban & Lisa (grandparents) live in the big house down by the lake (house 2). Urban is handled in barn.js.
+//   Their children: Åsa (married to Oskar; sons Vidar and Jonathan) lives in the upper house by the barn (house 10);
+//   Gösta (lives with Yvonne; children Elin, Alva and Erik) hangs around both houses.
+//   Everyone bikes up and down between the houses and leaves the bikes lying on the ground in front of them.
+//   Oskar rides his mountain bike through the terrain, Åsa runs (often north via Perstorp), Gösta takes the boat out
+//   and sometimes swims with Yvonne, who swims around the small island. The kids fight with tree swords, drive a toy
+//   tractor, shoot at the soft-air range, fish from the shore, play in the woods and bike around.
+const FAMILY = (() => {
+  function create(ENG, opts) {
+    const { F, hAt, inBuilding, say, boat } = opts;
+    const S = F.spots;
+    let seed = 4242;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const pick = a => a[Math.floor(rnd() * a.length)];
+
+    // ---------- meshes ----------
+    const SKIN = [0.93, 0.77, 0.65];
+    function personMeshes(c) {
+      const b = new Geo();
+      b.box(M4.T(0, 1.22, 0), 0.44, 0.58, 0.26, c.top);
+      b.box(M4.T(0, 0.86, 0), 0.4, 0.2, 0.24, c.legs);
+      b.box(M4.T(0, 1.64, 0), 0.22, 0.24, 0.22, SKIN);
+      b.box(M4.T(0, 1.78, -0.01), 0.25, 0.08, 0.25, c.hair);
+      if (c.long) b.box(M4.T(0, 1.6, -0.12), 0.24, 0.3, 0.06, c.hair);
+      if (c.pony) b.box(M4.T(0, 1.62, -0.17), 0.08, 0.22, 0.08, c.hair);
+      if (c.helmet) b.box(M4.T(0, 1.82, 0), 0.28, 0.1, 0.3, c.helmet);
+      if (c.beard) b.box(M4.T(0, 1.56, 0.1), 0.2, 0.1, 0.04, c.beard);
+      for (const s of [-1, 1]) b.box(M4.T(s * 0.06, 1.66, 0.112), 0.04, 0.04, 0.01, [0.1, 0.1, 0.1]);
+      const l = new Geo();
+      l.box(M4.T(0, -0.38, 0), 0.15, 0.76, 0.16, c.legs);
+      l.box(M4.T(0, -0.76, 0.04), 0.15, 0.08, 0.24, c.shoes || [0.25, 0.18, 0.12]);
+      const a = new Geo();
+      a.box(M4.T(0, -0.28, 0), 0.12, 0.56, 0.13, c.top);
+      a.box(M4.T(0, -0.6, 0), 0.1, 0.1, 0.1, SKIN);
+      return { body: ENG.mesh(b), leg: ENG.mesh(l), arm: ENG.mesh(a) };
+    }
+    function bikeGeo(frame, fat) {
+      const g = new Geo(), BLK = [0.07, 0.07, 0.08];
+      const tw = fat ? 0.07 : 0.04;
+      for (const z of [-0.52, 0.52]) {
+        for (let k = 0; k < 12; k++) {
+          const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2;
+          const p0 = [0.34 + Math.sin(a0) * 0.33, z + Math.cos(a0) * 0.33], p1 = [0.34 + Math.sin(a1) * 0.33, z + Math.cos(a1) * 0.33];
+          const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          g.box(M4.ch(M4.T(0, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2), M4.RX(-Math.atan2(p1[0] - p0[0], p1[1] - p0[1]))), tw, tw, L + 0.02, BLK);
+        }
+      }
+      g.box(M4.ch(M4.T(0, 0.55, -0.05), M4.RX(0.25)), 0.045, 0.045, 0.95, frame);
+      g.box(M4.ch(M4.T(0, 0.55, -0.28), M4.RX(-0.5)), 0.045, 0.5, 0.045, frame);
+      g.box(M4.T(0, 0.86, -0.3), 0.16, 0.05, 0.24, BLK);
+      g.box(M4.ch(M4.T(0, 0.62, 0.42), M4.RX(0.3)), 0.045, 0.6, 0.045, frame);
+      g.box(M4.T(0, 0.95, 0.5), fat ? 0.66 : 0.52, 0.04, 0.04, BLK);
+      return ENG.mesh(g);
+    }
+    const BIKES = [[0.75, 0.12, 0.12], [0.15, 0.35, 0.75], [0.12, 0.5, 0.3], [0.85, 0.75, 0.15], [0.6, 0.2, 0.6], [0.85, 0.85, 0.85]].map(c => bikeGeo(c, false));
+    const kidBike = bikeGeo([0.95, 0.4, 0.6], false);
+    const mtb = bikeGeo([0.95, 0.45, 0.08], true);
+    const tt = new Geo();   // toy pedal tractor
+    tt.box(M4.T(0, 0.38, 0.25), 0.36, 0.3, 0.6, [0.15, 0.55, 0.2]);
+    tt.box(M4.T(0, 0.32, -0.25), 0.4, 0.14, 0.45, [0.15, 0.55, 0.2]);
+    tt.box(M4.T(0, 0.46, -0.32), 0.26, 0.05, 0.24, [0.95, 0.8, 0.15]);
+    for (const s of [-1, 1]) {
+      tt.cyl(M4.ch(M4.T(s * 0.22, 0.25, -0.3), M4.RZ(-Math.PI / 2 * s)), 0.25, 0.25, 0.1, 10, [0.1, 0.1, 0.1]);
+      tt.cyl(M4.ch(M4.T(s * 0.18, 0.14, 0.4), M4.RZ(-Math.PI / 2 * s)), 0.14, 0.14, 0.08, 8, [0.1, 0.1, 0.1]);
+    }
+    tt.cyl(M4.ch(M4.T(0, 0.5, 0.0), M4.RX(-0.6)), 0.02, 0.02, 0.3, 5, [0.1, 0.1, 0.1]);
+    tt.cyl(M4.ch(M4.T(0, 0.72, 0.17), M4.RX(-0.6)), 0.12, 0.12, 0.02, 8, [0.1, 0.1, 0.1]);
+    const toyTractor = ENG.mesh(tt);
+    const sg = new Geo(); sg.box(M4.T(0, 0, 0.35), 0.05, 0.05, 0.8, [0.45, 0.32, 0.2]); sg.box(M4.T(0, 0, 0.05), 0.2, 0.04, 0.04, [0.45, 0.32, 0.2]);
+    const sword = ENG.mesh(sg);
+    const gg = new Geo(); gg.box(M4.T(0, 0, 0.25), 0.06, 0.1, 0.6, [0.12, 0.12, 0.13]); gg.box(M4.T(0, -0.08, 0.1), 0.05, 0.14, 0.06, [0.12, 0.12, 0.13]);
+    const gun = ENG.mesh(gg);
+    const rg = new Geo(); rg.box(M4.T(0, 0, 1.2), 0.03, 0.03, 2.4, [0.25, 0.2, 0.15]);
+    const rod = ENG.mesh(rg);
+    const lg = new Geo(); lg.box(M4.T(0, -0.5, 0), 0.01, 1, 0.01, [0.9, 0.9, 0.9]);
+    const line = ENG.mesh(lg);
+    const tg = new Geo();
+    for (let k = 0; k < 3; k++) {
+      const x = (k - 1) * 1.6;
+      tg.box(M4.T(x, 0.5, 0), 0.06, 1.0, 0.06, [0.45, 0.32, 0.2]);
+      tg.cyl(M4.ch(M4.T(x, 1.2, 0), M4.RX(Math.PI / 2)), 0.35, 0.35, 0.04, 12, [0.95, 0.95, 0.92]);
+      tg.cyl(M4.ch(M4.T(x, 1.2, 0.01), M4.RX(Math.PI / 2)), 0.24, 0.24, 0.04, 12, [0.85, 0.15, 0.12]);
+      tg.cyl(M4.ch(M4.T(x, 1.2, 0.02), M4.RX(Math.PI / 2)), 0.12, 0.12, 0.04, 12, [0.95, 0.95, 0.92]);
+    }
+    const targets = ENG.mesh(tg);
+
+    // ---------- people ----------
+    const C = (top, legs, hair, extra) => Object.assign({ top, legs, hair }, extra || {});
+    const P = [
+      { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.3, 0.55, 0.35], [0.3, 0.3, 0.35], [0.75, 0.74, 0.72], { long: true }),
+        lines: ['"Oj, en älg i trädgården! Don\'t eat the roses, please."', '"Urban is out on his bike again, I think."', '"Would you like some coffee? No? Elks never do."'] },
+      { name: 'Gösta', home: 'lower', s: 1.02, c: C([0.16, 0.2, 0.35], [0.25, 0.25, 0.28], [0.35, 0.25, 0.18], { beard: [0.35, 0.25, 0.18] }),
+        lines: ['"Tjena älgen! I might take the boat out later."', '"The water is lovely today. Yvonne is out swimming again."', '"Have you seen my kids? They are probably with Vidar and Jonathan."'] },
+      { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { long: true }),
+        lines: ['"Hej! I swim around the island every day. You should try it!"', '"The water is only a little bit cold."', '"Gösta! There is an elk here!"'] },
+      { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { pony: true, shoes: [0.95, 0.95, 0.95] }),
+        lines: ['"Hej! I\'m off running, up to Perstorp and back."', '"Vidar! Jonathan! Don\'t shoot at the elk!"', '"Ten kilometres today. Want to come along?"'] },
+      { name: 'Oskar', home: 'upper', s: 1.03, c: C([0.95, 0.5, 0.1], [0.1, 0.1, 0.12], [0.3, 0.22, 0.15], { helmet: [0.95, 0.95, 0.95] }),
+        lines: ['"Watch out, coming through on the mountain bike!"', '"There\'s a great trail through the woods behind the barn."', '"Nice antlers, älgen."'] },
+      { name: 'Vidar', home: 'upper', s: 0.68, kid: true, c: C([0.2, 0.45, 0.85], [0.25, 0.3, 0.45], [0.75, 0.6, 0.3]),
+        lines: ['"En älg! Jonathan, look!"', '"En garde! Wanna fight with tree swords?"', '"I hit the bullseye three times!"'] },
+      { name: 'Jonathan', home: 'upper', s: 0.6, kid: true, c: C([0.9, 0.25, 0.2], [0.25, 0.3, 0.45], [0.7, 0.55, 0.28]),
+        lines: ['"Can I ride on you, älgen?"', '"Brrrm brrrm! Did you see my tractor?"', '"Vidar always wins the sword fights."'] },
+      { name: 'Elin', home: 'lower', s: 0.7, kid: true, c: C([0.7, 0.3, 0.75], [0.3, 0.3, 0.4], [0.5, 0.33, 0.18], { long: true }),
+        lines: ['"Shh, you\'re scaring the fish!"', '"Hej älgen! Do you like perch?"', '"We\'re playing in the woods later."'] },
+      { name: 'Alva', home: 'lower', s: 0.62, kid: true, c: C([0.95, 0.75, 0.2], [0.2, 0.35, 0.3], [0.62, 0.45, 0.22], { pony: true }),
+        lines: ['"Look, an elk! Pappa, an elk!"', '"I caught a fish this big!"', '"Can I pat you?"'] },
+      { name: 'Erik', home: 'lower', s: 0.55, kid: true, c: C([0.3, 0.7, 0.4], [0.25, 0.3, 0.45], [0.8, 0.68, 0.35]),
+        lines: ['"Älg! Älg! ÄLG!"', '"I want to drive the toy tractor too!"', '"Where are you going, älgen?"'] },
+    ].map((p, i) => {
+      const m = personMeshes(p.c);
+      const home = p.home === 'lower' ? S.lowerYard : S.upperYard;
+      const a = Object.assign(p, m, { x: home[0] + (rnd() - 0.5) * 8, z: home[1] + (rnd() - 0.5) * 8, h: rnd() * 6.28, y: 0,
+        q: [], act: 'stand', mode: 'walk', ph: rnd() * 6, talkCd: 0, bike: BIKES[i % BIKES.length], waitElk: 0 });
+      if (a.kid) a.bike = kidBike;
+      if (a.name === 'Oskar') a.ownBike = mtb;
+      return a;
+    });
+    const byName = n => P.find(p => p.name === n);
+    const KIDS = P.filter(p => p.kid);
+
+    // bikes lying about in front of the houses
+    const dropped = [];
+    function dropBike(mesh, x, z) { dropped.push({ mesh, x: x + (rnd() - 0.5) * 6, z: z + (rnd() - 0.5) * 5, h: rnd() * 6.28, side: rnd() < 0.5 ? 1 : -1 }); }
+    function takeBike(x, z) {
+      let bi = -1, bd = 25;
+      dropped.forEach((b, i) => { const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; bi = i; } });
+      if (bi >= 0) dropped.splice(bi, 1);
+    }
+    for (let k = 0; k < 3; k++) dropBike(BIKES[k], S.lowerYard[0], S.lowerYard[1]);
+    for (let k = 3; k < 6; k++) dropBike(BIKES[k], S.upperYard[0], S.upperYard[1]);
+    dropBike(kidBike, S.upperYard[0], S.upperYard[1]);
+    const toy = { x: S.toyTractor[0], z: S.toyTractor[1], h: 0, driver: null };
+
+    // ---------- movement helpers ----------
+    const area = (x, z) => Math.hypot(x - S.lowerYard[0], z - S.lowerYard[1]) < Math.hypot(x - S.upperYard[0], z - S.upperYard[1]) ? 'lower' : 'upper';
+    const BP = F.bikePath;
+    function travel(a, x, z, mode) {
+      const from = area(a.x, a.z), to = area(x, z);
+      if (from !== to && Math.hypot(x - a.x, z - a.z) > 90) {
+        const yard = from === 'lower' ? S.lowerYard : S.upperYard;
+        const path = from === 'lower' ? BP.slice() : BP.slice().reverse();
+        a.q.push({ t: 'walk', x: yard[0] + (rnd() - 0.5) * 4, z: yard[1] + (rnd() - 0.5) * 4, mode: a.kid ? 'run' : 'walk' });
+        a.q.push({ t: 'fn', f: () => takeBike(a.x, a.z) });
+        a.q.push({ t: 'path', pts: path, mode: 'bike', bike: a.ownBike && a.name !== 'Oskar' ? a.ownBike : a.bike });
+        a.q.push({ t: 'fn', f: () => dropBike(a.kid ? kidBike : a.bike, a.x, a.z) });
+      }
+      a.q.push({ t: 'walk', x, z, mode: mode || (a.kid ? 'run' : 'walk') });
+    }
+    const SPEED = { walk: 1.3, run: 3.0, jog: 3.3, bike: 5.2, mtb: 6.5, swim: 1.2, toy: 2.2 };
+    function stepToward(a, x, z, sp, dt) {
+      const dx = x - a.x, dz = z - a.z, L = Math.hypot(dx, dz);
+      if (L < 0.25) return true;
+      const st = Math.min(L, sp * dt);
+      a.x += dx / L * st; a.z += dz / L * st;
+      let dh = Math.atan2(dx, dz) - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      a.h += dh * Math.min(1, dt * 8);
+      return L - st < 0.25;
+    }
+
+    // ---------- what everyone does ----------
+    function wander(a, c, r, dur, mode) {
+      const n = Math.max(1, Math.round(dur / 9));
+      for (let k = 0; k < n; k++) {
+        for (let tries = 0; tries < 8; tries++) {
+          const an = rnd() * 6.28, rr = r * (0.3 + rnd() * 0.7);
+          const x = c[0] + Math.cos(an) * rr, z = c[1] + Math.sin(an) * rr;
+          if (!inBuilding(x, z) && hAt(x, z) > 0.3) { a.q.push({ t: 'walk', x, z, mode: mode || 'walk' }); break; }
+        }
+        a.q.push({ t: 'do', act: 'stand', dur: 2 + rnd() * 6 });
+      }
+    }
+    function adultPlan(a) {
+      const lower = S.lowerYard, upper = S.upperYard;
+      const yard = a.home === 'lower' ? lower : upper, other = a.home === 'lower' ? upper : lower;
+      const r = rnd();
+      if (a.name === 'Lisa') {
+        if (r < 0.7) { travel(a, yard[0], yard[1]); wander(a, yard, 14, 50); }
+        else { travel(a, other[0], other[1]); wander(a, other, 12, 40); }
+      } else if (a.name === 'Yvonne') {
+        const g = byName('Gösta');
+        if (r < 0.55 && F.swim.length) { swimTrip(a); if (g.q.length === 0 && rnd() < 0.5) { g.q = []; swimTrip(g, true); } }
+        else { travel(a, yard[0], yard[1]); wander(a, yard, 14, 45); }
+      } else if (a.name === 'Gösta') {
+        if (r < 0.35 && boat && boat.npcAvailable()) boatTrip(a);
+        else if (r < 0.6) { travel(a, other[0], other[1]); wander(a, other, 14, 40); }
+        else { travel(a, lower[0], lower[1]); wander(a, lower, 14, 45); }
+      } else if (a.name === 'Åsa') {
+        if (r < 0.6 && F.run.length > 2) {
+          travel(a, F.run[0][0], F.run[0][1]);
+          const k = Math.max(2, Math.floor(F.run.length * (0.35 + rnd() * 0.65)));   // different distances
+          const out = F.run.slice(0, k);
+          a.q.push({ t: 'path', pts: out, mode: 'jog' });
+          a.q.push({ t: 'path', pts: out.slice().reverse(), mode: 'jog' });
+          a.q.push({ t: 'do', act: 'stretch', dur: 8 });
+        } else { travel(a, upper[0], upper[1]); wander(a, upper, 14, 45); }
+      } else if (a.name === 'Oskar') {
+        if (r < 0.6 && F.mtb.length > 2) {
+          travel(a, F.mtb[0][0], F.mtb[0][1]);
+          a.q.push({ t: 'path', pts: rnd() < 0.5 ? F.mtb : F.mtb.slice().reverse(), mode: 'mtb' });
+        } else { travel(a, upper[0], upper[1]); wander(a, upper, 14, 45); }
+      }
+    }
+    function swimTrip(a, follow) {
+      const R = F.swim;
+      let k0 = 0, bd = 1e9;
+      R.forEach((p, i) => { const d = Math.hypot(p[0] - S.fish[0], p[1] - S.fish[1]); if (d < bd) { bd = d; k0 = i; } });
+      travel(a, S.fish[0] + (follow ? 2 : 0), S.fish[1]);
+      const ring = [];
+      const laps = 1 + (rnd() < 0.3 ? 1 : 0);
+      for (let k = 0; k <= R.length * laps; k++) ring.push(R[(k0 + k) % R.length]);
+      a.q.push({ t: 'path', pts: [S.fish].concat(ring, [S.fish]), mode: 'swim', off: follow ? -3 : 0 });
+      a.q.push({ t: 'do', act: 'stand', dur: 10 });
+    }
+    function boatTrip(a) {
+      travel(a, S.fish[0], S.fish[1]);
+      a.q.push({ t: 'boat' });
+    }
+    // kids: a little director picks a game every minute or so
+    let kidsT = 2;
+    function kidsPlan() {
+      const opts = ['sword', 'toy', 'range', 'fish', 'woods', 'bike'];
+      const vj = [byName('Vidar'), byName('Jonathan')];
+      const cous = [byName('Elin'), byName('Alva'), byName('Erik')];
+      const actA = pick(opts);
+      const together = rnd() < 0.55;
+      const actB = together ? actA : pick(['fish', 'woods', 'bike', 'sword']);
+      assign(vj, actA);
+      assign(cous, actB);
+    }
+    function assign(group, act) {
+      group.forEach((k, i) => {
+        k.q = []; k.act = 'stand';
+        if (toy.driver === k) toy.driver = null;
+        if (act === 'sword') {
+          const c = S.sword, side = i % 2 ? 1 : -1, row = Math.floor(i / 2) * 2.5;
+          travel(k, c[0] + side * 0.9, c[1] + row);
+          k.q.push({ t: 'do', act: 'sword', dur: 55, face: [c[0] - side * 3, c[1] + row] });
+        } else if (act === 'toy') {
+          const c = S.toyTractor;
+          travel(k, c[0] + i * 1.5, c[1] + 2);
+          if (i === 0) k.q.push({ t: 'toy', dur: 55 });
+          else k.q.push({ t: 'chase', dur: 55, lag: i * 1.6 });
+        } else if (act === 'range') {
+          const c = S.range;
+          travel(k, c[0] + (i - 1) * 1.2, c[1]);
+          k.q.push({ t: 'do', act: 'aim', dur: 55, face: S.targets });
+        } else if (act === 'fish') {
+          const c = S.fish;
+          travel(k, c[0] + (rnd() - 0.5) * 3, c[1] + (i - 1) * 2.2);
+          k.q.push({ t: 'do', act: 'fish', dur: 60, face: [c[0] - 10, c[1] + (i - 1) * 2.2] });
+        } else if (act === 'woods') {
+          for (let n = 0; n < 4; n++) { const w = pick(S.woods); k.q.push({ t: 'walk', x: w[0] + (rnd() - 0.5) * 10, z: w[1] + (rnd() - 0.5) * 10, mode: 'run' }); k.q.push({ t: 'do', act: 'stand', dur: 3 + rnd() * 6 }); }
+        } else {
+          const other = area(k.x, k.z) === 'lower' ? S.upperYard : S.lowerYard;
+          travel(k, other[0], other[1]);
+          wander(k, other, 10, 20, 'run');
+        }
+      });
+    }
+
+    // ---------- per-frame ----------
+    let gTalk = 0;
+    function update(dt, elk, started) {
+      gTalk = Math.max(0, gTalk - dt);
+      kidsT -= dt;
+      if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
+      for (const a of P) {
+        a.talkCd = Math.max(0, a.talkCd - dt);
+        // greet the elk
+        const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
+        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
+          a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
+          say(a.name + ': ' + pick(a.lines), 3600);
+        }
+        if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }
+        if (!a.q.length && !a.kid) adultPlan(a);
+        if (!a.q.length) { a.act = 'stand'; continue; }
+        const s = a.q[0];
+        a.ph += dt;
+        if (s.t === 'fn') { s.f(); a.q.shift(); continue; }
+        if (s.t === 'walk') {
+          a.mode = s.mode; a.act = 'move';
+          if (stepToward(a, s.x, s.z, SPEED[s.mode], dt)) a.q.shift();
+        } else if (s.t === 'path') {
+          a.mode = s.mode; a.act = 'move'; a.ride = s.bike || (s.mode === 'mtb' ? mtb : a.bike);
+          s.i = s.i || 0;
+          const p = s.pts[Math.min(s.i, s.pts.length - 1)];
+          if (stepToward(a, p[0] + (s.off || 0), p[1], SPEED[s.mode], dt)) { s.i++; if (s.i >= s.pts.length) { a.q.shift(); a.mode = 'walk'; } }
+        } else if (s.t === 'do') {
+          a.act = s.act; a.mode = 'walk';
+          if (s.face) { let dh = Math.atan2(s.face[0] - a.x, s.face[1] - a.z) - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += dh * Math.min(1, dt * 4); }
+          s.dur -= dt; if (s.dur <= 0) a.q.shift();
+        } else if (s.t === 'toy') {
+          // drive the toy tractor in circles
+          a.act = 'toy'; toy.driver = a; s.dur -= dt;
+          s.a = (s.a || 0) + dt * 0.35;
+          const c = S.toyTractor;
+          const tx = c[0] + Math.cos(s.a) * 6, tz = c[1] + Math.sin(s.a) * 6;
+          stepToward(a, tx, tz, SPEED.toy, dt);
+          toy.x = a.x; toy.z = a.z; toy.h = a.h;
+          if (s.dur <= 0) { toy.driver = null; a.q.shift(); }
+        } else if (s.t === 'chase') {
+          a.mode = 'run'; a.act = 'move'; s.dur -= dt;
+          const ang = Math.atan2(toy.z - S.toyTractor[1], toy.x - S.toyTractor[0]) - s.lag * 0.17;
+          const tx = S.toyTractor[0] + Math.cos(ang) * 6, tz = S.toyTractor[1] + Math.sin(ang) * 6;
+          if (stepToward(a, tx, tz, SPEED.run * 0.8, dt)) a.act = 'stand';
+          if (s.dur <= 0) a.q.shift();
+        } else if (s.t === 'boat') {
+          // Gösta takes the boat out for a spin and brings it back
+          if (!s.started) {
+            if (!boat || !boat.npcAvailable()) { a.q.shift(); continue; }
+            boat.npcBoard(); s.started = true; s.wp = 0; s.t0 = 0;
+            const R = F.swim.length ? F.swim : [[S.fish[0] - 60, S.fish[1] - 60]];
+            const k0 = Math.floor(rnd() * R.length);
+            s.pts = [R[k0], R[(k0 + Math.floor(R.length / 3)) % R.length], R[(k0 + Math.floor(R.length * 2 / 3)) % R.length]].map(p => [p[0] + (rnd() - 0.5) * 20, p[1] + (rnd() - 0.5) * 20]);
+            const hm = boat.npcHome(); s.pts.push([hm.x, hm.z]);
+          }
+          a.act = 'boat'; s.t0 += dt;
+          const p = s.pts[s.wp];
+          const d = boat.npcDrive(dt, p[0], p[1]);
+          const st = boat.npcSeat(); a.x = st.x; a.z = st.z; a.h = st.h; a.y = st.y;
+          if (d < (s.wp === s.pts.length - 1 ? 4 : 10) || (s.t0 > 45 && s.wp < s.pts.length - 1)) { s.wp++; s.t0 = 0; }
+          if (s.wp >= s.pts.length || s.t0 > 90) {
+            boat.npcLeave(s.wp < s.pts.length);
+            a.x = S.fish[0]; a.z = S.fish[1]; a.y = 0; a.act = 'stand';
+            a.q.shift();
+          }
+        }
+      }
+      if (!toy.driver) { /* parked */ }
+    }
+
+    // ---------- drawing ----------
+    function drawPerson(a, eye) {
+      const swim = a.mode === 'swim' && a.act === 'move';
+      const inBoat = a.act === 'boat';
+      const gy = inBoat ? a.y : swim ? -1.15 * a.s : Math.max(0.2, hAt(a.x, a.z));
+      const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
+      const toyDrive = a.act === 'toy';
+      let base = M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h), M4.S(a.s, a.s, a.s));
+      const t = a.ph;
+      if (riding) {
+        ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
+        base = M4.ch(base, M4.T(0, 0.05, -0.18), M4.RX(a.mode === 'mtb' ? 0.45 : 0.25));
+      } else if (toyDrive) {
+        base = M4.ch(base, M4.T(0, -0.35, -0.3));
+      } else if (swim) {
+        base = M4.ch(base, M4.T(0, 1.2, 0), M4.RX(1.25), M4.T(0, -1.2, 0));
+      } else if (inBoat) {
+        base = M4.ch(base, M4.T(0, -0.45, 0));
+      }
+      ENG.draw(a.body, base);
+      const sw = a.act === 'move' ? Math.sin(t * (a.mode === 'run' || a.mode === 'jog' ? 9 : 6)) : 0;
+      const amp = a.mode === 'run' || a.mode === 'jog' ? 0.8 : 0.45;
+      for (const s of [-1, 1]) {
+        let legR = 0, armR = 0, armZ = 0;
+        if (riding) { legR = -1.0 + Math.sin(t * 9 + (s > 0 ? 0 : Math.PI)) * 0.45; armR = -1.1; }
+        else if (toyDrive || inBoat || a.act === 'fish' && false) { legR = -1.45; armR = -0.9; }
+        else if (swim) { legR = Math.sin(t * 6 + (s > 0 ? 0 : Math.PI)) * 0.3; armR = t * 3 + (s > 0 ? 0 : Math.PI); }
+        else if (a.act === 'move') { legR = sw * amp * s; armR = -sw * amp * s * 0.8; }
+        else if (a.act === 'sword') { if (s > 0) armR = -1.6 + Math.sin(t * 7 + a.s * 10) * 0.9; }
+        else if (a.act === 'aim') { armR = -1.5; armZ = -s * 0.2; }
+        else if (a.act === 'fish') { if (s > 0) armR = -0.9; }
+        else if (a.act === 'stretch') { armR = -3.0; }
+        ENG.draw(a.leg, M4.ch(base, M4.T(s * 0.11, 0.78, 0), M4.RX(legR)));
+        const A = M4.ch(base, M4.T(s * 0.29, 1.47, 0), M4.RX(armR), M4.RZ(armZ));
+        ENG.draw(a.arm, A);
+        const hand = M4.ch(A, M4.T(0, -0.6, 0));
+        if (s > 0 && a.act === 'sword') ENG.draw(sword, M4.ch(hand, M4.RX(Math.PI / 2)));
+        if (s > 0 && a.act === 'aim') ENG.draw(gun, M4.ch(hand, M4.RX(Math.PI / 2), M4.T(-0.14, 0, 0)));
+        if (s > 0 && a.act === 'fish') {
+          const R = M4.ch(hand, M4.RX(1.5), M4.RX(-0.5));
+          ENG.draw(rod, R);
+          const tip = M4.ch(R, M4.T(0, 0, 2.4));
+          ENG.draw(line, M4.ch(M4.T(tip[12], tip[13], tip[14]), M4.S(1, Math.max(0.2, tip[13] + 0.1), 1)));
+        }
+      }
+    }
+    function draw(eye, shadow) {
+      const far = shadow ? 90 : 260;
+      for (const a of P) if (Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye);
+      for (const b of dropped) {
+        if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
+        ENG.draw(b.mesh, M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0)));
+      }
+      if (Math.hypot(eye[0] - toy.x, eye[2] - toy.z) < far) ENG.draw(toyTractor, M4.ch(M4.T(toy.x, Math.max(0.2, hAt(toy.x, toy.z)), toy.z), M4.RY(toy.h)));
+      const T = S.targets, R = S.range;
+      if (Math.hypot(eye[0] - T[0], eye[2] - T[1]) < far) ENG.draw(targets, M4.ch(M4.T(T[0], Math.max(0.2, hAt(T[0], T[1])), T[1]), M4.RY(Math.atan2(R[0] - T[0], R[1] - T[1]))));
+    }
+    function minimap(P2, mx, big, k) {
+      for (const a of P) {
+        const [x, y] = P2(a.x, a.z);
+        mx.fillStyle = a.kid ? '#9fd0ff' : '#6aa8ff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1;
+        mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
+      }
+    }
+    function reset() { /* the family just carries on */ }
+    return { people: P, update, draw, minimap, reset };
+  }
+  return { create };
+})();

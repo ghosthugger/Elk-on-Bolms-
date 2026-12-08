@@ -310,6 +310,11 @@
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__barn = BARNX;
+  // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
+  const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
+    F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX,
+  }) : null;
+  window.__fam = FAMX;
   function tractorMove(dt) {
     let fwd = jz, turn = jx;
     if (K.KeyW || K.ArrowUp) fwd += 1;
@@ -1562,6 +1567,7 @@
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
+      if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -1856,6 +1862,7 @@
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
@@ -1932,6 +1939,7 @@
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
       if (BARNX) BARNX.draw(tgt, true);
+      if (FAMX) FAMX.draw(tgt, true);
       drawElk();
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
@@ -1987,6 +1995,7 @@
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     if (BARNX) BARNX.draw(eye, false);
+    if (FAMX) FAMX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
       ENG.draw(island.landmarksMesh, M4.id(), 0);

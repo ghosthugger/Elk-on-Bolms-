@@ -125,13 +125,13 @@ const BOAT = (() => {
       oarPh: 0, propA: 0, armed: true, t: 0, roll: 0 };
 
     function reset() {
-      Object.assign(b, { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, motor: false, armed: true });
+      Object.assign(b, { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, motor: false, armed: true, npc: false, tieBack: false });
     }
     function near(x, z, r) { return Math.hypot(x - b.x, z - b.z) < r; }
 
     // Climb in when the elk walks / wades / swims up to it
     function tryBoard(elk) {
-      if (b.aboard) return false;
+      if (b.aboard || b.npc) return false;
       const d = Math.hypot(elk.x - b.x, elk.z - b.z);
       if (d > 6) b.armed = true;
       if (!b.armed || d > 2.3 || elk.y > 2.2) return false;
@@ -178,7 +178,7 @@ const BOAT = (() => {
 
     function update(dt) {
       b.t += dt;
-      if (!b.aboard) {
+      if (!b.aboard && !b.npc) {
         b.v *= Math.exp(-0.8 * dt);
         if (b.tieBack) {   // drift gently back into its mooring
           const f = Math.min(1, dt * 0.8);
@@ -232,7 +232,31 @@ const BOAT = (() => {
     // elk stands on the floorboards amidships
     function seat() { return { x: b.x, z: b.z, y: bobY() - 0.06, h: b.h }; }
 
-    return { state: b, reset, tryBoard, leave, drive, update, draw, seat, near, get aboard() { return b.aboard; } };
+    // ---- someone from the family (Gösta) taking the boat out ----
+    function npcAvailable() { return !b.aboard && !b.npc && (b.tied || b.tieBack) && Math.hypot(b.x - home.x, b.z - home.z) < 3; }
+    function npcBoard() { b.npc = true; b.tied = false; b.tieBack = false; b.v = 0; b.npcT = 0; }
+    function npcDrive(dt, tx, tz) {
+      b.npcT += dt;
+      const want = Math.atan2(tx - b.x, tz - b.z);
+      let dh = want - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+      const d = Math.hypot(tx - b.x, tz - b.z);
+      drive(dt, Math.abs(dh) > 1.2 ? 0.25 : (d < 12 ? 0.45 : 0.8), Math.max(-1, Math.min(1, -dh * 2)), true);
+      b.t += 0;
+      return d;
+    }
+    function npcHome() { return home; }
+    function npcLeave(teleport) {
+      b.npc = false; b.v = 0;
+      if (teleport) { b.x = home.x; b.z = home.z; b.h = home.h; b.tied = true; b.tieBack = false; }
+      else b.tieBack = true;
+    }
+    function npcSeat() {   // the stern seat, by the motor
+      const y = bobY();
+      return { x: b.x - Math.sin(b.h) * 1.55, z: b.z - Math.cos(b.h) * 1.55, y: y + 0.12, h: b.h };
+    }
+    function blockedAt(x, z) { return blocked(x, z); }
+    return { state: b, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
+      get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
   }
   return { create };
 })();
