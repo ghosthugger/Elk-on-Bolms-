@@ -12,7 +12,7 @@ const BARN = (() => {
     const HL = B.w / 2, HW = B.d / 2;
     const toLocal = (x, z) => { const dx = x - B.x, dz = z - B.z; return [dx * ux + dz * uz, dx * vx + dz * vz]; };
     const toWorld = (u, v) => [B.x + ux * u + vx * v, B.z + uz * u + vz * v];
-    const doorW = 3.6, doorH = 3.1;
+    const doorW = 3.9, doorH = Math.min(3.8, (B.h || 4.2) - 0.35);   // tall enough for an elk standing on the tractor
     const [dcx, dcz] = toWorld(HL, 0);
     const doorY = hAt(dcx, dcz);
     const outward = Math.atan2(ux, uz);   // RY angle that turns local +z to point out of the door
@@ -127,10 +127,14 @@ const BARN = (() => {
     }
     function tractorFree(x, z) {
       const [u, v] = toLocal(x, z);
-      if (Math.abs(u) < HL + 0.6 && Math.abs(v) < HW + 0.6) {
+      // around the barn, decide here (the building's own collider is a little bigger than its walls)
+      if (Math.abs(u) < HL + 1.6 && Math.abs(v) < HW + 1.6) {
         const interior = Math.abs(u) < HL - 0.5 && Math.abs(v) < HW - 0.7;
-        const doorway = st.open && Math.abs(v) < doorW / 2 - 0.45 && u > HL - 1.2;
-        return interior || doorway;
+        const doorway = st.open && Math.abs(v) < doorW / 2 - 0.35 && u > HL - 1.2;
+        const outside = Math.abs(u) > HL + 0.25 || Math.abs(v) > HW + 0.25;
+        if (interior || doorway) return true;
+        if (!outside) return false;
+        return hAt(x, z) >= 0.15;
       }
       if (inBuilding(x, z)) return false;
       if (hAt(x, z) < 0.15) return false;   // no driving into the lake
