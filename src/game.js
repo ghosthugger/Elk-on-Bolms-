@@ -303,7 +303,7 @@
 
   // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
   const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
-    pole: { x: -22, z: -34, h: -Math.PI / 2 },
+    pole: { x: (Wd.boatPole || [-22, -34])[0], z: (Wd.boatPole || [-22, -34])[1], h: -Math.PI / 2 },
     blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null ||
       x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
     bed: (x, z) => hAt(x, z),

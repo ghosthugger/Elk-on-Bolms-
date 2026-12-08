@@ -17,6 +17,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from sweref import to3006  # noqa: E402
+from warp import warp  # noqa: E402  hand-traced data -> true map positions (see tools/warp.py)
+def W2(x, z):
+    a, b = warp(x, z)
+    return round(a, 2), round(b, 2)
 
 I = ROOT / "assets" / "lm" / "island"
 META = json.load(open(I / "meta.json"))
@@ -78,11 +82,11 @@ for cls in order:
 # Areas the owner circled as mainly birch and other broad-leaved trees
 _dec = np.zeros((BH, BW), np.uint8)
 for _poly in json.load(open(ROOT / "assets" / "lm" / "traced" / "deciduous.json"))["polygons"]:
-    cv2.fillPoly(_dec, [np.array([[(x - OX) / MKR, (z - OZ) / MKR] for x, z in _poly], np.int32)], 1)
+    cv2.fillPoly(_dec, [np.array([[(W2(x, z)[0] - OX) / MKR, (W2(x, z)[1] - OZ) / MKR] for x, z in _poly], np.int32)], 1)
 LC[(_dec > 0) & (LC != 1)] = 3
 
 # open gravel/grass parking spot for the family's three cars by the access road (no trees there)
-for _cx, _cz in ((33.9, -16.8), (47.2, -15.1), (35.6, -3.6), (41.0, -10.0)):
+for _cx, _cz in (W2(33.9, -16.8), W2(47.2, -15.1), W2(35.6, -3.6), W2(41.0, -10.0)):
     cv2.circle(LC, (int((_cx - OX) / MKR), int((_cz - OZ) / MKR)), 2, 5, -1)
 
 # Roadside detail from Street View: strips of field / broad-leaved / spruce / mixed woods along a route
@@ -160,6 +164,8 @@ H = np.where(wg > 0.5, -(0.35 + np.minimum(dwg * 0.05, 4.4)), np.maximum(D, 0.18
 H = cv2.GaussianBlur(H.astype(np.float32), (0, 0), 0.6)
 # Granite rocks showing above the water off Bollstad (placed from a satellite view the user marked up)
 LAKE_ROCKS = [{"x": -140.8, "z": -122.6, "l": 3.6, "w": 3.0, "r": 0.6, "top": 1.0}, {"x": -176.4, "z": -77.0, "l": 3.2, "w": 2.7, "r": 0.6, "top": 0.9}, {"x": -93.8, "z": -35.4, "l": 13.3, "w": 3.6, "r": -0.513, "top": 1.2}, {"x": -42.3, "z": -36.1, "l": 10.3, "w": 3.4, "r": 0.0, "top": 1.1}]
+for _r in LAKE_ROCKS:   # placed from a satellite view lined up with the hand-traced roads
+    _r["x"], _r["z"] = W2(_r["x"], _r["z"])
 # Inland ponds: water surface at the pond's own height (median of the elevation model over it, which
 # measures the water surface), bed shallow: 0.4 m at the edge sloping to at most 1.2 m
 _pg = cv2.resize(_pond.astype(np.float32), (GW, GH), interpolation=cv2.INTER_AREA) > 0.45
@@ -227,6 +233,8 @@ pois = {}
 
 
 TR = json.load(open(ROOT / "assets" / "lm" / "traced" / "roads.json"))["roads"]
+for _r in TR:
+    _r["p"] = [list(W2(*q)) for q in _r["p"]]
 # grid hash of the traced Bollstad road segments, for removing OSM duplicates of them
 TRSEG = {}
 for r in TR:
@@ -418,10 +426,10 @@ for r in roads:
         r["n"], r["w"] = "paved", 4.6
 
 # The short access road the owner drew by house 2: from the road loop up to the forest track north through Hjärtsvik
-roads.append({"n": f"t{len(roads)}", "w": 3.2, "p": [[48.9, 5.5], [48.2, -2.0], [47.0, -9.5]]})
+roads.append({"n": f"t{len(roads)}", "w": 3.2, "p": [list(W2(48.9, 5.5)), list(W2(48.2, -2.0)), list(W2(47.0, -9.5))]})
 
 # The old stone wall at Hjärtstorp: the owner's line snapped to run 1 m outside the edge of the road it follows
-_wl = json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]
+_wl = [list(W2(*q)) for q in json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]]
 def _nearest_road_seg(x, z):
     best = (1e9, None)
     for r in roads:
@@ -448,6 +456,38 @@ STONE_WALLS.append({"p": _ws, "seed": 7})
 for w in ROADSIDE.get("walls", []):
     pts = [list(map(lambda v: round(v, 2), _along(ROADSIDE["route"], dd, w["side"], 2.6 + 1.0 + 0.45))) for dd in np.arange(w["d"][0], w["d"][1] + 0.1, 3.0)]
     STONE_WALLS.append({"p": pts, "seed": 11})
+# a stone wall must never run across a road: cut it wherever it comes onto one
+def _on_any_road(x, z):
+    for r in roads:
+        hw = r["w"] / 2 + 0.9
+        for a_, b_ in zip(r["p"], r["p"][1:]):
+            if min(a_[0], b_[0]) - hw > x or max(a_[0], b_[0]) + hw < x or min(a_[1], b_[1]) - hw > z or max(a_[1], b_[1]) + hw < z:
+                continue
+            dx, dz = b_[0] - a_[0], b_[1] - a_[1]; L2 = dx * dx + dz * dz or 1e-9
+            t = max(0.0, min(1.0, ((x - a_[0]) * dx + (z - a_[1]) * dz) / L2))
+            if math.hypot(x - a_[0] - dx * t, z - a_[1] - dz * t) < hw:
+                return True
+    return False
+_cut = []
+for wl in STONE_WALLS:
+    # resample at 1.5 m so a crossing is found even between the wall's own points
+    pts = []
+    for a_, b_ in zip(wl["p"], wl["p"][1:]):
+        n = max(1, int(math.dist(a_, b_) // 1.5))
+        pts += [[round(a_[0] + (b_[0] - a_[0]) * k / n, 2), round(a_[1] + (b_[1] - a_[1]) * k / n, 2)] for k in range(n)]
+    pts.append(wl["p"][-1])
+    run = []
+    for q in pts:
+        if _on_any_road(*q):
+            if len(run) >= 3:
+                _cut.append({"p": run, "seed": wl["seed"] + len(_cut)})
+            run = []
+        else:
+            run.append(q)
+    if len(run) >= 3:
+        _cut.append({"p": run, "seed": wl["seed"] + len(_cut)})
+STONE_WALLS = _cut
+print(f"stone walls after cutting at roads: {len(STONE_WALLS)} pieces")
 EXTRA_TREES = [[round(v, 1) for v in _along(ROADSIDE["route"], t["d"], t["side"], t["off"])] + [{"birch": 0, "spruce": 1, "pine": 2, "broadleaf": 3}[t["sp"]], t["s"]] for t in ROADSIDE["trees"]]
 # Street View shows the woods standing close and dense along this road: line the wooded strips with trees
 _rs = random.Random(77)
@@ -549,6 +589,7 @@ WALL_HOUSE = [[0.55, 0.13, 0.10]] * 10 + [[0.92, 0.91, 0.87]] * 5 + [[0.90, 0.80
 WALL_OUT = [[0.52, 0.14, 0.10]] * 8 + [[0.58, 0.58, 0.56]] * 2
 ROOFS = [[0.21, 0.21, 0.23]] * 5 + [[0.50, 0.21, 0.16]] * 3 + [[0.30, 0.27, 0.26]] * 2
 for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "buildings.json"))["buildings"]:
+    b["x"], b["z"] = W2(b["x"], b["z"])
     big = max(b["w"], b["d"])
     if big / max(min(b["w"], b["d"]), 0.1) > 3.6 or b.get("fill", 1) < 0.45:
         continue
@@ -602,6 +643,7 @@ print(f"Min karta buildings: {len(_mk)} traced, {len(bld)} in total")
 # Hjärtsvik / Hjärtstorp / Haga traced from the owner's Min karta map: replaces the older tracing nearby
 # (keeping an older building's colours when it is the same building), adds the ones that were missing
 for b in json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartstorp.json"))["buildings"]:
+    b["x"], b["z"] = W2(b["x"], b["z"])
     old = None
     for o in bld:
         if math.hypot(o["p"][0] - b["x"], o["p"][1] - b["z"]) < 9:
@@ -644,12 +686,44 @@ for o in bld:
     if o["d"] > o["w"]:
         o["w"], o["d"] = o["d"], o["w"]
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
+# small hand-traced driveways ("t" roads) must not run through a building: cut them there
+def _in_any_bld(x, z, pad):
+    for o in bld:
+        if abs(o["p"][0] - x) > 40 or abs(o["p"][1] - z) > 40:
+            continue
+        c, s_ = math.cos(o["r"]), math.sin(o["r"])
+        dx, dz = x - o["p"][0], z - o["p"][1]
+        if abs(dx * c + dz * s_) < o["w"] / 2 + pad and abs(-dx * s_ + dz * c) < o["d"] / 2 + pad:
+            return True
+    return False
+_newroads, _ncut = [], 0
+for r in roads:
+    if not r["n"].startswith("t"):
+        _newroads.append(r); continue
+    pts = []
+    for a_, b_ in zip(r["p"], r["p"][1:]):
+        n = max(1, int(math.dist(a_, b_) // 2))
+        pts += [[round(a_[0] + (b_[0] - a_[0]) * k / n, 1), round(a_[1] + (b_[1] - a_[1]) * k / n, 1)] for k in range(n)]
+    pts.append(r["p"][-1])
+    run = []
+    for q in pts:
+        if _in_any_bld(q[0], q[1], r["w"] / 2):
+            _ncut += 1
+            if len(run) >= 2:
+                _newroads.append(dict(r, p=run))
+            run = []
+        else:
+            run.append(q)
+    if len(run) >= 2:
+        _newroads.append(dict(r, p=run))
+roads = _newroads
+print(f"driveway points cut away under buildings: {_ncut}")
 houses = [b for b in bld if b["type"] in ("house", "shop")]
 
 # ---------------- Urban and the barn with the old tractor (Hjärtstorp) ----------------
 # Urban hangs around house 2 (the start house) and house 10, biking between them along the road.
 # The long barn next to house 10 has a door at its northern end with a tractor inside; Urban has the keys.
-HOUSE2, HOUSE10 = (6.6, -1.2), (265.2, 212.7)
+HOUSE2, HOUSE10 = W2(6.6, -1.2), W2(265.2, 212.7)
 def _road_graph():
     nodes, adj = [], {}
     def nid(x, z):
@@ -696,7 +770,7 @@ def _yard(h, q):
     return [round(q[0] + dx / L * min(L - 7, 12), 1), round(q[1] + dz / L * min(L - 7, 12), 1)]
 URBAN = {"path": [_yard(HOUSE2, _path[0])] + _path + [_yard(HOUSE10, _path[-1])], "homes": [list(HOUSE2), list(HOUSE10)]}
 print(f"Urban's bike route {sum(math.dist(a, b) for a, b in zip(URBAN['path'], URBAN['path'][1:])):.0f} m, {len(URBAN['path'])} points")
-_barn = min((b for b in bld if b["type"] == "barn"), key=lambda b: math.dist(b["p"], (316.6, 206.2)))
+_barn = min((b for b in bld if b["type"] == "barn"), key=lambda b: math.dist(b["p"], W2(316.6, 206.2)))
 _bc, _bs = math.cos(_barn["r"]), math.sin(_barn["r"])
 _door = 1 if (_barn["p"][1] + _bs * _barn["w"] / 2) < (_barn["p"][1] - _bs * _barn["w"] / 2) else -1   # end with the smaller z = north
 BARN_T = {"x": _barn["p"][0], "z": _barn["p"][1], "r": _barn["r"], "w": _barn["w"], "d": _barn["d"], "h": _barn["h"], "door": _door}
@@ -836,8 +910,8 @@ RUN = _route_on_roads(_spots["upperYard"], (420.0, -2870.3), (-900, -3300, 1500,
 print(f"family: run {sum(math.dist(a, b) for a, b in zip(RUN, RUN[1:])):.0f} m, swim ring {len(SWIM)} pts, mtb {len(_mtb)} pts, spots {_spots}")
 # The family's three cars, parked where the owner marked them by the access road. Trips leave the island
 # over the bridge (towards Halmstad for surfing); a surf trip first stops at house 10 for the surfboard.
-_cars_raw = {"ford": (33.9, -16.8, -2.328), "volvo": (47.2, -15.1, -2.006), "kia": (35.6, -3.6, -1.947)}
-_entry = (48.9, 5.5)
+_cars_raw = {k: W2(x, z) + (a,) for k, (x, z, a) in {"ford": (33.9, -16.8, -2.328), "volvo": (47.2, -15.1, -2.006), "kia": (35.6, -3.6, -1.947)}.items()}
+_entry = W2(48.9, 5.5)
 CARS = {}
 for k, (x, z, ang) in _cars_raw.items():
     # face the access road
@@ -955,7 +1029,7 @@ old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not i
 json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty")}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
 # the owner: around houses 2 and 10 there should be no other cars than the family's own three
-props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), (6.6, -1.2)), math.dist((p["x"], p["z"]), (265.2, 212.7))) < 60)]
+props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 60)]
 npcs = [n for n in old["npcs"] if in_core(n["x"], n["z"])]
 buoys = [b for b in old["buoys"] if in_core(*b)]
 apples = [a for a in old["apples"] if in_core(a[0], a[1])][:12]
@@ -1069,6 +1143,7 @@ data = {
     "lakeRocks": LAKE_ROCKS,
     "ponds": PONDS,
     "stoneWalls": STONE_WALLS,
+    "boatPole": list(W2(-22, -34)),
     "urban": URBAN,
     "barnTractor": BARN_T,
     "family": FAMILY,
