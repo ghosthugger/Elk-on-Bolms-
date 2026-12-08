@@ -320,6 +320,7 @@
     camYaw += r.dh;
     const st = BARNX.seat();
     elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
+    elk.drivePose = { wheel: st.wheel };
     elk.sp = 0; elk.swim = false; elk.idle = 0;
     elk.stam = Math.min(100, elk.stam + dt * 6);
     stamBar.style.width = Math.round(elk.stam) + '%';
@@ -1062,6 +1063,7 @@
 
   // ---------- Movement & Collision ----------
   function move(dt) {
+    elk.drivePose = null;
     elk.ramT = Math.max(0, elk.ramT - dt);
     elk.ramCd = Math.max(0, elk.ramCd - dt);
     elk.bellowCd = Math.max(0, elk.bellowCd - dt);
@@ -1491,6 +1493,25 @@
 
   // ---------- Draw Elk ----------
   function drawElk() {
+    if (elk.drivePose && BARNX && BARNX.aboard) {
+      // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
+      const w = elk.drivePose.wheel || 0;
+      const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82));
+      ENG.draw(models.elk.body, S);
+      ENG.draw(models.elk.head, M4.ch(S, M4.T(0, 2.35, 1.62), M4.RX(0.55 + Math.sin(performance.now() * 0.003) * 0.03), M4.RZ(-w * 0.12)));
+      const legs = [
+        [0.3, 1.45, 0.82, 0.9 + w * 0.18, -1.9],      // front legs bent, hooves on the steering wheel
+        [-0.3, 1.45, 0.82, 0.9 - w * 0.18, -1.9],
+        [0.3, 1.45, -0.82, -0.75, 1.1],               // hind legs folded forward on the seat
+        [-0.3, 1.45, -0.82, -0.75, 1.1],
+      ];
+      for (const [x, y, z, up, knee] of legs) {
+        const H = M4.ch(S, M4.T(x, y, z), M4.RX(up));
+        ENG.draw(models.elk.legU, H);
+        ENG.draw(models.elk.legL, M4.ch(H, M4.T(0, -0.72, 0), M4.RX(knee)));
+      }
+      return;
+    }
     const gallop = elk.sp > 7.2;
     const a = Math.min(1, elk.sp / 4.5);
     const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;

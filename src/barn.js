@@ -49,8 +49,7 @@ const BARN = (() => {
     tg.box(M4.T(0, 0.85, -0.45), 0.78, 0.55, 0.9, GREYDK);    // gearbox / rear axle housing
     tg.box(M4.T(0, 1.25, -0.25), 0.36, 0.12, 0.34, BLK);      // seat
     tg.box(M4.T(0, 1.48, -0.42), 0.36, 0.34, 0.08, BLK);      // seat back
-    tg.cyl(M4.ch(M4.T(0, 1.3, 0.2), M4.RX(-0.55)), 0.03, 0.03, 0.55, 5, BLK);   // steering column
-    tg.cyl(M4.ch(M4.T(0, 1.62, 0.38), M4.RX(-0.55)), 0.2, 0.2, 0.03, 10, BLK); // steering wheel
+    tg.cyl(M4.ch(M4.T(0, 1.25, 1.05), M4.RX(0.75)), 0.035, 0.035, 0.6, 5, BLK);   // steering column up to the wheel
     tg.cyl(M4.T(0.22, 1.25, 1.2), 0.04, 0.04, 0.55, 6, BLK);  // exhaust
     for (const s of [-1, 1]) {
       tg.box(M4.T(s * 0.62, 1.42, -0.55), 0.3, 0.06, 0.95, GREY);   // rear mudguards
@@ -62,6 +61,18 @@ const BARN = (() => {
     tg.box(M4.T(0, 0.42, 1.25), 0.9, 0.1, 0.1, GREYDK);       // front axle
     tg.box(M4.T(0, 1.33, 1.63), 0.3, 0.06, 0.02, RED);         // badge
     const tractorMs = ENG.mesh(tg);
+    // steering wheel (separate so it can turn): rim, hub and three spokes, axis = local y
+    const swg = new Geo();
+    for (let k = 0; k < 14; k++) {
+      const a0 = k / 14 * Math.PI * 2, a1 = (k + 1) / 14 * Math.PI * 2, r = 0.24;
+      const p0 = [Math.cos(a0) * r, 0, Math.sin(a0) * r], p1 = [Math.cos(a1) * r, 0, Math.sin(a1) * r];
+      const L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+      swg.box(M4.ch(M4.T((p0[0] + p1[0]) / 2, 0, (p0[2] + p1[2]) / 2), M4.RY(-Math.atan2(p1[2] - p0[2], p1[0] - p0[0]))), L + 0.02, 0.04, 0.04, BLK);
+    }
+    for (let k = 0; k < 3; k++) swg.box(M4.ch(M4.RY(k * Math.PI * 2 / 3), M4.T(0.12, 0, 0)), 0.24, 0.025, 0.035, BLK);
+    swg.cyl(M4.T(0, -0.03, 0), 0.05, 0.05, 0.06, 8, RED);
+    const wheelMs = ENG.mesh(swg);
+    const WHEEL_AT = [0, 1.62, 1.5], WHEEL_TILT = -0.7;   // where the elk's front hooves hold it
 
     // Urban: blue work jacket, jeans, cap; and his bicycle
     const ub = new Geo();
@@ -205,11 +216,12 @@ const BARN = (() => {
     }
 
     function drive(dt, fwd, turn, fast) {
-      const vmax = fast ? 13 : 7, acc = fast ? 4.5 : 3.2;
+      const vmax = fast ? 36 : 18, acc = fast ? 9 : 6;   // full throttle: twice the elk's gallop
       const target = fwd >= 0 ? fwd * vmax : fwd * 3.5;
       tr.v += Math.max(-acc * dt * 1.6, Math.min(acc * dt, target - tr.v));
       if (Math.abs(fwd) < 0.05) tr.v *= Math.exp(-1.4 * dt);
-      tr.steer += (turn * 0.55 - tr.steer) * Math.min(1, dt * 5);
+      tr.steer += (turn * 0.55 / (1 + Math.abs(tr.v) / 9) - tr.steer) * Math.min(1, dt * 5);
+      tr.wheel = (tr.wheel || 0) + (turn * 1.6 - (tr.wheel || 0)) * Math.min(1, dt * 6);
       const dh = -tr.v * Math.tan(tr.steer) / 2.1 * dt;
       const h2 = tr.h + dh;
       const nx = tr.x + Math.sin(h2) * tr.v * dt, nz = tr.z + Math.cos(h2) * tr.v * dt;
@@ -234,9 +246,9 @@ const BARN = (() => {
     function groundY() { return insideBarn(tr.x, tr.z, 0) ? doorY : Math.max(0.15, hAt(tr.x, tr.z)); }
     function matrix() { return M4.ch(M4.T(tr.x, groundY(), tr.z), M4.RY(tr.h), M4.RX(tr.pitch), M4.RZ(tr.roll)); }
     function seat() {
-      // the elk stands astride the rear axle
-      const y = groundY() + 0.75;
-      return { x: tr.x - Math.sin(tr.h) * 0.45, z: tr.z - Math.cos(tr.h) * 0.45, y, h: tr.h };
+      // the elk sits on the seat (this is where its hips go) and holds the steering wheel with its front hooves
+      const y = groundY() + 1.3;
+      return { x: tr.x - Math.sin(tr.h) * 0.3, z: tr.z - Math.cos(tr.h) * 0.3, y, h: tr.h, wheel: tr.wheel || 0 };
     }
     function leave(elk) {
       tr.aboard = false; tr.v = 0;
@@ -258,7 +270,11 @@ const BARN = (() => {
         ENG.draw(leafL, M4.ch(D, M4.T(-doorW / 2, 0, 0.07), M4.RY(-a)));
         ENG.draw(leafR, M4.ch(D, M4.T(doorW / 2, 0, 0.07), M4.RY(a)));
       }
-      if (Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < far) ENG.draw(tractorMs, matrix());
+      if (Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < far) {
+        const Tm = matrix();
+        ENG.draw(tractorMs, Tm);
+        ENG.draw(wheelMs, M4.ch(Tm, M4.T(...WHEEL_AT), M4.RX(WHEEL_TILT), M4.RY(-(tr.wheel || 0) * 1.4)));
+      }
       if (Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
         const gy = Math.max(0.2, hAt(ur.x, ur.z));
         if (ur.state === 'bike') {
