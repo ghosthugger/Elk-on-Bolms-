@@ -121,6 +121,7 @@ The people living around the start, as the owner described them. Their exact act
   - stainless rails and bow pulpit, blue-capped fenders, a bow ladder;
   - the name "Cheri".
   - The pattern on the hull in the photo is reflections from the water, not paint.
+- **Gösta** sometimes mentions the Coronet 32 lying north of Ängaberget.
 - **Boarding:** swim out to it or take the other (rowing) boat to it. Climbing aboard **teleports you to the Stockholm archipelago**.
 - **Driving:** you drive the Coronet around using the **twin engine throttles** and the **steering wheel**.
 - **The race:** a **race track that goes around some islands**, which you are supposed to finish.

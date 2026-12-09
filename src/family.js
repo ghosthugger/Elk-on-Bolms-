@@ -73,7 +73,7 @@ const FAMILY = (() => {
       { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.72, 0.07, 0.08], [0.2, 0.24, 0.36], [0.75, 0.74, 0.72], { female: true, hairStyle: 'long' }),
         lines: ['"Nämen, en älg i trädgården! Ät inte upp mina rosor nu."', '"Urban är väl ute och cyklar igen, tror jag."', '"Vill du ha en kopp kaffe? Nej, just det, älgar dricker ju inte kaffe."'] },
       { name: 'Gösta', home: 'lower', s: 1.02, c: C([0.16, 0.2, 0.35], [0.25, 0.25, 0.28], [0.35, 0.25, 0.18], { beard: [0.35, 0.25, 0.18] }),
-        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."'] },
+        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."', '"Har du sett Coronet 32:an som ligger vid bojen norr om Ängaberget? Simma ut och ta en tur, vettja!"'] },
       { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { female: true, hairStyle: 'long' }),
         lines: ['"Hej! Jag simmar runt ön varje dag. Du borde testa!"', '"Vattnet är inte kallt, bara lite friskt."', '"Gösta! Det står en älg här!"'] },
       { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shoes: [0.95, 0.95, 0.95] }),
