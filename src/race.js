@@ -392,7 +392,7 @@ const RACE = (() => {
       // outdrives steer (more bite with speed); the engines' difference twists the boat, best at low speed
       const steerYaw = b.wheel * Math.min(0.42, 0.05 + 0.032 * Math.abs(b.v)) * (b.v >= -0.3 ? 1 : -1) * Math.min(1, (Math.abs(b.rpmL) + Math.abs(b.rpmR)) * 2 + Math.abs(b.v) * 0.2);
       const twist = (b.rpmL - b.rpmR) * 0.24 / (1 + Math.abs(b.v) * 0.1);
-      b.yr += (steerYaw + twist - b.yr) * Math.min(1, dt * 2.2);
+      b.yr += (-steerYaw - twist - b.yr) * Math.min(1, dt * 2.2);   // +yaw turns to port (local +x), so starboard helm / more port thrust = -yaw
       b.h += b.yr * dt;
       b.vs += (-b.yr * b.v * 0.12 - b.vs * 1.8) * dt;
       b.x += (Math.sin(b.h) * b.v + Math.cos(b.h) * b.vs) * dt;
@@ -401,7 +401,7 @@ const RACE = (() => {
       b.t += dt;
       const sea = Math.sin(b.t * 1.3) * 0.012 + Math.sin(b.t * 2.1 + 1) * 0.008;
       b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * Math.min(1, Math.max(0, b.v) / 12) + sea - b.pitch) * Math.min(1, dt * 2);
-      b.roll += (b.yr * Math.max(0, b.v) * 0.035 + Math.sin(b.t * 0.9) * 0.012 - b.roll) * Math.min(1, dt * 2);
+      b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + Math.sin(b.t * 0.9) * 0.012 - b.roll) * Math.min(1, dt * 2);
       b.hitCd -= dt;
       collide();
       // wake trail (stern points) and a little bow spray when planing
