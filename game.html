@@ -2431,14 +2431,22 @@ const RACE = (() => {
       { name: 'Kajakpaddlaren', kind: 'kayak', sp: 1.6, path: loopAround(ISL[2], 1), lines: ['Oj, en älg som kör båt! Snyggt!', 'Tack för att du saktar in!', 'Vilken fin båt du har!'] },
       { name: 'Segelbåten Kajsa', kind: 'sail', sp: 4, path: loopAround(ISL[5], -1), lines: ['Ahoj! Fina linjer på den där!', 'Snyggt manövrerat!', 'Kör försiktigt vid grynnorna nu!'] },
       { name: 'Utflyktsbåten', kind: 'motor', sp: 7, path: loopAround(ISL[6], 1), lines: ['Vinka vinka! Vilken pärla till båt!', 'Coronet ja, det är kvalitet det!', 'Ha det gött därute!'] },
+      { name: 'Segelbåten Albatross', kind: 'sail', sp: 5, path: loopAround(ISL[1], -1), lines: ['Hej hej! Sicken fin båt!', 'Vilken härlig vind idag, va?', 'Snygg bogvåg du drar!'] },
+      { name: 'Fiskebåten', kind: 'motor', sp: 3, path: loopAround(ISL[4], 1), lines: ['Tjenare! Nappar det hos dig också?', 'Fin båt du har, den har hängt med ett tag!', 'Kör lugnt förbi näten nu!'] },
+      { name: 'Seglarlägret', kind: 'sail', sp: 3.5, path: [[-200 * S, 150 * S], [300 * S, 100 * S], [250 * S, -250 * S], [-250 * S, -150 * S]], lines: ['Wow, vilken båt! Får vi åka med nån gång?', 'Heja! Heja! Heja!', 'Ni är snabbast idag!'] },
+      { name: 'Taxibåten', kind: 'motor', sp: 12, path: [[-1100 * S, -500 * S], [0, -1250 * S], [1100 * S, -400 * S], [0, 250 * S]], lines: ['Snygg Coronet! Den är ju som ny!', 'Vi ses vid bryggan!', 'Bra kört, kapten!'] },
+      { name: 'Kajakgänget', kind: 'kayak', sp: 1.8, path: loopAround(ISL[7], 1), lines: ['Hej! Fin dag att vara ute!', 'Tack för att du saktar in vid oss!', 'Vilken klassiker!'] },
+      { name: 'Segelbåten Vindil', kind: 'sail', sp: 4.8, path: loopAround(ISL[8], 1), lines: ['Ahoj! Härligt med en gammal Coronet!', 'Snyggt lagt i kurvan!', 'Lycka till med tiden!'] },
+      { name: 'Skärgårdsbåten Norrskär', kind: 'steamer', sp: 6.5, path: [[1300 * S, -900 * S], [-200 * S, -1900 * S], [-1500 * S, -600 * S], [-300 * S, 500 * S], [1100 * S, 350 * S]], lines: ['Passagerarna vill veta: vad är det för fin båt?', 'God tur på sjön!', 'Vinka till passagerarna!'] },
+      { name: 'Motorseglaren', kind: 'motor', sp: 6, path: loopAround(ISL[9], -1), lines: ['Coronet! Min pappa hade en sån!', 'Fint underhållen, det syns!', 'Ha en riktigt fin dag!'] },
     ];
     for (const n of NPCS) { n.i = 0; n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
       n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
 
     // ---------- chop: a few crossing wave trains (metres) ----------
     function waveH(x, z, t) {
-      return 0.16 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.12 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
-        + 0.07 * Math.sin((x + z) * 0.43 + t * 2.3) + 0.04 * Math.sin((x - z) * 0.71 - t * 2.9);
+      return 0.26 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.2 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
+        + 0.12 * Math.sin((x + z) * 0.43 + t * 2.3) + 0.08 * Math.sin((x - z) * 0.71 - t * 2.9) + 0.05 * Math.sin(x * 0.93 + z * 0.61 + t * 3.4);
     }
 
     // ---------- ducks and swans: friendly things to steer around ----------
@@ -2610,7 +2618,7 @@ const RACE = (() => {
 <button class="home" id="rh-home">⟵ Back to Bolmsö</button>
 <div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00.0</span><small id="rh-best"></small></div>
 <svg class="arrow" id="rh-arrow" viewBox="0 0 46 46"><path d="M23 3 L40 40 L23 31 L6 40 Z" fill="#ffd23a" stroke="#000" stroke-width="2"/></svg>
-<div class="spd"><span id="rh-kn">0</span> kn<small id="rh-rpm">0 / 0 rpm</small></div>
+<div class="spd"><span id="rh-kn">0</span> kn<small id="rh-rpm">0 / 0 rpm</small><small style="margin-top:4px">Wind <span id="rh-wind">0</span> m/s <svg id="rh-warrow" width="16" height="16" viewBox="-8 -8 16 16" style="vertical-align:-3px"><path d="M0 -7 L5 4 L0 1 L-5 4 Z" fill="#9fd3ff"/></svg></small></div>
 <svg class="wheel" id="rh-wheel" viewBox="-80 -80 160 160"><g id="rh-wheel-g"><circle r="62" fill="none" stroke="#1b1b1b" stroke-width="13"/><circle r="62" fill="none" stroke="#666" stroke-width="2"/><circle r="11" fill="#bbb"/><path d="M0 -10 L0 -58 M9 5 L50 30 M-9 5 L-50 30" stroke="#ccc" stroke-width="7"/><circle cy="-62" r="7" fill="#ffd23a"/></g></svg>
 <div class="levers" id="rh-levers">
   <div class="lev" id="rh-levL" style="left:20px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Port</b></div>
@@ -2731,12 +2739,24 @@ const RACE = (() => {
       b.rpmL += (b.thrL - b.rpmL) * Math.min(1, dt * 1.8);
       b.rpmR += (b.thrR - b.rpmR) * Math.min(1, dt * 1.8);
       const thrust = (b.rpmL + b.rpmR) * 3.2;
-      const drag = 0.018 * b.v * Math.abs(b.v) + 0.15 * b.v + hump(Math.abs(b.v)) * Math.sign(b.v);
+      const drag = 0.0148 * b.v * Math.abs(b.v) + 0.107 * b.v + hump(Math.abs(b.v)) * Math.sign(b.v);   // both engines flat out (3900 rpm): 34 kn
       b.v += (thrust - drag) * dt;
       // outdrives steer (more bite with speed); the engines' difference twists the boat, best at low speed
       const steerYaw = b.wheel * Math.min(0.42, 0.05 + 0.032 * Math.abs(b.v)) * (b.v >= -0.3 ? 1 : -1) * Math.min(1, (Math.abs(b.rpmL) + Math.abs(b.rpmR)) * 2 + Math.abs(b.v) * 0.2);
       const twist = (b.rpmL - b.rpmR) * 0.24 / (1 + Math.abs(b.v) * 0.1);
-      b.yr += (-steerYaw - twist - b.yr) * Math.min(1, dt * 2.2);   // +yaw turns to port (local +x), so starboard helm / more port thrust = -yaw
+      // wind: a fresh breeze from the south-west with gusts, slowly veering; it pushes the boat sideways,
+      // blows the bow off downwind (most at low speed) and heels her to leeward
+      st.windT = (st.windT || 0) + dt;
+      const wt = st.windT, wdir = 0.75 + Math.sin(wt * 0.021) * 0.45;               // direction the wind blows toward
+      const gust = 1 + 0.4 * Math.sin(wt * 0.37) * Math.sin(wt * 0.113 + 1) + 0.35 * Math.max(0, Math.sin(wt * 0.71 + Math.sin(wt * 0.23) * 2));
+      st.wind = 6.5 * gust; st.windDir = wdir;
+      const Wx = Math.sin(wdir) * st.wind, Wz = Math.cos(wdir) * st.wind;
+      const wl = Wx * Math.cos(b.h) - Wz * Math.sin(b.h);                            // wind across the boat, toward port positive
+      const lowSp = 1 / (1 + Math.abs(b.v) * 0.09);
+      b.vs += wl * 0.24 * lowSp * dt;
+      const windYaw = wl * 0.022 * lowSp;
+      b.windHeel = wl * 0.011;
+      b.yr += (-steerYaw - twist + windYaw - b.yr) * Math.min(1, dt * 2.2);   // +yaw turns to port (local +x), so starboard helm / more port thrust = -yaw
       b.h += b.yr * dt;
       b.vs += (-b.yr * b.v * 0.12 - b.vs * 1.8) * dt;
       b.x += (Math.sin(b.h) * b.v + Math.cos(b.h) * b.vs) * dt;
@@ -2760,7 +2780,7 @@ const RACE = (() => {
           for (const sd of [-1, 1]) ENG.particles.burst(b.x + f[0] * 3.2 + r[0] * sd * 1.6, 0.3, b.z + f[1] * 3.2 + r[1] * sd * 1.6, 3, [0.95, 0.97, 1], 3.2, 0.16, 0.6, 9);
         }
         b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * pl + wp - b.pitch) * Math.min(1, dt * 3);
-        b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + wr - b.roll) * Math.min(1, dt * 3);
+        b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + wr - (b.windHeel || 0) - b.roll) * Math.min(1, dt * 3);
       }
       b.hitCd -= dt;
       collide();
@@ -2840,6 +2860,8 @@ const RACE = (() => {
       let a = Math.atan2(g[0] - b.x, g[1] - b.z) - b.h; a = Math.atan2(Math.sin(a), Math.cos(a));
       $('rh-arrow').style.transform = `rotate(${a}rad)`;
       $('rh-wheel-g').setAttribute('transform', `rotate(${b.wheel * 240})`);
+      $('rh-wind').textContent = (st.wind || 0).toFixed(0);
+      { let wa = (st.windDir || 0) - b.h; wa = Math.atan2(Math.sin(wa), Math.cos(wa)); $('rh-warrow').style.transform = `rotate(${-wa}rad)`; }
       placeKnobs();
     }
 
@@ -2859,7 +2881,7 @@ const RACE = (() => {
       for (const n of NPCS) {
         const dist = Math.hypot(n.x - eye[0], n.z - eye[2]);
         if (dist > 1400) continue;
-        const Mn = M4.ch(M4.T(n.x, waveH(n.x, n.z, b.t) * (n.kind === 'steamer' ? 0.15 : n.kind === 'kayak' ? 0.15 : 0.4), n.z), M4.RY(n.h), M4.RZ((n.kind === 'sail' ? 0.12 : 0) + (waveH(n.x + 1, n.z, b.t) - waveH(n.x - 1, n.z, b.t)) * 0.2));
+        const Mn = M4.ch(M4.T(n.x, waveH(n.x, n.z, b.t) * (n.kind === 'steamer' ? 0.15 : n.kind === 'kayak' ? 0.15 : 0.4), n.z), M4.RY(n.h), M4.RZ((n.kind === 'sail' ? 0.05 + (st.wind || 6) * 0.018 : 0) + (waveH(n.x + 1, n.z, b.t) - waveH(n.x - 1, n.z, b.t)) * 0.2));
         ENG.draw(NPC_MS[n.kind], Mn, 0);
         if (dist < 160) {
           const off = n.kind === 'steamer' ? [1.5, 3.9, 5] : n.kind === 'sail' ? [0.6, 0.9, -3] : n.kind === 'motor' ? [0.5, 0.75, -1.8] : [0, -0.2, -0.2];
@@ -6944,7 +6966,7 @@ const AUDIO = (() => {
       E.tg.gain.setTargetAtTime(st.on ? boost * boost * (0.03 + load * 0.02) : 0, now, 0.3);
       E.tsg.gain.setTargetAtTime(st.on ? boost * (0.05 + load * 0.06) : 0, now, 0.3);
       E.tbp.frequency.setTargetAtTime(2600 + boost * 2400, now, 0.3);
-      E.out.gain.setTargetAtTime(st.on ? 0.34 + load * 0.22 : 0, now, st.on ? 0.15 : 0.4);
+      E.out.gain.setTargetAtTime(st.on ? (0.34 + load * 0.22) * 0.8 : 0, now, st.on ? 0.15 : 0.4);   // 20% quieter
     };
     one(eng.L, st.rpmL || 700, st.loadL || 0, eng.det[0]);
     one(eng.R, st.rpmR || 700, st.loadR || 0, eng.det[1]);

@@ -516,7 +516,7 @@ const AUDIO = (() => {
       E.tg.gain.setTargetAtTime(st.on ? boost * boost * (0.03 + load * 0.02) : 0, now, 0.3);
       E.tsg.gain.setTargetAtTime(st.on ? boost * (0.05 + load * 0.06) : 0, now, 0.3);
       E.tbp.frequency.setTargetAtTime(2600 + boost * 2400, now, 0.3);
-      E.out.gain.setTargetAtTime(st.on ? 0.34 + load * 0.22 : 0, now, st.on ? 0.15 : 0.4);
+      E.out.gain.setTargetAtTime(st.on ? (0.34 + load * 0.22) * 0.8 : 0, now, st.on ? 0.15 : 0.4);   // 20% quieter
     };
     one(eng.L, st.rpmL || 700, st.loadL || 0, eng.det[0]);
     one(eng.R, st.rpmR || 700, st.loadR || 0, eng.det[1]);

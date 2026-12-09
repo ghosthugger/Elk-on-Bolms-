@@ -126,10 +126,10 @@ The people living around the start, as the owner described them. Their exact act
 - **Driving:** you drive the Coronet around using the **twin engine throttles** and the **steering wheel**.
 - **The race:** a **race track that goes around some islands**, which you are supposed to finish.
 - **More action:** the race shouldn't feel empty.
-  - **Engines:** both are **diesels that top out at 3,900 rpm**. They **roar**, the sound varies with rpm, and a **turbo whir is clearly heard above about 3,000 rpm**.
-  - **Water:** some **chop** on the water.
+  - **Engines:** both are **diesels that top out at 3,900 rpm**, giving a **top speed of 34 knots**. They **roar** (not too loud), the sound varies with rpm, and a **turbo whir is clearly heard above about 3,000 rpm**.
+  - **Water:** some **chop** on the water (more chop was asked for), and **wind** that sways the boat.
   - **Obstacles:** something friendly in the water to avoid, nothing violent: e.g. **ducks** (families of ducks) you have to steer around.
-- **Other boats** are out on the water, and their crews **say nice things to you when you pass by**.
+- **Plenty of other boats** are out on the water, and their crews **say nice things to you when you pass by**.
 
 ## 3. Map data sources
 
