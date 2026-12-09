@@ -68,6 +68,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Urban and Lisa** are the parents of **Åsa** and **Gösta**.
 - **Åsa** is married to **Oskar**; their sons are **Vidar** and **Jonathan**.
 - **Gösta** is the father of **Elin, Alva and Erik**. He is not married to, but lives with, **Yvonne**.
+- **The grandchildren are not small kids:** Vidar, Jonathan, Elin, Alva and Erik are almost grown up, around **18 to 22**, and should be adult-sized.
 
 **Where they live**
 - **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
