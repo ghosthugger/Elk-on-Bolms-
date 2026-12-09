@@ -112,6 +112,20 @@ The people living around the start, as the owner described them. Their exact act
 ### Realism
 - The world should look like reality. When map data is available, follow it very closely.
 
+### Minigame: the Coronet race in the Stockholm archipelago
+- In the **small bay north of Hjärtsvik** lies a **Coronet 32 Oceanfarer**, tied up to a **mooring buoy**.
+- **Its looks:** it should look good and realistic, matching the owner's boat (CAD model in Fusion, plus a photo):
+  - white hull with a dark sheer stripe;
+  - pale sage-green deck and cabin top, cream cabin sides with long aluminium-framed windows and white curtains;
+  - flybridge with windscreen and canvas, aluminium radar arch with a white dome;
+  - stainless rails and bow pulpit, blue-capped fenders, a bow ladder;
+  - the name "Cheri".
+  - The pattern on the hull in the photo is reflections from the water, not paint.
+- **Boarding:** swim out to it or take the other (rowing) boat to it. Climbing aboard **teleports you to the Stockholm archipelago**.
+- **Driving:** you drive the Coronet around using the **twin engine throttles** and the **steering wheel**.
+- **The race:** a **race track that goes around some islands**, which you are supposed to finish.
+- **Other boats** are out on the water, and their crews **say nice things to you when you pass by**.
+
 ## 3. Map data sources
 
 - **Lantmäteriet** (the Swedish mapping agency): the owner applied for, and got, access through Geotorget. The login is kept as GitHub repository secrets. It is never pasted in chat.

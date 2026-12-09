@@ -714,6 +714,24 @@ void main() {
                + vec3(1.0, 0.92, 0.76) * rim
                + evalSpotlight(vW, n);
     col = base * light + transl;
+    if (uMd == 7) {
+      // Glossy gelcoat / stainless: sky & water reflection, sharp sun glint, and sunlight dancing off the water (caustics)
+      vec3 R = reflect(-V, n);
+      vec3 sky = mix(mix(uFC, vec3(0.86, 0.90, 0.94), 0.3), vec3(0.30, 0.52, 0.84), pow(max(R.y, 0.0), 0.55));
+      sky = mix(vec3(0.10, 0.20, 0.27), sky, smoothstep(-0.12, 0.04, R.y));
+      float fr = 0.03 + 0.32 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
+      col = mix(col, sky * (0.55 + 0.45 * sh0), fr);
+      vec3 Hs = normalize(V + L);
+      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0;
+      float hy = vW.y;
+      if (hy > -0.2 && hy < 1.6 && abs(n.y) < 0.75) {
+        vec2 q = vec2(vW.x + vW.z, hy * 1.7) * 2.2;
+        float w1 = sin(q.x * 1.3 + uT * 1.9 + sin(q.y * 1.7 - uT * 1.1) * 1.6);
+        float w2 = sin(q.x * 0.9 - uT * 1.4 + q.y * 1.2 + sin(q.x * 2.1 + uT) * 1.2);
+        float c = pow(abs(w1 * w2), 5.0) + pow(1.0 - abs(w1 + w2) * 0.5, 9.0) * 0.6;
+        col += vec3(0.85, 0.92, 1.0) * c * 0.3 * (1.0 - smoothstep(0.1, 1.5, hy)) * smoothstep(-0.2, 0.05, hy) * (0.35 + 0.65 * sh0);
+      }
+    }
   }
 
   // Atmospheric distance fog with subtle warm sun-side horizon glow (modes 0, 1, 2)
@@ -1246,7 +1264,7 @@ void main() {
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
-    if (inShadowPass && ((md >= 2 && md !== 6) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
+    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);

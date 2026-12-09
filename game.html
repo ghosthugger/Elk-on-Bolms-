@@ -1016,6 +1016,24 @@ void main() {
                + vec3(1.0, 0.92, 0.76) * rim
                + evalSpotlight(vW, n);
     col = base * light + transl;
+    if (uMd == 7) {
+      // Glossy gelcoat / stainless: sky & water reflection, sharp sun glint, and sunlight dancing off the water (caustics)
+      vec3 R = reflect(-V, n);
+      vec3 sky = mix(mix(uFC, vec3(0.86, 0.90, 0.94), 0.3), vec3(0.30, 0.52, 0.84), pow(max(R.y, 0.0), 0.55));
+      sky = mix(vec3(0.10, 0.20, 0.27), sky, smoothstep(-0.12, 0.04, R.y));
+      float fr = 0.03 + 0.32 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
+      col = mix(col, sky * (0.55 + 0.45 * sh0), fr);
+      vec3 Hs = normalize(V + L);
+      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0;
+      float hy = vW.y;
+      if (hy > -0.2 && hy < 1.6 && abs(n.y) < 0.75) {
+        vec2 q = vec2(vW.x + vW.z, hy * 1.7) * 2.2;
+        float w1 = sin(q.x * 1.3 + uT * 1.9 + sin(q.y * 1.7 - uT * 1.1) * 1.6);
+        float w2 = sin(q.x * 0.9 - uT * 1.4 + q.y * 1.2 + sin(q.x * 2.1 + uT) * 1.2);
+        float c = pow(abs(w1 * w2), 5.0) + pow(1.0 - abs(w1 + w2) * 0.5, 9.0) * 0.6;
+        col += vec3(0.85, 0.92, 1.0) * c * 0.3 * (1.0 - smoothstep(0.1, 1.5, hy)) * smoothstep(-0.2, 0.05, hy) * (0.35 + 0.65 * sh0);
+      }
+    }
   }
 
   // Atmospheric distance fog with subtle warm sun-side horizon glow (modes 0, 1, 2)
@@ -1548,7 +1566,7 @@ void main() {
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
-    if (inShadowPass && ((md >= 2 && md !== 6) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
+    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);
@@ -2028,6 +2046,920 @@ const HUMAN = (() => {
   const rx = (P, j, a) => SKIN.rot(P, j, 1, 0, 0, a);
   const rz = (P, j, a) => SKIN.rot(P, j, 0, 0, 1, a);
   return { make, update, draw, handMat, rx, rz, init };
+})();
+
+
+// === src/coronet.js ===
+// Coronet 32 Oceanfarer ("Cheri"): white deep-V hull with a dark sheer stripe and boot line, pale sage-green deck and
+// cabin top, cream cabin sides with long aluminium-framed windows (white curtains), raked front, flybridge helm with
+// windscreen and folded bimini, aluminium radar arch with a white dome, stainless rails and bow pulpit, blue-capped
+// fenders and a life ring on the foredeck, a bow ladder, twin outdrives. Modelled from the owner's photo.
+// Local frame: +z bow, +x starboard, y = 0 at the waterline. Length 9.8 m, beam 3.2 m.
+const CORONET = (() => {
+  const WHITE = [0.97, 0.97, 0.95], STRIPE = [0.12, 0.13, 0.14], BOTTOM = [0.16, 0.2, 0.26];
+  const SAGE = [0.66, 0.73, 0.65], CREAM = [0.92, 0.9, 0.82], GLASS = [0.62, 0.66, 0.68], CURTAIN = [0.97, 0.97, 0.95];
+  const ALU = [0.6, 0.63, 0.66], STEEL = [0.84, 0.86, 0.88], TEAK = [0.55, 0.3, 0.16], CANVAS = [0.86, 0.86, 0.82];
+  const SEAT = [0.34, 0.36, 0.38], BLUE = [0.1, 0.25, 0.75], DARK = [0.25, 0.26, 0.28];
+
+  // ---- hull lines: z, half beam at sheer, sheer y, chine half width, chine y, keel y ----
+  const ST = [
+    [-4.6, 1.52, 1.05, 1.38, -0.12, -0.55], [-3.0, 1.58, 1.08, 1.42, -0.12, -0.6], [-1.0, 1.6, 1.14, 1.42, -0.08, -0.62],
+    [1.0, 1.58, 1.23, 1.34, 0.0, -0.6], [2.6, 1.5, 1.36, 1.12, 0.14, -0.48], [3.8, 1.27, 1.5, 0.78, 0.36, -0.26],
+    [4.7, 0.84, 1.62, 0.38, 0.62, 0.12], [5.3, 0.06, 1.7, 0.04, 1.0, 0.95],
+  ];
+  function lines(z) {
+    if (z <= ST[0][0]) return ST[0].slice(1);
+    for (let i = 0; i < ST.length - 1; i++) {
+      const a = ST[i], b = ST[i + 1];
+      if (z <= b[0]) {
+        const t = (z - a[0]) / (b[0] - a[0]);
+        const p0 = ST[Math.max(0, i - 1)], p3 = ST[Math.min(ST.length - 1, i + 2)];
+        const out = [];
+        for (let k = 1; k < 6; k++) {   // Catmull-Rom for smooth, fair lines
+          const P0 = p0[k], P1 = a[k], P2 = b[k], P3 = p3[k];
+          out.push(0.5 * (2 * P1 + (-P0 + P2) * t + (2 * P0 - 5 * P1 + 4 * P2 - P3) * t * t + (-P0 + 3 * P1 - 3 * P2 + P3) * t * t * t));
+        }
+        return out;
+      }
+    }
+    return ST[ST.length - 1].slice(1);
+  }
+  const hbAt = z => lines(z)[0], sheerAt = z => lines(z)[1];
+
+  // ---- helpers ----
+  function triO(g, a, b, c, col, na, nb, nc, ref) {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    if (fx * ref[0] + fy * ref[1] + fz * ref[2] >= 0) g.tri(a, b, c, col, na ? [na, nb, nc] : null);
+    else g.tri(a, c, b, col, na ? [na, nc, nb] : null);
+  }
+  function quadO(g, a, b, c, d, col, ref) { triO(g, a, b, c, col, null, null, null, ref); triO(g, a, c, d, col, null, null, null, ref); }
+  // smooth surface over a grid P[i][j] with per-strip colours; normals from the grid, oriented by refFn(p)
+  function surface(g, P, colFn, refFn) {
+    const ni = P.length, nj = P[0].length, N = [];
+    for (let i = 0; i < ni; i++) {
+      N.push([]);
+      for (let j = 0; j < nj; j++) {
+        const a = P[Math.min(ni - 1, i + 1)][j], b = P[Math.max(0, i - 1)][j], c = P[i][Math.min(nj - 1, j + 1)], d = P[i][Math.max(0, j - 1)];
+        const u = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+        let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        const r = refFn(P[i][j]);
+        if (n[0] * r[0] + n[1] * r[1] + n[2] * r[2] < 0) n = n.map(x => -x);
+        const l = Math.hypot(...n) || 1;
+        N[i].push(n.map(x => x / l));
+      }
+    }
+    for (let i = 0; i < ni - 1; i++) for (let j = 0; j < nj - 1; j++) {
+      const col = colFn(i, j), r = refFn(P[i][j]);
+      triO(g, P[i][j], P[i + 1][j], P[i + 1][j + 1], col, N[i][j], N[i + 1][j], N[i + 1][j + 1], r);
+      triO(g, P[i][j], P[i + 1][j + 1], P[i][j + 1], col, N[i][j], N[i + 1][j + 1], N[i][j + 1], r);
+    }
+  }
+  function tube(g, a, b, r, col) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
+    const yaw = Math.atan2(dx, dz), pit = -Math.atan2(dy, Math.hypot(dx, dz));
+    g.box(M4.ch(M4.T((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), M4.RY(yaw), M4.RX(pit)), r * 2, r * 2, L + r, col);
+  }
+
+  // ---- hull (glossy: drawn in the gelcoat shader mode) ----
+  function hullGeo() {
+    const g = new Geo();
+    const NZ = 40, zs = [];
+    for (let i = 0; i <= NZ; i++) { const t = i / NZ; zs.push(-4.6 + (5.3 - -4.6) * (1 - Math.pow(1 - t, 1.25))); }
+    for (const s of [1, -1]) {
+      // bottom: keel -> chine (slightly convex V)
+      const B = zs.map(z => { const [hb, sh, cw, cy, ky] = lines(z); return [0, 0.33, 0.66, 1].map(f => [s * cw * f, ky + (cy - ky) * (f * 0.88 + f * f * 0.12) - Math.sin(f * Math.PI) * 0.03, z]); });
+      surface(g, B, () => BOTTOM, p => [s * 0.6, -1, 0]);
+      // chine lip (black boot line) and topsides with flare, dark sheer stripe at the top
+      const T = zs.map(z => {
+        const [hb, sh, cw, cy] = lines(z);
+        const fl = Math.min(1, Math.max(0, (z - 1.5) / 3.2));
+        return [[cw, cy], [cw + 0.05, cy + 0.03], [cw + 0.07, cy + 0.11], [hb - 0.02 + 0.06 * (1 - fl), cy + (sh - cy) * 0.45], [hb, sh - 0.085], [hb, sh - 0.075], [hb + 0.012, sh - 0.01]]
+          .map(([x, y]) => [s * x, y, z]);
+      });
+      surface(g, T, (i, j) => (j <= 1 ? STRIPE : j >= 4 && j !== 4 ? STRIPE : WHITE), p => [s, 0.15, 0]);
+    }
+    // transom
+    const [hb, sh, cw, cy, ky] = lines(-4.6), z = -4.6;
+    const tp = [[0, ky], [cw * 0.5, ky + (cy - ky) * 0.45], [cw, cy], [cw + 0.07, cy + 0.11], [hb, sh - 0.085], [hb, sh]];
+    for (let k = 0; k < tp.length - 1; k++) {
+      const col = k >= 4 ? STRIPE : k < 2 ? BOTTOM : WHITE;
+      quadO(g, [tp[k][0], tp[k][1], z], [tp[k + 1][0], tp[k + 1][1], z], [-tp[k + 1][0], tp[k + 1][1], z], [-tp[k][0], tp[k][1], z], col, [0, 0, -1]);
+    }
+    return g;
+  }
+
+  // ---- deck, cabin, flybridge, fittings ----
+  const CAB0 = -1.75, CAB1 = 2.9, CABF = 3.85, ROOF = 2.32;
+  const cabW = z => Math.max(0.35, hbAt(z) - 0.34);
+  function bodyGeo() {
+    const g = new Geo();
+    const deckY = z => sheerAt(z) + 0.005;
+    // foredeck, side decks, aft coamings (sage), cockpit floor + inner walls
+    const zs = [];
+    for (let z = -4.6; z <= 5.2; z += 0.25) zs.push(Math.min(5.2, z));
+    for (let i = 0; i < zs.length - 1; i++) {
+      const z0 = zs[i], z1 = zs[i + 1], h0 = hbAt(z0), h1 = hbAt(z1), y0 = deckY(z0), y1 = deckY(z1);
+      const inCab = zc => zc > CAB0 && zc < CABF - 0.15, inPit = zc => zc < CAB0;
+      const zm = (z0 + z1) / 2;
+      let w0, w1;
+      if (inCab(zm)) { w0 = cabW(z0); w1 = cabW(z1); }
+      else if (inPit(zm)) { w0 = h0 - 0.26; w1 = h1 - 0.26; }
+      else { w0 = 0; w1 = 0; }
+      for (const s of [1, -1]) {
+        quadO(g, [s * w0, y0 + 0.02, z0], [s * h0, y0, z0], [s * h1, y1, z1], [s * w1, y1 + 0.02, z1], SAGE, [0, 1, 0]);
+        if (inPit(zm)) {   // cockpit inner wall down to the floor
+          quadO(g, [s * w0, y0 + 0.02, z0], [s * w1, y1 + 0.02, z1], [s * w1, 0.5, z1], [s * w0, 0.5, z0], WHITE, [-s, 0, 0]);
+        }
+      }
+      if (inPit(zm)) quadO(g, [-w0, 0.5, z0], [w0, 0.5, z0], [w1, 0.5, z1], [-w1, 0.5, z1], [0.62, 0.64, 0.6], [0, 1, 0]);
+    }
+    // transom top (aft deck lip) and cockpit front wall (cabin aft bulkhead) with a door
+    const ha = hbAt(-4.6) - 0.26;
+    quadO(g, [-ha, 0.5, -4.55], [ha, 0.5, -4.55], [ha, deckY(-4.6), -4.55], [-ha, deckY(-4.6), -4.55], WHITE, [0, 0, 1]);
+    // ---- cabin ----
+    const czs = [];
+    for (let z = CAB0; z < CABF; z += 0.15) czs.push(z);
+    czs.push(CABF);
+    const topY = z => z <= CAB1 ? ROOF + (z - CAB0) * 0.012 : ROOF + (CAB1 - CAB0) * 0.012 - (z - CAB1) / (CABF - CAB1) * (ROOF + 0.06 - deckY(CABF) - 0.25);
+    for (let i = 0; i < czs.length - 1; i++) {
+      const z0 = czs[i], z1 = czs[i + 1];
+      for (const s of [1, -1]) {
+        const w0 = cabW(z0), w1 = cabW(z1), b0 = deckY(z0), b1 = deckY(z1), t0 = topY(z0), t1 = topY(z1);
+        // cream side with a slight tumblehome; sage band under the roof edge
+        const in0 = 0.07, mid0 = t0 - 0.2, mid1 = t1 - 0.2;
+        quadO(g, [s * w0, b0, z0], [s * w1, b1, z1], [s * (w1 - in0 * 0.7), Math.max(b1, mid1), z1], [s * (w0 - in0 * 0.7), Math.max(b0, mid0), z0], CREAM, [s, 0.1, 0]);
+        quadO(g, [s * (w0 - in0 * 0.7), Math.max(b0, mid0), z0], [s * (w1 - in0 * 0.7), Math.max(b1, mid1), z1], [s * (w1 - in0), t1, z1], [s * (w0 - in0), t0, z0], SAGE, [s, 0.3, 0]);
+        // roof (overhangs a little), cambered
+        const r0 = w0 + 0.02, r1 = w1 + 0.02;
+        quadO(g, [s * r0, t0 + 0.02, z0], [s * r1, t1 + 0.02, z1], [s * r1 * 0.5, t1 + 0.07, z1], [s * r0 * 0.5, t0 + 0.07, z0], SAGE, [0, 1, 0]);
+        quadO(g, [s * r0 * 0.5, t0 + 0.07, z0], [s * r1 * 0.5, t1 + 0.07, z1], [0, t1 + 0.085, z1], [0, t0 + 0.085, z0], SAGE, [0, 1, 0]);
+        quadO(g, [s * r0, t0 + 0.02, z0], [s * r1, t1 + 0.02, z1], [s * (w1 - in0), t1 - 0.01, z1], [s * (w0 - in0), t0 - 0.01, z0], SAGE, [s, -0.4, 0]);
+      }
+    }
+    // cabin aft bulkhead (cream) with a dark door
+    {
+      const w = cabW(CAB0) - 0.07, b = deckY(CAB0), t = topY(CAB0);
+      quadO(g, [-w, 0.5, CAB0], [w, 0.5, CAB0], [w, t, CAB0], [-w, t, CAB0], CREAM, [0, 0, -1]);
+      g.box(M4.T(0.35, (0.5 + t - 0.15) / 2, CAB0 - 0.02), 0.62, t - 0.65, 0.03, [0.42, 0.44, 0.42]);
+      g.box(M4.T(0.35, (0.5 + t - 0.15) / 2 + 0.2, CAB0 - 0.03), 0.46, 0.5, 0.02, GLASS);
+    }
+    // windows: aft pair, two big, forward raked pair (each: aluminium frame, curtains behind tinted glass)
+    const win = (za, zb, ya, yb, s, rakeTop) => {
+      const x0 = cabW(za) + 0.006, x1 = cabW(zb) + 0.006;
+      const yb2 = rakeTop ? yb - (zb - za) * 0.33 : yb;
+      quadO(g, [s * x0, ya - 0.035, za - 0.035], [s * x1, ya - 0.035, zb + 0.035], [s * x1, yb2 + 0.035, zb + 0.035], [s * x0, yb + 0.035, za - 0.035], ALU, [s, 0, 0]);
+      quadO(g, [s * (x0 + 0.004), ya, za], [s * (x1 + 0.004), ya, zb], [s * (x1 + 0.004), yb2, zb], [s * (x0 + 0.004), yb, za], CURTAIN, [s, 0, 0]);
+      for (let k = 1; k < 4; k++) {   // curtain folds
+        const f = k / 4, zz = za + (zb - za) * f, xx = x0 + (x1 - x0) * f + 0.008;
+        quadO(g, [s * xx, ya, zz - 0.01], [s * xx, ya, zz + 0.01], [s * xx, yb + (yb2 - yb) * f, zz + 0.01], [s * xx, yb + (yb2 - yb) * f, zz - 0.01], [0.74, 0.75, 0.74], [s, 0, 0]);
+      }
+    };
+    for (const s of [1, -1]) {
+      const by = z => deckY(z);
+      win(-1.5, -0.85, by(-1.2) + 0.33, by(-1.2) + 0.7, s);
+      win(-0.75, -0.1, by(-0.4) + 0.33, by(-0.4) + 0.7, s);
+      win(0.25, 1.35, by(0.8) + 0.3, by(0.8) + 0.74, s);
+      win(1.45, 2.5, by(2) + 0.3, by(2) + 0.74, s);
+      win(2.6, 3.4, by(3) + 0.32, by(3) + 0.72, s, true);
+    }
+    // raked front windows
+    {
+      const zA = CAB1 + 0.15, zB = CABF - 0.2, yA = topY(zA) - 0.12, yB = deckY(zB) + 0.42;
+      for (const [xa, xb] of [[-0.95, -0.35], [-0.3, 0.3], [0.35, 0.95]]) {
+        const fa = Math.min(1, cabW(zB) / 1.05);
+        quadO(g, [xa * fa, yB, zB + 0.03], [xb * fa, yB, zB + 0.03], [xb, yA, zA + 0.03], [xa, yA, zA + 0.03], [0.32, 0.38, 0.42], [0, 0.6, 1]);
+      }
+    }
+    // cabin top: grab rails, hatch, flybridge helm with windscreen, folded bimini, seats, radar arch, dome, antennas
+    for (const s of [1, -1]) {
+      const pts = [];
+      for (let z = -1.3; z <= 2.4; z += 0.6) pts.push([s * (cabW(z) - 0.2), topY(z) + 0.2, z]);
+      for (let k = 0; k < pts.length - 1; k++) tube(g, pts[k], pts[k + 1], 0.016, STEEL);
+      for (const p of pts) tube(g, p, [p[0], p[1] - 0.12, p[2]], 0.014, STEEL);
+    }
+    g.box(M4.T(0, topY(2.45) + 0.12, 2.45), 0.62, 0.08, 0.55, SAGE);
+    g.box(M4.T(0, topY(2.45) + 0.165, 2.45), 0.5, 0.012, 0.44, [0.3, 0.34, 0.36]);
+    const RY0 = topY(0.5) + 0.08;
+    // windscreen: aluminium frame, glass, raked back
+    const wsZ = 1.15, wsH = 0.62, rake = 0.3;
+    for (const [xa, xb] of [[-0.95, -0.32], [-0.32, 0.32], [0.32, 0.95]]) {
+      quadO(g, [xa, RY0, wsZ], [xb, RY0, wsZ], [xb * 0.95, RY0 + wsH, wsZ - rake], [xa * 0.95, RY0 + wsH, wsZ - rake], [0.5, 0.58, 0.62], [0, 0.3, 1]);
+      tube(g, [xa, RY0, wsZ], [xa * 0.95, RY0 + wsH, wsZ - rake], 0.02, ALU);
+    }
+    tube(g, [0.95, RY0, wsZ], [0.9, RY0 + wsH, wsZ - rake], 0.02, ALU);
+    tube(g, [-0.95 * 0.95, RY0 + wsH, wsZ - rake], [0.95 * 0.95, RY0 + wsH, wsZ - rake], 0.02, ALU);
+    for (const s of [1, -1]) {   // side screens
+      quadO(g, [s * 0.95, RY0, wsZ], [s * 0.9, RY0 + wsH, wsZ - rake], [s * 0.92, RY0 + wsH * 0.8, -0.2], [s * 0.95, RY0, -0.35], [0.5, 0.58, 0.62], [s, 0, 0]);
+      tube(g, [s * 0.9, RY0 + wsH, wsZ - rake], [s * 0.92, RY0 + wsH * 0.8, -0.2], 0.018, ALU);
+      tube(g, [s * 0.95, RY0 + 0.02, -0.35], [s * 0.95, RY0 + 0.02, wsZ], 0.03, SAGE);
+    }
+    // folded bimini canvas on its frame behind the screen top, and the frame bows
+    g.box(M4.ch(M4.T(0, RY0 + wsH + 0.1, wsZ - rake - 0.25), M4.RX(0.3)), 1.9, 0.14, 0.35, CANVAS);
+    for (const s of [1, -1]) tube(g, [s * 0.92, RY0, -1.0], [s * 0.9, RY0 + wsH + 0.12, wsZ - rake - 0.3], 0.016, STEEL);
+    // console + seats
+    g.box(M4.T(0, RY0 + 0.32, 0.85), 1.5, 0.64, 0.36, [0.82, 0.83, 0.8]);
+    g.box(M4.T(0, RY0 + 0.66, 0.85), 1.4, 0.05, 0.3, [0.18, 0.2, 0.22]);
+    for (const s of [1, -1]) {
+      g.box(M4.T(s * 0.62, RY0 + 0.22, -0.35), 0.46, 0.44, 0.46, SEAT);
+      g.box(M4.ch(M4.T(s * 0.62, RY0 + 0.58, -0.58), M4.RX(-0.15)), 0.46, 0.4, 0.09, SEAT);
+    }
+    // radar arch: aluminium tubes from the roof forward of the helm, leaning aft to the dome platform
+    const RF = topY(1.95) + 0.08, RT = RY0 + 2.0;
+    for (const s of [1, -1]) {
+      tube(g, [s * 0.32, RF, 1.95], [s * 0.14, RT, 0.55], 0.06, ALU);
+      tube(g, [s * 0.32, RF, 1.95], [s * 0.36, RF - 0.02, 2.15], 0.06, ALU);
+    }
+    g.box(M4.T(0, RT + 0.03, 0.55), 0.5, 0.05, 0.42, ALU);
+    g.cyl(M4.T(0, RT + 0.06, 0.55), 0.33, 0.33, 0.22, 20, [0.95, 0.95, 0.94]);
+    g.sph(M4.ch(M4.T(0, RT + 0.28, 0.55), M4.S(1, 0.22, 1)), 0.33, 20, 6, [0.95, 0.95, 0.94]);
+    g.box(M4.T(0, RT + 0.17, 0.885), 0.3, 0.07, 0.01, [0.2, 0.2, 0.22]);   // logo strip
+    tube(g, [0.55, RY0, -0.8], [0.6, RY0 + 2.3, -0.95], 0.012, [0.95, 0.95, 0.95]);
+    tube(g, [-0.62, topY(2.2), 2.2], [-0.66, topY(2.2) + 1.6, 1.85], 0.012, [0.95, 0.95, 0.95]);
+    g.box(M4.T(0, RT + 0.4, 0.25), 0.06, 0.12, 0.06, [0.95, 0.95, 0.9]);   // masthead light
+    // cockpit: white seat-back frames at the aft corners, teak bench along the transom
+    for (const s of [1, -1]) {
+      const x = s * (hbAt(-4.2) - 0.45);
+      g.box(M4.T(x, 0.75, -3.95), 0.55, 0.5, 0.5, WHITE);
+      g.box(M4.ch(M4.T(x, 1.28, -4.15), M4.RX(-0.25)), 0.55, 0.7, 0.09, WHITE);
+      g.box(M4.ch(M4.T(x + s * 0.3, 1.45, -3.9), M4.RX(0)), 0.08, 0.08, 0.7, WHITE);
+      g.box(M4.T(x, 1.02, -3.95), 0.5, 0.06, 0.46, [0.16, 0.2, 0.32]);
+    }
+    g.box(M4.T(0, 1.08, -4.3), 1.2, 0.06, 0.28, TEAK);
+    g.box(M4.T(0, 0.8, -4.3), 0.1, 0.5, 0.1, TEAK);
+    // guard rails along the side decks with stanchions, bow pulpit, stern rail
+    for (const s of [1, -1]) {
+      const sp = [];
+      for (let z = -4.3; z <= 3.7; z += 0.85) sp.push([s * (hbAt(z) - 0.06), deckY(z), z]);
+      for (const p of sp) tube(g, p, [p[0], p[1] + 0.62, p[2]], 0.014, STEEL);
+      for (let k = 0; k < sp.length - 1; k++) {
+        tube(g, [sp[k][0], sp[k][1] + 0.62, sp[k][2]], [sp[k + 1][0], sp[k + 1][1] + 0.62, sp[k + 1][2]], 0.016, STEEL);
+        tube(g, [sp[k][0], sp[k][1] + 0.32, sp[k][2]], [sp[k + 1][0], sp[k + 1][1] + 0.32, sp[k + 1][2]], 0.007, STEEL);
+      }
+      // pulpit: around the bow
+      const pp = [];
+      for (let z = 3.7; z <= 5.05; z += 0.27) pp.push([s * Math.max(0.05, hbAt(z) - 0.08), deckY(z) + 0.7, z]);
+      pp.push([0, deckY(5.1) + 0.7, 5.15]);
+      for (let k = 0; k < pp.length - 1; k++) tube(g, pp[k], pp[k + 1], 0.017, STEEL);
+      for (let k = 0; k < pp.length - 1; k += 2) tube(g, pp[k], [pp[k][0], deckY(pp[k][2]), pp[k][2]], 0.015, STEEL);
+    }
+    // anchor roller and cleats, bow ladder hanging over the stem
+    g.box(M4.T(0, deckY(5.1) + 0.06, 5.15), 0.12, 0.1, 0.4, STEEL);
+    for (const s of [1, -1]) {
+      g.box(M4.T(s * 0.25, deckY(4.4) + 0.04, 4.4), 0.04, 0.05, 0.2, STEEL);
+      g.box(M4.T(s * (hbAt(-4.2) - 0.08), deckY(-4.2) + 0.04, -4.2), 0.04, 0.05, 0.2, STEEL);
+      tube(g, [s * 0.16, deckY(5.2) + 0.65, 5.3], [s * 0.16, -0.6, 5.5], 0.015, STEEL);
+    }
+    for (let k = 0; k < 5; k++) { const y = 0.95 - k * 0.32; g.box(M4.T(0, y, 5.3 + (0.95 - y) * 0.11), 0.3, 0.025, 0.07, TEAK); }
+    // fenders stowed upright on the foredeck (white, blue caps) and a life ring
+    const fz = [[0.62, 4.0], [0.25, 4.25], [-0.2, 4.25], [-0.58, 4.0]];
+    fz.forEach(([x, z], k) => {
+      const y = deckY(z) + 0.36 + (k % 2) * 0.12;
+      g.cyl(M4.T(x, y, z), 0.13, 0.13, 0.55, 12, [0.92, 0.92, 0.9]);
+      g.sph(M4.ch(M4.T(x, y + 0.29, z), M4.S(1, 0.7, 1)), 0.13, 12, 5, BLUE);
+      g.sph(M4.ch(M4.T(x, y - 0.29, z), M4.S(1, 0.7, 1)), 0.13, 12, 5, BLUE);
+    });
+    for (let k = 0; k < 16; k++) {
+      const a0 = k / 16 * Math.PI * 2, a1 = (k + 1) / 16 * Math.PI * 2, R = 0.3;
+      tube(g, [0.95 + Math.cos(a0) * R * 0.2, deckY(3.7) + 0.55 + Math.sin(a0) * R, 3.7 + Math.cos(a0) * R],
+        [0.95 + Math.cos(a1) * R * 0.2, deckY(3.7) + 0.55 + Math.sin(a1) * R, 3.7 + Math.cos(a1) * R], 0.05, [0.95, 0.95, 0.93]);
+    }
+    // twin outdrives under the transom, exhaust outlets on the hull sides near the stern
+    for (const s of [1, -1]) {
+      g.box(M4.T(s * 0.55, 0.0, -4.75), 0.3, 0.32, 0.35, DARK);
+      g.box(M4.ch(M4.T(s * 0.55, -0.45, -4.85), M4.RX(0.08)), 0.12, 0.7, 0.22, DARK);
+      g.cyl(M4.ch(M4.T(s * 0.55, -0.72, -5.02), M4.RX(Math.PI / 2)), 0.05, 0.05, 0.1, 8, [0.6, 0.55, 0.3]);
+      for (const z of [-3.35, -2.6]) for (const dy of [-0.05, 0.05]) {
+        g.cyl(M4.ch(M4.T(s * (hbAt(z) + 0.004), 0.62 + dy * 0, z + dy * 1.4), M4.RZ(Math.PI / 2)), 0.06, 0.06, 0.02, 10, [0.15, 0.15, 0.16]);
+      }
+    }
+    return g;
+  }
+
+  // steering wheel (its own mesh so it can turn): local axis = z
+  function wheelGeo() {
+    const g = new Geo();
+    for (let k = 0; k < 18; k++) {
+      const a0 = k / 18 * Math.PI * 2, a1 = (k + 1) / 18 * Math.PI * 2, R = 0.2;
+      tube(g, [Math.cos(a0) * R, Math.sin(a0) * R, 0], [Math.cos(a1) * R, Math.sin(a1) * R, 0], 0.016, [0.12, 0.12, 0.13]);
+    }
+    for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + Math.PI / 2; tube(g, [0, 0, 0], [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0], 0.012, STEEL); }
+    g.cyl(M4.ch(M4.T(0, 0, -0.05), M4.RX(Math.PI / 2)), 0.035, 0.035, 0.1, 8, STEEL);
+    return g;
+  }
+
+  // throttle levers (one per engine) on the console: local pivot at the base
+  function leverGeo() {
+    const g = new Geo();
+    tube(g, [0, 0, 0], [0, 0.16, 0], 0.012, STEEL);
+    g.sph(M4.T(0, 0.17, 0), 0.025, 8, 5, [0.1, 0.1, 0.1]);
+    return g;
+  }
+
+  // "Cheri" on the cabin side, "Coronet" on the topsides near the stern: canvas textures
+  function nameTex(ENG) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const x = c.getContext('2d');
+    x.fillStyle = `rgb(${CREAM.map(v => Math.round(v * 255)).join(',')})`; x.fillRect(0, 0, 512, 128);
+    x.fillStyle = '#1c2230'; x.font = 'italic 600 96px "Brush Script MT", "Segoe Script", cursive, Georgia'; x.textBaseline = 'middle';
+    x.fillText('Cheri', 120, 66);
+    x.fillStyle = `rgb(${WHITE.map(v => Math.round(v * 255)).join(',')})`; x.fillRect(0, 128, 512, 128);
+    x.fillStyle = '#2a2f38'; x.font = 'italic 500 70px "Brush Script MT", "Segoe Script", cursive, Georgia';
+    x.fillText('Coronet', 100, 194);
+    return ENG.modelTex(c);
+  }
+  function nameGeo() {
+    const g = new Geo();
+    const deckY = z => sheerAt(z) + 0.005;
+    // text reads bow->stern on starboard, stern->bow on port; v0/v1 pick the half of the texture
+    const label = (x, za, zb, ya, yb, s, v0, v1) => {
+      const P = [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]];
+      if (s > 0) g.quad(P[3], P[2], P[1], P[0], [1, 1, 1], [[1, v0], [0, v0], [0, v1], [1, v1]]);
+      else g.quad(P[0], P[1], P[2], P[3], [1, 1, 1], [[0, v1], [1, v1], [1, v0], [0, v0]]);
+    };
+    for (const s of [1, -1]) {
+      const ya = deckY(-1) + 0.74;
+      label(s * (cabW(-0.9) + 0.012), -1.6, -0.2, ya, ya + 0.2, s, 0, 0.5);
+      label(s * (hbAt(-4) + 0.075), -4.35, -3.6, 0.6, 0.78, s, 0.5, 1);
+    }
+    return g;
+  }
+
+  let cache = null;
+  function build(ENG) {
+    if (cache) return cache;
+    cache = {
+      hull: ENG.mesh(hullGeo()), body: ENG.mesh(bodyGeo()), wheel: ENG.mesh(wheelGeo()), lever: ENG.mesh(leverGeo()),
+      name: ENG.mesh(nameGeo()), nameTex: nameTex(ENG),
+      helm: { wheel: [0, topY0() + 0.08 + 0.78, 0.72], seat: [0, topY0() + 0.08, -0.2], levers: [[0.42, topY0() + 0.08 + 0.69, 0.82], [0.52, topY0() + 0.08 + 0.69, 0.82]] },
+    };
+    return cache;
+  }
+  function topY0() { return ROOF + (0.5 - CAB0) * 0.012; }
+  // draw at world matrix M; wheel turn in radians, throttles -0.4..1
+  function draw(ENG, B, M, wheel = 0, thrL = 0, thrR = 0) {
+    ENG.draw(B.hull, M, 7);
+    ENG.draw(B.body, M, 7);
+    ENG.draw(B.wheel, M4.ch(M, M4.T(...B.helm.wheel), M4.RX(-0.5), M4.RZ(-wheel)), 0);
+    ENG.draw(B.lever, M4.ch(M, M4.T(...B.helm.levers[0]), M4.RX(thrL * 0.8)), 0);
+    ENG.draw(B.lever, M4.ch(M, M4.T(...B.helm.levers[1]), M4.RX(thrR * 0.8)), 0);
+    ENG.bindModelTex(B.nameTex);
+    ENG.draw(B.name, M, 6);
+  }
+  return { build, draw, hbAt, sheerAt, LEN: 9.85, BEAM: 3.2 };
+})();
+
+
+// === src/race.js ===
+// Minigame: the Coronet 32 Oceanfarer race in the Stockholm archipelago.
+// Board the Coronet moored in the bay north of Hjärtsvik and you are taken to the outer archipelago: granite islands
+// with pines and red cottages, a buoyed race course around the islands, and other boats whose crews call out nice
+// things as you pass. Drive with the twin throttles (one per engine) and the steering wheel.
+const RACE = (() => {
+  function create(ENG, o) {
+    const { skyMesh, waterMesh, models, say, K, audioIdle, drawElkSeated } = o;
+    const B = CORONET.build(ENG);
+    const S = 0.7;   // course scale
+
+    // ---------- noise ----------
+    const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    function vnoise(x, y) {
+      const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
+    }
+    const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.1 + 5, y * 2.1 + 9) * 0.3 + vnoise(x * 4.3 + 1, y * 4.3 + 3) * 0.15;
+
+    // ---------- islands (x, z, radius, height, name) ----------
+    const ISL = [
+      [0, -600, 180, 14, 'Storholmen'], [500, -150, 120, 9, 'Lilla Kalvö'], [-400, -250, 115, 11, 'Granskär'],
+      [350, -900, 150, 12, 'Furuö'], [-300, -1050, 110, 8, 'Tallholmen'], [900, -600, 200, 16, 'Älgö'],
+      [-900, -700, 160, 10, 'Ramsö'], [80, -1780, 260, 18, 'Stora Möja'], [-200, 380, 220, 13, 'Svinö'],
+      [-1250, -250, 230, 15, 'Lökaö'], [1300, -100, 210, 14, 'Ekholmen'],
+    ].map(([x, z, r, h, n], k) => ({ x: x * S, z: z * S, r: r * S, h, n, seed: k * 13.7 + 2 }));
+    // gate centres: start / finish first; the course runs clockwise around the inner islands
+    const GATES = [[0, -80], [330, -420], [620, -760], [450, -1200], [-300, -1300], [-620, -1000], [-700, -420], [-560, -60]].map(([x, z]) => [x * S, z * S]);
+    const segDist = (px, pz, a, b) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (pz - a[1]) * dz) / L));
+      return Math.hypot(px - a[0] - t * dx, pz - a[1] - t * dz);
+    };
+    const courseDist = (x, z) => { let d = 1e9; for (let i = 0; i < GATES.length; i++) d = Math.min(d, segDist(x, z, GATES[i], GATES[(i + 1) % GATES.length])); return d; };
+    // skerries: little bare rocks dotted about, kept off the racing line
+    for (let k = 0; k < 70; k++) {
+      const x = (hash(k, 1) - 0.5) * 2600 * S, z = (hash(k, 2) - 0.75) * 2600 * S;
+      if (courseDist(x, z) < 55 || ISL.some(i => Math.hypot(i.x - x, i.z - z) < i.r + 25)) continue;
+      ISL.push({ x, z, r: (8 + hash(k, 3) * 22), h: 1.2 + hash(k, 4) * 2.5, n: '', seed: k * 3.1 + 100, skerry: true });
+    }
+    function edgeR(I, a) { return I.r * (0.86 + 0.32 * fbm(Math.cos(a) * 1.7 + I.seed, Math.sin(a) * 1.7 + I.seed)); }
+    function islandH(I, x, z) {
+      const dx = x - I.x, dz = z - I.z, d = Math.hypot(dx, dz);
+      if (d > I.r * 1.6) return -6;
+      const re = edgeR(I, Math.atan2(dz, dx)), f = d / re;
+      const bump = (fbm(x * 0.03 + I.seed, z * 0.03) - 0.5) * (I.skerry ? 0.8 : 5.5);
+      if (f < 1) return 0.4 + (I.h - 0.4) * Math.pow(1 - f * f, 0.6) + bump * (1 - f) - 0.2;
+      return 0.2 - (f - 1) * 14;
+    }
+    function heightAt(x, z) { let h = -6; for (const I of ISL) if (Math.abs(x - I.x) < I.r * 1.6 && Math.abs(z - I.z) < I.r * 1.6) h = Math.max(h, islandH(I, x, z)); return h; }
+
+    const GRAN = [0.62, 0.54, 0.5], GRAN2 = [0.52, 0.49, 0.47], WET = [0.34, 0.31, 0.29], MOSS = [0.36, 0.42, 0.24], HEATH = [0.44, 0.4, 0.26], GRASS = [0.42, 0.52, 0.27];
+    const islandMs = (() => {
+      const g = new Geo();
+      for (const I of ISL) {
+        const NA = I.skerry ? 18 : 64, NR = I.skerry ? 5 : 14, P = [];
+        for (let r = 0; r <= NR; r++) {
+          const row = [];
+          for (let a = 0; a < NA; a++) {
+            const ang = a / NA * Math.PI * 2, re = edgeR(I, ang) * (r / NR) * 1.22;
+            const x = I.x + Math.cos(ang) * re, z = I.z + Math.sin(ang) * re;
+            row.push([x, Math.max(-4, islandH(I, x, z)), z]);
+          }
+          P.push(row);
+        }
+        for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) {
+          const p00 = P[r][a], p01 = P[r][(a + 1) % NA], p10 = P[r + 1][a], p11 = P[r + 1][(a + 1) % NA];
+          const ym = (p00[1] + p11[1]) / 2, steep = Math.abs(p10[1] - p00[1]) / Math.max(0.5, Math.hypot(p10[0] - p00[0], p10[2] - p00[2]));
+          const n = fbm(p00[0] * 0.05, p00[2] * 0.05);
+          let col, mat = ENG.MAT.ROCK;
+          if (ym < 0.5) col = WET;
+          else if (!I.skerry && ym > I.h * 0.5 && steep < 0.5 && fbm(p00[0] * 0.02 + 7, p00[2] * 0.02) > 0.42) { col = n > 0.55 ? HEATH : n > 0.45 ? MOSS : GRASS; mat = ENG.MAT.MOSS; }
+          else col = n > 0.5 ? GRAN : GRAN2;
+          g.mat = mat;
+          g.quad(p00, p01, p11, p10, col.map(c => c * (0.78 + hash(r, a) * 0.16 + fbm(p00[0] * 0.15, p00[2] * 0.15) * 0.25)));
+        }
+      }
+      g.mat = -1;
+      return ENG.mesh(g);
+    })();
+    // trees (pines and spruces on the tops), red cottages with white trim, jetties and flagpoles
+    const treeInst = [[], []];
+    for (const I of ISL) {
+      if (I.skerry) continue;
+      const n = Math.round(I.r * I.r / 120);
+      for (let k = 0; k < n; k++) {
+        const a = hash(k, I.seed) * Math.PI * 2, d = Math.sqrt(hash(I.seed, k)) * I.r * 0.85;
+        const x = I.x + Math.cos(a) * d, z = I.z + Math.sin(a) * d, y = islandH(I, x, z);
+        if (y < I.h * 0.45 || fbm(x * 0.02 + 7, z * 0.02) < 0.4) continue;
+        const v = 0.85 + hash(z, x) * 0.25;
+        treeInst[hash(k, 9) < 0.7 ? 0 : 1].push([x, y - 0.2, z, 0.75 + hash(x, k) * 0.7, v, v, v, hash(k, x) * 6.28]);
+      }
+    }
+    const trees = [ENG.buildInstanced(models.trees.pine, treeInst[0], 60), ENG.buildInstanced(models.trees.spruce, treeInst[1], 60)];
+    const propsMs = (() => {
+      const g = new Geo(), RED = [0.55, 0.1, 0.08], WH = [0.94, 0.94, 0.92], ROOFC = [0.16, 0.16, 0.17], WOOD = [0.5, 0.42, 0.32];
+      [[1, 0.6], [3, 2.1], [5, 4.0], [7, 5.4], [9, 1.2], [8, 3.3]].forEach(([k, ang]) => {
+        const I = ISL[k]; if (!I) return;
+        const re = edgeR(I, ang) * 0.62, x = I.x + Math.cos(ang) * re, z = I.z + Math.sin(ang) * re, y = islandH(I, x, z), r = -ang + Math.PI / 2;
+        const M = M4.ch(M4.T(x, y - 0.3, z), M4.RY(r));
+        g.box(M4.ch(M, M4.T(0, 1.6, 0)), 7, 3.2, 5, RED);
+        g.roof(M4.ch(M, M4.T(0, 3.2, 0)), 7.6, 5.6, 2.0, ROOFC);
+        for (const sx of [-3.5, 3.5]) for (const sz of [-2.5, 2.5]) g.box(M4.ch(M, M4.T(sx, 1.6, sz)), 0.18, 3.2, 0.18, WH);
+        for (const sx of [-1.8, 1.8]) { g.box(M4.ch(M, M4.T(sx, 1.8, 2.52)), 1.0, 1.1, 0.06, WH); g.box(M4.ch(M, M4.T(sx, 1.8, 2.55)), 0.8, 0.9, 0.04, [0.2, 0.25, 0.3]); }
+        g.box(M4.ch(M, M4.T(0, 1.2, 2.52)), 0.9, 2.1, 0.06, WH);
+        // jetty out from the shore and a flagpole with the Swedish flag
+        const jx = I.x + Math.cos(ang) * edgeR(I, ang) * 0.98, jz = I.z + Math.sin(ang) * edgeR(I, ang) * 0.98;
+        g.box(M4.ch(M4.T(jx, 0.55, jz), M4.RY(r + Math.PI / 2), M4.T(0, 0, 5)), 2.2, 0.2, 12, WOOD);
+        for (const s of [-1, 1]) for (let q = 0; q < 4; q++) g.box(M4.ch(M4.T(jx, 0, jz), M4.RY(r + Math.PI / 2), M4.T(s * 1.0, 0, q * 3.6)), 0.25, 1.5, 0.25, [0.3, 0.26, 0.22]);
+        const fx = x + Math.cos(ang) * 6, fz = z + Math.sin(ang) * 6, fy = islandH(I, fx, fz);
+        g.cyl(M4.T(fx, fy + 4.5, fz), 0.07, 0.05, 9, 6, WH);
+        g.box(M4.T(fx + 0.8, fy + 8.3, fz), 1.6, 1.0, 0.03, [0.0, 0.32, 0.62]);
+        g.box(M4.T(fx + 0.8, fy + 8.3, fz + 0.01), 1.6, 0.2, 0.03, [0.98, 0.8, 0.0]);
+        g.box(M4.T(fx + 0.55, fy + 8.3, fz + 0.015), 0.2, 1.0, 0.03, [0.98, 0.8, 0.0]);
+      });
+      // far archipelago on the horizon
+      for (let k = 0; k < 46; k++) {
+        const a = k / 46 * Math.PI * 2 + hash(k, 7) * 0.1, d = (1700 + hash(k, 8) * 900), x = Math.cos(a) * d, z = -600 * S + Math.sin(a) * d;
+        const w = 120 + hash(k, 9) * 380, hh = 8 + hash(k, 10) * 22;
+        g.box(M4.ch(M4.T(x, hh * 0.25 - 2, z), M4.RY(a)), w, hh * 0.5, w * 0.35, [0.32, 0.38, 0.3]);
+        g.box(M4.ch(M4.T(x, hh * 0.65 - 2, z), M4.RY(a)), w * 0.75, hh * 0.5, w * 0.25, [0.2, 0.3, 0.2]);
+      }
+      return ENG.mesh(g);
+    })();
+
+    // ---------- gates: red (port) and green (starboard) buoys; checkered banner at start / finish ----------
+    const gateDir = GATES.map((p, i) => {
+      const a = GATES[(i - 1 + GATES.length) % GATES.length], b = GATES[(i + 1) % GATES.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      return [dx / l, dz / l];
+    });
+    const GW = 22;   // half width
+    const buoyMs = (() => {
+      const mk = col => {
+        const g = new Geo();
+        g.cyl(M4.T(0, 0.6, 0), 0.55, 0.45, 2.2, 14, col);
+        g.cyl(M4.T(0, 1.9, 0), 0.1, 0.1, 0.8, 6, [0.2, 0.2, 0.2]);
+        g.cone(M4.T(0, 2.3, 0), 0.32, 0.5, 10, col);
+        g.cyl(M4.T(0, 1.25, 0), 0.47, 0.47, 0.25, 14, [0.95, 0.95, 0.95]);
+        return ENG.mesh(g);
+      };
+      return { red: mk([0.8, 0.1, 0.1]), green: mk([0.1, 0.55, 0.2]) };
+    })();
+    const beamMs = (() => { const g = new Geo(); g.box(M4.T(0, 9, 0), 0.35, 18, 0.35, [1, 0.85, 0.2]); return ENG.mesh(g); })();
+    const finishMs = (() => {
+      const g = new Geo();
+      for (const s of [-1, 1]) g.cyl(M4.T(s * GW, 3.5, 0), 0.15, 0.15, 7, 8, [0.9, 0.9, 0.9]);
+      const n = 22;
+      for (let i = 0; i < n; i++) for (let r = 0; r < 2; r++) g.box(M4.T(-GW + (i + 0.5) * GW * 2 / n, 6.2 + r * 0.9, 0), GW * 2 / n, 0.9, 0.06, (i + r) % 2 ? [0.05, 0.05, 0.05] : [0.97, 0.97, 0.97]);
+      return ENG.mesh(g);
+    })();
+
+    // ---------- other boats ----------
+    function npcGeo(kind) {
+      const g = new Geo(), W = [0.95, 0.95, 0.93];
+      const hull = (L, Bm, F, col, stripe) => {
+        const zs = [-L / 2, -L / 4, 0, L / 4, L / 2];
+        const bw = [0.9, 1, 1, 0.8, 0.05].map(v => v * Bm / 2), fy = [F, F, F * 1.03, F * 1.1, F * 1.18];
+        for (const s of [1, -1]) for (let i = 0; i < 4; i++) {
+          const a = [s * bw[i], fy[i], zs[i]], b = [s * bw[i + 1], fy[i + 1], zs[i + 1]], c = [0, -0.5, zs[i + 1]], d = [0, -0.5, zs[i]];
+          const q = (p, k) => [p[0] * k, p[1] * k + 0, p[2]];
+          if (s > 0) { g.quad(d, c, b, a, col); g.quad([a[0], a[1] - 0.15, a[2]], [b[0], b[1] - 0.15, b[2]], b, a, stripe); }
+          else { g.quad(a, b, c, d, col); g.quad(a, b, [b[0], b[1] - 0.15, b[2]], [a[0], a[1] - 0.15, a[2]], stripe); }
+          // deck
+          if (s > 0) g.quad([0, fy[i], zs[i]], [0, fy[i + 1], zs[i + 1]], b, a, [0.8, 0.76, 0.66]);
+          else g.quad(a, b, [0, fy[i + 1], zs[i + 1]], [0, fy[i], zs[i]], [0.8, 0.76, 0.66]);
+        }
+        g.quad([-bw[0], fy[0], zs[0]], [bw[0], fy[0], zs[0]], [0, -0.5, zs[0]], [0, -0.5, zs[0]], col);
+      };
+      if (kind === 'sail') {
+        hull(10, 3.2, 0.9, W, [0.1, 0.2, 0.45]);
+        g.box(M4.T(0, 1.25, -0.5), 2.0, 0.7, 3.4, W);
+        g.cyl(M4.T(0, 7.5, 0.8), 0.07, 0.05, 13, 6, [0.8, 0.8, 0.82]);
+        g.box(M4.T(0, 2.2, -1.3), 0.1, 0.1, 4.2, [0.8, 0.8, 0.82]);
+        const SAIL = [0.97, 0.97, 0.95];
+        for (const s of [1, -1]) {
+          const t = (a, b, c) => s > 0 ? g.tri(a, b, c, SAIL) : g.tri(a, c, b, SAIL);
+          t([0.02 * s, 2.3, 0.75], [0.02 * s, 13.6, 0.75], [0.02 * s, 2.3, -3.3]);
+          t([0.02 * s, 1.3, 4.6], [0.02 * s, 12.5, 0.95], [0.02 * s, 1.6, 1.2]);
+        }
+      } else if (kind === 'motor') {
+        hull(7.5, 2.6, 0.85, W, [0.08, 0.3, 0.65]);
+        g.box(M4.T(0, 1.15, 0.6), 2.0, 0.6, 2.6, W);
+        g.box(M4.ch(M4.T(0, 1.6, 0.1), M4.RX(-0.5)), 1.9, 0.5, 0.06, [0.35, 0.45, 0.5]);
+        g.box(M4.T(0, 2.0, -1.2), 2.2, 0.08, 2.0, [0.08, 0.2, 0.45]);
+        g.box(M4.T(0, 0.3, -3.9), 0.5, 0.9, 0.5, [0.15, 0.15, 0.16]);
+      } else if (kind === 'steamer') {
+        hull(24, 5.6, 1.6, W, [0.12, 0.12, 0.13]);
+        g.box(M4.T(0, 2.8, -1), 4.6, 2.4, 14, W);
+        g.box(M4.T(0, 4.6, 1.5), 3.8, 1.4, 6, W);
+        for (let k = 0; k < 9; k++) for (const s of [1, -1]) g.box(M4.T(s * 2.31, 3.0, -7 + k * 1.6), 0.02, 0.8, 1.0, [0.2, 0.25, 0.3]);
+        g.cyl(M4.T(0, 6.8, -0.5), 0.7, 0.7, 3.2, 12, [0.1, 0.1, 0.11]);
+        g.cyl(M4.T(0, 6.5, -0.5), 0.72, 0.72, 0.5, 12, [0.95, 0.95, 0.95]);
+      } else {   // kayak
+        g.sph(M4.ch(M4.T(0, 0.12, 0), M4.S(0.32, 0.18, 2.6)), 1, 12, 6, [0.85, 0.2, 0.1]);
+        g.box(M4.ch(M4.T(0, 0.75, 0.2), M4.RZ(0.5)), 2.3, 0.04, 0.04, [0.2, 0.2, 0.2]);
+      }
+      return ENG.mesh(g);
+    }
+    const NPC_MS = { sail: npcGeo('sail'), motor: npcGeo('motor'), steamer: npcGeo('steamer'), kayak: npcGeo('kayak') };
+    const loopAround = (I, k) => { const pts = []; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 * (k > 0 ? 1 : -1); pts.push([I.x + Math.cos(a) * (I.r + 55), I.z + Math.sin(a) * (I.r + 55)]); } return pts; };
+    const NPCS = [
+      { name: 'Segelbåten Solvind', kind: 'sail', sp: 4.5, path: loopAround(ISL[0], 1), lines: ['Vilken snygg Coronet! Sånt hantverk gör man inte längre.', 'Härligt väder för en tur, va?', 'Snyggt kört! Hälsa till Bolmen!'] },
+      { name: 'Måsen', kind: 'motor', sp: 9, path: loopAround(ISL[3], -1), lines: ['Fin båt! Är det en Oceanfarer?', 'Heja, heja! Kör så det ryker!', 'Den är ju i toppskick, grattis!'] },
+      { name: 'Skärgårdsbåten', kind: 'steamer', sp: 6, path: [[-900 * S, 200 * S], [900 * S, 150 * S], [1200 * S, -900 * S], [-300 * S, -1750 * S], [-1300 * S, -900 * S]], lines: ['Kaptenen här: vilken klassiker du har där!', 'Passagerarna vinkar, ha en fin dag på sjön!', 'Lycka till i racet!'] },
+      { name: 'Kajakpaddlaren', kind: 'kayak', sp: 1.6, path: loopAround(ISL[2], 1), lines: ['Oj, en älg som kör båt! Snyggt!', 'Tack för att du saktar in!', 'Vilken fin båt du har!'] },
+      { name: 'Segelbåten Kajsa', kind: 'sail', sp: 4, path: loopAround(ISL[5], -1), lines: ['Ahoj! Fina linjer på den där!', 'Snyggt manövrerat!', 'Kör försiktigt vid grynnorna nu!'] },
+      { name: 'Utflyktsbåten', kind: 'motor', sp: 7, path: loopAround(ISL[6], 1), lines: ['Vinka vinka! Vilken pärla till båt!', 'Coronet ja, det är kvalitet det!', 'Ha det gött därute!'] },
+    ];
+    for (const n of NPCS) { n.i = 0; n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
+      n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
+
+    // ---------- state ----------
+    const b = { x: 0, z: 0, h: 0, v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, pitch: 0, roll: 0, t: 0, hitCd: 0 };
+    const st = { active: false, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: +(localStorage.getItem('elk_coronet_best') || 0) || 0 };
+    let cam = null;
+    const wake = [];
+    const WAKE_MAX = 70 * 3 * 6;
+    const wakeMs = ENG.dynMesh(WAKE_MAX), wakeBuf = new Float32Array(WAKE_MAX * 11);
+    // three foam bands: two spreading arms of the V and the churned water straight behind the drives
+    function wakeMesh() {
+      let n = 0;
+      const put = (p, c) => { const o = n * 11; wakeBuf[o] = p[0]; wakeBuf[o + 1] = 0.04; wakeBuf[o + 2] = p[1]; wakeBuf[o + 3] = 0; wakeBuf[o + 4] = 1; wakeBuf[o + 5] = 0; wakeBuf[o + 6] = c; wakeBuf[o + 7] = c; wakeBuf[o + 8] = c; wakeBuf[o + 9] = 0; wakeBuf[o + 10] = 0; n++; };
+      const band = (k0, k1, off, wid) => {
+        for (let i = 0; i < wake.length - 1; i++) {
+          const a = wake[i], c = wake[i + 1];
+          if (a.v < 1 && c.v < 1) continue;
+          const pa = (w, side) => { const r = [Math.cos(w.h), -Math.sin(w.h)], spread = off(w), half = wid(w); return [[w.x + r[0] * (spread - half), w.z + r[1] * (spread - half)], [w.x + r[0] * (spread + half), w.z + r[1] * (spread + half)]]; };
+          const [a0, a1] = pa(a), [c0, c1] = pa(c);
+          const fa = Math.max(0, 1 - a.t / 7) * Math.min(1, a.v / 6), fc = Math.max(0, 1 - c.t / 7) * Math.min(1, c.v / 6);
+          const ca = 0.75 + 0.25 * fa, cc = 0.75 + 0.25 * fc;
+          if (fa <= 0.01 && fc <= 0.01) continue;
+          if (n + 6 > WAKE_MAX) return;
+          put(a0, ca); put(c0, cc); put(c1, cc); put(a0, ca); put(c1, cc); put(a1, ca);
+        }
+      };
+      for (const s of [-1, 1]) band(0, 0, w => s * (1.3 + w.t * Math.min(1, w.v / 8) * 2.4), w => 0.35 + w.t * 0.25);
+      band(0, 0, () => 0, w => 0.8 + w.t * 0.35 * Math.min(1, w.v / 8));
+      ENG.updateMesh(wakeMs, wakeBuf, n);
+    }
+
+    // ---------- HUD (DOM) ----------
+    const hud = document.createElement('div');
+    hud.id = 'race-hud';
+    hud.innerHTML = `
+<style>
+#race-hud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;display:none}
+#race-hud .top{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,25,40,.72);padding:8px 16px;border-radius:12px;font-weight:700;font-size:16px;text-align:center;white-space:nowrap}
+#race-hud .top small{display:block;font-weight:500;font-size:12px;opacity:.85}
+#race-hud .arrow{position:absolute;top:74px;left:50%;width:46px;height:46px;margin-left:-23px;transition:transform .08s}
+#race-hud .spd{position:absolute;right:16px;top:10px;background:rgba(10,25,40,.72);padding:8px 12px;border-radius:12px;font-size:22px;font-weight:800}
+#race-hud .spd small{font-size:11px;font-weight:600;opacity:.8;display:block}
+#race-hud .home{position:absolute;left:12px;top:10px;pointer-events:auto;background:#2f4d2a;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px}
+#race-hud .wheel{position:absolute;left:22px;bottom:22px;width:150px;height:150px;pointer-events:auto;touch-action:none}
+#race-hud .levers{position:absolute;right:22px;bottom:22px;width:150px;height:190px;pointer-events:auto;touch-action:none;background:rgba(10,25,40,.55);border-radius:14px}
+#race-hud .lev{position:absolute;bottom:22px;width:44px;height:150px}
+#race-hud .lev .slot{position:absolute;left:19px;top:0;bottom:0;width:6px;border-radius:3px;background:#0a1420;box-shadow:inset 0 0 0 1px #456}
+#race-hud .lev .zero{position:absolute;left:4px;right:4px;height:2px;background:#ffd23a}
+#race-hud .lev .knob{position:absolute;left:2px;width:40px;height:26px;border-radius:8px;background:linear-gradient(#333,#111);border:2px solid #bbb}
+#race-hud .lev b{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px}
+#race-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(10,25,40,.6);padding:5px 10px;border-radius:9px;font-size:12px;white-space:nowrap}
+#race-hud .big{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6)}
+#race-hud .panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,25,40,.9);padding:22px 26px;border-radius:16px;text-align:center;pointer-events:auto;display:none;min-width:260px}
+#race-hud .panel button{margin:8px 6px 0;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;background:#ffd23a;color:#222}
+#race-hud .panel button.sec{background:#2f4d2a;color:#fff}
+#race-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:60}
+@media (hover:hover) and (pointer:fine){#race-hud .wheel,#race-hud .levers{opacity:.85}}
+</style>
+<button class="home" id="rh-home">⟵ Back to Bolmsö</button>
+<div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00.0</span><small id="rh-best"></small></div>
+<svg class="arrow" id="rh-arrow" viewBox="0 0 46 46"><path d="M23 3 L40 40 L23 31 L6 40 Z" fill="#ffd23a" stroke="#000" stroke-width="2"/></svg>
+<div class="spd"><span id="rh-kn">0</span> kn<small id="rh-rpm">0 / 0 rpm</small></div>
+<svg class="wheel" id="rh-wheel" viewBox="-80 -80 160 160"><g id="rh-wheel-g"><circle r="62" fill="none" stroke="#1b1b1b" stroke-width="13"/><circle r="62" fill="none" stroke="#666" stroke-width="2"/><circle r="11" fill="#bbb"/><path d="M0 -10 L0 -58 M9 5 L50 30 M-9 5 L-50 30" stroke="#ccc" stroke-width="7"/><circle cy="-62" r="7" fill="#ffd23a"/></g></svg>
+<div class="levers" id="rh-levers">
+  <div class="lev" id="rh-levL" style="left:20px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Port</b></div>
+  <div class="lev" id="rh-levR" style="left:86px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Stbd</b></div>
+</div>
+<div class="keys">W/S both throttles · Q/Z port · E/C starboard · A/D wheel · X neutral</div>
+<div class="big" id="rh-big"></div>
+<div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Race again</button><button class="sec" id="rh-home2">Back to Bolmsö</button></div>`;
+    document.body.appendChild(hud);
+    const fade = document.createElement('div'); fade.id = 'race-fade'; document.body.appendChild(fade);
+    const $ = id => document.getElementById(id);
+    const LMIN = -0.4, LMAX = 1;
+    function knobY(v) { return (1 - (v - LMIN) / (LMAX - LMIN)) * 124; }
+    function placeKnobs() {
+      $('rh-levL').querySelector('.knob').style.top = knobY(b.thrL) + 'px';
+      $('rh-levR').querySelector('.knob').style.top = knobY(b.thrR) + 'px';
+      for (const id of ['rh-levL', 'rh-levR']) $(id).querySelector('.zero').style.top = (knobY(0) + 12) + 'px';
+    }
+    // touch: levers (each finger drags the lever under it; drag in the middle to move both)
+    const levDrag = new Map();
+    $('rh-levers').addEventListener('pointerdown', e => {
+      const r = $('rh-levers').getBoundingClientRect(), x = e.clientX - r.left;
+      levDrag.set(e.pointerId, x < 60 ? 'L' : x > 90 ? 'R' : 'B');
+      $('rh-levers').setPointerCapture(e.pointerId); levMove(e); e.preventDefault();
+    });
+    function levMove(e) {
+      const w = levDrag.get(e.pointerId); if (!w) return;
+      const r = $('rh-levL').getBoundingClientRect();
+      const f = 1 - Math.max(0, Math.min(1, (e.clientY - r.top - 12) / 124));
+      let v = LMIN + f * (LMAX - LMIN); if (Math.abs(v) < 0.06) v = 0;
+      if (w !== 'R') b.thrL = v; if (w !== 'L') b.thrR = v;
+    }
+    $('rh-levers').addEventListener('pointermove', levMove);
+    const levUp = e => levDrag.delete(e.pointerId);
+    $('rh-levers').addEventListener('pointerup', levUp); $('rh-levers').addEventListener('pointercancel', levUp);
+    let wheelDrag = null;
+    $('rh-wheel').addEventListener('pointerdown', e => {
+      const r = $('rh-wheel').getBoundingClientRect();
+      wheelDrag = { id: e.pointerId, cx: r.left + r.width / 2, cy: r.top + r.height / 2, a: null, w0: b.wheel };
+      $('rh-wheel').setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    $('rh-wheel').addEventListener('pointermove', e => {
+      if (!wheelDrag || e.pointerId !== wheelDrag.id) return;
+      const a = Math.atan2(e.clientX - wheelDrag.cx, -(e.clientY - wheelDrag.cy));
+      if (wheelDrag.a === null) { wheelDrag.a = a; return; }
+      let d = a - wheelDrag.a; d = Math.atan2(Math.sin(d), Math.cos(d)); wheelDrag.a = a;
+      b.wheel = Math.max(-1, Math.min(1, b.wheel + d / 2.4));
+    });
+    const wUp = () => { wheelDrag = null; };
+    $('rh-wheel').addEventListener('pointerup', wUp); $('rh-wheel').addEventListener('pointercancel', wUp);
+    $('rh-home').onclick = () => exit(); $('rh-home2').onclick = () => exit(); $('rh-again').onclick = () => reset();
+
+    const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+    function reset() {
+      const g0 = GATES[0], d = gateDir[0];
+      b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
+      Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
+      Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3.2 });
+      wake.length = 0;
+      $('rh-panel').style.display = 'none';
+      cam = null;
+    }
+    function start(onExit) {
+      st.onExit = onExit;
+      fade.style.opacity = 1;
+      setTimeout(() => {
+        st.active = true; reset();
+        hud.style.display = 'block';
+        for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
+        document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
+        fade.style.opacity = 0;
+        say('Stockholm archipelago! Follow the buoys round the islands: through every gate, then back across the finish line.', 6000);
+      }, 650);
+    }
+    function exit() {
+      fade.style.opacity = 1;
+      setTimeout(() => {
+        st.active = false; hud.style.display = 'none';
+        for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
+        document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
+        if (st.onExit) st.onExit();
+        fade.style.opacity = 0;
+      }, 650);
+    }
+
+    // ---------- physics ----------
+    const hump = v => 1.4 * Math.exp(-((v - 6) * (v - 6)) / 7);
+    function collide() {
+      const f = [Math.sin(b.h), Math.cos(b.h)], r = [Math.cos(b.h), -Math.sin(b.h)];
+      for (const [lz, lx] of [[4.9, 0], [3.5, 1.1], [3.5, -1.1], [0, 1.5], [0, -1.5], [-4.3, 1.4], [-4.3, -1.4]]) {
+        const px = b.x + f[0] * lz + r[0] * lx, pz = b.z + f[1] * lz + r[1] * lx;
+        if (heightAt(px, pz) > -0.7) {
+          // push away along the slope
+          const e = 1.5, gx = heightAt(px + e, pz) - heightAt(px - e, pz), gz = heightAt(px, pz + e) - heightAt(px, pz - e), gl = Math.hypot(gx, gz) || 1;
+          b.x -= gx / gl * 0.6; b.z -= gz / gl * 0.6;
+          if (b.hitCd <= 0 && Math.abs(b.v) > 2.5) { say('Pang! Grundstötning! Back off the rocks and carry on.', 2600); b.hitCd = 3; ENG.particles.burst(px, 0.3, pz, 14, [0.95, 0.97, 1], 4, 0.4, 0.8, 9); }
+          b.v *= lz > 0 === b.v > 0 ? -0.25 : 0.5;
+          return;
+        }
+      }
+      for (const n of NPCS) {
+        const d = Math.hypot(n.x - b.x, n.z - b.z), R = n.kind === 'steamer' ? 13 : n.kind === 'kayak' ? 4 : 7;
+        if (d < R + 3) { const k = (R + 3 - d) / Math.max(0.1, d); b.x -= (n.x - b.x) * k; b.z -= (n.z - b.z) * k; b.v *= 0.5; }
+      }
+    }
+    function physics(dt) {
+      // keyboard: W/S both levers, Q/Z port, E/C starboard, A/D wheel, X neutral
+      const lev = (key, d) => K[key] ? d * dt * 0.7 : 0;
+      const both = lev('KeyW', 1) + lev('ArrowUp', 1) + lev('KeyS', -1) + lev('ArrowDown', -1);
+      b.thrL = Math.max(LMIN, Math.min(LMAX, b.thrL + both + lev('KeyQ', 1) + lev('KeyZ', -1)));
+      b.thrR = Math.max(LMIN, Math.min(LMAX, b.thrR + both + lev('KeyE', 1) + lev('KeyC', -1)));
+      if (K.KeyX) { b.thrL = 0; b.thrR = 0; }
+      const steer = (K.KeyA || K.ArrowLeft ? -1 : 0) + (K.KeyD || K.ArrowRight ? 1 : 0);
+      if (steer) b.wheel = Math.max(-1, Math.min(1, b.wheel + steer * dt * 1.6));
+      else if (!wheelDrag) b.wheel *= Math.max(0, 1 - dt * 0.9);
+      // engines spool up and down
+      b.rpmL += (b.thrL - b.rpmL) * Math.min(1, dt * 1.8);
+      b.rpmR += (b.thrR - b.rpmR) * Math.min(1, dt * 1.8);
+      const thrust = (b.rpmL + b.rpmR) * 3.2;
+      const drag = 0.018 * b.v * Math.abs(b.v) + 0.15 * b.v + hump(Math.abs(b.v)) * Math.sign(b.v);
+      b.v += (thrust - drag) * dt;
+      // outdrives steer (more bite with speed); the engines' difference twists the boat, best at low speed
+      const steerYaw = b.wheel * Math.min(0.42, 0.05 + 0.032 * Math.abs(b.v)) * (b.v >= -0.3 ? 1 : -1) * Math.min(1, (Math.abs(b.rpmL) + Math.abs(b.rpmR)) * 2 + Math.abs(b.v) * 0.2);
+      const twist = (b.rpmL - b.rpmR) * 0.24 / (1 + Math.abs(b.v) * 0.1);
+      b.yr += (steerYaw + twist - b.yr) * Math.min(1, dt * 2.2);
+      b.h += b.yr * dt;
+      b.vs += (-b.yr * b.v * 0.12 - b.vs * 1.8) * dt;
+      b.x += (Math.sin(b.h) * b.v + Math.cos(b.h) * b.vs) * dt;
+      b.z += (Math.cos(b.h) * b.v - Math.sin(b.h) * b.vs) * dt;
+      // attitude: bow lifts over the hump, settles on the plane; heels into turns
+      b.t += dt;
+      const sea = Math.sin(b.t * 1.3) * 0.012 + Math.sin(b.t * 2.1 + 1) * 0.008;
+      b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * Math.min(1, Math.max(0, b.v) / 12) + sea - b.pitch) * Math.min(1, dt * 2);
+      b.roll += (b.yr * Math.max(0, b.v) * 0.035 + Math.sin(b.t * 0.9) * 0.012 - b.roll) * Math.min(1, dt * 2);
+      b.hitCd -= dt;
+      collide();
+      // wake trail (stern points) and a little bow spray when planing
+      st.spray -= dt;
+      if (st.spray <= 0) {
+        st.spray = 0.12;
+        if (wake.length && Math.hypot(wake[0].x - b.x, wake[0].z - b.z) > 30) wake.length = 0;
+        wake.unshift({ x: b.x - Math.sin(b.h) * 4.7, z: b.z - Math.cos(b.h) * 4.7, h: b.h, v: Math.max(0, Math.abs(b.v)), t: 0 });
+        if (wake.length > 70) wake.pop();
+        if (b.v > 8) {
+          const f = [Math.sin(b.h), Math.cos(b.h)], r = [Math.cos(b.h), -Math.sin(b.h)];
+          for (const s of [-1, 1]) ENG.particles.burst(b.x + f[0] * 2.8 + r[0] * s * 1.7, 0.15, b.z + f[1] * 2.8 + r[1] * s * 1.7, 2, [0.95, 0.97, 1], 2.2, 0.14, 0.5, 9);
+        }
+      }
+      for (const w of wake) w.t += dt;
+    }
+
+    // ---------- NPC boats ----------
+    function npcs(dt) {
+      st.sayCd -= dt;
+      for (const n of NPCS) {
+        const p = n.path[n.i], dx = p[0] - n.x, dz = p[1] - n.z, d = Math.hypot(dx, dz);
+        if (d < 12) n.i = (n.i + 1) % n.path.length;
+        let dh = Math.atan2(dx, dz) - n.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+        n.h += dh * Math.min(1, dt * 0.6);
+        n.x += Math.sin(n.h) * n.sp * dt; n.z += Math.cos(n.h) * n.sp * dt;
+        n.cd -= dt;
+        const db = Math.hypot(n.x - b.x, n.z - b.z);
+        if (db < 48 && n.cd <= 0 && st.sayCd <= 0) {
+          n.cd = 35; st.sayCd = 6;
+          say(n.name + ': "' + n.lines[n.li++ % n.lines.length] + '"', 4200);
+          n.wave = 3;
+        }
+        n.wave = Math.max(0, (n.wave || 0) - dt);
+        const t = performance.now() / 1000;
+        HUMAN.update(n.crew, { dt, clip: n.kind === 'kayak' ? 'sit' : 'idle', fn: n.wave > 0 ? (P, J) => { HUMAN.rz(P, J.upperarm_r, -2.2 + Math.sin(t * 9) * 0.3); HUMAN.rx(P, J.lowerarm_r, 0.4); } : null });
+      }
+    }
+
+    // ---------- gates ----------
+    function gates(dt) {
+      if (st.count > 0) {
+        st.count -= dt;
+        const n = Math.ceil(st.count);
+        $('rh-big').textContent = st.count > 0.2 ? (n > 0 ? n : 'Kör!') : '';
+        if (st.count <= 0) { $('rh-big').textContent = 'Kör!'; setTimeout(() => { if ($('rh-big').textContent === 'Kör!') $('rh-big').textContent = ''; }, 900); }
+      }
+      if (st.finished) return;
+      const g = GATES[st.gate], d = Math.hypot(b.x - g[0], b.z - g[1]);
+      if (d < GW + 4) {
+        if (st.gate === 0 && !st.started) { st.started = true; st.time = 0; st.gate = 1; say('Start! Head for the yellow beacons.', 2000); }
+        else if (st.gate === 0 && st.started) {
+          st.finished = true;
+          const best = st.best ? Math.min(st.best, st.time) : st.time, rec = !st.best || st.time < st.best;
+          st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
+          $('rh-res').innerHTML = `Time <b>${fmt(st.time)}</b><br>${rec ? 'New personal best!' : 'Best ' + fmt(best)}`;
+          $('rh-panel').style.display = 'block';
+          say('Målgång! Snyggt kört, kapten älg!', 3000);
+        } else {
+          st.gate = (st.gate + 1) % GATES.length;
+          say(st.gate === 0 ? 'Last gate done: now the finish line!' : 'Gate ' + (st.gate - 1) + ' of ' + (GATES.length - 1) + '!', 1400);
+        }
+      }
+      if (st.started) st.time += dt;
+    }
+
+    function hudUpdate() {
+      $('rh-gate').textContent = !st.started ? 'Cross the start line' : st.finished ? 'Finished' : st.gate === 0 ? 'Finish line' : 'Gate ' + st.gate + ' / ' + (GATES.length - 1);
+      $('rh-time').textContent = fmt(st.time);
+      $('rh-best').textContent = st.best ? 'Best ' + fmt(st.best) : 'Twin throttles + wheel';
+      $('rh-kn').textContent = Math.round(Math.abs(b.v) * 1.944);
+      $('rh-rpm').textContent = Math.round(Math.max(700, 700 + b.rpmL * 4300) * (b.rpmL < 0 ? 0.6 : 1)) + ' / ' + Math.round(Math.max(700, 700 + b.rpmR * 4300) * (b.rpmR < 0 ? 0.6 : 1)) + ' rpm';
+      const g = GATES[st.gate];
+      let a = Math.atan2(g[0] - b.x, g[1] - b.z) - b.h; a = Math.atan2(Math.sin(a), Math.cos(a));
+      $('rh-arrow').style.transform = `rotate(${a}rad)`;
+      $('rh-wheel-g').setAttribute('transform', `rotate(${b.wheel * 240})`);
+      placeKnobs();
+    }
+
+    function boatMatrix() {
+      const y = 0.05 * Math.min(1, Math.max(0, b.v) / 12) + Math.sin(b.t * 1.4) * 0.04;
+      return M4.ch(M4.T(b.x, y, b.z), M4.RY(b.h), M4.RZ(-b.roll), M4.RX(-b.pitch), M4.T(0, 0, -0.5));
+    }
+
+    // ---------- draw ----------
+    function drawScene(eye, shadow) {
+      if (!shadow) ENG.draw(propsMs, M4.id(), 0);
+      ENG.draw(islandMs, M4.id(), 0);
+      const M = boatMatrix();
+      CORONET.draw(ENG, B, M, b.wheel, b.rpmL, b.rpmR);
+      drawElkSeated(M4.ch(M, M4.T(...B.helm.seat)), b.wheel);
+      for (const n of NPCS) {
+        const dist = Math.hypot(n.x - eye[0], n.z - eye[2]);
+        if (dist > 1400) continue;
+        const Mn = M4.ch(M4.T(n.x, Math.sin(b.t * 1.2 + n.x) * 0.05, n.z), M4.RY(n.h), M4.RZ(n.kind === 'sail' ? 0.12 : 0));
+        ENG.draw(NPC_MS[n.kind], Mn, 0);
+        if (dist < 160) {
+          const off = n.kind === 'steamer' ? [1.5, 3.9, 5] : n.kind === 'sail' ? [0.6, 0.9, -3] : n.kind === 'motor' ? [0.5, 0.75, -1.8] : [0, -0.2, -0.2];
+          HUMAN.draw(n.crew, M4.ch(Mn, M4.T(...off)), dist, shadow);
+        }
+      }
+      if (shadow) return;
+      GATES.forEach((g, i) => {
+        if (Math.hypot(g[0] - eye[0], g[1] - eye[2]) > 1500) return;
+        const d = gateDir[i], r = [d[1], -d[0]];   // right of the course direction
+        const bob = Math.sin(b.t * 1.5 + i) * 0.08;
+        ENG.draw(buoyMs.red, M4.T(g[0] - r[0] * GW, bob - 0.3, g[1] - r[1] * GW));
+        ENG.draw(buoyMs.green, M4.T(g[0] + r[0] * GW, bob - 0.3, g[1] + r[1] * GW));
+        if (i === 0) ENG.draw(finishMs, M4.ch(M4.T(g[0], 0, g[1]), M4.RY(Math.atan2(d[0], d[1]))));
+        if (i === st.gate && !st.finished) for (const s of [-1, 1]) ENG.draw(beamMs, M4.T(g[0] + s * r[0] * GW, 0, g[1] + s * r[1] * GW), 5, 1, [1, 0.85 + Math.sin(b.t * 5) * 0.15, 0.2]);
+      });
+    }
+
+    function frame(dt, w, h, T) {
+      physics(dt); npcs(dt); gates(dt);
+      ENG.particles.update(dt);
+      if (audioIdle) audioIdle(dt);
+      // chase camera
+      const f = [Math.sin(b.h), Math.cos(b.h)];
+      const want = [b.x - f[0] * 18, 7.5, b.z - f[1] * 18];
+      if (!cam) cam = want.slice();
+      const k = Math.min(1, dt * 3);
+      for (let i = 0; i < 3; i++) cam[i] += (want[i] - cam[i]) * k;
+      const eye = cam.slice(), tgt = [b.x + f[0] * 6, 2.2, b.z + f[1] * 6];
+      if (ENG.shadowsEnabled() && ENG.beginShadow([b.x, 1, b.z])) { drawScene(eye, true); ENG.endShadow(); }
+      ENG.beginFrame(w, h, eye, tgt, T, { elkPos: [b.x, 2, b.z], spotPos: [0, -100, 0], spotDir: [0, -1, 0], spotOn: 0, fogNear: 400, fogFar: 2900 });
+      ENG.setBlend(false, false, false); ENG.setCull(false);
+      ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
+      ENG.setCull(true); ENG.setBlend(false, false, true);
+      drawScene(eye, false);
+      for (const tb of trees) ENG.drawInstanced(tb, eye, f[0], f[1], 900, 0.6, false);
+      ENG.particles.draw();
+      ENG.setBlend(true, false, false);
+      ENG.draw(waterMesh, M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100), 2);
+      wakeMesh();
+      ENG.setCull(false);
+      ENG.draw(wakeMs, M4.id(), 5, 0.3);
+      ENG.setCull(true);
+      ENG.setBlend(false, false, true);
+      hudUpdate();
+    }
+
+    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES };
+  }
+  return { create };
 })();
 
 
@@ -11438,6 +12370,12 @@ const FAMILY = (() => {
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
+    if (RACEX && RACEX.active) {
+      K[e.code] = 1;
+      if (e.code === 'Escape') RACEX.exit();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      return;
+    }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -12214,6 +13152,48 @@ const FAMILY = (() => {
     ENG.draw(ELKI.ms, E, 6);
   }
 
+  // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
+  let seatSkinT = -1;
+  function drawElkSeated(M, wheel) {
+    const now = performance.now();
+    if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
+    ENG.bindModelTex(elkTex || SKIN.whiteTex());
+    ENG.draw(ELKI.ms, M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)), 6);
+  }
+
+  // ---------- The Coronet 32 Oceanfarer moored in the small bay north of Hjärtsvik (the race minigame) ----------
+  const COR_AT = { x: 75, z: -520, h: -Math.PI / 2 };
+  const corB = Wd.stream && typeof CORONET !== 'undefined' ? CORONET.build(ENG) : null;
+  const corBuoy = (() => {
+    const g = new Geo();
+    g.sph(M4.T(0, 0.15, 0), 0.42, 14, 8, [0.95, 0.95, 0.93]);
+    g.sph(M4.ch(M4.T(0, 0.38, 0), M4.S(1, 0.5, 1)), 0.3, 12, 5, [0.85, 0.12, 0.1]);
+    g.cyl(M4.T(0, 0.62, 0), 0.03, 0.03, 0.2, 6, [0.7, 0.7, 0.7]);
+    return ENG.mesh(g);
+  })();
+  const corRope = (() => { const g = new Geo(); g.box(M4.T(0, 0, 0.5), 0.03, 0.03, 1, [0.85, 0.8, 0.65]); return ENG.mesh(g); })();
+  let corArmed = true;
+  function corMatrix() {
+    const t = performance.now() / 1000;
+    return M4.ch(M4.T(COR_AT.x, Math.sin(t * 1.1) * 0.05, COR_AT.z), M4.RY(COR_AT.h + Math.sin(t * 0.13) * 0.06), M4.RZ(Math.sin(t * 0.9) * 0.015), M4.RX(Math.sin(t * 0.7) * 0.008));
+  }
+  function drawMoored(eye) {
+    if (!corB || Math.hypot(eye[0] - COR_AT.x, eye[2] - COR_AT.z) > 900) return;
+    const M = corMatrix();
+    CORONET.draw(ENG, corB, M);
+    const bow = [M[0] * 0 + M[8] * 5.3 + M[12], M[9] * 5.3 + M[13] + 0.6, M[10] * 5.3 + M[14]];
+    const by = [COR_AT.x + Math.sin(COR_AT.h) * 11, 0, COR_AT.z + Math.cos(COR_AT.h) * 11];
+    ENG.draw(corBuoy, M4.T(by[0], Math.sin(performance.now() / 700) * 0.05, by[2]));
+    const dx = by[0] - bow[0], dy = by[1] + 0.4 - bow[1], dz = by[2] - bow[2], L = Math.hypot(dx, dy, dz);
+    ENG.draw(corRope, M4.ch(M4.T(...bow), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, Math.hypot(dx, dz))), M4.S(1, 1, L)));
+  }
+  const RACEX = corB && typeof RACE !== 'undefined' ? RACE.create(ENG, {
+    skyMesh, waterMesh, models, say, K,
+    audioIdle: dt => AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false }),
+    drawElkSeated,
+  }) : null;
+  window.__race = RACEX;
+
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
   function drawMap(T) {
@@ -12233,6 +13213,12 @@ const FAMILY = (() => {
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (corB) {
+        const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronet race', cx + 8 * k, cy + 4 * k); }
+      }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
@@ -12474,6 +13460,12 @@ const FAMILY = (() => {
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
+    if (RACEX && RACEX.active) {
+      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+      RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
+      requestAnimationFrame(frame);
+      return;
+    }
 
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
@@ -12526,6 +13518,20 @@ const FAMILY = (() => {
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
+      const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
+      if (d > 20) corArmed = true;
+      if (corArmed && d < 7.5) {
+        corArmed = false; clearKeys();
+        say('You climb aboard the Coronet "Cheri"… casting off for the Stockholm archipelago!', 2500);
+        const inRow = BOATX && BOATX.aboard;
+        RACEX.start(() => {
+          if (!inRow) { elk.x = COR_AT.x + 2; elk.z = COR_AT.z + 6.5; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; }
+          clearKeys();
+          say('Back in the bay at Bolmsö. The Coronet is waiting at her buoy for the next race.', 3500);
+        });
+      }
+    }
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
@@ -12603,6 +13609,7 @@ const FAMILY = (() => {
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
+      drawMoored(tgt);
       if (BARNX) BARNX.draw(tgt, true);
       if (FAMX) FAMX.draw(tgt, true);
       drawElk();
@@ -12660,6 +13667,7 @@ const FAMILY = (() => {
     if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
+    drawMoored(eye);
     if (BARNX) BARNX.draw(eye, false);
     if (FAMX) FAMX.draw(eye, false);
     if (island && island.landmarksMesh) {

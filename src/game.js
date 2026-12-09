@@ -833,6 +833,12 @@
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
+    if (RACEX && RACEX.active) {
+      K[e.code] = 1;
+      if (e.code === 'Escape') RACEX.exit();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      return;
+    }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -1609,6 +1615,48 @@
     ENG.draw(ELKI.ms, E, 6);
   }
 
+  // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
+  let seatSkinT = -1;
+  function drawElkSeated(M, wheel) {
+    const now = performance.now();
+    if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
+    ENG.bindModelTex(elkTex || SKIN.whiteTex());
+    ENG.draw(ELKI.ms, M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)), 6);
+  }
+
+  // ---------- The Coronet 32 Oceanfarer moored in the small bay north of Hjärtsvik (the race minigame) ----------
+  const COR_AT = { x: 75, z: -520, h: -Math.PI / 2 };
+  const corB = Wd.stream && typeof CORONET !== 'undefined' ? CORONET.build(ENG) : null;
+  const corBuoy = (() => {
+    const g = new Geo();
+    g.sph(M4.T(0, 0.15, 0), 0.42, 14, 8, [0.95, 0.95, 0.93]);
+    g.sph(M4.ch(M4.T(0, 0.38, 0), M4.S(1, 0.5, 1)), 0.3, 12, 5, [0.85, 0.12, 0.1]);
+    g.cyl(M4.T(0, 0.62, 0), 0.03, 0.03, 0.2, 6, [0.7, 0.7, 0.7]);
+    return ENG.mesh(g);
+  })();
+  const corRope = (() => { const g = new Geo(); g.box(M4.T(0, 0, 0.5), 0.03, 0.03, 1, [0.85, 0.8, 0.65]); return ENG.mesh(g); })();
+  let corArmed = true;
+  function corMatrix() {
+    const t = performance.now() / 1000;
+    return M4.ch(M4.T(COR_AT.x, Math.sin(t * 1.1) * 0.05, COR_AT.z), M4.RY(COR_AT.h + Math.sin(t * 0.13) * 0.06), M4.RZ(Math.sin(t * 0.9) * 0.015), M4.RX(Math.sin(t * 0.7) * 0.008));
+  }
+  function drawMoored(eye) {
+    if (!corB || Math.hypot(eye[0] - COR_AT.x, eye[2] - COR_AT.z) > 900) return;
+    const M = corMatrix();
+    CORONET.draw(ENG, corB, M);
+    const bow = [M[0] * 0 + M[8] * 5.3 + M[12], M[9] * 5.3 + M[13] + 0.6, M[10] * 5.3 + M[14]];
+    const by = [COR_AT.x + Math.sin(COR_AT.h) * 11, 0, COR_AT.z + Math.cos(COR_AT.h) * 11];
+    ENG.draw(corBuoy, M4.T(by[0], Math.sin(performance.now() / 700) * 0.05, by[2]));
+    const dx = by[0] - bow[0], dy = by[1] + 0.4 - bow[1], dz = by[2] - bow[2], L = Math.hypot(dx, dy, dz);
+    ENG.draw(corRope, M4.ch(M4.T(...bow), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, Math.hypot(dx, dz))), M4.S(1, 1, L)));
+  }
+  const RACEX = corB && typeof RACE !== 'undefined' ? RACE.create(ENG, {
+    skyMesh, waterMesh, models, say, K,
+    audioIdle: dt => AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false }),
+    drawElkSeated,
+  }) : null;
+  window.__race = RACEX;
+
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
   function drawMap(T) {
@@ -1628,6 +1676,12 @@
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (corB) {
+        const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronet race', cx + 8 * k, cy + 4 * k); }
+      }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
@@ -1869,6 +1923,12 @@
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
+    if (RACEX && RACEX.active) {
+      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+      RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
+      requestAnimationFrame(frame);
+      return;
+    }
 
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
@@ -1921,6 +1981,20 @@
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
+      const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
+      if (d > 20) corArmed = true;
+      if (corArmed && d < 7.5) {
+        corArmed = false; clearKeys();
+        say('You climb aboard the Coronet "Cheri"… casting off for the Stockholm archipelago!', 2500);
+        const inRow = BOATX && BOATX.aboard;
+        RACEX.start(() => {
+          if (!inRow) { elk.x = COR_AT.x + 2; elk.z = COR_AT.z + 6.5; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; }
+          clearKeys();
+          say('Back in the bay at Bolmsö. The Coronet is waiting at her buoy for the next race.', 3500);
+        });
+      }
+    }
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
@@ -1998,6 +2072,7 @@
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FARMX) FARMX.draw(tgt, true);
       if (BOATX) BOATX.draw(tgt, true);
+      drawMoored(tgt);
       if (BARNX) BARNX.draw(tgt, true);
       if (FAMX) FAMX.draw(tgt, true);
       drawElk();
@@ -2055,6 +2130,7 @@
     if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
+    drawMoored(eye);
     if (BARNX) BARNX.draw(eye, false);
     if (FAMX) FAMX.draw(eye, false);
     if (island && island.landmarksMesh) {
