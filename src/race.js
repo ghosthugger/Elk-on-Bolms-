@@ -213,7 +213,23 @@ const RACE = (() => {
       { name: 'Skärgårdsbåten Norrskär', kind: 'steamer', sp: 6.5, path: [[1300 * S, -900 * S], [-200 * S, -1900 * S], [-1500 * S, -600 * S], [-300 * S, 500 * S], [1100 * S, 350 * S]], lines: ['Passagerarna vill veta: vad är det för fin båt?', 'God tur på sjön!', 'Vinka till passagerarna!'] },
       { name: 'Motorseglaren', kind: 'motor', sp: 6, path: loopAround(ISL[9], -1), lines: ['Coronet! Min pappa hade en sån!', 'Fint underhållen, det syns!', 'Ha en riktigt fin dag!'] },
     ];
-    for (const n of NPCS) { n.i = 0; n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
+    // ...and as many again: weekend traffic all over the archipelago
+    {
+      const names = { sail: ['Segelbåten Bris', 'Segelbåten Tärnan', 'Segelbåten Ellen', 'Segelbåten Havsörn', 'Segelbåten Sjöbusen', 'Segelbåten Lilla My'],
+        motor: ['Snipan', 'Daycruisern', 'Ribben', 'Sommarbåten', 'Familjen Holm', 'Bryggbåten'], kayak: ['Paddlarna', 'Kanotisten'], steamer: ['Skärgårdsbåten Vaxö'] };
+      const pool = ['Snygg båt! En riktig klassiker!', 'Heja kaptenen!', 'Härligt väder för en tur, va?', 'Vilken fin Coronet!', 'Snyggt kört!', 'Ha en fin dag på sjön!',
+        'Vinka vinka!', 'Den där har ni tagit hand om, det syns!', 'Lycka till i racet!', 'Kör så det ryker!', 'Vilka fina linjer!', 'Ahoj där!'];
+      const kinds = ['sail', 'motor', 'sail', 'motor', 'kayak', 'sail', 'motor', 'sail', 'motor', 'steamer', 'sail', 'motor', 'kayak', 'sail', 'motor'];
+      const used = {};
+      kinds.forEach((kind, k) => {
+        const I = ISL[k % 11], name = names[kind][(used[kind] = (used[kind] || 0) + 1) - 1] || names[kind][0];
+        const big = kind === 'steamer';
+        const path = big ? [[1500 * S, 200 * S], [400 * S, -2100 * S], [-1600 * S, -1300 * S], [-1400 * S, 400 * S]] : loopAround({ x: I.x, z: I.z, r: I.r + 25 + (k % 3) * 30 }, k % 2 ? 1 : -1);
+        const lines = [0, 1, 2].map(q => pool[(k * 5 + q * 7) % pool.length]);
+        NPCS.push({ name, kind, sp: kind === 'kayak' ? 1.7 : kind === 'sail' ? 3.8 + (k % 3) * 0.6 : kind === 'steamer' ? 6 : 5 + (k % 4) * 2.5, path, lines });
+      });
+    }
+    for (const n of NPCS) { n.i = Math.floor(Math.random() * n.path.length); if (n.i) { n.path = n.path.slice(n.i).concat(n.path.slice(0, n.i)); n.i = 0; } n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
       n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
 
     // ---------- chop: a few crossing wave trains (metres) ----------
@@ -631,7 +647,7 @@ const RACE = (() => {
       $('rh-rpm').textContent = Math.round(rpm(b.rpmL) / 10) * 10 + ' / ' + Math.round(rpm(b.rpmR) / 10) * 10 + ' rpm';
       const g = GATES[st.gate];
       let a = Math.atan2(g[0] - b.x, g[1] - b.z) - b.h; a = Math.atan2(Math.sin(a), Math.cos(a));
-      $('rh-arrow').style.transform = `rotate(${a}rad)`;
+      $('rh-arrow').style.transform = `rotate(${-a}rad)`;   // +a = gate to port (left on screen)
       $('rh-wheel-g').setAttribute('transform', `rotate(${b.wheel * 240})`);
       $('rh-wind').textContent = (st.wind || 0).toFixed(0);
       { let wa = (st.windDir || 0) - b.h; wa = Math.atan2(Math.sin(wa), Math.cos(wa)); $('rh-warrow').style.transform = `rotate(${-wa}rad)`; }
