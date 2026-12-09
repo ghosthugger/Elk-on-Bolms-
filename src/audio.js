@@ -448,7 +448,103 @@ const AUDIO = (() => {
     }
   }
 
+  // ---------- Twin diesel engines (the Coronet race) ----------
+  // Each engine: 6-cylinder firing (3 pulses per rev) through a growling low-pass + soft clipping, injector clatter
+  // (noise gated at the firing rate), exhaust/intake roar, and a turbo whine + whoosh that spools in above ~3000 rpm.
+  let eng = null;
+  function makeEngine(pan) {
+    const out = ctx.createGain(); out.gain.value = 0;
+    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (panner) { panner.pan.value = pan; out.connect(panner).connect(master); } else out.connect(master);
+    // firing pulses
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    o1.type = 'sawtooth'; o2.type = 'square';
+    const shaper = ctx.createWaveShaper(), curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3.2); }
+    shaper.curve = curve;
+    const lp = makeFilter('lowpass', 300, 1.6), g1 = ctx.createGain(), g2 = ctx.createGain();
+    g1.gain.value = 0.55; g2.gain.value = 0.3;
+    o1.connect(g1).connect(shaper); o2.connect(g2).connect(shaper); shaper.connect(lp);
+    const body = ctx.createGain(); body.gain.value = 0.5; lp.connect(body).connect(out);
+    // clatter: band-passed noise, amplitude driven by the firing oscillator
+    const cs = ctx.createBufferSource(); cs.buffer = whiteBuf; cs.loop = true;
+    const cbp = makeFilter('bandpass', 1900, 1.3), cg = ctx.createGain(); cg.gain.value = 0;
+    const cmod = ctx.createOscillator(); cmod.type = 'square';
+    const cmodG = ctx.createGain(); cmodG.gain.value = 0.5; cmod.connect(cmodG).connect(cg.gain);
+    const clat = ctx.createGain(); clat.gain.value = 0.08;
+    cs.connect(cbp).connect(cg).connect(clat).connect(out);
+    // roar: low pink noise
+    const rs = ctx.createBufferSource(); rs.buffer = pinkBuf; rs.loop = true;
+    const rlp = makeFilter('lowpass', 350, 0.9), rg = ctx.createGain(); rg.gain.value = 0;
+    rs.connect(rlp).connect(rg).connect(out);
+    // turbo: whine + whoosh
+    const tw = ctx.createOscillator(); tw.type = 'sine';
+    const tw2 = ctx.createOscillator(); tw2.type = 'triangle';
+    const tg = ctx.createGain(); tg.gain.value = 0;
+    tw.connect(tg); tw2.connect(tg); tg.connect(out);
+    const ts = ctx.createBufferSource(); ts.buffer = whiteBuf; ts.loop = true;
+    const tbp = makeFilter('bandpass', 3800, 3.5), tsg = ctx.createGain(); tsg.gain.value = 0;
+    ts.connect(tbp).connect(tsg).connect(out);
+    for (const n of [o1, o2, cmod, tw, tw2]) n.start();
+    for (const n of [cs, rs, ts]) n.start(0, Math.random() * 1.5);
+    return { out, o1, o2, lp, body, cmod, cg, cbp, rg, rlp, tw, tw2, tg, tsg, tbp };
+  }
+  function makeBoat() {
+    const hull = makeNoiseLoop(pinkBuf, 'bandpass', 700, 0.7);
+    eng = { L: makeEngine(-0.35), R: makeEngine(0.35), hull, det: [1, 1.013] };
+  }
+  // st: { on, rpmL, rpmR (700..3900), loadL, loadR (0..1), speed (m/s) }
+  function boat(st) {
+    if (!ready || !ctx || ctx.state !== 'running') return;
+    if (!eng) { if (!st.on) return; makeBoat(); }
+    const now = ctx.currentTime;
+    const one = (E, rpm, load, det) => {
+      const fire = rpm / 60 * 3 * det;                 // 6 cylinders, 4-stroke
+      E.o1.frequency.setTargetAtTime(fire, now, 0.05);
+      E.o2.frequency.setTargetAtTime(fire * 0.5, now, 0.05);
+      E.cmod.frequency.setTargetAtTime(fire, now, 0.05);
+      E.lp.frequency.setTargetAtTime(170 + rpm * 0.16 + load * 320, now, 0.08);
+      E.cbp.frequency.setTargetAtTime(1500 + rpm * 0.25, now, 0.1);
+      const r = (rpm - 700) / 3200;
+      E.rg.gain.setTargetAtTime(st.on ? 0.05 + r * 0.22 + load * 0.12 : 0, now, 0.12);
+      E.rlp.frequency.setTargetAtTime(260 + r * 700, now, 0.12);
+      // turbo spools in from ~2800 and is clearly audible above 3000 rpm
+      const boost = Math.max(0, Math.min(1, (rpm - 2700) / 800));
+      const tf = 2100 + Math.max(0, rpm - 2000) * 2.2;
+      E.tw.frequency.setTargetAtTime(tf * det, now, 0.25);
+      E.tw2.frequency.setTargetAtTime(tf * 1.5 * det, now, 0.25);
+      E.tg.gain.setTargetAtTime(st.on ? boost * boost * (0.03 + load * 0.02) : 0, now, 0.3);
+      E.tsg.gain.setTargetAtTime(st.on ? boost * (0.05 + load * 0.06) : 0, now, 0.3);
+      E.tbp.frequency.setTargetAtTime(2600 + boost * 2400, now, 0.3);
+      E.out.gain.setTargetAtTime(st.on ? 0.34 + load * 0.22 : 0, now, st.on ? 0.15 : 0.4);
+    };
+    one(eng.L, st.rpmL || 700, st.loadL || 0, eng.det[0]);
+    one(eng.R, st.rpmR || 700, st.loadR || 0, eng.det[1]);
+    eng.hull.flt.frequency.setTargetAtTime(400 + (st.speed || 0) * 45, now, 0.2);
+    eng.hull.gain.gain.setTargetAtTime(st.on ? Math.min(0.2, (st.speed || 0) / 15 * 0.2) : 0, now, 0.2);
+  }
+  // hull slamming into a wave
+  function slam(k) {
+    if (!ensureRunning() || muted) return;
+    const now = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = pinkBuf;
+    const f = makeFilter('lowpass', 220, 0.8), g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.25 * k + 0.05, now + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    src.connect(f).connect(g).connect(master); src.start(now, Math.random()); src.stop(now + 0.4);
+  }
+  // a duck's quack (nasal: buzzy saw through two formants, falling pitch)
+  function quack(vol = 0.12) {
+    if (!ensureRunning() || muted) return;
+    const now = ctx.currentTime, o = ctx.createOscillator(); o.type = 'sawtooth';
+    const f0 = rand(380, 520);
+    o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f0 * 0.7, now + 0.16);
+    const b1 = makeFilter('bandpass', 1100, 4), b2 = makeFilter('bandpass', 2300, 5), g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    o.connect(b1).connect(g); o.connect(b2).connect(g); g.connect(master);
+    o.start(now); o.stop(now + 0.22);
+  }
+
   return {
+    boat, slam, quack,
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
     wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,

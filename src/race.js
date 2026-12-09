@@ -208,9 +208,125 @@ const RACE = (() => {
     for (const n of NPCS) { n.i = 0; n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
       n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
 
+    // ---------- chop: a few crossing wave trains (metres) ----------
+    function waveH(x, z, t) {
+      return 0.16 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.12 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
+        + 0.07 * Math.sin((x + z) * 0.43 + t * 2.3) + 0.04 * Math.sin((x - z) * 0.71 - t * 2.9);
+    }
+
+    // ---------- ducks and swans: friendly things to steer around ----------
+    const duckMs = (() => {
+      const mk = (body, head, beak, kind) => {
+        const g = new Geo();
+        if (kind === 'swan') {
+          g.sph(M4.ch(M4.T(0, 0.18, 0), M4.S(0.36, 0.24, 0.62)), 1, 12, 8, body);
+          g.sph(M4.ch(M4.T(0, 0.3, -0.42), M4.S(0.2, 0.18, 0.2)), 1, 8, 6, body);
+          for (let k = 0; k < 6; k++) { const a = k / 5; g.sph(M4.T(0, 0.3 + a * 0.55, 0.3 + Math.sin(a * 2.6) * 0.16), 0.07, 6, 5, body); }
+          g.sph(M4.T(0, 0.88, 0.42), 0.085, 8, 6, body);
+          g.box(M4.ch(M4.T(0, 0.86, 0.55), M4.RX(0.35)), 0.05, 0.04, 0.12, beak);
+          g.box(M4.T(0, 0.88, 0.47), 0.06, 0.05, 0.04, [0.05, 0.05, 0.05]);
+          return ENG.mesh(g);
+        }
+        const S = kind === 'chick' ? 0.42 : 1;
+        g.sph(M4.ch(M4.T(0, 0.1 * S, 0), M4.S(0.2 * S, 0.13 * S, 0.3 * S)), 1, 10, 7, body);
+        g.sph(M4.ch(M4.T(0, 0.12 * S, -0.27 * S), M4.S(0.1 * S, 0.08 * S, 0.12 * S)), 1, 6, 5, kind === 'male' ? [0.2, 0.2, 0.22] : body);
+        if (kind === 'male') g.sph(M4.ch(M4.T(0, 0.15, 0.2), M4.S(0.15, 0.11, 0.12)), 1, 8, 6, [0.42, 0.24, 0.16]);
+        g.sph(M4.T(0, 0.27 * S, 0.24 * S), 0.085 * S, 8, 6, head);
+        if (kind === 'male') g.cyl(M4.T(0, 0.2, 0.24), 0.07, 0.07, 0.025, 10, [0.95, 0.95, 0.95]);
+        g.box(M4.T(0, 0.26 * S, 0.34 * S), 0.05 * S, 0.025 * S, 0.1 * S, beak);
+        for (const sx of [-1, 1]) g.sph(M4.T(sx * 0.05 * S, 0.3 * S, 0.29 * S), 0.012 * S + 0.006, 5, 4, [0.03, 0.03, 0.03]);
+        return ENG.mesh(g);
+      };
+      return {
+        female: mk([0.5, 0.38, 0.25], [0.45, 0.34, 0.22], [0.9, 0.5, 0.1], 'female'),
+        male: mk([0.62, 0.6, 0.56], [0.05, 0.36, 0.16], [0.95, 0.8, 0.2], 'male'),
+        chick: mk([0.62, 0.52, 0.24], [0.7, 0.6, 0.3], [0.3, 0.25, 0.2], 'chick'),
+        swan: mk([0.97, 0.97, 0.95], [0.97, 0.97, 0.95], [0.95, 0.45, 0.1], 'swan'),
+        wing: (() => { const g = new Geo(); g.box(M4.T(0.22, 0, 0), 0.42, 0.02, 0.22, [0.48, 0.38, 0.27]); g.box(M4.T(0.4, 0.005, 0.02), 0.08, 0.02, 0.18, [0.25, 0.3, 0.7]); return ENG.mesh(g); })(),
+      };
+    })();
+    const FLOCKS = [];
+    for (let i = 0; i < GATES.length; i++) {
+      const a = GATES[i], c = GATES[(i + 1) % GATES.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz), n = [-dz / L, dx / L];
+      for (const t of [0.32, 0.68]) {
+        const k = FLOCKS.length, off = (hash(k, 31) - 0.5) * 26;
+        const swan = hash(k, 32) < 0.25;
+        const fl = { cx: a[0] + dx * t + n[0] * off, cz: a[1] + dz * t + n[1] * off, n, dir: hash(k, 33) < 0.5 ? 1 : -1, sp: 0.45 + hash(k, 34) * 0.3,
+          base: [a[0] + dx * t, a[1] + dz * t], members: [], scared: 0, cd: 0, quackCd: 0 };
+        const kinds = swan ? ['swan', 'swan'] : [hash(k, 35) < 0.5 ? 'female' : 'male', 'chick', 'chick', 'chick', 'chick', hash(k, 36) < 0.5 ? 'chick' : null].filter(Boolean);
+        kinds.forEach((kind, j) => fl.members.push({ kind, x: fl.cx, z: fl.cz, h: 0, fly: 0, fx: 0, fz: 0, fy: 0, flap: Math.random() * 6, lag: j }));
+        FLOCKS.push(fl);
+      }
+    }
+    function resetFlocks() {
+      for (const f of FLOCKS) {
+        f.cx = f.base[0] + f.n[0] * (Math.random() - 0.5) * 26; f.cz = f.base[1] + f.n[1] * (Math.random() - 0.5) * 26; f.scared = 0;
+        f.members.forEach((m, j) => { m.x = f.cx - f.n[0] * j * 0.6 * f.dir; m.z = f.cz - f.n[1] * j * 0.6 * f.dir; m.fly = 0; m.fy = 0; });
+      }
+    }
+    resetFlocks();
+    function flocks(dt) {
+      const f0 = [Math.sin(b.h), Math.cos(b.h)];
+      const A = [b.x + f0[0] * 4.6, b.z + f0[1] * 4.6], Bp = [b.x - f0[0] * 4.4, b.z - f0[1] * 4.4];
+      for (const f of FLOCKS) {
+        f.cd -= dt; f.quackCd -= dt;
+        // the leader paddles slowly across the lane and back; the others follow in a line
+        const rel = (f.cx - f.base[0]) * f.n[0] + (f.cz - f.base[1]) * f.n[1];
+        if (Math.abs(rel) > 17) f.dir = -Math.sign(rel);
+        if (f.scared <= 0) { f.cx += f.n[0] * f.dir * f.sp * dt; f.cz += f.n[1] * f.dir * f.sp * dt; }
+        f.scared -= dt;
+        let px = f.cx, pz = f.cz;
+        for (const m of f.members) {
+          if (m.fly > 0) {
+            m.fly -= dt; m.x += m.fx * dt; m.z += m.fz * dt; m.fy = Math.max(0, m.fy + (m.fly > 1.2 ? 1.6 : -2.2) * dt * 2);
+            m.flap += dt * 22;
+            if (m.fly <= 0) { m.fy = 0; }
+            continue;
+          }
+          const dx = px - m.x, dz = pz - m.z, d = Math.hypot(dx, dz), want = m === f.members[0] ? 0 : (m.kind === 'swan' ? 1.6 : 0.55);
+          if (d > want + 0.01) { const k = Math.min(1, (d - want) / Math.max(d, 0.001) * dt * 3); m.x += dx * k; m.z += dz * k; }
+          if (d > 0.05) m.h = Math.atan2(dx, dz);
+          if (m === f.members[0]) m.h = Math.atan2(f.n[0] * f.dir, f.n[1] * f.dir);
+          px = m.x; pz = m.z;
+        }
+        // nearly or actually hit by the Coronet?
+        let near = 1e9;
+        for (const m of f.members) if (m.fly <= 0) near = Math.min(near, segDist(m.x, m.z, A, Bp));
+        if (near < 9 && f.quackCd <= 0 && Math.abs(b.v) > 2) { AUDIO.quack(0.08); f.quackCd = 1.5 + Math.random(); }
+        if (near < 1.9 && f.cd <= 0) {
+          f.cd = 8; f.scared = 6;
+          for (const m of f.members) {
+            const ax = m.x - b.x, az = m.z - b.z, l = Math.hypot(ax, az) || 1, sp = m.kind === 'swan' ? 6 : 8;
+            m.fly = 2.6 + Math.random() * 0.8; m.fx = ax / l * sp + (Math.random() - 0.5) * 3; m.fz = az / l * sp + (Math.random() - 0.5) * 3;
+            ENG.particles.burst(m.x, 0.1, m.z, 4, [0.95, 0.97, 1], 2, 0.12, 0.6, 7);
+          }
+          f.cx = f.members[0].x + f.members[0].fx * 3; f.cz = f.members[0].z + f.members[0].fz * 3;
+          for (let q = 0; q < 3; q++) setTimeout(() => AUDIO.quack(0.14), q * 140);
+          b.v *= 0.65; st.ducks++;
+          if (st.started && !st.finished) st.time += 3;
+          const swan = f.members[0].kind === 'swan';
+          say(swan ? 'Svanarna fräser och lyfter (+3 s). Ge dem lite plats nästa gång!' : 'Kvack kvack! Ankfamiljen fick flaxa undan (+3 s). Kör runt dem nästa gång!', 2600);
+        }
+      }
+    }
+    function drawFlocks(eye) {
+      for (const f of FLOCKS) {
+        if (Math.hypot(f.cx - eye[0], f.cz - eye[2]) > 260) continue;
+        for (const m of f.members) {
+          const y = waveH(m.x, m.z, b.t) * 0.12 + m.fy + (m.kind === 'chick' ? 0.04 : 0.02);
+          const M = M4.ch(M4.T(m.x, y - 0.02, m.z), M4.RY(m.h), m.fly > 0 ? M4.RX(-0.25) : M4.id(), m.kind === 'swan' ? M4.S(1.4, 1.4, 1.4) : M4.S(1.8, 1.8, 1.8));
+          ENG.draw(duckMs[m.kind], M);
+          if (m.fly > 0 && m.kind !== 'chick') {
+            const s = m.kind === 'swan' ? 2 : 1, fl = Math.sin(m.flap) * 0.8;
+            for (const sx of [-1, 1]) ENG.draw(duckMs.wing, M4.ch(M, M4.T(sx * 0.15 * s, 0.18 * s, 0), M4.RY(sx < 0 ? Math.PI : 0), M4.RZ(fl), M4.S(s, s, s)));
+          }
+        }
+      }
+    }
+
     // ---------- state ----------
     const b = { x: 0, z: 0, h: 0, v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, pitch: 0, roll: 0, t: 0, hitCd: 0 };
-    const st = { active: false, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: +(localStorage.getItem('elk_coronet_best') || 0) || 0 };
+    const st = { active: false, ducks: 0, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: +(localStorage.getItem('elk_coronet_best') || 0) || 0 };
     let cam = null;
     const wake = [];
     const WAKE_MAX = 70 * 3 * 6;
@@ -273,7 +389,7 @@ const RACE = (() => {
   <div class="lev" id="rh-levL" style="left:20px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Port</b></div>
   <div class="lev" id="rh-levR" style="left:86px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Stbd</b></div>
 </div>
-<div class="keys">W/S both throttles · Q/Z port · E/C starboard · A/D wheel · X neutral</div>
+<div class="keys">W/S both throttles · Q/Z port · E/C starboard · A/D wheel · X neutral · mind the ducks!</div>
 <div class="big" id="rh-big"></div>
 <div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Race again</button><button class="sec" id="rh-home2">Back to Bolmsö</button></div>`;
     document.body.appendChild(hud);
@@ -326,7 +442,7 @@ const RACE = (() => {
       b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
       Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
       Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3.2 });
-      wake.length = 0;
+      wake.length = 0; st.ducks = 0; resetFlocks();
       $('rh-panel').style.display = 'none';
       cam = null;
     }
@@ -339,13 +455,14 @@ const RACE = (() => {
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
         fade.style.opacity = 0;
-        say('Stockholm archipelago! Follow the buoys round the islands: through every gate, then back across the finish line.', 6000);
+        say('Stockholm archipelago! Follow the buoys round the islands, through every gate and back across the finish line. Steer round the duck families!', 6000);
       }, 650);
     }
     function exit() {
       fade.style.opacity = 1;
       setTimeout(() => {
         st.active = false; hud.style.display = 'none';
+        AUDIO.boat({ on: false });
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
         if (st.onExit) st.onExit();
@@ -399,9 +516,25 @@ const RACE = (() => {
       b.z += (Math.cos(b.h) * b.v - Math.sin(b.h) * b.vs) * dt;
       // attitude: bow lifts over the hump, settles on the plane; heels into turns
       b.t += dt;
-      const sea = Math.sin(b.t * 1.3) * 0.012 + Math.sin(b.t * 2.1 + 1) * 0.008;
-      b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * Math.min(1, Math.max(0, b.v) / 12) + sea - b.pitch) * Math.min(1, dt * 2);
-      b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + Math.sin(b.t * 0.9) * 0.012 - b.roll) * Math.min(1, dt * 2);
+      // ride the chop: sample the waves at bow, stern and both sides; at speed the bow slams through the crests
+      {
+        const f = [Math.sin(b.h), Math.cos(b.h)], r = [Math.cos(b.h), -Math.sin(b.h)], pl = Math.min(1, Math.max(0, b.v) / 12);
+        const hb = waveH(b.x + f[0] * 4, b.z + f[1] * 4, b.t), hs = waveH(b.x - f[0] * 4, b.z - f[1] * 4, b.t);
+        const hp = waveH(b.x + r[0] * 1.4, b.z + r[1] * 1.4, b.t), hq = waveH(b.x - r[0] * 1.4, b.z - r[1] * 1.4, b.t);
+        const wp = Math.atan2(hb - hs, 8) * (1 - 0.35 * pl), wr = Math.atan2(hp - hq, 2.8) * 0.7;
+        b.heave = (hb + hs + hp + hq) / 4 * 0.5 * (1 - 0.3 * pl);
+        const dBow = (hb - (b.prevBow === undefined ? hb : b.prevBow)) / Math.max(dt, 0.001);
+        b.prevBow = hb; b.slamCd = (b.slamCd || 0) - dt;
+        const closing = dBow * 1 + b.v * (hb - hs) / 8;   // how fast the bow meets rising water
+        if (b.v > 6 && closing > 0.9 && b.slamCd <= 0) {
+          b.slamCd = 0.55;
+          const k = Math.min(1, (closing - 0.9) * 0.8 + b.v / 30);
+          AUDIO.slam(k); b.v *= 0.992; b.pitch += 0.03 * k;
+          for (const sd of [-1, 1]) ENG.particles.burst(b.x + f[0] * 3.2 + r[0] * sd * 1.6, 0.3, b.z + f[1] * 3.2 + r[1] * sd * 1.6, 3, [0.95, 0.97, 1], 3.2, 0.16, 0.6, 9);
+        }
+        b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * pl + wp - b.pitch) * Math.min(1, dt * 3);
+        b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + wr - b.roll) * Math.min(1, dt * 3);
+      }
       b.hitCd -= dt;
       collide();
       // wake trail (stern points) and a little bow spray when planing
@@ -457,7 +590,7 @@ const RACE = (() => {
           st.finished = true;
           const best = st.best ? Math.min(st.best, st.time) : st.time, rec = !st.best || st.time < st.best;
           st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
-          $('rh-res').innerHTML = `Time <b>${fmt(st.time)}</b><br>${rec ? 'New personal best!' : 'Best ' + fmt(best)}`;
+          $('rh-res').innerHTML = `Time <b>${fmt(st.time)}</b><br>${rec ? 'New personal best!' : 'Best ' + fmt(best)}<br><small>${st.ducks ? 'Birds disturbed: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'No birds disturbed. Snällt kört!'}</small>`;
           $('rh-panel').style.display = 'block';
           say('Målgång! Snyggt kört, kapten älg!', 3000);
         } else {
@@ -468,12 +601,14 @@ const RACE = (() => {
       if (st.started) st.time += dt;
     }
 
+    // twin diesels: 700 rpm idle, 3900 rpm flat out (astern tops out lower)
+    const rpm = x => 700 + Math.min(1, Math.abs(x) / (x < 0 ? 0.4 : 1)) * (x < 0 ? 1300 : 3200);
     function hudUpdate() {
       $('rh-gate').textContent = !st.started ? 'Cross the start line' : st.finished ? 'Finished' : st.gate === 0 ? 'Finish line' : 'Gate ' + st.gate + ' / ' + (GATES.length - 1);
       $('rh-time').textContent = fmt(st.time);
       $('rh-best').textContent = st.best ? 'Best ' + fmt(st.best) : 'Twin throttles + wheel';
       $('rh-kn').textContent = Math.round(Math.abs(b.v) * 1.944);
-      $('rh-rpm').textContent = Math.round(Math.max(700, 700 + b.rpmL * 4300) * (b.rpmL < 0 ? 0.6 : 1)) + ' / ' + Math.round(Math.max(700, 700 + b.rpmR * 4300) * (b.rpmR < 0 ? 0.6 : 1)) + ' rpm';
+      $('rh-rpm').textContent = Math.round(rpm(b.rpmL) / 10) * 10 + ' / ' + Math.round(rpm(b.rpmR) / 10) * 10 + ' rpm';
       const g = GATES[st.gate];
       let a = Math.atan2(g[0] - b.x, g[1] - b.z) - b.h; a = Math.atan2(Math.sin(a), Math.cos(a));
       $('rh-arrow').style.transform = `rotate(${a}rad)`;
@@ -482,7 +617,7 @@ const RACE = (() => {
     }
 
     function boatMatrix() {
-      const y = 0.05 * Math.min(1, Math.max(0, b.v) / 12) + Math.sin(b.t * 1.4) * 0.04;
+      const y = 0.05 * Math.min(1, Math.max(0, b.v) / 12) + (b.heave || 0);
       return M4.ch(M4.T(b.x, y, b.z), M4.RY(b.h), M4.RZ(-b.roll), M4.RX(-b.pitch), M4.T(0, 0, -0.5));
     }
 
@@ -490,13 +625,14 @@ const RACE = (() => {
     function drawScene(eye, shadow) {
       if (!shadow) ENG.draw(propsMs, M4.id(), 0);
       ENG.draw(islandMs, M4.id(), 0);
+      if (!shadow) drawFlocks(eye);
       const M = boatMatrix();
       CORONET.draw(ENG, B, M, b.wheel, b.rpmL, b.rpmR);
       drawElkSeated(M4.ch(M, M4.T(...B.helm.seat)), b.wheel);
       for (const n of NPCS) {
         const dist = Math.hypot(n.x - eye[0], n.z - eye[2]);
         if (dist > 1400) continue;
-        const Mn = M4.ch(M4.T(n.x, Math.sin(b.t * 1.2 + n.x) * 0.05, n.z), M4.RY(n.h), M4.RZ(n.kind === 'sail' ? 0.12 : 0));
+        const Mn = M4.ch(M4.T(n.x, waveH(n.x, n.z, b.t) * (n.kind === 'steamer' ? 0.15 : n.kind === 'kayak' ? 0.15 : 0.4), n.z), M4.RY(n.h), M4.RZ((n.kind === 'sail' ? 0.12 : 0) + (waveH(n.x + 1, n.z, b.t) - waveH(n.x - 1, n.z, b.t)) * 0.2));
         ENG.draw(NPC_MS[n.kind], Mn, 0);
         if (dist < 160) {
           const off = n.kind === 'steamer' ? [1.5, 3.9, 5] : n.kind === 'sail' ? [0.6, 0.9, -3] : n.kind === 'motor' ? [0.5, 0.75, -1.8] : [0, -0.2, -0.2];
@@ -516,16 +652,18 @@ const RACE = (() => {
     }
 
     function frame(dt, w, h, T) {
-      physics(dt); npcs(dt); gates(dt);
+      physics(dt); npcs(dt); flocks(dt); gates(dt);
+      AUDIO.boat({ on: true, rpmL: rpm(b.rpmL), rpmR: rpm(b.rpmR), loadL: Math.abs(b.thrL), loadR: Math.abs(b.thrR), speed: Math.abs(b.v) });
       ENG.particles.update(dt);
       if (audioIdle) audioIdle(dt);
       // chase camera
       const f = [Math.sin(b.h), Math.cos(b.h)];
-      const want = [b.x - f[0] * 18, 7.5, b.z - f[1] * 18];
+      const want = [b.x - f[0] * 18, 8.5, b.z - f[1] * 18];
       if (!cam) cam = want.slice();
       const k = Math.min(1, dt * 3);
       for (let i = 0; i < 3; i++) cam[i] += (want[i] - cam[i]) * k;
-      const eye = cam.slice(), tgt = [b.x + f[0] * 6, 2.2, b.z + f[1] * 6];
+      const eye = cam.slice(), tgt = [b.x + f[0] * 10, 2.0, b.z + f[1] * 10];
+      if (window.__raceCam) { eye.splice(0, 3, ...window.__raceCam.eye); tgt.splice(0, 3, ...window.__raceCam.tgt); }   // test hook
       if (ENG.shadowsEnabled() && ENG.beginShadow([b.x, 1, b.z])) { drawScene(eye, true); ENG.endShadow(); }
       ENG.beginFrame(w, h, eye, tgt, T, { elkPos: [b.x, 2, b.z], spotPos: [0, -100, 0], spotDir: [0, -1, 0], spotOn: 0, fogNear: 400, fogFar: 2900 });
       ENG.setBlend(false, false, false); ENG.setCull(false);
@@ -544,7 +682,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES };
+    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS };
   }
   return { create };
 })();
