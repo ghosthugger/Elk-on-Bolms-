@@ -76,7 +76,7 @@ The people living around the start, as the owner described them. Their exact act
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
 - **Oskar** takes his **mountain bike** around the terrain.
-- **Åsa** **runs**, different distances, typically **via Perstorp up north**.
+- **Åsa** **runs**, different distances, typically **via Perstorp up north**. She runs fast (the owner asked for her running speed to be raised by 50%).
 - **Vidar and Jonathan:**
   - fight with **tree swords**;
   - drive around with their **toy tractor**;
@@ -86,6 +86,10 @@ The people living around the start, as the owner described them. Their exact act
 - **Elin, Alva and Erik** mostly hang out with Vidar and Jonathan and do various things:
   - sometimes they **go fishing**;
   - sometimes they **play in the woods** or **bike around**.
+
+**Clothes and speech**
+- **Lisa** wears a **red shirt**; **Urban** wears a **green shirt**.
+- The family speak **Swedish**. Their lines should sound natural and idiomatic, the way Swedes actually talk, not like sentences literally translated from English.
 
 ### The family's cars
 - **The access road:** a short access road, about 30 m, runs near house 2, from the road loop up to the forest track going north through Hjärtsvik.
@@ -119,6 +123,7 @@ The people living around the start, as the owner described them. Their exact act
 ## 4. Look and feel
 
 - **"More like GTA 6 than Minecraft":** realistic graphics, as realistic as possible while still rendering in a browser.
+- **The elk and the people** should look realistic too, not blocky: search the internet for better (free, properly licensed) models.
 - **Free assets** (textures and similar) are fetched by a GitHub Actions script. The owner asked for this script.
 - A **graphics setting** that phones can turn down.
 

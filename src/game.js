@@ -1526,59 +1526,87 @@
       Math.max(tgt[1] + dirY * actualCamDist, Math.max(hAt(tgt[0] + dirX * actualCamDist, tgt[2] + dirZ * actualCamDist), 0) + 0.75),
       tgt[2] + dirZ * actualCamDist,
     ];
+    if (window.__camLook) return { tgt: window.__camLook.tgt.slice(), eye: window.__camLook.eye.slice() };   // test hook
     return { tgt, eye };
   }
 
   // ---------- Draw Elk ----------
-  function drawElk() {
-    if (elk.drivePose && BARNX && BARNX.aboard) {
-      // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
+  // ---------- The elk: skinned moose model (src/skin.js) with procedural gaits on top of its idle clip ----------
+  const ELKR = SKIN.rig(SKDATA.elk), ELKI = SKIN.instance(ELKR, null), ELKP = SKIN.pose(ELKR), ELKIDLE = SKIN.clip(SKDATA.elk.clips.idle);
+  const ELK_S = 1.55;            // model is 0.94 m to the hip joints; the game's elk stands about 1.45 m there
+  let elkTex = null, elkSkinT = -1;
+  { const im = new Image(); im.onload = () => { elkTex = ENG.modelTex(im); }; im.src = SKDATA.elk.tex; }
+  const EJ = n => ELKR.ji[n];
+  const ELEGS = [
+    { hip: EJ('L_F_hip_JNT_029'), knee: EJ('L_F_knee_JNT_030'), ank: EJ('L_F_ankle_JNT_031'), front: true, left: true },
+    { hip: EJ('R_F_hip_JNT_035'), knee: EJ('R_F_knee_JNT_036'), ank: EJ('R_F_ankle_JNT_037'), front: true, left: false },
+    { hip: EJ('L_B_hip_JNT_010'), knee: EJ('L_B_knee_JNT_011'), ank: EJ('L_B_ankle_JNT_012'), front: false, left: true },
+    { hip: EJ('R_B_hip_JNT_016'), knee: EJ('R_B_knee_JNT_017'), ank: EJ('R_B_ankle_JNT_02'), front: false, left: false },
+  ];
+  const ENECK = [EJ('neck01_JNT_025'), EJ('neck02_JNT_026'), EJ('neck03_JNT_027')];
+  const ETAIL = EJ('tail01_JNT_07');
+  // leg phase offsets (fraction of a stride): lateral walk, diagonal trot, rotary gallop
+  const GAIT_OFF = { walk: [0, 0.5, 0.75, 0.25], trot: [0, 0.5, 0.5, 0], gallop: [0, 0.12, 0.55, 0.68] };
+
+  function poseElk(elk) {
+    const P = ELKP, t = performance.now() / 1000;
+    SKIN.rest(ELKR, P);
+    const driving = elk.drivePose && (elk !== window.__elk || (BARNX && BARNX.aboard));
+    const a = Math.min(1, elk.sp / 4.5);
+    if (!driving) SKIN.play(P, ELKIDLE, t, Math.max(0, 1 - a * 1.6));
+    const rot = (j, ang) => SKIN.rot(P, j, 0, 0, 1, ang);   // local z: + swings the hoof back / dips the head
+    if (driving) {
       const w = elk.drivePose.wheel || 0;
-      const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82));
-      ENG.draw(models.elk.body, S);
-      ENG.draw(models.elk.head, M4.ch(S, M4.T(0, 2.35, 1.62), M4.RX(0.55 + Math.sin(performance.now() * 0.003) * 0.03), M4.RZ(-w * 0.12)));
-      const legs = [
-        [0.3, 1.45, 0.82, 0.9 + w * 0.18, -1.9],      // front legs bent, hooves on the steering wheel
-        [-0.3, 1.45, 0.82, 0.9 - w * 0.18, -1.9],
-        [0.3, 1.45, -0.82, -0.75, 1.1],               // hind legs folded forward on the seat
-        [-0.3, 1.45, -0.82, -0.75, 1.1],
-      ];
-      for (const [x, y, z, up, knee] of legs) {
-        const H = M4.ch(S, M4.T(x, y, z), M4.RX(up));
-        ENG.draw(models.elk.legU, H);
-        ENG.draw(models.elk.legL, M4.ch(H, M4.T(0, -0.72, 0), M4.RX(knee)));
+      for (const L of ELEGS) {
+        if (L.front) { rot(L.hip, -1.25 + (L.left ? 1 : -1) * w * 0.18); rot(L.knee, 0.9); }
+        else { rot(L.hip, -1.35); rot(L.knee, -1.1); }
       }
+      rot(ENECK[0], -0.25); rot(ENECK[1], 0.35 + Math.sin(t * 3) * 0.03);
       return;
     }
-    const gallop = elk.sp > 7.2;
+    const gallop = elk.sp > 7.6, swim = elk.swim;
+    const gait = gallop ? 'gallop' : elk.sp > 3.2 ? 'trot' : 'walk';
+    const amp = swim ? 0.62 : gallop ? 0.72 : gait === 'trot' ? 0.5 : 0.36 * a;
+    const air = elk.wasAirborne && !swim;
+    ELEGS.forEach((L, i) => {
+      if (air) { rot(L.hip, L.front ? -0.55 : 0.45); rot(L.knee, L.front ? 1.1 : -0.9); return; }
+      if (amp < 0.01) return;
+      const p = elk.ph + GAIT_OFF[gait][i] * Math.PI * 2;
+      const hip = -Math.sin(p) * amp;                 // negative = leg reaching forward
+      const lift = Math.max(0, Math.cos(p));          // swing phase: hoof travelling forward
+      rot(L.hip, hip + (L.front ? 0 : 0.05));
+      rot(L.knee, (L.front ? 1 : -1) * lift * amp * (swim ? 1.5 : 1.35));
+      rot(L.ank, (L.front ? 1 : -1) * lift * amp * 0.5);
+    });
+    const graze = Math.min(1, Math.max(0, elk.idle - 3) * 0.6);
+    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
+    const nod = Math.sin(elk.ph * 2) * 0.05 * a;
+    rot(ENECK[0], graze * 0.75 + ramLunge * 0.45 + (gallop ? -0.12 : 0) + (swim ? -0.35 : 0));
+    rot(ENECK[1], graze * 0.45 + ramLunge * 0.25 + nod);
+    rot(ENECK[2], graze * 0.2 + nod * 0.5);
+    if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
+  }
+
+  function drawElk() {
+    const now = performance.now();
+    const dbg = window.__elkDbg;   // test hook: {sp, ph, swim, air, idle} freezes the pose for screenshots
+    const st = dbg ? { sp: dbg.sp, ph: dbg.ph, swim: !!dbg.swim, wasAirborne: !!dbg.air, idle: dbg.idle || 0, ramT: 0, drivePose: dbg.drive ? { wheel: dbg.wheel || 0 } : null } : elk;
+    if (dbg) elkSkinT = -1;
+    if (now - elkSkinT > 6) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = now; }
+    ENG.bindModelTex(elkTex || SKIN.whiteTex());
+    if (elk.drivePose && BARNX && BARNX.aboard) {
+      // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
+      const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
+      ENG.draw(ELKI.ms, S, 6);
+      return;
+    }
+    const gallop = elk.sp > 7.6;
     const a = Math.min(1, elk.sp / 4.5);
     const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;
     const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
-    const pitch = (gallop ? Math.sin(elk.ph) * 0.055 : 0) + ramLunge * 0.16;
-
-    const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch));
-    ENG.draw(models.elk.body, E);
-
-    const graze = Math.min(1, Math.max(0, elk.idle - 3) * 0.6);
-    const hp = -0.12 + graze * 1.1 + ramLunge * 0.65 + Math.sin(elk.ph * 2) * 0.05 * a + Math.sin(performance.now() * 0.002) * 0.03;
-    ENG.draw(models.elk.head, M4.ch(E, M4.T(0, 2.35, 1.62), M4.RX(hp)));
-
-    const L = [
-      [0.3, 1.45, 0.82, 0],
-      [-0.3, 1.45, 0.82, Math.PI],
-      [0.3, 1.45, -0.82, gallop ? 0.6 : Math.PI],
-      [-0.3, 1.45, -0.82, gallop ? 0.6 + Math.PI * 0.3 : 0],
-    ];
-    const amp = elk.swim ? 0.72 : (gallop ? 0.78 : 0.42 * a);
-    for (let i = 0; i < 4; i++) {
-      const [x, y, z, o] = L[i];
-      const p = elk.ph + o;
-      const u = Math.sin(p) * amp;
-      const k = Math.max(0, -Math.cos(p)) * amp * 1.3 * (z > 0 ? -1 : 1);
-      const H = M4.ch(E, M4.T(x, y, z), M4.RX(-u));
-      ENG.draw(models.elk.legU, H);
-      ENG.draw(models.elk.legL, M4.ch(H, M4.T(0, -0.72, 0), M4.RX(k)));
-    }
+    const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
+    const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
+    ENG.draw(ELKI.ms, E, 6);
   }
 
   // ---------- Stylized GTA Minimap ----------
@@ -1869,7 +1897,7 @@
             dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Välkommen ombord! Church, Tannåker shop, Bakarebo." Jump to hop off.', 3400);
+              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, affären i Tannåker och Bakarebo." (Jump to hop off.)', 3400);
             }
           }
         } else {

@@ -341,6 +341,7 @@ in vec2 vU;
 in float vCamFade;
 
 uniform sampler2D uTx;
+uniform sampler2D uMt;
 uniform int uMd;
 // Realistic mode: material texture arrays, sun shadow map, filmic tone mapping
 precision highp sampler2DArray;
@@ -658,7 +659,16 @@ void main() {
     // Mode 0: Opaque geometry (elk, trees, buildings, foliage, cars, police, particles)
     vec3 base = vC;
     vec3 transl = vec3(0.0);
-    if (uMatOn > 0.5 && vU.y < -0.5 && vU.x > 10.5) {
+    if (uMd == 6) {
+      // Textured skinned model (elk, people): albedo map tinted by the vertex colour, soft fur/cloth sheen
+      vec4 tx = texture(uMt, vU);
+      base = vC * pow(tx.rgb, vec3(1.08));
+      float wrap = max(dot(n, L) * 0.8 + 0.2, 0.0);
+      ndl = mix(ndl, wrap, 0.35);
+      transl = base * vec3(1.0, 0.9, 0.75) * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 2.5) * 0.18 * max(dot(-V, L) * 0.5 + 0.5, 0.0);
+      vec3 Hh = normalize(V + L);
+      transl += vec3(1.0, 0.96, 0.9) * pow(max(dot(n, Hh), 0.0), 24.0) * 0.08;
+    } else if (uMatOn > 0.5 && vU.y < -0.5 && vU.x > 10.5) {
       // Procedural foliage (11 = conifer needles, 12 = broadleaf): rounded crown normals, needle clumps, sun glow through branches
       bool leaf = vU.x > 11.5;
       vec3 radial = vec3(vW.x - vO.x, 0.0, vW.z - vO.z);
@@ -751,6 +761,38 @@ void main() {
     gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 36);
     gl.bindVertexArray(null);
     return { vao, n: geo.d.length / 11, buf };
+  }
+
+  // Dynamic mesh (CPU-skinned models): same 11-float layout, refilled every frame
+  function dynMesh(nVerts) {
+    const ms = mesh({ d: new Float32Array(nVerts * 11) });
+    gl.bindBuffer(gl.ARRAY_BUFFER, ms.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, nVerts * 44, gl.DYNAMIC_DRAW);
+    return ms;
+  }
+  function updateMesh(ms, data, n) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, ms.buf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, (n || data.length / 11) * 11);
+    ms.n = n || data.length / 11;
+  }
+  // Albedo texture for mode 6 (drawn with bindModelTex before draw)
+  function modelTex(img) {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (anisoExt) gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+    gl.activeTexture(gl.TEXTURE0);
+    return t;
+  }
+  function bindModelTex(t) {
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   function setHole(r) {
@@ -913,7 +955,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -937,6 +979,7 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(U.uTx, 0);
+    gl.uniform1i(U.uMt, 6);
 
     initParticles();
     initRealistic();
@@ -1203,7 +1246,7 @@ void main() {
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
-    if (inShadowPass && (md >= 2 || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
+    if (inShadowPass && ((md >= 2 && md !== 6) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);
@@ -1384,6 +1427,10 @@ void main() {
     MAT,
     freeMesh,
     setHole,
+    dynMesh,
+    updateMesh,
+    modelTex,
+    bindModelTex,
     instancedFrom,
     freeInstanced,
     setQuality,

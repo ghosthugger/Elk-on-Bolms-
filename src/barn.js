@@ -75,19 +75,8 @@ const BARN = (() => {
     const wheelMs = ENG.mesh(swg);
     const WHEEL_AT = [0, 1.62, 1.5], WHEEL_TILT = -0.7;   // where the elk's front hooves hold it
 
-    // Urban: blue work jacket, jeans, cap; and his bicycle
-    const ub = new Geo();
-    const SKIN = [0.92, 0.76, 0.64], JACKET = [0.18, 0.32, 0.58], JEANS = [0.22, 0.26, 0.38], CAP = [0.86, 0.80, 0.30];
-    ub.box(M4.T(0, 1.22, 0), 0.44, 0.58, 0.26, JACKET);
-    ub.box(M4.T(0, 0.86, 0), 0.4, 0.2, 0.24, JEANS);
-    ub.box(M4.T(0, 1.64, 0), 0.22, 0.24, 0.22, SKIN);
-    ub.box(M4.T(0, 1.79, 0.03), 0.25, 0.08, 0.3, CAP);
-    for (const s of [-1, 1]) ub.box(M4.T(s * 0.29, 1.2, 0), 0.12, 0.52, 0.14, JACKET);
-    const urbanBody = ENG.mesh(ub);
-    const ul = new Geo();
-    ul.box(M4.T(0, -0.38, 0), 0.15, 0.76, 0.16, JEANS);
-    ul.box(M4.T(0, -0.76, 0.04), 0.15, 0.08, 0.24, [0.25, 0.18, 0.12]);
-    const urbanLeg = ENG.mesh(ul);
+    // Urban: green shirt, jeans, cap (skinned person, src/human.js); and his bicycle
+    const urbanH = HUMAN.make({ shirt: [0.16, 0.46, 0.2], trousers: [0.22, 0.26, 0.38], hair: [0.45, 0.36, 0.28], hairStyle: 'short', cap: [0.86, 0.80, 0.30], shoes: [0.25, 0.18, 0.12] });
     const bg = new Geo();
     const FR = [0.12, 0.38, 0.30];
     for (const z of [-0.52, 0.52]) {
@@ -163,9 +152,9 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! You want the barn keys? Here. The old tractor is in the long barn by house 10. Door\'s at the north end."', 6500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid tian, porten är på norra gaveln." (You got the barn keys: the tractor is in the long barn by house 10, door at the north end.)', 7500);
         } else {
-          say(['Urban: "Drive carefully with that tractor!"', 'Urban: "Fina dagen idag, eller hur?"', 'Urban: "Have you seen the stone wall by the road? Two hundred years old!"'][Math.floor(Math.random() * 3)], 3200);
+          say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"'][Math.floor(Math.random() * 3)], 3200);
         }
       }
       if (ur.wait > 0) {
@@ -284,19 +273,22 @@ const BARN = (() => {
       }
       if (Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
         const gy = Math.max(0.2, hAt(ur.x, ur.z));
+        const dist = Math.hypot(eye[0] - ur.x, eye[2] - ur.z), now = performance.now() / 1000;
+        const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
+        if (!shadow) {
+          const dt = Math.min(0.1, now - (ur.lastAnim || now)); ur.lastAnim = now;
+          const rx = HUMAN.rx;
+          HUMAN.update(urbanH, ur.state === 'bike' ? { dt, clip: 'sit', fn: (P, J) => {
+            rx(P, J.spine_01, 0.25);
+            for (const [k, ph] of [['l', 0], ['r', Math.PI]]) { const c = Math.sin(ur.ph + ph); rx(P, J['thigh_' + k], -0.1 + c * 0.35); rx(P, J['calf_' + k], -0.15 - c * 0.35); rx(P, J['upperarm_' + k], 0.4); rx(P, J['lowerarm_' + k], 0.35); }
+          } } : { dt, clip: ur.wait > 0 ? 'talk' : moving ? 'walk' : 'idle', speed: moving ? 1.25 : 1 });
+        }
         if (ur.state === 'bike') {
           const Bm = M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h));
           ENG.draw(bike, Bm);
-          ENG.draw(urbanBody, M4.ch(Bm, M4.T(0, 0.05, -0.18), M4.RX(0.25)));
-          for (const s of [-1, 1]) {
-            const p = ur.ph + (s > 0 ? 0 : Math.PI);
-            ENG.draw(urbanLeg, M4.ch(Bm, M4.T(s * 0.12, 0.86, -0.28), M4.RX(-0.9 + Math.sin(p) * 0.45)));
-          }
+          HUMAN.draw(urbanH, M4.ch(M4.T(ur.x, gy + 0.36, ur.z), M4.RY(ur.h), M4.T(0, 0, -0.22)), dist, shadow);
         } else {
-          const Bm = M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h));
-          ENG.draw(urbanBody, Bm);
-          const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
-          for (const s of [-1, 1]) ENG.draw(urbanLeg, M4.ch(Bm, M4.T(s * 0.11, 0.78, 0), M4.RX(moving ? Math.sin(ur.ph + (s > 0 ? 0 : Math.PI)) * 0.5 : 0)));
+          HUMAN.draw(urbanH, M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h)), dist, shadow);
           // his bike leans against the house wall nearby
           const hs = U.homes[ur.home];
           const [bx, bz] = [(hs[0] + homeSpot(ur.home)[0]) / 2, (hs[1] + homeSpot(ur.home)[1]) / 2];

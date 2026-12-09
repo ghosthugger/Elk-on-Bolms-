@@ -17,25 +17,6 @@ const FAMILY = (() => {
 
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
-    function personMeshes(c) {
-      const b = new Geo();
-      b.box(M4.T(0, 1.22, 0), 0.44, 0.58, 0.26, c.top);
-      b.box(M4.T(0, 0.86, 0), 0.4, 0.2, 0.24, c.legs);
-      b.box(M4.T(0, 1.64, 0), 0.22, 0.24, 0.22, SKIN);
-      b.box(M4.T(0, 1.78, -0.01), 0.25, 0.08, 0.25, c.hair);
-      if (c.long) b.box(M4.T(0, 1.6, -0.12), 0.24, 0.3, 0.06, c.hair);
-      if (c.pony) b.box(M4.T(0, 1.62, -0.17), 0.08, 0.22, 0.08, c.hair);
-      if (c.helmet) b.box(M4.T(0, 1.82, 0), 0.28, 0.1, 0.3, c.helmet);
-      if (c.beard) b.box(M4.T(0, 1.56, 0.1), 0.2, 0.1, 0.04, c.beard);
-      for (const s of [-1, 1]) b.box(M4.T(s * 0.06, 1.66, 0.112), 0.04, 0.04, 0.01, [0.1, 0.1, 0.1]);
-      const l = new Geo();
-      l.box(M4.T(0, -0.38, 0), 0.15, 0.76, 0.16, c.legs);
-      l.box(M4.T(0, -0.76, 0.04), 0.15, 0.08, 0.24, c.shoes || [0.25, 0.18, 0.12]);
-      const a = new Geo();
-      a.box(M4.T(0, -0.28, 0), 0.12, 0.56, 0.13, c.top);
-      a.box(M4.T(0, -0.6, 0), 0.1, 0.1, 0.1, SKIN);
-      return { body: ENG.mesh(b), leg: ENG.mesh(l), arm: ENG.mesh(a) };
-    }
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -87,30 +68,30 @@ const FAMILY = (() => {
     const targets = ENG.mesh(tg);
 
     // ---------- people ----------
-    const C = (top, legs, hair, extra) => Object.assign({ top, legs, hair }, extra || {});
+    const C = (shirt, trousers, hair, extra) => Object.assign({ shirt, trousers, hair, hairStyle: 'short' }, extra || {});
     const P = [
-      { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.3, 0.55, 0.35], [0.3, 0.3, 0.35], [0.75, 0.74, 0.72], { long: true }),
-        lines: ['"Oj, en älg i trädgården! Don\'t eat the roses, please."', '"Urban is out on his bike again, I think."', '"Would you like some coffee? No? Elks never do."'] },
+      { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.72, 0.07, 0.08], [0.2, 0.24, 0.36], [0.75, 0.74, 0.72], { female: true, hairStyle: 'long' }),
+        lines: ['"Nämen, en älg i trädgården! Ät inte upp mina rosor nu."', '"Urban är väl ute och cyklar igen, tror jag."', '"Vill du ha en kopp kaffe? Nej, just det, älgar dricker ju inte kaffe."'] },
       { name: 'Gösta', home: 'lower', s: 1.02, c: C([0.16, 0.2, 0.35], [0.25, 0.25, 0.28], [0.35, 0.25, 0.18], { beard: [0.35, 0.25, 0.18] }),
-        lines: ['"Tjena älgen! I might take the boat out later."', '"The water is lovely today. Yvonne is out swimming again."', '"Have you seen my kids? They are probably with Vidar and Jonathan."'] },
-      { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { long: true }),
-        lines: ['"Hej! I swim around the island every day. You should try it!"', '"The water is only a little bit cold."', '"Gösta! There is an elk here!"'] },
-      { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { pony: true, shoes: [0.95, 0.95, 0.95] }),
-        lines: ['"Hej! I\'m off running, up to Perstorp and back."', '"Vidar! Jonathan! Don\'t shoot at the elk!"', '"Ten kilometres today. Want to come along?"'] },
-      { name: 'Oskar', home: 'upper', s: 1.03, c: C([0.95, 0.5, 0.1], [0.1, 0.1, 0.12], [0.3, 0.22, 0.15], { helmet: [0.95, 0.95, 0.95] }),
-        lines: ['"Watch out, coming through on the mountain bike!"', '"There\'s a great trail through the woods behind the barn."', '"Nice antlers, älgen."'] },
-      { name: 'Vidar', home: 'upper', s: 0.68, kid: true, c: C([0.2, 0.45, 0.85], [0.25, 0.3, 0.45], [0.75, 0.6, 0.3]),
-        lines: ['"En älg! Jonathan, look!"', '"En garde! Wanna fight with tree swords?"', '"I hit the bullseye three times!"'] },
+        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."'] },
+      { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { female: true, hairStyle: 'long' }),
+        lines: ['"Hej! Jag simmar runt ön varje dag. Du borde testa!"', '"Vattnet är inte kallt, bara lite friskt."', '"Gösta! Det står en älg här!"'] },
+      { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shoes: [0.95, 0.95, 0.95] }),
+        lines: ['"Hej! Jag ska ut och springa, upp till Perstorp och tillbaka."', '"Vidar! Jonathan! Ni skjuter inte på älgen!"', '"En mil idag. Hänger du med?"'] },
+      { name: 'Oskar', home: 'upper', s: 1.03, c: C([0.95, 0.5, 0.1], [0.1, 0.1, 0.12], [0.3, 0.22, 0.15], { helmet: [0.95, 0.95, 0.95], sleeves: 'short', shoes: [0.15, 0.15, 0.17] }),
+        lines: ['"Akta, här kommer jag på mountainbiken!"', '"Det finns en grym stig genom skogen bakom ladan."', '"Snygga horn du har, älgen."'] },
+      { name: 'Vidar', home: 'upper', s: 0.68, kid: true, c: C([0.2, 0.45, 0.85], [0.25, 0.3, 0.45], [0.75, 0.6, 0.3], { sleeves: 'short' }),
+        lines: ['"En älg! Jonathan, kolla!"', '"En garde! Ska vi fäktas med pinnsvärd?"', '"Jag träffade mitt i prick tre gånger!"'] },
       { name: 'Jonathan', home: 'upper', s: 0.6, kid: true, c: C([0.9, 0.25, 0.2], [0.25, 0.3, 0.45], [0.7, 0.55, 0.28]),
-        lines: ['"Can I ride on you, älgen?"', '"Brrrm brrrm! Did you see my tractor?"', '"Vidar always wins the sword fights."'] },
-      { name: 'Elin', home: 'lower', s: 0.7, kid: true, c: C([0.7, 0.3, 0.75], [0.3, 0.3, 0.4], [0.5, 0.33, 0.18], { long: true }),
-        lines: ['"Shh, you\'re scaring the fish!"', '"Hej älgen! Do you like perch?"', '"We\'re playing in the woods later."'] },
-      { name: 'Alva', home: 'lower', s: 0.62, kid: true, c: C([0.95, 0.75, 0.2], [0.2, 0.35, 0.3], [0.62, 0.45, 0.22], { pony: true }),
-        lines: ['"Look, an elk! Pappa, an elk!"', '"I caught a fish this big!"', '"Can I pat you?"'] },
-      { name: 'Erik', home: 'lower', s: 0.55, kid: true, c: C([0.3, 0.7, 0.4], [0.25, 0.3, 0.45], [0.8, 0.68, 0.35]),
-        lines: ['"Älg! Älg! ÄLG!"', '"I want to drive the toy tractor too!"', '"Where are you going, älgen?"'] },
+        lines: ['"Får jag rida på dig, älgen?"', '"Brum brum! Såg du min traktor?"', '"Vidar vinner alltid när vi fäktas."'] },
+      { name: 'Elin', home: 'lower', s: 0.7, kid: true, c: C([0.7, 0.3, 0.75], [0.3, 0.3, 0.4], [0.5, 0.33, 0.18], { female: true, hairStyle: 'long', sleeves: 'short' }),
+        lines: ['"Schh, du skrämmer fisken!"', '"Hej älgen! Gillar du abborre?"', '"Vi ska leka i skogen sen."'] },
+      { name: 'Alva', home: 'lower', s: 0.62, kid: true, c: C([0.95, 0.75, 0.2], [0.2, 0.35, 0.3], [0.62, 0.45, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shorts: true }),
+        lines: ['"Titta, en älg! Pappa, en älg!"', '"Jag fick en så här stor fisk!"', '"Får jag klappa dig?"'] },
+      { name: 'Erik', home: 'lower', s: 0.55, kid: true, c: C([0.3, 0.7, 0.4], [0.25, 0.3, 0.45], [0.8, 0.68, 0.35], { shorts: true, sleeves: 'short' }),
+        lines: ['"Älg! Älg! ÄLG!"', '"Jag vill också köra traktorn!"', '"Vart ska du, älgen?"'] },
     ].map((p, i) => {
-      const m = personMeshes(p.c);
+      const m = { hm: HUMAN.make(p.c) };
       const home = p.home === 'lower' ? S.lowerYard : S.upperYard;
       const a = Object.assign(p, m, { x: home[0] + (rnd() - 0.5) * 8, z: home[1] + (rnd() - 0.5) * 8, h: rnd() * 6.28, y: 0,
         q: [], act: 'stand', mode: 'walk', ph: rnd() * 6, talkCd: 0, bike: BIKES[i % BIKES.length], waitElk: 0 });
@@ -149,7 +130,7 @@ const FAMILY = (() => {
       }
       a.q.push({ t: 'walk', x, z, mode: mode || (a.kid ? 'run' : 'walk') });
     }
-    const SPEED = { walk: 1.3, run: 3.0, jog: 3.3, bike: 5.2, mtb: 6.5, swim: 1.2, toy: 2.2 };
+    const SPEED = { walk: 1.3, run: 3.0, jog: 4.95, bike: 5.2, mtb: 6.5, swim: 1.2, toy: 2.2 };
     function stepToward(a, x, z, sp, dt) {
       const dx = x - a.x, dz = z - a.z, L = Math.hypot(dx, dz);
       if (L < 0.25) return true;
@@ -353,7 +334,7 @@ const FAMILY = (() => {
           const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6 * car.dir), elk.z - (z0 + Math.cos(car.h) * 6 * car.dir));
           const nearEnds = Math.min(car.d, total - car.d) < 50;
           let target = nearEnds ? 6 : 16;
-          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Someone') + ' in ' + car.label + ': *beep beep* "Move, älgen!"', 2600); } }
+          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Someone') + ' in ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
           else car.honked = false;
           car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
           car.d += car.dir * car.v * dt;
@@ -468,54 +449,62 @@ const FAMILY = (() => {
     }
 
     // ---------- drawing ----------
-    function drawPerson(a, eye) {
+    // Which clip each activity plays, at what rate, plus small joint tweaks (local x swings limbs forward)
+    function animFor(a, t) {
+      const rx = HUMAN.rx, f = a.c.female;
+      const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
+      if (a.waitElk > 0) return { clip: 'talk' };
+      if (riding) return { clip: 'sit', fn: (P, J) => {
+        const lean = a.mode === 'mtb' ? 0.45 : 0.25;
+        rx(P, J.spine_01, lean);
+        for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
+          const c = Math.sin(t * 9 + ph);
+          rx(P, J['thigh_' + s], -0.1 + c * 0.35); rx(P, J['calf_' + s], -0.15 - c * 0.35);
+          rx(P, J['upperarm_' + s], 0.95 - lean * 0.3); rx(P, J['lowerarm_' + s], 0.15);
+        }
+      } };
+      if (a.act === 'toy') return { clip: 'sit', fn: (P, J) => { for (const s of ['l', 'r']) { rx(P, J['thigh_' + s], -0.25); rx(P, J['calf_' + s], -0.6); rx(P, J['upperarm_' + s], 0.6); } } };
+      if (a.act === 'boat') return { clip: 'sit' };
+      if (a.mode === 'swim' && a.act === 'move') return { clip: 'swim', speed: 0.9 };
+      if (a.act === 'move') {
+        if (a.mode === 'jog') return { clip: 'run', speed: SPEED.jog / 4.6 };
+        if (a.mode === 'run') return { clip: 'jog', speed: SPEED.run / 2.6 };
+        return { clip: f ? 'walkF' : 'walk', speed: f ? 1.05 : 1.25 };
+      }
+      if (a.act === 'fish') return { clip: 'fish' };
+      if (a.act === 'sword') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.1 + Math.sin(t * 7 + a.s * 10) * 0.75); rx(P, J.lowerarm_r, 0.5); rx(P, J.spine_01, 0.1); } };
+      if (a.act === 'aim') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 1.45); rx(P, J.upperarm_l, 1.35); rx(P, J.lowerarm_l, 0.4); HUMAN.rz(P, J.upperarm_l, 0.35); } };
+      if (a.act === 'stretch') return { clip: 'idle', fn: (P, J) => { rx(P, J.upperarm_r, 2.8); rx(P, J.upperarm_l, 2.8); } };
+      return { clip: 'idle' };
+    }
+    function drawPerson(a, eye, shadow) {
       const swim = a.mode === 'swim' && a.act === 'move';
       const inBoat = a.act === 'boat';
-      const gy = inBoat ? a.y : swim ? -1.15 * a.s : Math.max(0.2, hAt(a.x, a.z));
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const toyDrive = a.act === 'toy';
-      let base = M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h), M4.S(a.s, a.s, a.s));
-      const t = a.ph;
-      if (riding) {
-        ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
-        base = M4.ch(base, M4.T(0, 0.05, -0.18), M4.RX(a.mode === 'mtb' ? 0.45 : 0.25));
-      } else if (toyDrive) {
-        base = M4.ch(base, M4.T(0, -0.35, -0.3));
-      } else if (swim) {
-        base = M4.ch(base, M4.T(0, 1.2, 0), M4.RX(1.25), M4.T(0, -1.2, 0));
-      } else if (inBoat) {
-        base = M4.ch(base, M4.T(0, -0.45, 0));
-      }
-      ENG.draw(a.body, base);
-      const sw = a.act === 'move' ? Math.sin(t * (a.mode === 'run' || a.mode === 'jog' ? 9 : 6)) : 0;
-      const amp = a.mode === 'run' || a.mode === 'jog' ? 0.8 : 0.45;
-      for (const s of [-1, 1]) {
-        let legR = 0, armR = 0, armZ = 0;
-        if (riding) { legR = -1.0 + Math.sin(t * 9 + (s > 0 ? 0 : Math.PI)) * 0.45; armR = -1.1; }
-        else if (toyDrive || inBoat || a.act === 'fish' && false) { legR = -1.45; armR = -0.9; }
-        else if (swim) { legR = Math.sin(t * 6 + (s > 0 ? 0 : Math.PI)) * 0.3; armR = t * 3 + (s > 0 ? 0 : Math.PI); }
-        else if (a.act === 'move') { legR = sw * amp * s; armR = -sw * amp * s * 0.8; }
-        else if (a.act === 'sword') { if (s > 0) armR = -1.6 + Math.sin(t * 7 + a.s * 10) * 0.9; }
-        else if (a.act === 'aim') { armR = -1.5; armZ = -s * 0.2; }
-        else if (a.act === 'fish') { if (s > 0) armR = -0.9; }
-        else if (a.act === 'stretch') { armR = -3.0; }
-        ENG.draw(a.leg, M4.ch(base, M4.T(s * 0.11, 0.78, 0), M4.RX(legR)));
-        const A = M4.ch(base, M4.T(s * 0.29, 1.47, 0), M4.RX(armR), M4.RZ(armZ));
-        ENG.draw(a.arm, A);
-        const hand = M4.ch(A, M4.T(0, -0.6, 0));
-        if (s > 0 && a.act === 'sword') ENG.draw(sword, M4.ch(hand, M4.RX(Math.PI / 2)));
-        if (s > 0 && a.act === 'aim') ENG.draw(gun, M4.ch(hand, M4.RX(Math.PI / 2), M4.T(-0.14, 0, 0)));
-        if (s > 0 && a.act === 'fish') {
-          const R = M4.ch(hand, M4.RX(1.5), M4.RX(-0.5));
-          ENG.draw(rod, R);
-          const tip = M4.ch(R, M4.T(0, 0, 2.4));
-          ENG.draw(line, M4.ch(M4.T(tip[12], tip[13], tip[14]), M4.S(1, Math.max(0.2, tip[13] + 0.1), 1)));
-        }
+      const gy = inBoat ? a.y : swim ? -1.02 * a.s : Math.max(0.2, hAt(a.x, a.z));
+      const dist = Math.hypot(eye[0] - a.x, eye[2] - a.z);
+      const now = performance.now() / 1000;
+      if (!shadow) { const dt = Math.min(0.1, now - (a.lastAnim || now)); a.lastAnim = now; HUMAN.update(a.hm, Object.assign({ dt }, animFor(a, now))); }
+      let y = gy;
+      if (riding) { ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h))); y = gy + 0.86 - 0.5 * a.s; }
+      else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
+      else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
+      const M = M4.ch(M4.T(a.x, y, a.z), M4.RY(a.h), riding ? M4.T(0, 0, -0.22) : M4.id(), M4.S(a.s, a.s, a.s));
+      HUMAN.draw(a.hm, M, dist, shadow);
+      if (dist > 60 || !a.hm.inst.fresh) return;
+      if (a.act === 'sword') ENG.draw(sword, HUMAN.handMat(a.hm, M, 'r'));
+      if (a.act === 'aim') ENG.draw(gun, HUMAN.handMat(a.hm, M, 'r'));
+      if (a.act === 'fish') {
+        const R = M4.ch(HUMAN.handMat(a.hm, M, 'r'), M4.RX(-0.7));
+        ENG.draw(rod, R);
+        const tip = M4.ch(R, M4.T(0, 0, 2.4));
+        ENG.draw(line, M4.ch(M4.T(tip[12], tip[13], tip[14]), M4.S(1, Math.max(0.2, tip[13] + 0.1), 1)));
       }
     }
     function draw(eye, shadow) {
       const far = shadow ? 90 : 260;
-      for (const a of P) if (!a.inCar && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye);
+      for (const a of P) if (!a.inCar && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye, shadow);
       drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
