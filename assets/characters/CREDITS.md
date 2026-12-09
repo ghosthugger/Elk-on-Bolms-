@@ -10,4 +10,4 @@
 The moose is used under CC BY 4.0: credit to Ulrik Langvandsbråten, shown in the game's intro and here.
 Baked into src/skindata.js by tools/bake_characters.py.
 
-The Coronet 32 Oceanfarer ("Cheri") in src/coronet.js is modelled in code from the owner's photo.
+The Coronet 32 Oceanfarer ("Cheri") comes from the owner's own Fusion design (assets/coronet/Coronet_32_Oceanfarer.stl), painted after the owner's photo.

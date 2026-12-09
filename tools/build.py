@@ -8,6 +8,7 @@ MODULES = [
     "src/skindata.js",
     "src/skin.js",
     "src/human.js",
+    "src/coronetdata.js",
     "src/coronet.js",
     "src/race.js",
     "src/models.js",
