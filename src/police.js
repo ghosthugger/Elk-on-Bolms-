@@ -30,7 +30,7 @@ const POLICE = (() => {
       chaos: 120,
       sound: 'metal',
       debris: [0.95, 0.85, 0.2],
-      msg: 'Smashed a mailbox! +Wanted',
+      msg: 'Krossade en brevlåda! +Efterlyst',
       comY: 0.7,
     },
     fence: {
@@ -42,7 +42,7 @@ const POLICE = (() => {
       chaos: 100,
       sound: 'wood',
       debris: [0.62, 0.18, 0.14],
-      msg: 'Splintered a Småland fence!',
+      msg: 'Spräckte en småländsk gärdesgård!',
       comY: 0.55,
     },
     trash: {
@@ -54,7 +54,7 @@ const POLICE = (() => {
       chaos: 130,
       sound: 'metal',
       debris: [0.22, 0.48, 0.26],
-      msg: 'Trashed a wheelie bin!',
+      msg: 'Vräkte omkull en soptunna!',
       comY: 0.55,
     },
     table: {
@@ -66,7 +66,7 @@ const POLICE = (() => {
       chaos: 180,
       sound: 'wood',
       debris: [0.64, 0.46, 0.28],
-      msg: 'Flipped a picnic table!',
+      msg: 'Vände upp och ner på ett picknickbord!',
       comY: 0.5,
     },
     sign: {
@@ -78,7 +78,7 @@ const POLICE = (() => {
       chaos: 200,
       sound: 'metal',
       debris: [0.96, 0.8, 0.12],
-      msg: 'Wrecked an elk warning sign! Ironic.',
+      msg: 'Knockade en varningsskylt för älg! Ironiskt.',
       comY: 1.0,
     },
     crate: {
@@ -90,7 +90,7 @@ const POLICE = (() => {
       chaos: 150,
       sound: 'wood',
       debris: [0.74, 0.52, 0.26],
-      msg: 'Scattered an apple crate!',
+      msg: 'Spred ut en äpplelåda!',
       comY: 0.45,
     },
     car: {
@@ -104,7 +104,7 @@ const POLICE = (() => {
       chaos: 350,
       sound: 'car',
       debris: [0.98, 0.82, 0.28],
-      msg: 'Rammed a parked Volvo! POLIS alerted!',
+      msg: 'Stångade en parkerad Volvo! Polisen larmad!',
       comY: 0.75,
     },
   };
@@ -625,7 +625,7 @@ const POLICE = (() => {
       notifyStars(stars, false);
     } else if (heat >= 8 && warnMsgCd <= 0) {
       warnMsgCd = 3.0;
-      say('Neighbors are watching… keep causing trouble to trigger POLIS!', 2200);
+      say('Grannarna håller utkik… fortsätt bråka så kommer POLISEN!', 2200);
     }
 
     if (cb && typeof cb.onChaos === 'function' && (addChaos > 0 || reason)) {
@@ -680,7 +680,7 @@ const POLICE = (() => {
         cb.onDropLoot(Math.random() < 0.35 ? 'fika' : 'apple', p.x - dirZ * 1.0, p.z + dirX * 1.0);
       }
       heatAmt = 22;
-      outMsg = 'Raided an apple crate! Bonus apples spilled out! +Wanted';
+      outMsg = 'Plundrade en äpplelåda! Extraäpplen rullade ut! +Efterlyst';
     }
     playAudio('smash', spec.sound);
     smashed++;
@@ -758,9 +758,9 @@ const POLICE = (() => {
           carAlarmTimer = 11.0;
           if (cb && typeof cb.onCarAlarm === 'function') cb.onCarAlarm(p.x, p.z);
           if (wasIntact) carsRammed++;
-          addHeat(30, 'Rammed a parked Volvo!', p.x, p.z, 350);
+          addHeat(30, 'Stångade en parkerad Volvo!', p.x, p.z, 350);
           hitCount++;
-          recordMsg('Car alarm blaring! Wolves scared & cops distracted!', 4);
+          recordMsg('Billarmet tjuter! Vargarna skräms och polisen blir distraherad!', 4);
         }
       }
     }
@@ -782,9 +782,9 @@ const POLICE = (() => {
         burst(c.x, c.y + 1.4, c.z, 8, [0.25, 0.55, 1.0], 5.5, 0.18, 0.55, 13);
         playAudio('smash', 'car');
         carsRammed++;
-        addHeat(35, 'Antler-rammed a POLIS cruiser!', c.x, c.z, 400);
+        addHeat(35, 'Stångade en polisbil med hornen!', c.x, c.z, 400);
         hitCount++;
-        recordMsg('Antler-rammed a POLIS cruiser!', 6);
+        recordMsg('Stångade en polisbil med hornen!', 6);
       }
     }
 
@@ -802,12 +802,12 @@ const POLICE = (() => {
         o.kvz = dz * 10.5;
         burst(o.x, o.y + 1.1, o.z, 10, [0.95, 0.92, 0.72], 5.0, 0.18, 0.5, 12);
         playAudio('hit');
-        addHeat(30, 'Booped an officer with antlers!', o.x, o.z, 300);
+        addHeat(30, 'Puffade en polis med hornen!', o.x, o.z, 300);
         hitCount++;
         recordMsg(
           o.ranger
-            ? 'Booped a Forest Ranger with antlers! +Wanted'
-            : 'Booped an officer with antlers! +Wanted',
+            ? 'Puffade en skogvaktare med hornen! +Efterlyst'
+            : 'Puffade en polis med hornen! +Efterlyst',
           5
         );
       }
@@ -829,12 +829,12 @@ const POLICE = (() => {
         burst(v.x, v.y + 1.0, v.z, 8, [0.95, 0.9, 0.7], 4.2, 0.16, 0.45, 11);
         playAudio('hit');
         const lootKind = taxVillager(v);
-        addHeat(24, 'Elk Tax on a villager!', v.x, v.z, 220);
+        addHeat(24, 'Älgskatt på en bybo!', v.x, v.z, 220);
         hitCount++;
         recordMsg(
           lootKind
-            ? 'Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!'
-            : 'Charged a villager! They called 112!',
+            ? 'Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!'
+            : 'Rusade mot en bybo! Hen ringde 112!',
           4
         );
       }
@@ -854,9 +854,9 @@ const POLICE = (() => {
         burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
         burst(ix, gy + 1.3, iz, 8, [0.84, 0.80, 0.72], 4.0, 0.26, 0.6, 8);
         playAudio('smash', 'wood');
-        addHeat(12, 'Headbutted a cottage!', ix, iz, 120);
+        addHeat(12, 'Skallade en stuga!', ix, iz, 120);
         hitCount++;
-        recordMsg('Headbutted a cottage! Angry homeowner called 112!', 1);
+        recordMsg('Skallade en stuga! Den arga ägaren ringde 112!', 1);
         break;
       }
     }
@@ -914,7 +914,7 @@ const POLICE = (() => {
         if (d2 <= 18 * 18 && !v.taxed) {
           taxedLoot = taxVillager(v);
           v.called = true;
-          addHeat(24, 'Bellowed Elk Tax on a villager!', v.x, v.z, 220);
+          addHeat(24, 'Vrålade fram älgskatt från en bybo!', v.x, v.z, 220);
         }
       }
     }
@@ -948,9 +948,9 @@ const POLICE = (() => {
       }
     }
     if (taxedLoot) {
-      say('Robbed a local! +2 Bonus Apples & Fika Turbo dropped — POLIS alerted!', 2800);
+      say('Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!', 2800);
     } else if (scaredAny && stars === 0) {
-      say('Your mighty elk bellow startled the locals!', 2000);
+      say('Ditt mäktiga älgvrål skrämde byborna!', 2000);
     }
   }
 
@@ -1157,7 +1157,7 @@ const POLICE = (() => {
           if (v.callT <= 0) {
             v.called = true;
             addHeat(15, '112 Call', elk.x, elk.z, 120);
-            say('Panicked villager called 112!', 2400);
+            say('En panikslagen bybo ringde 112!', 2400);
           }
         }
 
@@ -1676,7 +1676,7 @@ const POLICE = (() => {
         tranqTimer = 2.5;
         playAudio('hit');
         burst(elk.x, elk.y + 1.5, elk.z, 16, [0.28, 0.95, 0.72], 4.8, 0.2, 0.6, 8);
-        say('Hit by a tranquilizer dart! Weave to dodge!', 2100);
+        say('Träffad av en bedövningspil! Sicksacka för att undvika dem!', 2100);
       }
     }
   }
@@ -1886,7 +1886,7 @@ const POLICE = (() => {
           arrestPct = 0;
           disengageAllPolice();
           playAudio('escaped');
-          say('ESCAPED! The police lost your trail.', 3200);
+          say('UNDKOMMEN! Polisen har tappat spåret.', 3200);
           notifyStars(0, false);
           notifyArrest(0);
         }
@@ -2313,7 +2313,7 @@ const POLICE = (() => {
         disengageAllPolice();
         playAudio('sanctuary');
         burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
-        say('SANCTUARY! The ancient Bolmsö stones hid your tracks — Wanted cleared!', 3400);
+        say('FRISTAD! De urgamla stenarna på Bolmsö dolde dina spår. Inte längre efterlyst!', 3400);
         notifyStars(0, false);
         notifyArrest(0);
         return true;

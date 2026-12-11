@@ -781,7 +781,7 @@ const ISLAND = (() => {
     // Short shore approach apron (-8..0) so stepping onto the bridge is butter smooth
     const yAppStart = hAt(cfg.x - dx * 8, cfg.z - dz * 8);
     walkableDecks.push(
-      makeWalkableDeck('Bolmsöbron Approach', 'asphalt', cfg.x - dx * 8, cfg.z - dz * 8, dx, dz, 8, 3.6, yAppStart, yStart)
+      makeWalkableDeck('Bolmsöbrons påfart', 'asphalt', cfg.x - dx * 8, cfg.z - dz * 8, dx, dz, 8, 3.6, yAppStart, yStart)
     );
 
     // Left & right bridge guardrail OBBs
@@ -802,7 +802,7 @@ const ISLAND = (() => {
         4.2,
         1.55,
         1.8,
-        'Bolmsöbron is closed to elks — stay on the island!'
+        'Bolmsöbron är stängd för älgar. Stanna på ön!'
       )
     );
 
@@ -1037,7 +1037,7 @@ const ISLAND = (() => {
 
     // 3E. Walkable deck & OBB colliders for Bolmsöleden
     walkableDecks.push(
-      makeWalkableDeck('Bolmsöleden Pier', 'concrete', cfg.x + dx * (-4), cfg.z + dz * (-4), dx, dz, blockDist + 8, 4.1, deckY, deckY)
+      makeWalkableDeck('Bolmsöledens färjeläge', 'concrete', cfg.x + dx * (-4), cfg.z + dz * (-4), dx, dz, blockDist + 8, 4.1, deckY, deckY)
     );
 
     // Left & right pier side railings
@@ -1077,7 +1077,7 @@ const ISLAND = (() => {
         4.6,
         1.35,
         1.9,
-        'Bolmsöleden ferry is closed to elks — no leaving the island!'
+        'Bolmsöledens färja tar inte med älgar. Du får inte lämna ön!'
       )
     );
 
@@ -1090,7 +1090,7 @@ const ISLAND = (() => {
         6.0,
         14.6,
         6.5,
-        'Bolmsöleden ferry is closed to elks — no leaving the island!'
+        'Bolmsöledens färja tar inte med älgar. Du får inte lämna ön!'
       )
     );
 

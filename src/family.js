@@ -282,7 +282,7 @@ const FAMILY = (() => {
     const CARS = ['ford', 'volvo', 'kia'].map(k => {
       const c = F.cars[k];
       return { kind: k, mesh: carMesh(k), park: c, x: c.x, z: c.z, h: c.h, y: Math.max(0.2, hAt(c.x, c.z)), state: 'parked', t: 120 + rnd() * 400,
-        drivers: { ford: ['Åsa', 'Oskar'], volvo: ['Gösta'], kia: ['Lisa'] }[k], board: false, label: { ford: 'the red Ford', volvo: 'the blue Volvo XC90', kia: 'the black Kia EV6' }[k] };
+        drivers: { ford: ['Åsa', 'Oskar'], volvo: ['Gösta'], kia: ['Lisa'] }[k], board: false, label: { ford: 'den röda Forden', volvo: 'den blå Volvo XC90:n', kia: 'den svarta Kia EV6:an' }[k] };
     });
     let boardHome = true;   // the surfboard leans against house 10 unless it is out on a roof
     const routeLen = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; };
@@ -334,7 +334,7 @@ const FAMILY = (() => {
           const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6 * car.dir), elk.z - (z0 + Math.cos(car.h) * 6 * car.dir));
           const nearEnds = Math.min(car.d, total - car.d) < 50;
           let target = nearEnds ? 6 : 16;
-          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Someone') + ' in ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
+          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
           else car.honked = false;
           car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
           car.d += car.dir * car.v * dt;

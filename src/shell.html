@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="sv"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-select:none,viewport-fit=cover">
-<title>Elk on Bolmsö</title>
+<title>Älgen på Bolmsö</title>
 <style>
 :root{color-scheme:dark;--red:#a3271b;--red-d:#6b170f;--gold:#f7c948;--ink:#fff;--bg:#9bc2df;--panel:#131a16e6;--border:#ffffff33}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -157,107 +157,109 @@ body.touch #touch-ui{display:block}
 <div class="hud-left">
   <div class="pill-row">
     <div class="hud"><span class="ap"></span><span><span id="cnt">0</span> / <span id="tot">25</span></span><span class="tm" id="tm">0:00</span></div>
-    <div class="chaos-pill" id="chaos-pill"><span>CHAOS</span><span id="chaos-val">0</span></div>
+    <div class="chaos-pill" id="chaos-pill"><span>KAOS</span><span id="chaos-val">0</span></div>
   </div>
   <div class="bars">
-    <div class="bar-wrap" title="Health"><div class="bar-fill" id="hp-bar"></div></div>
-    <div class="stam-row"><div class="bar-wrap" title="Stamina"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Rest</span></div>
+    <div class="bar-wrap" title="Hälsa"><div class="bar-fill" id="hp-bar"></div></div>
+    <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
-  <div id="fika-pill">FIKA TURBO <span id="fika-t">14s</span></div>
-  <button id="stop" type="button">Stop &amp; save</button>
+  <div id="fika-pill">FIKA TURBO <span id="fika-t">14 s</span></div>
+  <button id="stop" type="button">Avsluta och spara</button>
 </div>
 
 <div class="hud-right">
-  <div id="stars" aria-label="Wanted level"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
-  <div id="chase-status"><span id="chase-lbl">SPOTTED</span><div id="chase-track"><div id="chase-bar"></div></div></div>
-  <canvas id="mm" width="360" height="576" title="Click or press M for the big map: drag to pan, scroll or pinch to zoom, tap to close"></canvas>
+  <div id="stars" aria-label="Efterlysningsnivå"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
+  <div id="chase-status"><span id="chase-lbl">UPPTÄCKT</span><div id="chase-track"><div id="chase-bar"></div></div></div>
+  <canvas id="mm" width="360" height="576" title="Klicka eller tryck M för stora kartan: dra för att panorera, scrolla eller nyp för att zooma, tryck för att stänga"></canvas>
 </div>
 
 <div id="warn-stack">
-  <div id="arrest-box"><div class="lbl">POLIS ARRESTING YOU — RUN OR RAM!</div><div id="arrest-track"><div id="arrest-fill"></div></div></div>
-  <div id="wolf-warn">WOLF PURSUING — GALLOP, SWIM OR RAM!</div>
+  <div id="arrest-box"><div class="lbl">POLISEN GRIPER DIG! SPRING ELLER STÅNGA!</div><div id="arrest-track"><div id="arrest-fill"></div></div></div>
+  <div id="wolf-warn">VARGEN JAGAR DIG! GALOPPERA, SIMMA ELLER STÅNGA!</div>
   <div id="msg"></div>
 </div>
 
 <div id="keys-bar">
-  <span><b>WASD</b> Move</span>
-  <span><b>Shift</b> Gallop · <b>Alt</b> Walk</span>
-  <span><b>Space</b> Jump</span>
-  <span><b>Click / F</b> Antler Ram</span>
-  <span><b>Q</b> Bellow</span>
-  <span><b>M</b> Map</span>
-  <span><b>Esc</b> Unlock / Pause</span>
+  <span><b>WASD</b> Gå</span>
+  <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
+  <span><b>Mellanslag</b> Hoppa</span>
+  <span><b>Klick / F</b> Stånga</span>
+  <span><b>Q</b> Böla</span>
+  <span><b>M</b> Karta</span>
+  <span><b>Esc</b> Släpp / Paus</span>
 </div>
 
 <div id="touch-ui">
   <div id="joy"><div id="knob"></div></div>
-  <button class="btn" id="pause-btn" aria-label="Pause">❚❚</button>
-  <div id="touch-hint">Drag left to trot (push far to gallop) · Drag right to look</div>
-  <button class="btn" id="bellow">Call</button>
+  <button class="btn" id="pause-btn" aria-label="Paus">❚❚</button>
+  <div id="touch-hint">Dra till vänster för att trava (långt för galopp) · Dra till höger för att titta</div>
+  <button class="btn" id="bellow">Böla</button>
   <button class="btn" id="zoom">Zoom</button>
-  <button class="btn" id="bash">Ram</button>
-  <button class="btn" id="jump">Jump</button>
+  <button class="btn" id="bash">Stånga</button>
+  <button class="btn" id="jump">Hoppa</button>
 </div>
 
 <div id="intro" class="overlay on"><div class="card">
-  <h1>The Elk of Bolmsö</h1>
-  <p>Roam Bollstad, its expanded southern hamlet, forest trails, and Lake Bolmen. Eat every apple — or cause mayhem and outrun Ljungby Polis.</p>
+  <h1>Älgen på Bolmsö</h1>
+  <p>Ströva runt i Bollstad, byarna söderut, skogsstigarna och Bolmen. Ät upp alla äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
-    <li><b>Controls:</b> Click locks mouse (<b>Esc</b> unlocks/pauses). WASD trot (never tires), <b>Shift</b> gallop (uses stamina, about 25 s), <b>Alt</b> walk, <b>Space</b> jump, <b>Left Click / F</b> antler ram, <b>Q</b> bellow.</li>
-    <li><b>Peaceful vs. Outlaw:</b> Forest apples never trigger police — you can forage peacefully. Or rob locals (amber dots on map) with <b>Q / Click / F</b> for a huge shortcut: <b>+2 bonus apples &amp; 14s Fika Turbo</b> (triggers POLIS!).</li>
-    <li><b>Escape the POLIS:</b> Dodge their radar vision cones, hide in deep woods (<b>2× faster</b> escape), swim into Lake Bolmen, or slip into the green <b>Viking Stone Sanctuaries</b> to clear stars instantly.</li>
-    <li><b>Wild Wolves:</b> Prowl the forests independently of police — gallop, swim, or antler-ram them!</li>
-    <li><b>Hitch a ride:</b> Farmers drive tractors on the real roads between <b>Bolmsö kyrka</b>, the <b>Tannåker shop</b> (over the bridge) and <b>Bakarebo</b>. Jump onto the back of a hay wagon to ride along. Green squares on the map.</li>
-    <li><b>Take the boat:</b> the little yellow rowing boat is tied to a pole just off the shore below the house. Wade out and climb in, row with W/S and A/D (or the stick), hold Shift (or push the stick far) for the electric motor. Jump to step out.</li>
-    <li><b>Urban's tractor:</b> find <b>Urban</b> (blue dot on the map) around house 2 or house 10, or on his bike between them. He gives you the keys to the long barn by house 10; the door at its north end hides an old grey tractor you can drive anywhere.</li>
-    <li><b>The family:</b> Urban &amp; Lisa down by the lake, Åsa, Oskar, Vidar &amp; Jonathan in the upper house, Gösta &amp; Yvonne with Elin, Alva &amp; Erik. Say hej! (light-blue dots on the map)</li>
+    <li><b>Styrning:</b> Klicka för att låsa musen (<b>Esc</b> släpper/pausar). WASD travar (blir aldrig trött), <b>Shift</b> galopperar (tar ork, ungefär 25 s), <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>Vänsterklick / F</b> stångar, <b>Q</b> bölar.</li>
+    <li><b>Snäll eller laglös:</b> Skogsäpplen lockar aldrig dit polisen, så du kan beta i lugn och ro. Eller råna bybor (gula prickar på kartan) med <b>Q / klick / F</b> för en stor genväg: <b>+2 extraäpplen och 14 s fikaturbo</b> (då kommer POLISEN!).</li>
+    <li><b>Fly från POLISEN:</b> Undvik deras synkoner, göm dig i djupa skogen (<b>dubbelt så snabb</b> flykt), simma ut i Bolmen eller smit in i de gröna <b>domarringarna</b> för att bli av med stjärnorna direkt.</li>
+    <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
+    <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
+    <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
+    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) vid hus 2 eller hus 10, eller på cykeln mellan dem. Han ger dig nycklarna till långladan vid hus 10. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
+    <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
+    <li><b>Skip-Bo:</b> gå in på <b>Hjärtstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
   </ul>
-  <button class="cta" id="go" disabled>Loading Bolmsö…</button>
-  <div class="gfx" role="group" aria-label="Graphics quality"><span>Graphics</span><button id="gfxHigh" class="seg" type="button">Realistic</button><button id="gfxLow" class="seg" type="button">Classic</button><em id="gfxNote"></em></div>
-  <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">The whole of Bolmsö at real 1:1 scale (18 km). Elevation, land cover and place names © Lantmäteriet; roads © OpenStreetMap contributors. Elk model: “Low Poly: Moose” by Ulrik Langvandsbråten (CC BY 4.0); people: Quaternius / Mesh2Motion (CC0).</p>
-  <h2>High scores</h2>
+  <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
+  <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
+  <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">Hela Bolmsö i verklig skala 1:1 (18 km). Höjddata, marktäcke och ortnamn © Lantmäteriet; vägar © OpenStreetMaps bidragsgivare. Älgmodell: ”Low Poly: Moose” av Ulrik Langvandsbråten (CC BY 4.0); människor: Quaternius / Mesh2Motion (CC0).</p>
+  <h2>Topplista</h2>
   <ol class="hs" id="hs"></ol>
   <p class="where"></p>
-  <p class="src">Full Bolmsö Island in Lake Bolmen · Bollstad, Kyrkby, Bolmsöbron &amp; Ferry · 900 × 1440 m</p>
+  <p class="src">Hela Bolmsö i sjön Bolmen · Bollstad, Kyrkby, Bolmsöbron och färjan</p>
 </div></div>
 
 <div id="pause" class="overlay"><div class="card">
-  <h1>Paused</h1>
-  <p>Cursor released. Click Resume to lock your mouse and return to Bolmsö.</p>
-  <div class="row-ctrl"><span>Mouse Sensitivity</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
-  <div class="row-ctrl"><span>Sound Effects &amp; Sirens</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Sound: ON</button></div>
-  <button class="cta" id="resume">Resume &amp; Lock Cursor</button>
-  <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Stop &amp; Save Score</button>
-  <button class="cta sec" id="restart-p">Restart Run</button>
+  <h1>Pausat</h1>
+  <p>Muspekaren är fri. Klicka på Fortsätt för att låsa musen och återvända till Bolmsö.</p>
+  <div class="row-ctrl"><span>Muskänslighet</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
+  <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
+  <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
+  <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
+  <button class="cta sec" id="restart-p">Börja om</button>
 </div></div>
 
 <div id="win" class="overlay"><div class="card win">
-  <h1 id="wh">All apples eaten!</h1>
-  <p>Apples: <b id="wa">0</b> · Time: <b id="wt">0:00.0</b></p>
+  <h1 id="wh">Alla äpplen uppätna!</h1>
+  <p>Äpplen: <b id="wa">0</b> · Tid: <b id="wt">0:00.0</b></p>
   <div id="saveBox">
-    <div class="save-row"><input id="nm" maxlength="16" placeholder="Your elk name…"><button id="save" type="button">Save</button></div>
+    <div class="save-row"><input id="nm" maxlength="16" placeholder="Din älgs namn…"><button id="save" type="button">Spara</button></div>
   </div>
-  <h2>High scores</h2>
+  <h2>Topplista</h2>
   <ol class="hs" id="hs2"></ol>
   <p class="where"></p>
-  <button class="cta" id="again">Play Again</button>
+  <button class="cta" id="again">Spela igen</button>
 </div></div>
 
 <div id="end" class="overlay"><div class="card" id="end-card">
-  <h1 id="end-title">BUSTED</h1>
-  <p id="end-sub">Ljungby Polis caught the rogue elk of Bolmsö.</p>
+  <h1 id="end-title">GRIPEN</h1>
+  <p id="end-sub">Ljungbypolisen fick tag på busälgen från Bolmsö.</p>
   <div class="stats-grid">
-    <div class="stat-box"><div class="v" id="st-apples">0 / 25</div><div class="k">Apples Eaten</div></div>
-    <div class="stat-box"><div class="v" id="st-chaos">0</div><div class="k">Chaos Score</div></div>
-    <div class="stat-box"><div class="v" id="st-stars">0 ★</div><div class="k">Peak Wanted</div></div>
-    <div class="stat-box"><div class="v" id="st-smashed">0</div><div class="k">Props Smashed</div></div>
+    <div class="stat-box"><div class="v" id="st-apples">0 / 25</div><div class="k">Äpplen ätna</div></div>
+    <div class="stat-box"><div class="v" id="st-chaos">0</div><div class="k">Kaospoäng</div></div>
+    <div class="stat-box"><div class="v" id="st-stars">0 ★</div><div class="k">Högsta efterlysning</div></div>
+    <div class="stat-box"><div class="v" id="st-smashed">0</div><div class="k">Saker sönderslagna</div></div>
   </div>
-  <button class="cta sec" id="end-save" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Save Score to Leaderboard</button>
-  <button class="cta" id="play-again">Play Again</button>
+  <button class="cta sec" id="end-save" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Spara poängen på topplistan</button>
+  <button class="cta" id="play-again">Spela igen</button>
 </div></div>
 
 <div id="err"></div>
-<script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Error: '+m+' (line '+l+')'};</script>
+<script>window.onerror=(m,s,l)=>{if(document.getElementById('err').dataset.nogl)return true;document.getElementById('err').textContent='Fel: '+m+' (rad '+l+')'};</script>
 <script>
 /*WORLD*/
 </script>

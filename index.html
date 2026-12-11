@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="sv"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Elk on Bolmsö</title>
+<title>Älgen på Bolmsö</title>
 <style>html,body{margin:0;height:100%;background:#1a2c1d;color:#fff;font:16px system-ui,sans-serif;display:grid;place-items:center}a{color:#fff}</style>
 </head><body>
-<p id="s">Loading the island…</p>
+<p id="s">Laddar ön…</p>
 <script>
 // Ask (uncached) which build is current, then load that build. The big game file is only re-downloaded when it changes.
 fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():String(Date.now())).catch(()=>String(Date.now()))
  .then(v=>fetch('game.html?v='+encodeURIComponent(v.trim())))
  .then(r=>{if(!r.ok)throw r.status;return r.text()})
  .then(h=>{document.open();document.write(h);document.close()})
- .catch(()=>{document.getElementById('s').innerHTML='Could not load. <a href="game.html">Open the game</a>'});
+ .catch(()=>{document.getElementById('s').innerHTML='Kunde inte ladda. <a href="game.html">Öppna spelet</a>'});
 </script>
 </body></html>

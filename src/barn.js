@@ -152,7 +152,7 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid tian, porten är på norra gaveln." (You got the barn keys: the tractor is in the long barn by house 10, door at the north end.)', 7500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid tian, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid hus 10, porten är på norra gaveln.)', 7500);
         } else {
           say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"'][Math.floor(Math.random() * 3)], 3200);
         }
@@ -188,9 +188,9 @@ const BARN = (() => {
       const dd = Math.hypot(elk.x - dcx, elk.z - dcz);
       if (st.keys && !st.open && dd < 9 && started) {
         st.open = true;
-        say('You unlock the barn door with Urban\'s keys. An old grey tractor is inside! Walk in to climb aboard.', 4500);
+        say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
       }
-      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('The barn door is locked. Urban has the keys; he is usually around house 2 or house 10.', 4000); }
+      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller hus 10.', 4000); }
       if (dd > 15) st.lockedMsg = false;
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
@@ -201,7 +201,7 @@ const BARN = (() => {
         const reachable = !insideBarn(tr.x, tr.z, 0) || st.open;
         if (tr.armed && reachable && (td < 2.6 || (insideBarn(tr.x, tr.z, 0) && dd < 3.2))) {
           tr.aboard = true; tr.armed = false;
-          say('You\'re on the tractor! W/S drive, A/D steer, hold Shift for full throttle. Jump to get off.', 4500);
+          say('Du sitter på traktorn! W/S kör, A/D styr, håll Shift för full gas. Hoppa för att kliva av.', 4500);
         }
       }
     }

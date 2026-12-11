@@ -151,6 +151,7 @@ The people living around the start, as the owner described them. Their exact act
 - **The elk and the people** should look realistic too, not blocky: search the internet for better (free, properly licensed) models.
 - **Free assets** (textures and similar) are fetched by a GitHub Actions script. The owner asked for this script.
 - A **graphics setting** that phones can turn down.
+- **Language:** all text in the game is in **Swedish**: messages, menus, buttons, the HUD, the minigames and everything people say.
 
 ## 5. Moving around
 

@@ -51,7 +51,7 @@ const FARM = (() => {
       // walkable deck pieces (piecewise linear) for the elk
       for (let k = 0; k < seg; k++) {
         const t0 = (k / seg) * L, t1 = ((k + 1) / seg) * L;
-        decks.push({ name: 'Tannåker bridge', surface: 'asphalt', startX: ax + dx * t0, startZ: az + dz * t0, dirX: dx, dirZ: dz,
+        decks.push({ name: 'Tannåkerbron', surface: 'asphalt', startX: ax + dx * t0, startZ: az + dz * t0, dirX: dx, dirZ: dz,
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
       }
     }
@@ -140,7 +140,7 @@ const FARM = (() => {
         let u = ((homeD - 600) + (k * loop) / NAMES.length) % loop;
         if (u < 0) u += loop;
         const fwd = u < total;
-        tractors.push({ d: fwd ? u : loop - u, dir: fwd ? 1 : -1, wait: 1 + k * 0.3, name: 'Farmer ' + NAMES[k], hold: 0, holdCd: 0, boardCd: 0 });
+        tractors.push({ d: fwd ? u : loop - u, dir: fwd ? 1 : -1, wait: 1 + k * 0.3, name: 'Bonden ' + NAMES[k], hold: 0, holdCd: 0, boardCd: 0 });
       }
     }
     for (const t of tractors) {
@@ -179,7 +179,7 @@ const FARM = (() => {
           for (const s of stopD) {
             if ((prevD - s.d) * (t.d - s.d) <= 0 && t.lastStop !== s.name) {
               t.d = s.d; t.wait = WAIT; t.lastStop = s.name;
-              if (say && t.rider) say(`${t.name}: "Here we are, ${s.name}!"`, 2600);
+              if (say && t.rider) say(`${t.name}: "Då är vi framme vid ${s.name === 'Tannåker shop' ? 'affären i Tannåker' : s.name}!"`, 2600);
             }
           }
           if (t.d >= total) { t.d = total; t.dir = -1; }
@@ -281,7 +281,7 @@ const FARM = (() => {
           mx.beginPath(); mx.moveTo(9, 0); mx.lineTo(-6, -7); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.stroke();
           mx.restore();
           mx.font = `700 ${Math.round(10 * k)}px sans-serif`; mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 3 * k;
-          const label = 'Tractor ' + (nd / 1000).toFixed(1) + ' km';
+          const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
           const tw = mx.measureText(label).width;
           const lx = Math.max(3 * k, Math.min(W - tw - 3 * k, ax - tw / 2)), ly = Math.max(14 * k, Math.min(H - 4 * k, ay + (ay > H / 2 ? -14 * k : 22 * k)));
           mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);

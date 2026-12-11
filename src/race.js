@@ -414,18 +414,18 @@ const RACE = (() => {
 #race-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:60}
 @media (hover:hover) and (pointer:fine){#race-hud .wheel,#race-hud .levers{opacity:.85}}
 </style>
-<button class="home" id="rh-home">⟵ Back to Bolmsö</button>
+<button class="home" id="rh-home">⟵ Tillbaka till Bolmsö</button>
 <div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00.0</span><small id="rh-best"></small></div>
 <svg class="arrow" id="rh-arrow" viewBox="0 0 46 46"><path d="M23 3 L40 40 L23 31 L6 40 Z" fill="#ffd23a" stroke="#000" stroke-width="2"/></svg>
-<div class="spd"><span id="rh-kn">0</span> kn<small id="rh-rpm">0 / 0 rpm</small><small style="margin-top:4px">Wind <span id="rh-wind">0</span> m/s <svg id="rh-warrow" width="16" height="16" viewBox="-8 -8 16 16" style="vertical-align:-3px"><path d="M0 -7 L5 4 L0 1 L-5 4 Z" fill="#9fd3ff"/></svg></small></div>
+<div class="spd"><span id="rh-kn">0</span> knop<small id="rh-rpm">0 / 0 v/min</small><small style="margin-top:4px">Vind <span id="rh-wind">0</span> m/s <svg id="rh-warrow" width="16" height="16" viewBox="-8 -8 16 16" style="vertical-align:-3px"><path d="M0 -7 L5 4 L0 1 L-5 4 Z" fill="#9fd3ff"/></svg></small></div>
 <svg class="wheel" id="rh-wheel" viewBox="-80 -80 160 160"><g id="rh-wheel-g"><circle r="62" fill="none" stroke="#1b1b1b" stroke-width="13"/><circle r="62" fill="none" stroke="#666" stroke-width="2"/><circle r="11" fill="#bbb"/><path d="M0 -10 L0 -58 M9 5 L50 30 M-9 5 L-50 30" stroke="#ccc" stroke-width="7"/><circle cy="-62" r="7" fill="#ffd23a"/></g></svg>
 <div class="levers" id="rh-levers">
-  <div class="lev" id="rh-levL" style="left:20px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Port</b></div>
-  <div class="lev" id="rh-levR" style="left:86px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Stbd</b></div>
+  <div class="lev" id="rh-levL" style="left:20px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Babord</b></div>
+  <div class="lev" id="rh-levR" style="left:86px"><div class="slot"></div><div class="zero"></div><div class="knob"></div><b>Styrbord</b></div>
 </div>
-<div class="keys">W/S both throttles · Q/Z port · E/C starboard · A/D wheel · X neutral · mind the ducks!</div>
+<div class="keys">W/S båda gasreglagen · Q/Z babord · E/C styrbord · A/D ratten · X neutral · akta änderna!</div>
 <div class="big" id="rh-big"></div>
-<div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Race again</button><button class="sec" id="rh-home2">Back to Bolmsö</button></div>`;
+<div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Kör igen</button><button class="sec" id="rh-home2">Tillbaka till Bolmsö</button></div>`;
     document.body.appendChild(hud);
     const fade = document.createElement('div'); fade.id = 'race-fade'; document.body.appendChild(fade);
     const $ = id => document.getElementById(id);
@@ -489,7 +489,7 @@ const RACE = (() => {
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
         fade.style.opacity = 0;
-        say('Stockholm archipelago! Follow the buoys round the islands, through every gate and back across the finish line. Steer round the duck families!', 6000);
+        say('Stockholms skärgård! Följ bojarna runt öarna, genom varje port och tillbaka över mållinjen. Styr runt ankfamiljerna!', 6000);
       }, 650);
     }
     function exit() {
@@ -514,7 +514,7 @@ const RACE = (() => {
           // push away along the slope
           const e = 1.5, gx = heightAt(px + e, pz) - heightAt(px - e, pz), gz = heightAt(px, pz + e) - heightAt(px, pz - e), gl = Math.hypot(gx, gz) || 1;
           b.x -= gx / gl * 0.6; b.z -= gz / gl * 0.6;
-          if (b.hitCd <= 0 && Math.abs(b.v) > 2.5) { say('Pang! Grundstötning! Back off the rocks and carry on.', 2600); b.hitCd = 3; ENG.particles.burst(px, 0.3, pz, 14, [0.95, 0.97, 1], 4, 0.4, 0.8, 9); }
+          if (b.hitCd <= 0 && Math.abs(b.v) > 2.5) { say('Pang! Grundstötning! Backa loss från stenarna och kör vidare.', 2600); b.hitCd = 3; ENG.particles.burst(px, 0.3, pz, 14, [0.95, 0.97, 1], 4, 0.4, 0.8, 9); }
           b.v *= lz > 0 === b.v > 0 ? -0.25 : 0.5;
           return;
         }
@@ -641,17 +641,17 @@ const RACE = (() => {
       if (st.finished) return;
       const g = GATES[st.gate], d = Math.hypot(b.x - g[0], b.z - g[1]);
       if (d < GW + 4) {
-        if (st.gate === 0 && !st.started) { st.started = true; st.time = 0; st.gate = 1; say('Start! Head for the yellow beacons.', 2000); }
+        if (st.gate === 0 && !st.started) { st.started = true; st.time = 0; st.gate = 1; say('Start! Sikta på de gula fyrbåkarna.', 2000); }
         else if (st.gate === 0 && st.started) {
           st.finished = true;
           const best = st.best ? Math.min(st.best, st.time) : st.time, rec = !st.best || st.time < st.best;
           st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
-          $('rh-res').innerHTML = `Time <b>${fmt(st.time)}</b><br>${rec ? 'New personal best!' : 'Best ' + fmt(best)}<br><small>${st.ducks ? 'Birds disturbed: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'No birds disturbed. Snällt kört!'}</small>`;
+          $('rh-res').innerHTML = `Tid <b>${fmt(st.time)}</b><br>${rec ? 'Nytt personligt rekord!' : 'Bästa tid ' + fmt(best)}<br><small>${st.ducks ? 'Störda fåglar: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'Inga störda fåglar. Snällt kört!'}</small>`;
           $('rh-panel').style.display = 'block';
           say('Målgång! Snyggt kört, kapten älg!', 3000);
         } else {
           st.gate = (st.gate + 1) % GATES.length;
-          say(st.gate === 0 ? 'Last gate done: now the finish line!' : 'Gate ' + (st.gate - 1) + ' of ' + (GATES.length - 1) + '!', 1400);
+          say(st.gate === 0 ? 'Sista porten klar, nu mot mål!' : 'Port ' + (st.gate - 1) + ' av ' + (GATES.length - 1) + '!', 1400);
         }
       }
       if (st.started) st.time += dt;
@@ -660,11 +660,11 @@ const RACE = (() => {
     // twin diesels: 700 rpm idle, 3900 rpm flat out (astern tops out lower)
     const rpm = x => 700 + Math.min(1, Math.abs(x) / (x < 0 ? 0.4 : 1)) * (x < 0 ? 1300 : 3200);
     function hudUpdate() {
-      $('rh-gate').textContent = !st.started ? 'Cross the start line' : st.finished ? 'Finished' : st.gate === 0 ? 'Finish line' : 'Gate ' + st.gate + ' / ' + (GATES.length - 1);
+      $('rh-gate').textContent = !st.started ? 'Kör över startlinjen' : st.finished ? 'I mål' : st.gate === 0 ? 'Mållinjen' : 'Port ' + st.gate + ' / ' + (GATES.length - 1);
       $('rh-time').textContent = fmt(st.time);
-      $('rh-best').textContent = st.best ? 'Best ' + fmt(st.best) : 'Twin throttles + wheel';
+      $('rh-best').textContent = st.best ? 'Bästa tid ' + fmt(st.best) : 'Två gasreglage och ratt';
       $('rh-kn').textContent = Math.round(Math.abs(b.v) * 1.944);
-      $('rh-rpm').textContent = Math.round(rpm(b.rpmL) / 10) * 10 + ' / ' + Math.round(rpm(b.rpmR) / 10) * 10 + ' rpm';
+      $('rh-rpm').textContent = Math.round(rpm(b.rpmL) / 10) * 10 + ' / ' + Math.round(rpm(b.rpmR) / 10) * 10 + ' v/min';
       const g = GATES[st.gate];
       let a = Math.atan2(g[0] - b.x, g[1] - b.z) - b.h; a = Math.atan2(Math.sin(a), Math.cos(a));
       $('rh-arrow').style.transform = `rotate(${-a}rad)`;   // +a = gate to port (left on screen)

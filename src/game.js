@@ -4,7 +4,7 @@
   const { gl, ok } = ENG.init(cv);
   if (!ok) {
     const g = document.getElementById('go');
-    g.textContent = "This browser can't run 3D (WebGL2 is off)";
+    g.textContent = "Den här webbläsaren kan inte visa 3D (WebGL2 är avstängt)";
     document.getElementById('err').dataset.nogl = '1';
     return;
   }
@@ -21,7 +21,7 @@
     if (lo) lo.classList.toggle('on', q === 'low');
     ENG.setQuality(q, {
       mobile: gfxMobile,
-      onProgress: f => { if (note) note.textContent = f < 1 ? 'Loading textures ' + Math.round(f * 100) + '%' : ''; }
+      onProgress: f => { if (note) note.textContent = f < 1 ? 'Laddar texturer ' + Math.round(f * 100) + '%' : ''; }
     }).then(() => { if (note) note.textContent = ''; });
   }
   ['gfxHigh', 'gfxLow'].forEach(id => {
@@ -362,7 +362,7 @@
     elk.sp = 0; elk.swim = false; elk.idle = 0;
     elk.stam = Math.min(100, elk.stam + dt * 6);
     stamBar.style.width = Math.round(elk.stam) + '%';
-    const gl = 'Tractor';
+    const gl = 'Traktor';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
   function boatMove(dt) {
@@ -381,7 +381,7 @@
     elk.gait = motor ? 'motor' : 'row';
     elk.stam = Math.min(100, elk.stam + dt * 6);
     stamBar.style.width = Math.round(elk.stam) + '%';
-    const gl = motor ? 'Motor' : 'Rowing';
+    const gl = motor ? 'Motor' : 'Ror';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
@@ -577,7 +577,7 @@
   // Ancient Bolmsö Viking Stone Ship Sanctuaries (Skeppsättning) — instant Wanted Star clear!
   const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
     { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
-    { x: 96, z: 572, r: -0.6, name: 'Southern Stone Circle' },
+    { x: 96, z: 572, r: -0.6, name: 'Domarringen i söder' },
   ];
 
   // ---------- UI Elements ----------
@@ -702,7 +702,7 @@
     if (typeof window.showWin === 'function') {
       window.showWin(Math.max(runT, got + 0.5), got, allDone);
     } else {
-      showEndScreen('win', allDone ? 'BOLMSÖ CHAMPION!' : 'RUN SAVED', 'Apples eaten: ' + got + ' / ' + APPLES.length);
+      showEndScreen('win', allDone ? 'BOLMSÖMÄSTARE!' : 'RUNDAN SPARAD', 'Äpplen ätna: ' + got + ' / ' + APPLES.length);
     }
   }
 
@@ -718,14 +718,14 @@
       arrestFill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
     },
     onBusted: () => {
-      showEndScreen('busted', 'BUSTED', 'Ljungby Polis caught the rogue elk of Bolmsö! Your antler-ramming spree is over.');
+      showEndScreen('busted', 'GRIPEN', 'Ljungbypolisen fick tag på buset-älgen från Bolmsö! Ditt stångande har nått vägs ände.');
     },
     onDropLoot: (kind, x, z) => {
       spawnLoot(kind, x, z);
     },
     onCarAlarm: (x, z) => {
       const scared = WOLVES.scareFrom(x, z, 72, 20);
-      if (scared > 0) say('Car alarm scared off ' + scared + ' nearby wolf' + (scared > 1 ? 's' : '') + '!', 2500);
+      if (scared > 0) say('Billarmet skrämde iväg ' + scared + (scared > 1 ? ' vargar' : ' varg') + ' i närheten!', 2500);
     },
   });
 
@@ -734,10 +734,10 @@
     onBite: (dmg) => {
       elk.hp = Math.max(0, elk.hp - dmg);
       vignetteT = 0.45;
-      say('A grey wolf bit you! Gallop, swim, or antler-ram it!', 2200);
+      say('En gråvarg bet dig! Galoppera, simma eller stånga den!', 2200);
       if (elk.hp <= 0 && !ended) {
         AUDIO.busted();
-        showEndScreen('wolf', 'TAKEN DOWN', 'A pack wolf of the Småland woods caught you. Stay alert on the forest trails!');
+        showEndScreen('wolf', 'NEDLAGD', 'En varg ur flocken i de småländska skogarna tog dig. Håll utkik på skogsstigarna!');
       }
     },
   });
@@ -779,7 +779,7 @@
     pauseOv.classList.remove('on');
     introOv.classList.remove('on');
     started = true;
-    say('Explore Bollstad, eat apples, or press Click/F to cause chaos!', 3200);
+    say('Utforska Bollstad, ät äpplen eller klicka/tryck F för att ställa till kaos!', 3200);
     if (lockNow && !isTouch && cv.requestPointerLock) {
       try { cv.requestPointerLock(); } catch (e) {}
     }
@@ -790,12 +790,12 @@
     if (!started || paused || ended) return;
     if (BARNX && BARNX.aboard) {
       BARNX.leave(elk);
-      say('You hopped off the tractor.', 1600);
+      say('Du hoppade av traktorn.', 1600);
       return;
     }
     if (BOATX && BOATX.aboard) {
       BOATX.leave(elk);
-      say(BOATX.state.tieBack ? 'Boat tied back to its pole.' : 'You hopped out of the boat.', 1800);
+      say(BOATX.state.tieBack ? 'Båten är förtöjd vid sin påle igen.' : 'Du klev ur båten.', 1800);
       return;
     }
     if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
@@ -817,7 +817,7 @@
     if (fHit) {
       famCarsRammed++;
       AUDIO.smash('car'); AUDIO.carAlarm();
-      POLICE.addHeat(30, 'Rammed ' + fHit.label + '!', fHit.x, fHit.z, 350);
+      POLICE.addHeat(30, 'Stångade ' + fHit.label + '!', fHit.x, fHit.z, 350);
     }
     if (!pRes.hit && !wHit && !fHit) {
       AUDIO.jump();
@@ -832,7 +832,7 @@
     POLICE.bellow(elk.x, elk.z);
     WOLVES.alertNearby(elk.x, elk.z, 62);
     ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.9, elk.y + 2.3, elk.z + Math.cos(elk.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
-    say('BUUUUAAAH! (Your elk bellow echoes across Bolmsö)', 1800);
+    say('BUUUUAAAH! (Ditt älgvrål ekar över Bolmsö)', 1800);
   }
 
   // ---------- Pointer Lock & Input Handling ----------
@@ -1063,7 +1063,7 @@
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
     started = true;
-    if (FARMX) setTimeout(() => say('Tractor rides pass on the main road east of Bollstad. Follow the green arrow on the map and jump onto the hay wagon!', 5200), 7000);
+    if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -1071,8 +1071,8 @@
       try { cv.requestPointerLock(); } catch (e) {}
     }
     say(isTouch
-      ? 'Find all ' + APPLES.length + ' apples — or tap Ram to smash things & attract POLIS!'
-      : 'Find all ' + APPLES.length + ' apples — or Click/F to smash things & attract POLIS!', 3500);
+      ? 'Hitta alla ' + APPLES.length + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
+      : 'Hitta alla ' + APPLES.length + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', () => {
@@ -1110,7 +1110,7 @@
     AUDIO.init();
     const next = !AUDIO.isMuted();
     AUDIO.setMuted(next);
-    muteBtn.textContent = next ? 'Sound: OFF' : 'Sound: ON';
+    muteBtn.textContent = next ? 'Ljud: AV' : 'Ljud: PÅ';
   });
 
   // ---------- Movement & Collision ----------
@@ -1159,7 +1159,7 @@
       gait = 'gallop';
       if (elk.fikaT <= 0) {
         elk.stam = Math.max(0, elk.stam - dt * 3.75);         // ~27 s of full gallop from a full bar
-        if (elk.stam <= 0) { elk.winded = true; say('Winded! Trot to get your breath back', 1600); }
+        if (elk.stam <= 0) { elk.winded = true; say('Andfådd! Trava för att hämta andan', 1600); }
       }
     } else {
       const walking = joy ? mag < 0.42 : (K.AltLeft || K.AltRight);
@@ -1287,7 +1287,7 @@
         nz = br.z - U * s + V * c;
         if (borderWarnCd <= 0) {
           borderWarnCd = 3.5;
-          say('Road closed ahead — Bolmsö bridge & forestry barrier!', 2400);
+          say('Vägen är avstängd: Bolmsöbron och skogsbommen!', 2400);
         }
       }
     }
@@ -1314,14 +1314,14 @@
       nz += (gz / gl) * push;
       if (borderWarnCd <= 0) {
         borderWarnCd = 3.8;
-        say('Deep Lake Bolmen! Cold current is too strong to leave the island.', 2600);
+        say('Djupa Bolmen! Den kalla strömmen är för stark för att lämna ön.', 2600);
       }
     }
 
     const edgePad = Wd.play ? 2 : 10;
     if (Wd.play && (nx < PLAY.x0 + edgePad || nx > PLAY.x1 - edgePad || nz < PLAY.z0 + edgePad || nz > PLAY.z1 - edgePad) && borderWarnCd <= 0) {
       borderWarnCd = 3.8;
-      say('That is the edge of the map. Bolmsö goes on, but this game ends here.', 2400);
+      say('Här tar kartan slut. Bolmsö fortsätter, men spelet slutar här.', 2400);
     }
     nx = Math.max(PLAY.x0 + edgePad, Math.min(PLAY.x1 - edgePad, nx));
     nz = Math.max(PLAY.z0 + edgePad, Math.min(PLAY.z1 - edgePad, nz));
@@ -1387,7 +1387,7 @@
       ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
       const witnessed = isYard && POLICE.hasNearbyVillager && POLICE.hasNearbyVillager(ax, az, 36);
       if (witnessed) {
-        POLICE.addHeat(22, 'Caught stealing near a local!', ax, az);
+        POLICE.addHeat(22, 'Ertappad med att sno äpplen nära en bybo!', ax, az);
       }
       if (got < APPLE_GOAL) {
         if (stopBtn) stopBtn.classList.add('on');
@@ -1395,12 +1395,12 @@
       }
       if (got >= APPLE_GOAL) {
         AUDIO.victory();
-        say('All ' + APPLE_GOAL + ' apples eaten! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
+        say('Alla ' + APPLE_GOAL + ' äpplen uppätna! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
       } else {
         const quip = customQuip || (witnessed
-          ? 'Spotted stealing near a local! +Wanted'
-          : (isYard ? 'Sneaky yard apple!' : ['Mums!', 'Crunch!', 'Sweet forest apple!', 'Another one!'][got % 4]));
+          ? 'Sedd när du snodde äpplen nära en bybo! +Efterlyst'
+          : (isYard ? 'Ett smygäpple från tomten!' : ['Mums!', 'Krasch!', 'Sött skogsäpple!', 'Ett till!'][got % 4]));
         say(quip + '  ' + got + ' / ' + APPLE_GOAL, 1700);
       }
     }
@@ -1440,9 +1440,9 @@
           elk.hp = Math.min(100, elk.hp + 25);
           AUDIO.fika();
           ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
-          say('FIKA KANELBULLE! 14s Turbo Gallop & unlimited stamina!', 2600);
+          say('FIKA: KANELBULLE! 14 s turbogalopp och obegränsad ork!', 2600);
         } else {
-          collectApple(d.x, d.z, false, 'Elk Tax apple! +1');
+          collectApple(d.x, d.z, false, 'Älgskatt-äpple! +1');
         }
       }
     }
@@ -1456,8 +1456,8 @@
     stamBar.style.width = Math.round(elk.stam) + '%';
     stamBar.classList.toggle('winded', !!elk.winded);
     stamBar.classList.toggle('low', !elk.winded && elk.stam < 25 && elk.gait === 'gallop');
-    const gl = elk.fikaT > 0 ? 'Turbo' : elk.winded ? 'Winded' : elk.swim ? 'Swim'
-      : ({ gallop: 'Gallop', trot: 'Trot', walk: 'Walk', stand: 'Rest', row: 'Rowing', motor: 'Motor' })[elk.gait] || '';
+    const gl = elk.fikaT > 0 ? 'Turbo' : elk.winded ? 'Andfådd' : elk.swim ? 'Simmar'
+      : ({ gallop: 'Galopp', trot: 'Trav', walk: 'Skritt', stand: 'Vila', row: 'Ror', motor: 'Motor' })[elk.gait] || '';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
@@ -1676,7 +1676,7 @@
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
-    say('Back outside Hjärtstorp. Alva and Jonathan are already shuffling for the next game.', 3200);
+    say('Ute från Hjärtstorp igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
@@ -1709,7 +1709,7 @@
         const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronet race', cx + 8 * k, cy + 4 * k); }
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
@@ -1993,14 +1993,14 @@
             dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, affären i Tannåker och Bakarebo." (Jump to hop off.)', 3400);
+              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, affären i Tannåker och Bakarebo." (Hoppa för att kliva av.)', 3400);
             }
           }
         } else {
           // just hopped off: don't pull the elk straight back on
           for (const t of wasRiding) t.boardCd = 2.5;
           const [nt, nd] = FARMX.nearest(elk.x, elk.z);
-          if (nt && nd < 14 && !nt.promptShown) { nt.promptShown = true; say('Jump to hop onto ' + nt.name + "'s hay wagon!", 2200); }
+          if (nt && nd < 14 && !nt.promptShown) { nt.promptShown = true; say('Hoppa upp på ' + nt.name + 's hövagn!', 2200); }
           for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) { t.greeted = false; t.promptShown = false; }
         }
       }
@@ -2013,7 +2013,7 @@
     if (BOATX && !paused) {
       BOATX.update(dt);
       if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
-        say('In the boat! W/S row, A/D steer, hold Shift for the electric motor. Jump to step out.', 4500);
+        say('I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
@@ -2023,7 +2023,7 @@
       if (sbArmed && d < 1.4) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knock knock… You step into Hjärtstorp, Åsa and Oskar\'s house. Alva and Jonathan are at the kitchen table with a Skip-Bo deck!', 2600);
+        say('Knack knack… Du kliver in på Hjärtstorp, Åsas och Oskars hus. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         setTimeout(() => SBX.start(), 900);
       }
     }
@@ -2032,12 +2032,12 @@
       if (d > 20) corArmed = true;
       if (corArmed && d < 7.5) {
         corArmed = false; clearKeys();
-        say('You climb aboard the Coronet "Cheri"… casting off for the Stockholm archipelago!', 2500);
+        say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
         const inRow = BOATX && BOATX.aboard;
         RACEX.start(() => {
           if (!inRow) { elk.x = COR_AT.x + 2; elk.z = COR_AT.z + 6.5; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; }
           clearKeys();
-          say('Back in the bay at Bolmsö. The Coronet is waiting at her buoy for the next race.', 3500);
+          say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
         });
       }
     }
@@ -2058,16 +2058,16 @@
         if (lastPolState.stars > 0) {
           if (lastPolState.evading) {
             chaseStatus.className = 'on evading';
-            const modeTag = lastPolState.escapeMode === 'woods' ? 'WOODS 2×' : (lastPolState.escapeMode === 'lake' ? 'LAKE 1.8×' : 'EVADING');
+            const modeTag = lastPolState.escapeMode === 'woods' ? 'SKOGEN 2×' : (lastPolState.escapeMode === 'lake' ? 'SJÖN 1,8×' : 'SMITER UNDAN');
             chaseLbl.textContent = modeTag + ' — ' + lastPolState.escapeRemaining.toFixed(1) + 's';
             chaseBar.style.width = Math.round((1 - (lastPolState.escapePct || 0)) * 100) + '%';
           } else {
             chaseStatus.className = 'on spotted';
-            chaseLbl.textContent = lastPolState.seen ? 'SPOTTED! Break sight' : 'POLIS SEARCHING…';
+            chaseLbl.textContent = lastPolState.seen ? 'UPPTÄCKT! Bryt sikten' : 'POLISEN LETAR…';
           }
         } else if ((lastPolState.heat || 0) >= 6) {
           chaseStatus.className = 'on warn';
-          chaseLbl.textContent = 'NEIGHBORS WATCHING…';
+          chaseLbl.textContent = 'GRANNARNA HÅLLER UTKIK…';
         } else {
           chaseStatus.className = '';
         }
@@ -2296,9 +2296,9 @@
     if (loadedCount >= 2) {
       const goBtn = document.getElementById('go');
       goBtn.disabled = false;
-      goBtn.textContent = isTouch ? 'Start Running' : 'Click to Start & Lock Cursor';
+      goBtn.textContent = isTouch ? 'Börja springa' : 'Klicka för att börja och låsa muspekaren';
       const resumeBtn = document.getElementById('resume');
-      if (resumeBtn && isTouch) resumeBtn.textContent = 'Resume';
+      if (resumeBtn && isTouch) resumeBtn.textContent = 'Fortsätt';
     }
   }
 

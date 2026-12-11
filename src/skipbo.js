@@ -54,7 +54,7 @@ const SKIPBO = (() => {
 #skipbo .over button{margin:6px 4px 0}
 </style>
 <div class="wrap" style="--cw:min(13vw,62px);--cs:min(8.5vw,38px)">
-  <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · with Alva and Jonathan</small></h1><button id="sb-exit">Leave the table</button></div>
+  <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
   <div class="opps" id="sb-opps"></div>
   <div class="mid" id="sb-mid"></div>
   <div class="talk" id="sb-talk"></div>
@@ -208,8 +208,8 @@ const SKIPBO = (() => {
         const other = me ? LINES[pick(['Alva', 'Jonathan'])] : null;
         talk(me ? pick(['Alva', 'Jonathan']) : P.name, me ? other.lose : L.win);
         $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">${me ? 'Du vann!' : P.name + ' vann!'}</h2>
-          <p style="margin:0 0 10px">${me ? 'The elk cleared its Skip-Bo pile first. Alva and Jonathan want a rematch.' : 'Better luck next time, the cards are being shuffled.'}</p>
-          <button class="y" id="sb-again">Play again</button><button id="sb-leave">Leave the table</button>`;
+          <p style="margin:0 0 10px">${me ? 'Älgen blev av med sin Skip-Bo-hög först. Alva och Jonathan vill ha revansch.' : 'Bättre lycka nästa gång, korten blandas om.'}</p>
+          <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Lämna bordet</button>`;
         $('sb-over').style.display = 'flex';
         $('sb-again').onclick = () => { $('sb-over').style.display = 'none'; deal(stockSize); };
         $('sb-leave').onclick = () => exit();
@@ -233,24 +233,24 @@ const SKIPBO = (() => {
       const myTurn = G.P[G.turn].me && !busy && !G.over;
       // opponents
       $('sb-opps').innerHTML = G.P.slice(1).map((P, k) => `
-        <div class="opp ${G.turn === k + 1 ? 'turn' : ''}"><div class="who">${P.name}<span>${P.hand.length} cards in hand</span></div>
+        <div class="opp ${G.turn === k + 1 ? 'turn' : ''}"><div class="who">${P.name}<span>${P.hand.length} kort på hand</span></div>
           <div class="row">${cardHTML(top(P.stock), '', '', `<span class="cnt">${P.stock.length}</span>`)}<div style="width:6px"></div>
           ${P.disc.map(d => cardHTML(top(d), '', '', d.length > 1 ? `<span class="cnt">${d.length}</span>` : '')).join('')}</div></div>`).join('');
       // centre
       const T = validTargets();
-      $('sb-mid').innerHTML = `<div>${`<div class="sbc back"><span class="cnt">${G.deck.length}</span></div>`}<div class="lbl">Draw</div></div>
-        ${G.build.map((p, b) => `<div>${cardHTML(p.length ? p[p.length - 1] : null, T.build.includes(b) ? 'ok' : '', `data-b="${b}"`, p.length ? `<span class="nx">→ ${need(p)}</span>` : '1')}<div class="lbl">Pile ${b + 1}</div></div>`).join('')}`;
+      $('sb-mid').innerHTML = `<div>${`<div class="sbc back"><span class="cnt">${G.deck.length}</span></div>`}<div class="lbl">Dragbunt</div></div>
+        ${G.build.map((p, b) => `<div>${cardHTML(p.length ? p[p.length - 1] : null, T.build.includes(b) ? 'ok' : '', `data-b="${b}"`, p.length ? `<span class="nx">→ ${need(p)}</span>` : '1')}<div class="lbl">Hög ${b + 1}</div></div>`).join('')}`;
       // me
       const P = G.P[0];
       const isSel = s => sel && sel.k === s.k && sel.i === s.i;
       $('sb-me').className = 'me' + (myTurn ? ' turn' : '');
       $('sb-me').innerHTML = `<div class="row" style="justify-content:center">
-          <div>${cardHTML(top(P.stock), isSel({ k: 'stock' }) ? 'sel' : '', 'data-src="stock"', `<span class="cnt">${P.stock.length}</span>`)}<div class="lbl">Your Skip-Bo pile</div></div><div style="width:12px"></div>
-          ${P.disc.map((d, i) => `<div>${cardHTML(top(d), (isSel({ k: 'disc', i }) ? 'sel ' : '') + (T.disc.includes(i) ? 'ok' : ''), `data-d="${i}"`, d.length > 1 ? `<span class="cnt">${d.length}</span>` : '')}<div class="lbl">Discard ${i + 1}</div></div>`).join('')}
+          <div>${cardHTML(top(P.stock), isSel({ k: 'stock' }) ? 'sel' : '', 'data-src="stock"', `<span class="cnt">${P.stock.length}</span>`)}<div class="lbl">Din Skip-Bo-hög</div></div><div style="width:12px"></div>
+          ${P.disc.map((d, i) => `<div>${cardHTML(top(d), (isSel({ k: 'disc', i }) ? 'sel ' : '') + (T.disc.includes(i) ? 'ok' : ''), `data-d="${i}"`, d.length > 1 ? `<span class="cnt">${d.length}</span>` : '')}<div class="lbl">Slänghög ${i + 1}</div></div>`).join('')}
         </div>
         <div class="hand">${P.hand.map((c, i) => cardHTML(c, isSel({ k: 'hand', i }) ? 'sel' : '', `data-h="${i}"`)).join('')}</div>`;
-      $('sb-help').textContent = G.over ? '' : !myTurn ? `${G.P[G.turn].name} is playing…` : sel ? (sel.k === 'hand' ? 'Tap a green pile to play it, or one of your discard piles to discard and end your turn.' : 'Tap a green building pile.') :
-        'Tap a card (your Skip-Bo pile, a hand card or a discard pile top), then where it goes. Skip-Bo cards are wild. End your turn by discarding a hand card.';
+      $('sb-help').textContent = G.over ? '' : !myTurn ? `${G.P[G.turn].name} spelar…` : sel ? (sel.k === 'hand' ? 'Tryck på en grön hög för att lägga kortet, eller på en av dina slänghögar för att slänga och avsluta turen.' : 'Tryck på en grön bygghög.') :
+        'Tryck på ett kort (din Skip-Bo-hög, ett handkort eller översta kortet i en slänghög) och sedan där det ska läggas. Skip-Bo-korten är jokrar. Avsluta turen genom att slänga ett handkort.';
     }
 
     root.addEventListener('click', e => {
@@ -283,8 +283,8 @@ const SKIPBO = (() => {
     function chooseLength() {
       $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">Skip-Bo?</h2>
         <p style="margin:0 0 10px">Alva: "Ska vi köra Skip-Bo? Jag blandar!"<br>Jonathan: "Älgen börjar, det är bara rättvist."</p>
-        <p style="margin:0 0 4px;font-size:13px">Cards in each Skip-Bo pile:</p>
-        <button class="y" data-n="10">Quick (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Long (30)</button>`;
+        <p style="margin:0 0 4px;font-size:13px">Antal kort i varje Skip-Bo-hög:</p>
+        <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button>`;
       $('sb-over').style.display = 'flex';
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }

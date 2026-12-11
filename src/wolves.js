@@ -118,7 +118,7 @@ const WOLVES = (() => {
         w.h = Math.atan2(kx, kz);
         if (audio && audio.wolfYelp) audio.wolfYelp();
         if (eng && eng.particles) eng.particles.burst(w.x, w.y + 0.8, w.z, 12, [0.55, 0.52, 0.48], 5.5, 0.18, 0.55, 11);
-        if (cbs.onSay) cbs.onSay('Fended off a Bolmsö wolf with your antlers!', 2600);
+        if (cbs.onSay) cbs.onSay('Du jagade bort en Bolmsövarg med hornen!', 2600);
       }
     }
     return hitAny;
@@ -189,7 +189,7 @@ const WOLVES = (() => {
         if (elkInDeepWater && distE > 12) {
           w.state = 'patrol';
           pickPatrolPoint(w);
-          if (cbs.onSay) cbs.onSay('The wolf stopped at the shoreline!', 2200);
+          if (cbs.onSay) cbs.onSay('Vargen stannade vid strandkanten!', 2200);
         } else if (distE > 82 || w.stateT > 26) {
           w.state = 'patrol';
           pickPatrolPoint(w);
@@ -233,7 +233,7 @@ const WOLVES = (() => {
         if (distE < 95 && distE > 38 && w.howlCd <= 0 && Math.random() < dt * 0.08) {
           w.howlCd = 28 + Math.random() * 18;
           if (audio && audio.wolfHowl) audio.wolfHowl();
-          if (cbs.onSay) cbs.onSay('A grey wolf howls in the forest nearby…', 2400);
+          if (cbs.onSay) cbs.onSay('En gråvarg ylar i skogen i närheten…', 2400);
         }
 
         // Spot elk!
@@ -244,7 +244,7 @@ const WOLVES = (() => {
           anyChasing = true;
           if (distE < nearestChasing) nearestChasing = distE;
           if (audio && audio.wolfGrowl) audio.wolfGrowl();
-          if (cbs.onSay) cbs.onSay('A wild wolf spotted you! Gallop, swim, or ram it!', 2800);
+          if (cbs.onSay) cbs.onSay('En vild varg har sett dig! Galoppera, simma eller stånga den!', 2800);
         }
       }
 
