@@ -133,7 +133,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
 ### Minigame: Skip-Bo in house 10
-- **House 10** is the house where **Åsa and Oskar** hang out.
+- **House 10**, labelled **Hjärtstorp** on the map, is the house where **Åsa and Oskar** hang out.
 - If you **enter house 10**, you get to play **Skip-Bo** with **Alva and Jonathan**.
 
 ## 3. Map data sources

@@ -1676,7 +1676,7 @@
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
-    say('Back outside house 10. Alva and Jonathan are already shuffling for the next game.', 3200);
+    say('Back outside Hjärtstorp. Alva and Jonathan are already shuffling for the next game.', 3200);
   } }) : null;
   window.__skipbo = SBX;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
@@ -1715,7 +1715,7 @@
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('House 10 · Skip-Bo', hx + 7 * k, hy + 4 * k); }
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Hjärtstorp', hx + 7 * k, hy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -2023,7 +2023,7 @@
       if (sbArmed && d < 1.4) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knock knock… You step into Åsa and Oskar\'s house. Alva and Jonathan are at the kitchen table with a Skip-Bo deck!', 2600);
+        say('Knock knock… You step into Hjärtstorp, Åsa and Oskar\'s house. Alva and Jonathan are at the kitchen table with a Skip-Bo deck!', 2600);
         setTimeout(() => SBX.start(), 900);
       }
     }
