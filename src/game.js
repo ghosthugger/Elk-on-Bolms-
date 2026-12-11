@@ -840,6 +840,7 @@
   function clearKeys() { for (const k in K) K[k] = 0; }
 
   addEventListener('keydown', e => {
+    if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();
@@ -1664,6 +1665,27 @@
   }) : null;
   window.__race = RACEX;
 
+  // ---------- Skip-Bo with Alva and Jonathan inside house 10 (Åsa and Oskar's house) ----------
+  const H10 = Wd.family && Wd.family.upper ? (() => {
+    const [hx, hz] = Wd.family.upper;
+    let best = null, bd = 1e9;
+    for (const b of BLD) { const d = Math.hypot(b.x - hx, b.z - hz); if (d < bd && b.hw * b.hd > 30) { bd = d; best = b; } }
+    return bd < 25 ? best : null;
+  })() : null;
+  let sbArmed = true, sbBack = null;
+  const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
+    if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
+    clearKeys();
+    say('Back outside house 10. Alva and Jonathan are already shuffling for the next game.', 3200);
+  } }) : null;
+  window.__skipbo = SBX;
+  window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
+  function h10Dist(x, z) {   // distance from a point to house 10's walls (negative inside)
+    const b = H10, dx = x - b.x, dz = z - b.z, u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
+    const ox = Math.abs(u) - b.hw, oz = Math.abs(v) - b.hd;
+    return Math.max(ox, oz) > 0 ? Math.hypot(Math.max(ox, 0), Math.max(oz, 0)) : Math.max(ox, oz);
+  }
+
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
   function drawMap(T) {
@@ -1930,6 +1952,7 @@
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
+    if (SBX && SBX.active) { requestAnimationFrame(frame); return; }   // the card table covers the screen; the world waits
     if (RACEX && RACEX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
       RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
@@ -1988,6 +2011,16 @@
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
+      const d = h10Dist(elk.x, elk.z);
+      if (d > 10) sbArmed = true;
+      if (sbArmed && d < 1.4) {
+        sbArmed = false; clearKeys();
+        sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
+        say('Knock knock… You step into Åsa and Oskar\'s house. Alva and Jonathan are at the kitchen table with a Skip-Bo deck!', 2600);
+        setTimeout(() => SBX.start(), 900);
+      }
+    }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
       if (d > 20) corArmed = true;

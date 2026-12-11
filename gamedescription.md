@@ -132,6 +132,10 @@ The people living around the start, as the owner described them. Their exact act
   - **Obstacles:** something friendly in the water to avoid, nothing violent: e.g. **ducks** (families of ducks) you have to steer around.
 - **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
+### Minigame: Skip-Bo in house 10
+- **House 10** is the house where **Åsa and Oskar** hang out.
+- If you **enter house 10**, you get to play **Skip-Bo** with **Alva and Jonathan**.
+
 ## 3. Map data sources
 
 - **Lantmäteriet** (the Swedish mapping agency): the owner applied for, and got, access through Geotorget. The login is kept as GitHub repository secrets. It is never pasted in chat.
