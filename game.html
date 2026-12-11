@@ -2442,22 +2442,32 @@ const RACE = (() => {
     ];
     // ...and as many again: weekend traffic all over the archipelago
     {
-      const names = { sail: ['Segelbåten Bris', 'Segelbåten Tärnan', 'Segelbåten Ellen', 'Segelbåten Havsörn', 'Segelbåten Sjöbusen', 'Segelbåten Lilla My'],
-        motor: ['Snipan', 'Daycruisern', 'Ribben', 'Sommarbåten', 'Familjen Holm', 'Bryggbåten'], kayak: ['Paddlarna', 'Kanotisten'], steamer: ['Skärgårdsbåten Vaxö'] };
+      const names = { sail: ['Segelbåten Bris', 'Segelbåten Tärnan', 'Segelbåten Ellen', 'Segelbåten Havsörn', 'Segelbåten Sjöbusen', 'Segelbåten Lilla My',
+          'Segelbåten Skärgårdsros', 'Segelbåten Vågspel', 'Segelbåten Ejdern', 'Segelbåten Solgång', 'Segelbåten Frida', 'Segelbåten Blåklint', 'Segelbåten Karin',
+          'Segelbåten Stormfågel', 'Segelbåten Linnea', 'Segelbåten Svalan', 'Segelbåten Ingrid', 'Segelbåten Kobben', 'Segelbåten Viken', 'Segelbåten Fyren', 'Segelbåten Sälen'],
+        motor: ['Snipan', 'Daycruisern', 'Ribben', 'Sommarbåten', 'Familjen Holm', 'Bryggbåten', 'Familjen Lind', 'Utterbåten', 'Glada Gäddan', 'Hemmahamn',
+          'Skärgårdstaxin', 'Familjen Berg', 'Morfars snipa', 'Kvällsdoppet', 'Pigge', 'Sjöstjärnan', 'Familjen Ek', 'Lotsen', 'Fikabåten', 'Strömmingen', 'Måsungen'],
+        kayak: ['Paddlarna', 'Kanotisten', 'Kajakklubben', 'Turpaddlarna', 'Kanotparet', 'Paddelgänget'], steamer: ['Skärgårdsbåten Vaxö', 'Skärgårdsbåten Sandö', 'Skärgårdsbåten Ljusterö', 'Skärgårdsbåten Utö'] };
       const pool = ['Snygg båt! En riktig klassiker!', 'Heja kaptenen!', 'Härligt väder för en tur, va?', 'Vilken fin Coronet!', 'Snyggt kört!', 'Ha en fin dag på sjön!',
         'Vinka vinka!', 'Den där har ni tagit hand om, det syns!', 'Lycka till i racet!', 'Kör så det ryker!', 'Vilka fina linjer!', 'Ahoj där!'];
-      const kinds = ['sail', 'motor', 'sail', 'motor', 'kayak', 'sail', 'motor', 'sail', 'motor', 'steamer', 'sail', 'motor', 'kayak', 'sail', 'motor'];
+      const round = ['sail', 'motor', 'sail', 'motor', 'kayak', 'sail', 'motor', 'sail', 'motor', 'steamer', 'sail', 'motor', 'kayak', 'sail', 'motor'];
+      const kinds = round.concat(round, round, round);
       const used = {};
       kinds.forEach((kind, k) => {
-        const I = ISL[k % 11], name = names[kind][(used[kind] = (used[kind] || 0) + 1) - 1] || names[kind][0];
+        const I = ISL[(k * 3 + Math.floor(k / 15)) % 11], name = names[kind][(used[kind] = (used[kind] || 0) + 1) - 1] || names[kind][0];
         const big = kind === 'steamer';
-        const path = big ? [[1500 * S, 200 * S], [400 * S, -2100 * S], [-1600 * S, -1300 * S], [-1400 * S, 400 * S]] : loopAround({ x: I.x, z: I.z, r: I.r + 25 + (k % 3) * 30 }, k % 2 ? 1 : -1);
+        const big2 = [[[1500 * S, 200 * S], [400 * S, -2100 * S], [-1600 * S, -1300 * S], [-1400 * S, 400 * S]], [[-1500 * S, 300 * S], [1400 * S, 300 * S], [1500 * S, -1500 * S], [-900 * S, -2000 * S]]];
+        const path = big ? big2[Math.floor(k / 15) % 2] : loopAround({ x: I.x, z: I.z, r: I.r + 20 + ((k * 7) % 5) * 22 }, k % 2 ? 1 : -1);
         const lines = [0, 1, 2].map(q => pool[(k * 5 + q * 7) % pool.length]);
         NPCS.push({ name, kind, sp: kind === 'kayak' ? 1.7 : kind === 'sail' ? 3.8 + (k % 3) * 0.6 : kind === 'steamer' ? 6 : 5 + (k % 4) * 2.5, path, lines });
       });
     }
     for (const n of NPCS) { n.i = Math.floor(Math.random() * n.path.length); if (n.i) { n.path = n.path.slice(n.i).concat(n.path.slice(0, n.i)); n.i = 0; } n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
-      n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
+      n.crewI = -1; }
+    // crews: a pool of people handed to the boats nearest the Coronet (60 boats would be too many skinned people for a phone)
+    const CREW = [0, 1, 2, 3, 4, 5, 6, 7].map(k => HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3], [0.9, 0.9, 0.88], [0.4, 0.2, 0.5], [0.1, 0.45, 0.5], [0.85, 0.45, 0.15]][k],
+      trousers: [[0.25, 0.26, 0.3], [0.2, 0.24, 0.36], [0.85, 0.83, 0.75], [0.15, 0.15, 0.16]][k % 4], hair: [[0.4, 0.3, 0.2], [0.75, 0.62, 0.35], [0.15, 0.12, 0.1], [0.6, 0.58, 0.55]][k % 4],
+      hairStyle: k % 2 ? (k % 4 === 1 ? 'long' : 'pony') : 'short', female: k % 2 === 1, cap: k === 2 ? [0.1, 0.12, 0.2] : k === 4 ? [0.9, 0.2, 0.15] : null, sleeves: k % 3 ? 'short' : 'long' }));
 
     // ---------- chop: a few crossing wave trains (metres) ----------
     function waveH(x, z, t) {
@@ -2833,8 +2843,18 @@ const RACE = (() => {
         }
         n.wave = Math.max(0, (n.wave || 0) - dt);
         const t = performance.now() / 1000;
-        HUMAN.update(n.crew, { dt, clip: n.kind === 'kayak' ? 'sit' : 'idle', fn: n.wave > 0 ? (P, J) => { HUMAN.rz(P, J.upperarm_r, -2.2 + Math.sin(t * 9) * 0.3); HUMAN.rx(P, J.lowerarm_r, 0.4); } : null });
+        n.db = db;
       }
+    }
+
+    function assignCrews(dt) {
+      const near = NPCS.filter(n => n.db < 170).sort((a, c) => a.db - c.db).slice(0, CREW.length);
+      for (const n of NPCS) n.crewI = -1;
+      const t = performance.now() / 1000;
+      near.forEach((n, i) => {
+        n.crewI = i;
+        HUMAN.update(CREW[i], { dt, clip: n.kind === 'kayak' ? 'sit' : 'idle', fn: n.wave > 0 ? (P, J) => { HUMAN.rz(P, J.upperarm_r, -2.2 + Math.sin(t * 9) * 0.3); HUMAN.rx(P, J.lowerarm_r, 0.4); } : null });
+      });
     }
 
     // ---------- gates ----------
@@ -2901,7 +2921,7 @@ const RACE = (() => {
         ENG.draw(NPC_MS[n.kind], Mn, 0);
         if (dist < 160) {
           const off = n.kind === 'steamer' ? [1.5, 3.9, 5] : n.kind === 'sail' ? [0.6, 0.9, -3] : n.kind === 'motor' ? [0.5, 0.75, -1.8] : [0, -0.2, -0.2];
-          HUMAN.draw(n.crew, M4.ch(Mn, M4.T(...off)), dist, shadow);
+          if (n.crewI >= 0) HUMAN.draw(CREW[n.crewI], M4.ch(Mn, M4.T(...off)), dist, shadow);
         }
       }
       if (shadow) return;
@@ -2917,7 +2937,7 @@ const RACE = (() => {
     }
 
     function frame(dt, w, h, T) {
-      physics(dt); npcs(dt); flocks(dt); gates(dt);
+      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt);
       AUDIO.boat({ on: true, rpmL: rpm(b.rpmL), rpmR: rpm(b.rpmR), loadL: Math.abs(b.thrL), loadR: Math.abs(b.thrR), speed: Math.abs(b.v) });
       ENG.particles.update(dt);
       if (audioIdle) audioIdle(dt);
@@ -11380,7 +11400,7 @@ const FAMILY = (() => {
     const routeLen = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; };
     function startTrip(car) {
       const surf = boardHome && car.kind !== 'kia' && rnd() < 0.5;
-      const pts = [[car.park.x, car.park.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
+      const pts = [[car.x, car.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
       car.path = pts; car.cum = routeLen(pts); car.d = 0; car.dir = 1; car.surf = surf; car.stopped = false;
       car.state = 'out'; car.v = 0;
       car.away = surf ? 900 + rnd() * 900 : 180 + rnd() * 240;    // surf in Halmstad: hours in real life, a long while here
@@ -11414,6 +11434,7 @@ const FAMILY = (() => {
           if (car.t <= 0) { car.state = 'parked'; car.t = 300; }
         } else if (car.state === 'out' || car.state === 'back') {
           const total = car.cum[car.cum.length - 1];
+          if ((car.stun || 0) > 0) { car.stun -= dt; car.v = 0; }
           // stop at house 10 to load (or unload) the surfboard
           if (car.surf && !car.stopped && ((car.dir > 0 && car.d >= car.stopD) || (car.dir < 0 && car.d <= car.stopD))) {
             car.v = 0; car.stopT -= dt;
@@ -11430,7 +11451,7 @@ const FAMILY = (() => {
           car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
           car.d += car.dir * car.v * dt;
           const [x, z, h] = carAt(car, car.d);
-          car.x = x; car.z = z; car.h = car.dir > 0 ? h : h + Math.PI;
+          car.x = x + (car.ox || 0); car.z = z + (car.oz || 0); car.h = (car.dir > 0 ? h : h + Math.PI) + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
           if (car.dir > 0 && car.d >= total) { car.state = 'away'; car.t = car.away; }
@@ -11446,12 +11467,58 @@ const FAMILY = (() => {
         }
       }
     }
+    // ---------- the elk rams a family car ----------
+    const OUCH = { ford: ['Åsa: "Men va i hela friden! Vår Ford!"', 'Oskar: "Neeej, älgen! Den var nytvättad!"'],
+      volvo: ['Gösta: "Aj aj aj, min fina Volvo! Vad ska Yvonne säga?"', 'Gösta: "Nämen! Den gick ju precis igenom besiktningen!"'],
+      kia: ['Lisa: "Men snälla älgen, det där är vår nya Kia!"', 'Urban: "Hörru! Elbilar är inte till för att stångas!"'] };
+    function ramCars(ex, ez, eh, sp) {
+      const fx = Math.sin(eh), fz = Math.cos(eh), ix = ex + fx * 2.6, iz = ez + fz * 2.6, nx = ex + fx * 1.1, nz = ez + fz * 1.1;
+      let hit = null;
+      for (const car of CARS) {
+        if (car.state === 'away' || (car.ramCd || 0) > 0) continue;
+        const r = 2.3 + 1.9;
+        if (Math.hypot(car.x - ix, car.z - iz) > r && Math.hypot(car.x - nx, car.z - nz) > r - 0.3) continue;
+        let dx = car.x - ex, dz = car.z - ez; const l = Math.hypot(dx, dz) || 1;
+        dx = dx / l * 0.55 + fx * 0.45; dz = dz / l * 0.55 + fz * 0.45;
+        const k = 1 / (Math.hypot(dx, dz) || 1); dx *= k; dz *= k;
+        car.ramCd = 1.5; car.kvx = dx * 5.5; car.kvz = dz * 5.5; car.spin = (Math.random() - 0.5) * 1.2;
+        car.dents = Math.min(4, (car.dents || 0) + 1); car.hazard = 12; car.wob = 0.12;
+        if (car.state === 'out' || car.state === 'back') { car.stun = 2.5; car.v = 0; }
+        ENG.particles.burst(car.x - dx * 1.1, car.y + 0.9, car.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7, 0.18, 0.55, 14);
+        ENG.particles.burst(car.x - dx, car.y + 1.0, car.z - dz, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
+        say(OUCH[car.kind][(car.dents - 1) % 2], 3200);
+        hit = car;
+      }
+      return hit;
+    }
+    function shoveCars(dt) {
+      for (const car of CARS) {
+        car.ramCd = Math.max(0, (car.ramCd || 0) - dt); car.hazard = Math.max(0, (car.hazard || 0) - dt); car.wob = Math.max(0, (car.wob || 0) - dt * 0.3);
+        if (!car.kvx && !car.kvz && !car.spin) continue;
+        const mx = car.kvx * dt, mz = car.kvz * dt;
+        if (car.state === 'parked' || car.state === 'waiting') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        else { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; }
+        const d = Math.exp(-dt * 3.2);
+        car.kvx *= d; car.kvz *= d; car.spin *= d;
+        if (Math.hypot(car.kvx, car.kvz) < 0.05) { car.kvx = 0; car.kvz = 0; }
+        if (Math.abs(car.spin) < 0.01) car.spin = 0;
+      }
+      // a driving car eases back onto its road once it gets going again
+      for (const car of CARS) if ((car.state === 'out' || car.state === 'back') && !car.stun && car.ox) {
+        const e = Math.exp(-0.6 * dt); car.ox *= e; car.oz *= e; car.oh *= e;
+        if (Math.abs(car.ox) + Math.abs(car.oz) < 0.02) { car.ox = 0; car.oz = 0; car.oh = 0; }
+      }
+    }
+    const hazMs = (() => { const g = new Geo(); for (const sx of [-0.82, 0.82]) for (const sz of [-2.15, 2.15]) g.box(M4.T(sx, 0.78, sz), 0.16, 0.1, 0.06, [1, 0.6, 0.05]); return ENG.mesh(g); })();
+
     function drawCars(eye, far) {
       for (const car of CARS) {
         if (car.state === 'away') continue;
         if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
-        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h));
-        ENG.draw(car.mesh, Mc);
+        const dn = car.dents || 0, wob = Math.sin(performance.now() / 60) * (car.wob || 0) * 0.4;
+        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
+        ENG.draw(car.mesh, dn ? M4.ch(Mc, M4.S(1 + dn * 0.012, 1 - dn * 0.03, 1 - dn * 0.02)) : Mc);
+        if (car.hazard > 0 && Math.floor(performance.now() / 420) % 2 === 0) ENG.draw(hazMs, Mc, 5, 1, [1, 0.6, 0.05]);
         if (car.board) ENG.draw(surfboard, M4.ch(Mc, M4.T(0, car.kind === 'volvo' ? 2.1 : 1.85, -0.2)));
       }
       if (boardHome && Math.hypot(eye[0] - SURF_AT[0], eye[2] - SURF_AT[1]) < far) {
@@ -11466,7 +11533,7 @@ const FAMILY = (() => {
       gTalk = Math.max(0, gTalk - dt);
       kidsT -= dt;
       if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
-      updateCars(dt, elk);
+      updateCars(dt, elk); shoveCars(dt);
       for (const a of P) {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
@@ -11614,7 +11681,7 @@ const FAMILY = (() => {
       }
     }
     function reset() { /* the family just carries on */ }
-    return { people: P, cars: CARS, update, draw, minimap, reset };
+    return { people: P, cars: CARS, update, draw, minimap, reset, ramCars };
   }
   return { create };
 })();
@@ -12300,7 +12367,7 @@ const FAMILY = (() => {
     document.getElementById('st-apples').textContent = got + ' / ' + APPLES.length;
     document.getElementById('st-chaos').textContent = st.chaos;
     document.getElementById('st-stars').textContent = st.maxStars + ' ★';
-    document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed;
+    document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed + famCarsRammed;
     arrestBox.classList.remove('on');
     wolfWarn.classList.remove('on');
     if (stopBtn) stopBtn.classList.remove('on');
@@ -12393,7 +12460,7 @@ const FAMILY = (() => {
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
-    POLICE.reset();
+    POLICE.reset(); famCarsRammed = 0;
     WOLVES.reset();
     updateStarsUI(0, false);
     arrestBox.classList.remove('on');
@@ -12428,6 +12495,7 @@ const FAMILY = (() => {
     }
   }
 
+  let famCarsRammed = 0;
   function doRam() {
     if (!started || paused || ended || elk.ramCd > 0) return;
     elk.ramT = 0.36;
@@ -12435,7 +12503,13 @@ const FAMILY = (() => {
     if (!elk.swim) elk.sp = Math.max(elk.sp, 11.5);
     const pRes = POLICE.ram(elk.x, elk.z, elk.h, elk.sp);
     const wHit = WOLVES.ramCheck(elk.x, elk.z, elk.h);
-    if (!pRes.hit && !wHit) {
+    const fHit = FAMX && FAMX.ramCars ? FAMX.ramCars(elk.x, elk.z, elk.h, elk.sp) : null;
+    if (fHit) {
+      famCarsRammed++;
+      AUDIO.smash('car'); AUDIO.carAlarm();
+      POLICE.addHeat(30, 'Rammed ' + fHit.label + '!', fHit.x, fHit.z, 350);
+    }
+    if (!pRes.hit && !wHit && !fHit) {
       AUDIO.jump();
       ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.8, elk.y + 1.2, elk.z + Math.cos(elk.h) * 1.8, 5, [0.75, 0.72, 0.62], 3.0, 0.14, 0.35, 9);
     }

@@ -101,6 +101,7 @@ The people living around the start, as the owner described them. Their exact act
 - **No other cars** should be around these houses.
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
 - **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
+- **All cars can be rammed by the elk, including the family's cars by the first house.**
 
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
@@ -129,7 +130,7 @@ The people living around the start, as the owner described them. Their exact act
   - **Engines:** both are **diesels that top out at 3,900 rpm**, giving a **top speed of 34 knots**. They **roar** (not too loud), the sound varies with rpm, and a **turbo whir is clearly heard above about 3,000 rpm**.
   - **Water:** some **chop** on the water (more chop was asked for), and **wind** that sways the boat.
   - **Obstacles:** something friendly in the water to avoid, nothing violent: e.g. **ducks** (families of ducks) you have to steer around.
-- **Plenty of other boats** are out on the water, and their crews **say nice things to you when you pass by**.
+- **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
 ## 3. Map data sources
 

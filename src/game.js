@@ -677,7 +677,7 @@
     document.getElementById('st-apples').textContent = got + ' / ' + APPLES.length;
     document.getElementById('st-chaos').textContent = st.chaos;
     document.getElementById('st-stars').textContent = st.maxStars + ' ★';
-    document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed;
+    document.getElementById('st-smashed').textContent = st.smashed + st.carsRammed + famCarsRammed;
     arrestBox.classList.remove('on');
     wolfWarn.classList.remove('on');
     if (stopBtn) stopBtn.classList.remove('on');
@@ -770,7 +770,7 @@
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
-    POLICE.reset();
+    POLICE.reset(); famCarsRammed = 0;
     WOLVES.reset();
     updateStarsUI(0, false);
     arrestBox.classList.remove('on');
@@ -805,6 +805,7 @@
     }
   }
 
+  let famCarsRammed = 0;
   function doRam() {
     if (!started || paused || ended || elk.ramCd > 0) return;
     elk.ramT = 0.36;
@@ -812,7 +813,13 @@
     if (!elk.swim) elk.sp = Math.max(elk.sp, 11.5);
     const pRes = POLICE.ram(elk.x, elk.z, elk.h, elk.sp);
     const wHit = WOLVES.ramCheck(elk.x, elk.z, elk.h);
-    if (!pRes.hit && !wHit) {
+    const fHit = FAMX && FAMX.ramCars ? FAMX.ramCars(elk.x, elk.z, elk.h, elk.sp) : null;
+    if (fHit) {
+      famCarsRammed++;
+      AUDIO.smash('car'); AUDIO.carAlarm();
+      POLICE.addHeat(30, 'Rammed ' + fHit.label + '!', fHit.x, fHit.z, 350);
+    }
+    if (!pRes.hit && !wHit && !fHit) {
       AUDIO.jump();
       ENG.particles.burst(elk.x + Math.sin(elk.h) * 1.8, elk.y + 1.2, elk.z + Math.cos(elk.h) * 1.8, 5, [0.75, 0.72, 0.62], 3.0, 0.14, 0.35, 9);
     }

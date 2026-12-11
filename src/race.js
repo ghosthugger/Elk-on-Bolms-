@@ -215,22 +215,32 @@ const RACE = (() => {
     ];
     // ...and as many again: weekend traffic all over the archipelago
     {
-      const names = { sail: ['Segelbåten Bris', 'Segelbåten Tärnan', 'Segelbåten Ellen', 'Segelbåten Havsörn', 'Segelbåten Sjöbusen', 'Segelbåten Lilla My'],
-        motor: ['Snipan', 'Daycruisern', 'Ribben', 'Sommarbåten', 'Familjen Holm', 'Bryggbåten'], kayak: ['Paddlarna', 'Kanotisten'], steamer: ['Skärgårdsbåten Vaxö'] };
+      const names = { sail: ['Segelbåten Bris', 'Segelbåten Tärnan', 'Segelbåten Ellen', 'Segelbåten Havsörn', 'Segelbåten Sjöbusen', 'Segelbåten Lilla My',
+          'Segelbåten Skärgårdsros', 'Segelbåten Vågspel', 'Segelbåten Ejdern', 'Segelbåten Solgång', 'Segelbåten Frida', 'Segelbåten Blåklint', 'Segelbåten Karin',
+          'Segelbåten Stormfågel', 'Segelbåten Linnea', 'Segelbåten Svalan', 'Segelbåten Ingrid', 'Segelbåten Kobben', 'Segelbåten Viken', 'Segelbåten Fyren', 'Segelbåten Sälen'],
+        motor: ['Snipan', 'Daycruisern', 'Ribben', 'Sommarbåten', 'Familjen Holm', 'Bryggbåten', 'Familjen Lind', 'Utterbåten', 'Glada Gäddan', 'Hemmahamn',
+          'Skärgårdstaxin', 'Familjen Berg', 'Morfars snipa', 'Kvällsdoppet', 'Pigge', 'Sjöstjärnan', 'Familjen Ek', 'Lotsen', 'Fikabåten', 'Strömmingen', 'Måsungen'],
+        kayak: ['Paddlarna', 'Kanotisten', 'Kajakklubben', 'Turpaddlarna', 'Kanotparet', 'Paddelgänget'], steamer: ['Skärgårdsbåten Vaxö', 'Skärgårdsbåten Sandö', 'Skärgårdsbåten Ljusterö', 'Skärgårdsbåten Utö'] };
       const pool = ['Snygg båt! En riktig klassiker!', 'Heja kaptenen!', 'Härligt väder för en tur, va?', 'Vilken fin Coronet!', 'Snyggt kört!', 'Ha en fin dag på sjön!',
         'Vinka vinka!', 'Den där har ni tagit hand om, det syns!', 'Lycka till i racet!', 'Kör så det ryker!', 'Vilka fina linjer!', 'Ahoj där!'];
-      const kinds = ['sail', 'motor', 'sail', 'motor', 'kayak', 'sail', 'motor', 'sail', 'motor', 'steamer', 'sail', 'motor', 'kayak', 'sail', 'motor'];
+      const round = ['sail', 'motor', 'sail', 'motor', 'kayak', 'sail', 'motor', 'sail', 'motor', 'steamer', 'sail', 'motor', 'kayak', 'sail', 'motor'];
+      const kinds = round.concat(round, round, round);
       const used = {};
       kinds.forEach((kind, k) => {
-        const I = ISL[k % 11], name = names[kind][(used[kind] = (used[kind] || 0) + 1) - 1] || names[kind][0];
+        const I = ISL[(k * 3 + Math.floor(k / 15)) % 11], name = names[kind][(used[kind] = (used[kind] || 0) + 1) - 1] || names[kind][0];
         const big = kind === 'steamer';
-        const path = big ? [[1500 * S, 200 * S], [400 * S, -2100 * S], [-1600 * S, -1300 * S], [-1400 * S, 400 * S]] : loopAround({ x: I.x, z: I.z, r: I.r + 25 + (k % 3) * 30 }, k % 2 ? 1 : -1);
+        const big2 = [[[1500 * S, 200 * S], [400 * S, -2100 * S], [-1600 * S, -1300 * S], [-1400 * S, 400 * S]], [[-1500 * S, 300 * S], [1400 * S, 300 * S], [1500 * S, -1500 * S], [-900 * S, -2000 * S]]];
+        const path = big ? big2[Math.floor(k / 15) % 2] : loopAround({ x: I.x, z: I.z, r: I.r + 20 + ((k * 7) % 5) * 22 }, k % 2 ? 1 : -1);
         const lines = [0, 1, 2].map(q => pool[(k * 5 + q * 7) % pool.length]);
         NPCS.push({ name, kind, sp: kind === 'kayak' ? 1.7 : kind === 'sail' ? 3.8 + (k % 3) * 0.6 : kind === 'steamer' ? 6 : 5 + (k % 4) * 2.5, path, lines });
       });
     }
     for (const n of NPCS) { n.i = Math.floor(Math.random() * n.path.length); if (n.i) { n.path = n.path.slice(n.i).concat(n.path.slice(0, n.i)); n.i = 0; } n.x = n.path[0][0]; n.z = n.path[0][1]; n.h = 0; n.cd = 0; n.li = Math.floor(Math.random() * 3);
-      n.crew = HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3]][NPCS.indexOf(n) % 4], trousers: [0.25, 0.26, 0.3], hair: [0.4, 0.3, 0.2], hairStyle: NPCS.indexOf(n) % 2 ? 'long' : 'short', female: NPCS.indexOf(n) % 2 === 1, cap: n.kind === 'steamer' ? [0.1, 0.12, 0.2] : null }); }
+      n.crewI = -1; }
+    // crews: a pool of people handed to the boats nearest the Coronet (60 boats would be too many skinned people for a phone)
+    const CREW = [0, 1, 2, 3, 4, 5, 6, 7].map(k => HUMAN.make({ shirt: [[0.15, 0.3, 0.6], [0.8, 0.2, 0.2], [0.95, 0.75, 0.2], [0.2, 0.55, 0.3], [0.9, 0.9, 0.88], [0.4, 0.2, 0.5], [0.1, 0.45, 0.5], [0.85, 0.45, 0.15]][k],
+      trousers: [[0.25, 0.26, 0.3], [0.2, 0.24, 0.36], [0.85, 0.83, 0.75], [0.15, 0.15, 0.16]][k % 4], hair: [[0.4, 0.3, 0.2], [0.75, 0.62, 0.35], [0.15, 0.12, 0.1], [0.6, 0.58, 0.55]][k % 4],
+      hairStyle: k % 2 ? (k % 4 === 1 ? 'long' : 'pony') : 'short', female: k % 2 === 1, cap: k === 2 ? [0.1, 0.12, 0.2] : k === 4 ? [0.9, 0.2, 0.15] : null, sleeves: k % 3 ? 'short' : 'long' }));
 
     // ---------- chop: a few crossing wave trains (metres) ----------
     function waveH(x, z, t) {
@@ -606,8 +616,18 @@ const RACE = (() => {
         }
         n.wave = Math.max(0, (n.wave || 0) - dt);
         const t = performance.now() / 1000;
-        HUMAN.update(n.crew, { dt, clip: n.kind === 'kayak' ? 'sit' : 'idle', fn: n.wave > 0 ? (P, J) => { HUMAN.rz(P, J.upperarm_r, -2.2 + Math.sin(t * 9) * 0.3); HUMAN.rx(P, J.lowerarm_r, 0.4); } : null });
+        n.db = db;
       }
+    }
+
+    function assignCrews(dt) {
+      const near = NPCS.filter(n => n.db < 170).sort((a, c) => a.db - c.db).slice(0, CREW.length);
+      for (const n of NPCS) n.crewI = -1;
+      const t = performance.now() / 1000;
+      near.forEach((n, i) => {
+        n.crewI = i;
+        HUMAN.update(CREW[i], { dt, clip: n.kind === 'kayak' ? 'sit' : 'idle', fn: n.wave > 0 ? (P, J) => { HUMAN.rz(P, J.upperarm_r, -2.2 + Math.sin(t * 9) * 0.3); HUMAN.rx(P, J.lowerarm_r, 0.4); } : null });
+      });
     }
 
     // ---------- gates ----------
@@ -674,7 +694,7 @@ const RACE = (() => {
         ENG.draw(NPC_MS[n.kind], Mn, 0);
         if (dist < 160) {
           const off = n.kind === 'steamer' ? [1.5, 3.9, 5] : n.kind === 'sail' ? [0.6, 0.9, -3] : n.kind === 'motor' ? [0.5, 0.75, -1.8] : [0, -0.2, -0.2];
-          HUMAN.draw(n.crew, M4.ch(Mn, M4.T(...off)), dist, shadow);
+          if (n.crewI >= 0) HUMAN.draw(CREW[n.crewI], M4.ch(Mn, M4.T(...off)), dist, shadow);
         }
       }
       if (shadow) return;
@@ -690,7 +710,7 @@ const RACE = (() => {
     }
 
     function frame(dt, w, h, T) {
-      physics(dt); npcs(dt); flocks(dt); gates(dt);
+      physics(dt); npcs(dt); assignCrews(dt); flocks(dt); gates(dt);
       AUDIO.boat({ on: true, rpmL: rpm(b.rpmL), rpmR: rpm(b.rpmR), loadL: Math.abs(b.thrL), loadR: Math.abs(b.thrR), speed: Math.abs(b.v) });
       ENG.particles.update(dt);
       if (audioIdle) audioIdle(dt);

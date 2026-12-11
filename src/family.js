@@ -288,7 +288,7 @@ const FAMILY = (() => {
     const routeLen = pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; };
     function startTrip(car) {
       const surf = boardHome && car.kind !== 'kia' && rnd() < 0.5;
-      const pts = [[car.park.x, car.park.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
+      const pts = [[car.x, car.z]].concat(surf ? F.carRoutes.surf : F.carRoutes.out);
       car.path = pts; car.cum = routeLen(pts); car.d = 0; car.dir = 1; car.surf = surf; car.stopped = false;
       car.state = 'out'; car.v = 0;
       car.away = surf ? 900 + rnd() * 900 : 180 + rnd() * 240;    // surf in Halmstad: hours in real life, a long while here
@@ -322,6 +322,7 @@ const FAMILY = (() => {
           if (car.t <= 0) { car.state = 'parked'; car.t = 300; }
         } else if (car.state === 'out' || car.state === 'back') {
           const total = car.cum[car.cum.length - 1];
+          if ((car.stun || 0) > 0) { car.stun -= dt; car.v = 0; }
           // stop at house 10 to load (or unload) the surfboard
           if (car.surf && !car.stopped && ((car.dir > 0 && car.d >= car.stopD) || (car.dir < 0 && car.d <= car.stopD))) {
             car.v = 0; car.stopT -= dt;
@@ -338,7 +339,7 @@ const FAMILY = (() => {
           car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
           car.d += car.dir * car.v * dt;
           const [x, z, h] = carAt(car, car.d);
-          car.x = x; car.z = z; car.h = car.dir > 0 ? h : h + Math.PI;
+          car.x = x + (car.ox || 0); car.z = z + (car.oz || 0); car.h = (car.dir > 0 ? h : h + Math.PI) + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
           if (car.dir > 0 && car.d >= total) { car.state = 'away'; car.t = car.away; }
@@ -354,12 +355,58 @@ const FAMILY = (() => {
         }
       }
     }
+    // ---------- the elk rams a family car ----------
+    const OUCH = { ford: ['Åsa: "Men va i hela friden! Vår Ford!"', 'Oskar: "Neeej, älgen! Den var nytvättad!"'],
+      volvo: ['Gösta: "Aj aj aj, min fina Volvo! Vad ska Yvonne säga?"', 'Gösta: "Nämen! Den gick ju precis igenom besiktningen!"'],
+      kia: ['Lisa: "Men snälla älgen, det där är vår nya Kia!"', 'Urban: "Hörru! Elbilar är inte till för att stångas!"'] };
+    function ramCars(ex, ez, eh, sp) {
+      const fx = Math.sin(eh), fz = Math.cos(eh), ix = ex + fx * 2.6, iz = ez + fz * 2.6, nx = ex + fx * 1.1, nz = ez + fz * 1.1;
+      let hit = null;
+      for (const car of CARS) {
+        if (car.state === 'away' || (car.ramCd || 0) > 0) continue;
+        const r = 2.3 + 1.9;
+        if (Math.hypot(car.x - ix, car.z - iz) > r && Math.hypot(car.x - nx, car.z - nz) > r - 0.3) continue;
+        let dx = car.x - ex, dz = car.z - ez; const l = Math.hypot(dx, dz) || 1;
+        dx = dx / l * 0.55 + fx * 0.45; dz = dz / l * 0.55 + fz * 0.45;
+        const k = 1 / (Math.hypot(dx, dz) || 1); dx *= k; dz *= k;
+        car.ramCd = 1.5; car.kvx = dx * 5.5; car.kvz = dz * 5.5; car.spin = (Math.random() - 0.5) * 1.2;
+        car.dents = Math.min(4, (car.dents || 0) + 1); car.hazard = 12; car.wob = 0.12;
+        if (car.state === 'out' || car.state === 'back') { car.stun = 2.5; car.v = 0; }
+        ENG.particles.burst(car.x - dx * 1.1, car.y + 0.9, car.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7, 0.18, 0.55, 14);
+        ENG.particles.burst(car.x - dx, car.y + 1.0, car.z - dz, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
+        say(OUCH[car.kind][(car.dents - 1) % 2], 3200);
+        hit = car;
+      }
+      return hit;
+    }
+    function shoveCars(dt) {
+      for (const car of CARS) {
+        car.ramCd = Math.max(0, (car.ramCd || 0) - dt); car.hazard = Math.max(0, (car.hazard || 0) - dt); car.wob = Math.max(0, (car.wob || 0) - dt * 0.3);
+        if (!car.kvx && !car.kvz && !car.spin) continue;
+        const mx = car.kvx * dt, mz = car.kvz * dt;
+        if (car.state === 'parked' || car.state === 'waiting') { car.x += mx; car.z += mz; car.h += car.spin * dt; car.y = Math.max(0.2, hAt(car.x, car.z)); }
+        else { car.ox = (car.ox || 0) + mx; car.oz = (car.oz || 0) + mz; car.oh = (car.oh || 0) + car.spin * dt; }
+        const d = Math.exp(-dt * 3.2);
+        car.kvx *= d; car.kvz *= d; car.spin *= d;
+        if (Math.hypot(car.kvx, car.kvz) < 0.05) { car.kvx = 0; car.kvz = 0; }
+        if (Math.abs(car.spin) < 0.01) car.spin = 0;
+      }
+      // a driving car eases back onto its road once it gets going again
+      for (const car of CARS) if ((car.state === 'out' || car.state === 'back') && !car.stun && car.ox) {
+        const e = Math.exp(-0.6 * dt); car.ox *= e; car.oz *= e; car.oh *= e;
+        if (Math.abs(car.ox) + Math.abs(car.oz) < 0.02) { car.ox = 0; car.oz = 0; car.oh = 0; }
+      }
+    }
+    const hazMs = (() => { const g = new Geo(); for (const sx of [-0.82, 0.82]) for (const sz of [-2.15, 2.15]) g.box(M4.T(sx, 0.78, sz), 0.16, 0.1, 0.06, [1, 0.6, 0.05]); return ENG.mesh(g); })();
+
     function drawCars(eye, far) {
       for (const car of CARS) {
         if (car.state === 'away') continue;
         if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
-        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h));
-        ENG.draw(car.mesh, Mc);
+        const dn = car.dents || 0, wob = Math.sin(performance.now() / 60) * (car.wob || 0) * 0.4;
+        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
+        ENG.draw(car.mesh, dn ? M4.ch(Mc, M4.S(1 + dn * 0.012, 1 - dn * 0.03, 1 - dn * 0.02)) : Mc);
+        if (car.hazard > 0 && Math.floor(performance.now() / 420) % 2 === 0) ENG.draw(hazMs, Mc, 5, 1, [1, 0.6, 0.05]);
         if (car.board) ENG.draw(surfboard, M4.ch(Mc, M4.T(0, car.kind === 'volvo' ? 2.1 : 1.85, -0.2)));
       }
       if (boardHome && Math.hypot(eye[0] - SURF_AT[0], eye[2] - SURF_AT[1]) < far) {
@@ -374,7 +421,7 @@ const FAMILY = (() => {
       gTalk = Math.max(0, gTalk - dt);
       kidsT -= dt;
       if (kidsT <= 0 || KIDS.every(k => k.q.length === 0)) { kidsT = 60 + rnd() * 40; kidsPlan(); }
-      updateCars(dt, elk);
+      updateCars(dt, elk); shoveCars(dt);
       for (const a of P) {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
@@ -522,7 +569,7 @@ const FAMILY = (() => {
       }
     }
     function reset() { /* the family just carries on */ }
-    return { people: P, cars: CARS, update, draw, minimap, reset };
+    return { people: P, cars: CARS, update, draw, minimap, reset, ramCars };
   }
   return { create };
 })();
