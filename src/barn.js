@@ -1,5 +1,5 @@
 // Urban, the barn keys and the old grey tractor at Hjärtstorp.
-// Urban hangs around house 2 (the start house) and house 10, and now and then bikes between them.
+// Urban hangs around house 2 (the start house) and Gärdstorp (house 10), and now and then bikes between them.
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
@@ -152,7 +152,7 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid tian, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid hus 10, porten är på norra gaveln.)', 7500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid Gärdstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid Gärdstorp, porten är på norra gaveln.)', 7500);
         } else {
           say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"'][Math.floor(Math.random() * 3)], 3200);
         }
@@ -190,7 +190,7 @@ const BARN = (() => {
         st.open = true;
         say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
       }
-      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller hus 10.', 4000); }
+      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller på Gärdstorp.', 4000); }
       if (dd > 15) st.lockedMsg = false;
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 

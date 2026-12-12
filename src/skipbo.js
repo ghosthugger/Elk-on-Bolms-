@@ -54,7 +54,7 @@ const SKIPBO = (() => {
 #skipbo .over button{margin:6px 4px 0}
 </style>
 <div class="wrap" style="--cw:min(13vw,62px);--cs:min(8.5vw,38px)">
-  <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
+  <div class="bar"><h1>Skip-Bo i köket<small>Gärdstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
   <div class="opps" id="sb-opps"></div>
   <div class="mid" id="sb-mid"></div>
   <div class="talk" id="sb-talk"></div>

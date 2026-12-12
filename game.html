@@ -209,9 +209,9 @@ body.touch #touch-ui{display:block}
     <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
     <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
     <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
-    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) vid hus 2 eller hus 10, eller på cykeln mellan dem. Han ger dig nycklarna till långladan vid hus 10. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
+    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) vid hus 2 eller på Gärdstorp, eller på cykeln mellan dem. Han ger dig nycklarna till långladan vid Gärdstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
     <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
-    <li><b>Skip-Bo:</b> gå in på <b>Hjärtstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Skip-Bo:</b> gå in på <b>Gärdstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
     <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
   </ul>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
@@ -3164,7 +3164,7 @@ const SKIPBO = (() => {
 #skipbo .over button{margin:6px 4px 0}
 </style>
 <div class="wrap" style="--cw:min(13vw,62px);--cs:min(8.5vw,38px)">
-  <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
+  <div class="bar"><h1>Skip-Bo i köket<small>Gärdstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
   <div class="opps" id="sb-opps"></div>
   <div class="mid" id="sb-mid"></div>
   <div class="talk" id="sb-talk"></div>
@@ -11237,7 +11237,7 @@ const BOAT = (() => {
 
 // === src/barn.js ===
 // Urban, the barn keys and the old grey tractor at Hjärtstorp.
-// Urban hangs around house 2 (the start house) and house 10, and now and then bikes between them.
+// Urban hangs around house 2 (the start house) and Gärdstorp (house 10), and now and then bikes between them.
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
@@ -11390,7 +11390,7 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid tian, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid hus 10, porten är på norra gaveln.)', 7500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid Gärdstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid Gärdstorp, porten är på norra gaveln.)', 7500);
         } else {
           say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"'][Math.floor(Math.random() * 3)], 3200);
         }
@@ -11428,7 +11428,7 @@ const BARN = (() => {
         st.open = true;
         say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
       }
-      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller hus 10.', 4000); }
+      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller på Gärdstorp.', 4000); }
       if (dd > 15) st.lockedMsg = false;
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
@@ -13902,7 +13902,7 @@ const FAMILY = (() => {
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
-    say('Ute från Hjärtstorp igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
+    say('Ute från Gärdstorp igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
@@ -13941,7 +13941,7 @@ const FAMILY = (() => {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Hjärtstorp', hx + 7 * k, hy + 4 * k); }
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Gärdstorp', hx + 7 * k, hy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -14249,7 +14249,7 @@ const FAMILY = (() => {
       if (sbArmed && d < 1.4) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knack knack… Du kliver in på Hjärtstorp, Åsas och Oskars hus. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
+        say('Knack knack… Du kliver in på Gärdstorp, Åsas och Oskars hus. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         setTimeout(() => SBX.start(), 900);
       }
     }
