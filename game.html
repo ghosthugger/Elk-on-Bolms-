@@ -2938,7 +2938,8 @@ const RACE = (() => {
           for (const sd of [-1, 1]) ENG.particles.burst(b.x + f[0] * 3.2 + r[0] * sd * 1.6, 0.3, b.z + f[1] * 3.2 + r[1] * sd * 1.6, 3, [0.95, 0.97, 1], 3.2, 0.16, 0.6, 9);
         }
         b.pitch += (0.11 * Math.exp(-((b.v - 6.5) * (b.v - 6.5)) / 9) + 0.035 * pl + wp - b.pitch) * Math.min(1, dt * 3);
-        b.roll += (-b.yr * Math.max(0, b.v) * 0.035 + wr - (b.windHeel || 0) - b.roll) * Math.min(1, dt * 3);
+        // a planing hull banks INTO the turn (port turn, +yr: port side down)
+        b.roll += (b.yr * Math.max(0, b.v) * 0.035 + wr - (b.windHeel || 0) - b.roll) * Math.min(1, dt * 3);
       }
       b.hitCd -= dt;
       collide();
