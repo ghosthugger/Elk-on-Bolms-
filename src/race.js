@@ -242,8 +242,19 @@ const RACE = (() => {
       trousers: [[0.25, 0.26, 0.3], [0.2, 0.24, 0.36], [0.85, 0.83, 0.75], [0.15, 0.15, 0.16]][k % 4], hair: [[0.4, 0.3, 0.2], [0.75, 0.62, 0.35], [0.15, 0.12, 0.1], [0.6, 0.58, 0.55]][k % 4],
       hairStyle: k % 2 ? (k % 4 === 1 ? 'long' : 'pony') : 'short', female: k % 2 === 1, cap: k === 2 ? [0.1, 0.12, 0.2] : k === 4 ? [0.9, 0.2, 0.15] : null, sleeves: k % 3 ? 'short' : 'long' }));
 
-    // ---------- chop: a few crossing wave trains (metres) ----------
+    // ---------- rough water on the open fjärd: the middle of the course (the far side, beyond Furuö and Tallholmen)
+    // is exposed to the open sea, so the wind freshens and the chop builds there; the start and finish are sheltered ----------
+    function rough(x, z) {
+      const n = -z / S;                     // metres north of the start, in course units
+      const k = Math.max(0, Math.min(1, (n - 520) / 380));
+      return k * k * (3 - 2 * k);
+    }
+    // ---------- chop: a few crossing wave trains (metres), much bigger out on the open fjärd ----------
     function waveH(x, z, t) {
+      const r = rough(x, z);
+      return (1 + 1.5 * r) * waveBase(x, z, t) + r * (0.45 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.25 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+    }
+    function waveBase(x, z, t) {
       return 0.26 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.2 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
         + 0.12 * Math.sin((x + z) * 0.43 + t * 2.3) + 0.08 * Math.sin((x - z) * 0.71 - t * 2.9) + 0.05 * Math.sin(x * 0.93 + z * 0.61 + t * 3.4);
     }
@@ -496,7 +507,7 @@ const RACE = (() => {
       fade.style.opacity = 1;
       setTimeout(() => {
         st.active = false; hud.style.display = 'none';
-        AUDIO.boat({ on: false });
+        AUDIO.boat({ on: false }); ENG.setChop(0, true);
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
         if (st.onExit) st.onExit();
@@ -548,7 +559,12 @@ const RACE = (() => {
       st.windT = (st.windT || 0) + dt;
       const wt = st.windT, wdir = 0.75 + Math.sin(wt * 0.021) * 0.45;               // direction the wind blows toward
       const gust = 1 + 0.4 * Math.sin(wt * 0.37) * Math.sin(wt * 0.113 + 1) + 0.35 * Math.max(0, Math.sin(wt * 0.71 + Math.sin(wt * 0.23) * 2));
-      st.wind = 6.5 * gust; st.windDir = wdir;
+      const rB = rough(b.x, b.z);
+      st.wind = 6.5 * gust * (1 + 1.0 * rB) + rB * 2.5 * Math.max(0, Math.sin(wt * 1.3) * Math.sin(wt * 0.47));   // strong gusty wind out on the fjärd
+      st.windDir = wdir;
+      if (rB > 0.5 && !st.roughSaid) { st.roughSaid = true; say('Ut på öppna fjärden! Det blåser upp och sjön går grov. Håll i ratten!', 3200); }
+      if (rB < 0.2) st.roughSaid = false;
+      ENG.setChop(rB);
       const Wx = Math.sin(wdir) * st.wind, Wz = Math.cos(wdir) * st.wind;
       const wl = Wx * Math.cos(b.h) - Wz * Math.sin(b.h);                            // wind across the boat, toward port positive
       const lowSp = 1 / (1 + Math.abs(b.v) * 0.09);

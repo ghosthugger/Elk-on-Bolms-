@@ -261,7 +261,7 @@ const ENG = (() => {
   // Particle state
   let partMesh = null;
   // Christmas mode (night, snow, the illuminated elk): glow sprites queued during the frame, drawn last
-  let xmas = 0;
+  let xmas = 0, chop = 0;
   const GLOW_MAX = 6000;
   const glowBuf = new Float32Array(GLOW_MAX * 8);
   let glowN = 0, glowMesh = null, glowIb = null;
@@ -366,7 +366,7 @@ uniform sampler2DArray uDiff, uNor;
 uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
-uniform float uA, uT, uSpotOn, uXmas;
+uniform float uA, uT, uSpotOn, uXmas, uChop;
 uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
 
@@ -703,6 +703,10 @@ void main() {
     float w3 = (vnoise(wp * 1.35 + vec2(uT * 0.45, -uT * 0.32)) - 0.5) * 1.1;
     float wx = w1 * 0.055 + w2 * 0.04 + w3 * 0.045;
     float wz = cos(wp.x * 0.75 - wp.y * 1.05 + uT * 1.45) * 0.055 + w2 * 0.035 - w3 * 0.04;
+    // rough water (open fjärd in the boat race): steeper, longer waves on top of the ripples
+    float sw = sin(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95);
+    wx = wx * (1.0 + uChop * 1.6) + uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.11 + w3 * 0.05);
+    wz = wz * (1.0 + uChop * 1.6) - uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.12 - sin(wp.y * 0.17 + wp.x * 0.04 - uT * 1.15) * 0.06);
     vec3 nn = normalize(vec3(wx, 1.0, wz));
 
     float ndv = clamp(dot(V, nn), 0.0, 1.0);
@@ -727,11 +731,12 @@ void main() {
     // Animated white foam crests / shallow lapping shimmer
     float rippleCrest = sin(wp.x * 1.6 + wp.y * 1.2 + uT * 2.2) * 0.5 + 0.5;
     float foamNoise = vnoise(wp * 0.9 + vec2(uT * 0.38, uT * 0.24));
-    float foam = smoothstep(0.76, 0.95, rippleCrest * 0.55 + foamNoise * 0.55) * (1.0 - smoothstep(40.0, 180.0, camDist));
+    float foam = smoothstep(0.76 - uChop * 0.06, 0.95 - uChop * 0.04, rippleCrest * 0.55 + foamNoise * 0.55 + uChop * max(sw - 0.4, 0.0) * 0.3) * (1.0 - smoothstep(40.0 + uChop * 60.0, 180.0 + uChop * 120.0, camDist));
 
     col = mix(lakeCol, reflSky, clamp(fr * 0.88 + 0.10, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.86) * (spSharp + spBroad);
-    col = mix(col, vec3(0.88, 0.93, 0.95), foam * 0.32);
+    col = mix(col, vec3(0.88, 0.93, 0.95), foam * (0.32 + uChop * 0.3));
+    col = mix(col, col * vec3(0.8, 0.88, 0.92), uChop * 0.25);   // greyer, wind-whipped sea
     col = mix(col, col * vec3(0.16, 0.18, 0.26) + xmasGlow(vW, nn) * 0.25, uXmas);
     col += evalSpotlight(vW, nn) * 0.48;
     al = mix(0.76, 0.96, fr) * uA;
@@ -1058,7 +1063,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1362,6 +1367,7 @@ void main() {
     gl.uniform1f(U.uMatOn, matOn);
     gl.uniform1f(U.uTone, quality === 'high' ? 1 : 0);
     gl.uniform1f(U.uXmas, xmas);
+    gl.uniform1f(U.uChop, chop);
   }
 
   // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
@@ -1583,6 +1589,7 @@ void main() {
     glow,
     flushGlow,
     setXmas(v) { xmas = v ? 1 : 0; },
+    setChop(v, snap) { chop = snap ? v : chop + (Math.max(0, Math.min(1, v)) - chop) * 0.03; },
     get xmas() { return xmas > 0; }
   };
 })();
