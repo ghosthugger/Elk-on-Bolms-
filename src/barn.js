@@ -165,7 +165,13 @@ const BARN = (() => {
         ur.t -= dt;
         // potter about the yard
         const dx = ur.tx - ur.x, dz = ur.tz - ur.z, L = Math.hypot(dx, dz);
-        if (L > 0.3) { const s = Math.min(L, 1.2 * dt); ur.x += dx / L * s; ur.z += dz / L * s; ur.h = Math.atan2(dx, dz); ur.ph += dt * 6; }
+        if (L > 0.3) {
+          // keep right when meeting someone in the yard
+          const adv = TRAFFIC.advise('urban', ur.x, ur.z, Math.atan2(dx, dz), 'ped', false);
+          TRAFFIC.report('urban', ur.x, ur.z, ur.h, 1.2, 'ped');
+          const ox = -dz / L * adv.off, oz = dx / L * adv.off, mx = dx + ox, mz = dz + oz, ML = Math.hypot(mx, mz) || 1;
+          const s = Math.min(L, 1.2 * adv.slow * dt); ur.x += mx / ML * s; ur.z += mz / ML * s; ur.h = Math.atan2(dx, dz); ur.ph += dt * 6;
+        }
         else if (Math.random() < dt * 0.25) {
           const hs = U.homes[ur.home], a = Math.random() * 6.28, r = 6 + Math.random() * 6;
           const nx = hs[0] + Math.cos(a) * r, nz = hs[1] + Math.sin(a) * r;
@@ -175,9 +181,15 @@ const BARN = (() => {
           ur.state = 'bike'; ur.dir = ur.home === 0 ? 1 : -1; ur.d = ur.home === 0 ? 0 : total;
         }
       } else {
-        ur.d += ur.dir * 5.2 * dt;
+        // on the bike: keep right on the road, further right (and slower) when meeting traffic
+        const [cx0, cz0, h0] = along(ur.d);
+        const adv = TRAFFIC.advise('urban', cx0, cz0, ur.dir > 0 ? h0 : h0 + Math.PI, 'bike', true);
+        ur.d += ur.dir * 5.2 * adv.slow * dt;
         const [x, z, h] = along(ur.d);
-        ur.x = x; ur.z = z; ur.h = ur.dir > 0 ? h : h + Math.PI; ur.ph += dt * 9;
+        ur.h = ur.dir > 0 ? h : h + Math.PI; ur.ph += dt * 9;
+        ur.lane = TRAFFIC.ease(ur.lane || 0, adv.off * Math.min(1, Math.min(ur.d, total - ur.d) / 8), dt, 2);
+        ur.x = x - Math.cos(ur.h) * ur.lane; ur.z = z + Math.sin(ur.h) * ur.lane;
+        TRAFFIC.report('urban', x, z, ur.h, 5.2 * adv.slow, 'bike');
         if ((ur.dir > 0 && ur.d >= total) || (ur.dir < 0 && ur.d <= 0)) {
           ur.home = ur.dir > 0 ? 1 : 0; ur.state = 'idle'; ur.t = 35 + Math.random() * 40;
           const hs = homeSpot(ur.home); ur.tx = hs[0]; ur.tz = hs[1];

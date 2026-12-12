@@ -155,8 +155,13 @@ const FARM = (() => {
       const [x2, z2] = at(t.d + ahead * 2.5);
       const [wx, wz] = at(t.d - ahead * 5.6);                 // wagon follows ~5.6 m behind
       const [wx2, wz2] = at(t.d - ahead * 3.0);
-      t.x = x; t.z = z; t.h = Math.atan2(x2 - x, z2 - z);
-      t.wx = wx; t.wz = wz; t.wh = Math.atan2(wx2 - wx, wz2 - wz);
+      t.cx = x; t.cz = z;                                     // centre line (traffic rules work from here)
+      t.h = Math.atan2(x2 - x, z2 - z);
+      t.wh = Math.atan2(wx2 - wx, wz2 - wz);
+      // keep right: tractor and wagon sit t.lane metres right of the road's centre line
+      const L = t.lane || 0;
+      t.x = x - Math.cos(t.h) * L; t.z = z + Math.sin(t.h) * L;
+      t.wx = wx - Math.cos(t.wh) * L; t.wz = wz + Math.sin(t.wh) * L;
     }
 
     function update(dt, say, elk) {
@@ -169,13 +174,18 @@ const FARM = (() => {
         const near = elk && !t.rider && Math.hypot(elk.x - t.wx, elk.z - t.wz) < 30;
         if (near && t.hold <= 0 && t.holdCd <= 0 && t.wait <= 0) { t.hold = 8; t.holdCd = 20; }
         if (t.hold > 0) { t.hold -= dt; if (t.rider) t.hold = 0; }
+        // traffic: keep right, and squeeze past oncoming traffic slowly (lane eases to the verge at the stops)
+        const adv = TRAFFIC.advise('tr' + t.name, t.cx, t.cz, t.h, 'tractor', true);
+        const stopping = t.wait > 0 || t.hold > 0;
+        t.lane = TRAFFIC.ease(t.lane || 0, adv.off + (stopping ? 0.8 : 0), dt, 1.2);
+        TRAFFIC.report('tr' + t.name, t.cx, t.cz, t.h, stopping ? 0 : speed * adv.slow, 'tractor');
         if (t.wait > 0) {
           t.wait -= dt;
         } else if (t.hold > 0) {
           // stopped for the elk
         } else {
           const prevD = t.d;
-          t.d += t.dir * speed * dt;
+          t.d += t.dir * speed * adv.slow * dt;
           for (const s of stopD) {
             if ((prevD - s.d) * (t.d - s.d) <= 0 && t.lastStop !== s.name) {
               t.d = s.d; t.wait = WAIT; t.lastStop = s.name;

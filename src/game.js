@@ -2062,6 +2062,7 @@
 
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
+      if (!paused) { TRAFFIC.tick(dt); if (started && !ended) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk'); }
       const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
       const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;

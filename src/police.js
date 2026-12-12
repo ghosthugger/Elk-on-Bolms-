@@ -1229,9 +1229,13 @@ const POLICE = (() => {
             v.waitT = 2.0 + Math.random() * 4.0;
           }
         } else {
-          const wantH = Math.atan2(v.targetX - v.x, v.targetZ - v.z);
+          let wantH = Math.atan2(v.targetX - v.x, v.targetZ - v.z);
+          // keep right when meeting someone
+          const adv = TRAFFIC.advise('vil' + i, v.x, v.z, wantH, 'ped', false);
+          TRAFFIC.report('vil' + i, v.x, v.z, v.h, v.sp, 'ped');
+          if (adv.off > 0.05) wantH -= Math.atan2(adv.off, Math.max(2, dtgt));   // a smaller heading turns right
           v.h += wrapAngle(wantH - v.h) * Math.min(1, dt * 4.5);
-          v.sp += (1.5 - v.sp) * Math.min(1, dt * 4);
+          v.sp += (1.5 * Math.max(0.3, adv.slow) - v.sp) * Math.min(1, dt * 4);
           let nx = clampX(v.x + Math.sin(v.h) * v.sp * dt);
           let nz = clampZ(v.z + Math.cos(v.h) * v.sp * dt);
           [nx, nz] = pushOutBuildings(nx, nz, 0.5);
@@ -1328,6 +1332,12 @@ const POLICE = (() => {
           if (destN) {
             wpX = destN.x;
             wpZ = destN.z;
+            // keep right: aim for the right-hand lane of the road towards the next node
+            const lx = destN.x - c.x, lz = destN.z - c.z, ll = Math.hypot(lx, lz);
+            if (ll > 6) {
+              const adv = TRAFFIC.advise('pol' + i, c.x, c.z, Math.atan2(lx, lz), 'police', true);
+              wpX += -lz / ll * adv.off; wpZ += lx / ll * adv.off;
+            }
           }
         }
       }
@@ -1412,6 +1422,7 @@ const POLICE = (() => {
         c.x = nx;
         c.z = nz;
         c.y = safeH(c.x, c.z);
+        TRAFFIC.report('pol' + i, c.x, c.z, c.h, c.sp, 'police');
       } else {
         c.sp = 0;
         c.shoveVx *= -0.2;

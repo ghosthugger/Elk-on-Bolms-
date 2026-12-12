@@ -124,20 +124,31 @@ const FAMILY = (() => {
         const path = from === 'lower' ? BP.slice() : BP.slice().reverse();
         a.q.push({ t: 'walk', x: yard[0] + (rnd() - 0.5) * 4, z: yard[1] + (rnd() - 0.5) * 4, mode: a.kid ? 'run' : 'walk' });
         a.q.push({ t: 'fn', f: () => takeBike(a.x, a.z) });
-        a.q.push({ t: 'path', pts: path, mode: 'bike', bike: a.ownBike && a.name !== 'Oskar' ? a.ownBike : a.bike });
+        a.q.push({ t: 'path', road: true, pts: path, mode: 'bike', bike: a.ownBike && a.name !== 'Oskar' ? a.ownBike : a.bike });
         a.q.push({ t: 'fn', f: () => dropBike(a.kid ? kidBike : a.bike, a.x, a.z) });
       }
       a.q.push({ t: 'walk', x, z, mode: mode || (a.kid ? 'run' : 'walk') });
     }
     const SPEED = { walk: 1.3, run: 3.0, jog: 4.95, bike: 5.2, mtb: 6.5, swim: 1.2, toy: 2.2 };
-    function stepToward(a, x, z, sp, dt) {
+    // Walk (or bike, jog…) towards a point. Everyone keeps right: on a road path (onRoad) they keep to the right-hand
+    // side, and whenever they meet someone they step further right (and walkers wait on the verge for cars).
+    function stepToward(a, x, z, sp, dt, onRoad) {
       const dx = x - a.x, dz = z - a.z, L = Math.hypot(dx, dz);
-      if (L < 0.25) return true;
-      const st = Math.min(L, sp * dt);
-      a.x += dx / L * st; a.z += dz / L * st;
+      const kind = a.mode === 'bike' || a.mode === 'mtb' ? 'bike' : 'ped';
+      const hTo = Math.atan2(dx, dz);
+      const adv = TRAFFIC.advise('p' + a.name, a.x, a.z, hTo, kind, !!onRoad);
+      TRAFFIC.report('p' + a.name, a.x, a.z, a.h, L > 0.25 ? sp : 0, kind);
+      // the lane is held as a sideways offset from the straight line to the target (road followers keep it from one
+      // path point to the next; others drift back onto their line as they arrive)
+      a.lane = TRAFFIC.ease(a.lane || 0, onRoad || L > 3 ? adv.off : 0, dt, 2.2);
+      if (L < 0.25 + (onRoad ? Math.abs(a.lane) : 0)) return true;
+      const rx = -dz / L, rz = dx / L;
+      const tx = x + rx * a.lane - a.x, tz = z + rz * a.lane - a.z, TL = Math.hypot(tx, tz) || 1;
+      const st = Math.min(L, sp * adv.slow * dt);
+      a.x += tx / TL * st; a.z += tz / TL * st;
       let dh = Math.atan2(dx, dz) - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       a.h += dh * Math.min(1, dt * 8);
-      return L - st < 0.25;
+      return Math.hypot(x + rx * a.lane - a.x, z + rz * a.lane - a.z) < 0.25 || L - st < 0.25;
     }
 
     // ---------- what everyone does ----------
@@ -172,8 +183,8 @@ const FAMILY = (() => {
           travel(a, F.run[0][0], F.run[0][1]);
           const k = Math.max(2, Math.floor(F.run.length * (0.35 + rnd() * 0.65)));   // different distances
           const out = F.run.slice(0, k);
-          a.q.push({ t: 'path', pts: out, mode: 'jog' });
-          a.q.push({ t: 'path', pts: out.slice().reverse(), mode: 'jog' });
+          a.q.push({ t: 'path', road: true, pts: out, mode: 'jog' });
+          a.q.push({ t: 'path', road: true, pts: out.slice().reverse(), mode: 'jog' });
           a.q.push({ t: 'do', act: 'stretch', dur: 8 });
         } else { travel(a, upper[0], upper[1]); wander(a, upper, 14, 45); }
       } else if (a.name === 'Oskar') {
@@ -336,10 +347,17 @@ const FAMILY = (() => {
           let target = nearEnds ? 6 : 16;
           if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
           else car.honked = false;
+          // traffic: drive on the right, ease over and slow down to meet someone (lane fades out near the driveway)
+          const hd = car.dir > 0 ? car.h - (car.oh || 0) : car.h - (car.oh || 0);
+          const adv = TRAFFIC.advise('car' + car.kind, x0, z0, hd, 'car', true);
+          target *= adv.slow;
           car.v += Math.max(-8 * dt, Math.min(3 * dt, target - car.v));
           car.d += car.dir * car.v * dt;
           const [x, z, h] = carAt(car, car.d);
-          car.x = x + (car.ox || 0); car.z = z + (car.oz || 0); car.h = (car.dir > 0 ? h : h + Math.PI) + (car.oh || 0);
+          const hh = car.dir > 0 ? h : h + Math.PI;
+          car.lane = TRAFFIC.ease(car.lane || 0, adv.off * Math.min(1, Math.min(car.d, total - car.d) / 25), dt, 1.4);
+          TRAFFIC.report('car' + car.kind, x, z, hh, car.v, 'car');
+          car.x = x - Math.cos(hh) * car.lane + (car.ox || 0); car.z = z + Math.sin(hh) * car.lane + (car.oz || 0); car.h = hh + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
           if (car.dir > 0 && car.d >= total) { car.state = 'away'; car.t = car.away; }
@@ -449,7 +467,7 @@ const FAMILY = (() => {
           a.mode = s.mode; a.act = 'move'; a.ride = s.bike || (s.mode === 'mtb' ? mtb : a.bike);
           s.i = s.i || 0;
           const p = s.pts[Math.min(s.i, s.pts.length - 1)];
-          if (stepToward(a, p[0] + (s.off || 0), p[1], SPEED[s.mode], dt)) { s.i++; if (s.i >= s.pts.length) { a.q.shift(); a.mode = 'walk'; } }
+          if (stepToward(a, p[0] + (s.off || 0), p[1], SPEED[s.mode], dt, !!s.road)) { s.i++; if (s.i >= s.pts.length) { a.q.shift(); a.mode = 'walk'; } }
         } else if (s.t === 'do') {
           a.act = s.act; a.mode = 'walk';
           if (s.face) { let dh = Math.atan2(s.face[0] - a.x, s.face[1] - a.z) - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += dh * Math.min(1, dt * 4); }

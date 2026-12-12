@@ -13,6 +13,7 @@ MODULES = [
     "src/race.js",
     "src/skipbo.js",
     "src/models.js",
+    "src/traffic.js",
     "src/island.js",
     "src/audio.js",
     "src/wolves.js",
