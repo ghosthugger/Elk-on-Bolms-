@@ -737,6 +737,8 @@ const RACE = (() => {
       ENG.draw(wakeMs, M4.id(), 5, 0.3);
       ENG.setCull(true);
       ENG.setBlend(false, false, true);
+      if (ENG.xmas && window.__drawSnow) window.__drawSnow(eye);
+      ENG.flushGlow();
       hudUpdate();
     }
 

@@ -260,6 +260,11 @@ const ENG = (() => {
 
   // Particle state
   let partMesh = null;
+  // Christmas mode (night, snow, the illuminated elk): glow sprites queued during the frame, drawn last
+  let xmas = 0;
+  const GLOW_MAX = 6000;
+  const glowBuf = new Float32Array(GLOW_MAX * 8);
+  let glowN = 0, glowMesh = null, glowIb = null;
   let partIb = null;
   const partBuf = new Float32Array(MAX_PARTICLES * 8);
   const pool = [];
@@ -277,12 +282,23 @@ layout(location=5) in vec4 iT; // rgb = tint, w = rotY (radians)
 uniform mat4 uVP, uM;
 uniform float uT, uSw, uFade, uHole;
 uniform vec3 uCam, uEl;
+uniform mediump int uMd;
 
 out vec3 vC, vN, vW, vO;
 out vec2 vU;
 out float vCamFade;
 
 void main() {
+  if (uMd == 9) {
+    // Camera-facing glow sprite (Christmas lights, snowflakes): aP.xy in -1..1, iP = centre + radius, iT.rgb = colour
+    vec3 f = normalize(iP.xyz - uCam);
+    vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+    vec3 u = cross(r, f);
+    vec3 wp = iP.xyz + (r * aP.x + u * aP.y) * iP.w;
+    vW = wp; vN = -f; vC = iT.rgb; vU = aP.xy; vO = iP.xyz; vCamFade = 1.0;
+    gl_Position = uVP * vec4(wp, 1.0);
+    return;
+  }
   vec3 p = aP * iP.w;
   float ang = iT.w;
   float c = cos(ang), s = sin(ang);
@@ -350,8 +366,8 @@ uniform sampler2DArray uDiff, uNor;
 uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
-uniform float uA, uT, uSpotOn;
-uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir;
+uniform float uA, uT, uSpotOn, uXmas;
+uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
 
 out vec4 o;
@@ -425,6 +441,15 @@ vec3 filmic(vec3 c) {
   return clamp(mix(vec3(l), a, 1.08), 0.0, 1.0);
 }
 
+// Christmas night: warm light thrown by the illuminated elk sculpture
+vec3 xmasGlow(vec3 wpos, vec3 nrm) {
+  if (uXmas < 0.01) return vec3(0.0);
+  vec3 d = uEl + vec3(0.0, 1.3, 0.0) - wpos;
+  float l2 = dot(d, d);
+  float ndl = max(dot(nrm, d * inversesqrt(max(l2, 1e-4))), 0.0) * 0.75 + 0.25;
+  return vec3(1.0, 0.76, 0.42) * 4.0 / (1.0 + l2 * 0.25) * ndl * uXmas;
+}
+
 vec3 evalSpotlight(vec3 wpos, vec3 nrm) {
   if (uSpotOn < 0.01) return vec3(0.0);
   vec3 toFrag = wpos - uSpotPos;
@@ -459,6 +484,42 @@ void main() {
     return;
   }
 
+  if (uMd == 9) {
+    // Glow sprite: hot LED core with a soft warm halo, gently twinkling
+    float d = length(vU);
+    if (d > 1.0) discard;
+    float tw = 0.78 + 0.22 * sin(uT * (2.0 + hash21(vO.xz * 7.1) * 3.0) + hash21(vO.zy * 3.3) * 6.28);
+    float k = (smoothstep(0.3, 0.0, d) * 1.5 + exp(-d * d * 10.0) * 0.22) * tw;
+    float fogF = smoothstep(uF.x, uF.y, camDist);
+    o = vec4(vC * k * (1.0 - fogF), 1.0);
+    return;
+  }
+
+  if (uMd == 8) {
+    // Christmas light sculpture: a cage of gold-painted steel wires (lines of a lattice in the rest pose, carried
+    // by vC), solid gold antler palms (vU.x = 1), see-through everywhere else
+    vec3 q = vC * vec3(8.5, 8.5, 7.4);
+    vec3 fw = fwidth(q) * 0.9 + 1e-4;
+    vec3 g = abs(fract(q) - 0.5);
+    vec3 line = smoothstep(0.5 - fw * 1.3, 0.5 - fw * 0.35, g);
+    float dg = abs(fract((vC.y + vC.z * 0.6) * 6.3 + sin(vC.x * 9.0) * 0.25) - 0.5);
+    float dfw = fwidth((vC.y + vC.z * 0.6) * 6.3) + 1e-4;
+    float diag = smoothstep(0.5 - dfw * 1.2, 0.5 - dfw * 0.35, dg);
+    float wire = max(max(line.x, line.y), max(line.z, diag * 0.85));
+    bool solid = vU.x > 0.5;
+    if (!solid && wire < 0.35) discard;
+    vec3 n = normalize(vN);
+    if (!gl_FrontFacing) n = -n;
+    vec3 gold = vec3(0.80, 0.64, 0.36);
+    float lit = max(dot(n, L), 0.0) * (1.0 - uXmas * 0.8) + 0.55;
+    vec3 Hh = normalize(V + L);
+    col = gold * lit + vec3(1.0, 0.86, 0.6) * (0.35 + pow(max(dot(n, Hh), 0.0), 18.0) * 0.4);
+    if (solid) col *= 0.92;
+    float fogF = smoothstep(uF.x, uF.y, camDist);
+    o = vec4(filmic(mix(col, uFC, fogF)), 1.0);
+    return;
+  }
+
   if (uMd == 3) {
     // Rich Nordic sky dome with sun disc, halo & drifting procedural clouds
     vec3 dir = -V;
@@ -488,6 +549,19 @@ void main() {
       col = mix(col, cloudLight, cloud * 0.84);
     }
 
+    if (uXmas > 0.01) {
+      // Winter night sky: deep blue, faint town glow at the horizon, twinkling stars and a moon
+      vec3 night = mix(vec3(0.05, 0.06, 0.10), vec3(0.008, 0.012, 0.03), pow(elev, 0.6));
+      vec3 sd = dir * 260.0;
+      vec2 cell = floor(vec2(atan(dir.z, dir.x) * 220.0, dir.y * 260.0));
+      float h = hash21(cell);
+      float star = step(0.9965, h) * smoothstep(0.03, 0.2, dir.y) * (0.55 + 0.45 * sin(uT * 2.0 + h * 400.0));
+      night += vec3(0.85, 0.9, 1.0) * star;
+      vec3 M = normalize(vec3(-L.x, max(L.y, 0.35), -L.z));
+      float md = dot(dir, M);
+      night += vec3(0.9, 0.92, 1.0) * (smoothstep(0.9993, 0.99965, md) * 1.1 + pow(max(md, 0.0), 60.0) * 0.06);
+      col = mix(col, night, uXmas);
+    }
     // Blend seamlessly below horizon
     col = mix(uFC, col, smoothstep(-0.04, 0.03, dir.y));
     o = vec4(filmic(col), 1.0);
@@ -511,6 +585,10 @@ void main() {
   vec3 sunCol = vec3(1.12, 1.02, 0.88) * mix(1.0, 1.18, uShadowOn);
   float hemiK = mix(1.0, 0.80, uShadowOn);
   vec3 hemi = mix(vec3(0.32, 0.38, 0.34), vec3(0.75, 0.84, 0.96), n.y * 0.5 + 0.5);
+  // Christmas night: moonlight instead of sun, a dim blue sky light
+  sunCol = mix(sunCol, vec3(0.20, 0.25, 0.40), uXmas);
+  hemi = mix(hemi, mix(vec3(0.05, 0.055, 0.08), vec3(0.11, 0.13, 0.21), n.y * 0.5 + 0.5), uXmas);
+  float snowUp = uXmas * smoothstep(0.55, 0.85, n.y) * smoothstep(0.25, 0.6, vW.y);
 
   if (uMd == 1) {
     // High-Quality Procedural Biome-Splatted Terrain
@@ -613,8 +691,9 @@ void main() {
       microShade = 1.0;
     }
 
+    surf = mix(surf, vec3(0.86, 0.89, 0.94) * (0.92 + nFine * 0.1), snowUp * (0.82 + 0.18 * smoothstep(0.3, 0.6, nMed)));
     float shG = shadowAt(vW, n);
-    vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG);
+    vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG) + xmasGlow(vW, nG);
     col = surf * vC * light * microShade;
   } else if (uMd == 2) {
     // Lake Bolmen Water: multi-layered animated waves, Fresnel sky reflection, sun sparkles & shore shimmer
@@ -653,6 +732,7 @@ void main() {
     col = mix(lakeCol, reflSky, clamp(fr * 0.88 + 0.10, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.86) * (spSharp + spBroad);
     col = mix(col, vec3(0.88, 0.93, 0.95), foam * 0.32);
+    col = mix(col, col * vec3(0.16, 0.18, 0.26) + xmasGlow(vW, nn) * 0.25, uXmas);
     col += evalSpotlight(vW, nn) * 0.48;
     al = mix(0.76, 0.96, fr) * uA;
   } else {
@@ -704,15 +784,19 @@ void main() {
       n = normalize(n + (Ta * tn.x + Ba * tn.y) * 0.9);
       ndl = max(dot(n, L), 0.0);
     }
+    if (uMd == 0) base = mix(base, vec3(0.88, 0.9, 0.95), snowUp * 0.9);
+    transl *= 1.0 - uXmas * 0.85;
     float sh0 = shadowAt(vW, n);
     transl *= sh0;
     float bounce = max(dot(n, normalize(vec3(-L.x, 0.25, -L.z))), 0.0) * 0.14;
-    float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0) * 0.22;
+    float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0) * 0.22 * (1.0 - uXmas * 0.85);
+    bounce *= 1.0 - uXmas * 0.8;
     vec3 light = hemi * 0.62 * hemiK
                + sunCol * (ndl * 0.72 * sh0)
                + vec3(0.36, 0.42, 0.34) * bounce
                + vec3(1.0, 0.92, 0.76) * rim
-               + evalSpotlight(vW, n);
+               + evalSpotlight(vW, n)
+               + xmasGlow(vW, n);
     col = base * light + transl;
     if (uMd == 7) {
       // Glossy gelcoat / stainless: sky & water reflection, sharp sun glint, and sunlight dancing off the water (caustics)
@@ -720,9 +804,10 @@ void main() {
       vec3 sky = mix(mix(uFC, vec3(0.86, 0.90, 0.94), 0.3), vec3(0.30, 0.52, 0.84), pow(max(R.y, 0.0), 0.55));
       sky = mix(vec3(0.10, 0.20, 0.27), sky, smoothstep(-0.12, 0.04, R.y));
       float fr = 0.03 + 0.32 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
+      sky *= 1.0 - uXmas * 0.85;
       col = mix(col, sky * (0.55 + 0.45 * sh0), fr);
       vec3 Hs = normalize(V + L);
-      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0;
+      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0 * (1.0 - uXmas * 0.8);
       float hy = vW.y;
       if (hy > -0.2 && hy < 1.6 && abs(n.y) < 0.75) {
         vec2 q = vec2(vW.x + vW.z, hy * 1.7) * 2.2;
@@ -737,7 +822,7 @@ void main() {
   // Atmospheric distance fog with subtle warm sun-side horizon glow (modes 0, 1, 2)
   float fogF = smoothstep(uF.x, uF.y, camDist);
   float sunAmt = pow(max(dot(-V, L), 0.0), 5.0);
-  vec3 fogCol = mix(uFC, mix(uFC, vec3(0.96, 0.88, 0.75), 0.42), sunAmt);
+  vec3 fogCol = mix(uFC, mix(uFC, vec3(0.96, 0.88, 0.75), 0.42), sunAmt * (1.0 - uXmas));
   col = mix(col, fogCol, fogF);
 
   o = vec4(filmic(col), al);
@@ -973,7 +1058,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1000,6 +1085,20 @@ void main() {
     gl.uniform1i(U.uMt, 6);
 
     initParticles();
+    {
+      const q = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], d = [];
+      for (let i = 0; i < 6; i++) d.push(q[i * 2], q[i * 2 + 1], 0, 0, 0, 1, 1, 1, 1, 0, 0);
+      glowMesh = mesh({ d });
+      glowIb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, glowIb);
+      gl.bufferData(gl.ARRAY_BUFFER, glowBuf.byteLength, gl.DYNAMIC_DRAW);
+      gl.bindVertexArray(glowMesh.vao);
+      gl.enableVertexAttribArray(4); gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 16);
+      gl.vertexAttribDivisor(4, 1); gl.vertexAttribDivisor(5, 1);
+      gl.bindVertexArray(null);
+    }
     initRealistic();
 
     return { gl, ok: true };
@@ -1220,7 +1319,9 @@ void main() {
       canvas.height = ch;
     }
 
-    const fogColor = opts.fogColor || DEFAULT_FOG;
+    let fogColor = opts.fogColor || DEFAULT_FOG;
+    if (xmas > 0) fogColor = fogColor.map((c, i) => c + ([0.035, 0.045, 0.075][i] - c) * xmas);
+    glowN = 0;
     const fogNear = opts.fogNear !== undefined ? opts.fogNear : 110;
     const fogFar = opts.fogFar !== undefined ? opts.fogFar : 310;
     const sunDir = norm3(opts.sunDir, DEFAULT_SUN);
@@ -1260,6 +1361,29 @@ void main() {
     gl.uniformMatrix4fv(U.uLightVP, false, lightVP);
     gl.uniform1f(U.uMatOn, matOn);
     gl.uniform1f(U.uTone, quality === 'high' ? 1 : 0);
+    gl.uniform1f(U.uXmas, xmas);
+  }
+
+  // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
+  function glow(x, y, z, r, cr, cg, cb) {
+    if (inShadowPass || glowN >= GLOW_MAX) return;
+    const o = glowN++ * 8;
+    glowBuf[o] = x; glowBuf[o + 1] = y; glowBuf[o + 2] = z; glowBuf[o + 3] = r;
+    glowBuf[o + 4] = cr; glowBuf[o + 5] = cg; glowBuf[o + 6] = cb; glowBuf[o + 7] = 0;
+  }
+  // Draw every queued glow additively on top of the finished scene (depth-tested, no depth write)
+  function flushGlow() {
+    if (!gl || !glowN || inShadowPass) { glowN = 0; return; }
+    gl.bindVertexArray(glowMesh.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glowIb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, glowBuf.subarray(0, glowN * 8));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(U.uM, false, I);
+    gl.uniform1i(U.uMd, 9); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uSw, 0); gl.uniform1f(U.uFade, 0);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, glowN);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
+    glowN = 0;
   }
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
@@ -1455,6 +1579,10 @@ void main() {
     shadowsEnabled,
     beginShadow,
     endShadow,
-    getQuality: () => quality
+    getQuality: () => quality,
+    glow,
+    flushGlow,
+    setXmas(v) { xmas = v ? 1 : 0; },
+    get xmas() { return xmas > 0; }
   };
 })();

@@ -216,6 +216,7 @@ body.touch #touch-ui{display:block}
   </ul>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
   <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
+  <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (J byter)</em></div>
   <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">Hela Bolmsö i verklig skala 1:1 (18 km). Höjddata, marktäcke och ortnamn © Lantmäteriet; vägar © OpenStreetMaps bidragsgivare. Älgmodell: ”Low Poly: Moose” av Ulrik Langvandsbråten (CC BY 4.0); människor: Quaternius / Mesh2Motion (CC0).</p>
   <h2>Topplista</h2>
   <ol class="hs" id="hs"></ol>
@@ -227,6 +228,7 @@ body.touch #touch-ui{display:block}
   <h1>Pausat</h1>
   <p>Muspekaren är fri. Klicka på Fortsätt för att låsa musen och återvända till Bolmsö.</p>
   <div class="row-ctrl"><span>Muskänslighet</span><input id="sens" type="range" min="0.4" max="2.4" step="0.1" value="1.0"><span id="sens-v">1.0×</span></div>
+  <div class="row-ctrl"><span>Vinternatt med ljusälg</span><button class="cta sec" id="xmas-btn" style="width:auto;padding:0 16px;margin:0">Julläge: AV</button></div>
   <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
   <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
   <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
@@ -564,6 +566,11 @@ const ENG = (() => {
 
   // Particle state
   let partMesh = null;
+  // Christmas mode (night, snow, the illuminated elk): glow sprites queued during the frame, drawn last
+  let xmas = 0;
+  const GLOW_MAX = 6000;
+  const glowBuf = new Float32Array(GLOW_MAX * 8);
+  let glowN = 0, glowMesh = null, glowIb = null;
   let partIb = null;
   const partBuf = new Float32Array(MAX_PARTICLES * 8);
   const pool = [];
@@ -581,12 +588,23 @@ layout(location=5) in vec4 iT; // rgb = tint, w = rotY (radians)
 uniform mat4 uVP, uM;
 uniform float uT, uSw, uFade, uHole;
 uniform vec3 uCam, uEl;
+uniform mediump int uMd;
 
 out vec3 vC, vN, vW, vO;
 out vec2 vU;
 out float vCamFade;
 
 void main() {
+  if (uMd == 9) {
+    // Camera-facing glow sprite (Christmas lights, snowflakes): aP.xy in -1..1, iP = centre + radius, iT.rgb = colour
+    vec3 f = normalize(iP.xyz - uCam);
+    vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+    vec3 u = cross(r, f);
+    vec3 wp = iP.xyz + (r * aP.x + u * aP.y) * iP.w;
+    vW = wp; vN = -f; vC = iT.rgb; vU = aP.xy; vO = iP.xyz; vCamFade = 1.0;
+    gl_Position = uVP * vec4(wp, 1.0);
+    return;
+  }
   vec3 p = aP * iP.w;
   float ang = iT.w;
   float c = cos(ang), s = sin(ang);
@@ -654,8 +672,8 @@ uniform sampler2DArray uDiff, uNor;
 uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
-uniform float uA, uT, uSpotOn;
-uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir;
+uniform float uA, uT, uSpotOn, uXmas;
+uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
 
 out vec4 o;
@@ -729,6 +747,15 @@ vec3 filmic(vec3 c) {
   return clamp(mix(vec3(l), a, 1.08), 0.0, 1.0);
 }
 
+// Christmas night: warm light thrown by the illuminated elk sculpture
+vec3 xmasGlow(vec3 wpos, vec3 nrm) {
+  if (uXmas < 0.01) return vec3(0.0);
+  vec3 d = uEl + vec3(0.0, 1.3, 0.0) - wpos;
+  float l2 = dot(d, d);
+  float ndl = max(dot(nrm, d * inversesqrt(max(l2, 1e-4))), 0.0) * 0.75 + 0.25;
+  return vec3(1.0, 0.76, 0.42) * 4.0 / (1.0 + l2 * 0.25) * ndl * uXmas;
+}
+
 vec3 evalSpotlight(vec3 wpos, vec3 nrm) {
   if (uSpotOn < 0.01) return vec3(0.0);
   vec3 toFrag = wpos - uSpotPos;
@@ -763,6 +790,42 @@ void main() {
     return;
   }
 
+  if (uMd == 9) {
+    // Glow sprite: hot LED core with a soft warm halo, gently twinkling
+    float d = length(vU);
+    if (d > 1.0) discard;
+    float tw = 0.78 + 0.22 * sin(uT * (2.0 + hash21(vO.xz * 7.1) * 3.0) + hash21(vO.zy * 3.3) * 6.28);
+    float k = (smoothstep(0.3, 0.0, d) * 1.5 + exp(-d * d * 10.0) * 0.22) * tw;
+    float fogF = smoothstep(uF.x, uF.y, camDist);
+    o = vec4(vC * k * (1.0 - fogF), 1.0);
+    return;
+  }
+
+  if (uMd == 8) {
+    // Christmas light sculpture: a cage of gold-painted steel wires (lines of a lattice in the rest pose, carried
+    // by vC), solid gold antler palms (vU.x = 1), see-through everywhere else
+    vec3 q = vC * vec3(8.5, 8.5, 7.4);
+    vec3 fw = fwidth(q) * 0.9 + 1e-4;
+    vec3 g = abs(fract(q) - 0.5);
+    vec3 line = smoothstep(0.5 - fw * 1.3, 0.5 - fw * 0.35, g);
+    float dg = abs(fract((vC.y + vC.z * 0.6) * 6.3 + sin(vC.x * 9.0) * 0.25) - 0.5);
+    float dfw = fwidth((vC.y + vC.z * 0.6) * 6.3) + 1e-4;
+    float diag = smoothstep(0.5 - dfw * 1.2, 0.5 - dfw * 0.35, dg);
+    float wire = max(max(line.x, line.y), max(line.z, diag * 0.85));
+    bool solid = vU.x > 0.5;
+    if (!solid && wire < 0.35) discard;
+    vec3 n = normalize(vN);
+    if (!gl_FrontFacing) n = -n;
+    vec3 gold = vec3(0.80, 0.64, 0.36);
+    float lit = max(dot(n, L), 0.0) * (1.0 - uXmas * 0.8) + 0.55;
+    vec3 Hh = normalize(V + L);
+    col = gold * lit + vec3(1.0, 0.86, 0.6) * (0.35 + pow(max(dot(n, Hh), 0.0), 18.0) * 0.4);
+    if (solid) col *= 0.92;
+    float fogF = smoothstep(uF.x, uF.y, camDist);
+    o = vec4(filmic(mix(col, uFC, fogF)), 1.0);
+    return;
+  }
+
   if (uMd == 3) {
     // Rich Nordic sky dome with sun disc, halo & drifting procedural clouds
     vec3 dir = -V;
@@ -792,6 +855,19 @@ void main() {
       col = mix(col, cloudLight, cloud * 0.84);
     }
 
+    if (uXmas > 0.01) {
+      // Winter night sky: deep blue, faint town glow at the horizon, twinkling stars and a moon
+      vec3 night = mix(vec3(0.05, 0.06, 0.10), vec3(0.008, 0.012, 0.03), pow(elev, 0.6));
+      vec3 sd = dir * 260.0;
+      vec2 cell = floor(vec2(atan(dir.z, dir.x) * 220.0, dir.y * 260.0));
+      float h = hash21(cell);
+      float star = step(0.9965, h) * smoothstep(0.03, 0.2, dir.y) * (0.55 + 0.45 * sin(uT * 2.0 + h * 400.0));
+      night += vec3(0.85, 0.9, 1.0) * star;
+      vec3 M = normalize(vec3(-L.x, max(L.y, 0.35), -L.z));
+      float md = dot(dir, M);
+      night += vec3(0.9, 0.92, 1.0) * (smoothstep(0.9993, 0.99965, md) * 1.1 + pow(max(md, 0.0), 60.0) * 0.06);
+      col = mix(col, night, uXmas);
+    }
     // Blend seamlessly below horizon
     col = mix(uFC, col, smoothstep(-0.04, 0.03, dir.y));
     o = vec4(filmic(col), 1.0);
@@ -815,6 +891,10 @@ void main() {
   vec3 sunCol = vec3(1.12, 1.02, 0.88) * mix(1.0, 1.18, uShadowOn);
   float hemiK = mix(1.0, 0.80, uShadowOn);
   vec3 hemi = mix(vec3(0.32, 0.38, 0.34), vec3(0.75, 0.84, 0.96), n.y * 0.5 + 0.5);
+  // Christmas night: moonlight instead of sun, a dim blue sky light
+  sunCol = mix(sunCol, vec3(0.20, 0.25, 0.40), uXmas);
+  hemi = mix(hemi, mix(vec3(0.05, 0.055, 0.08), vec3(0.11, 0.13, 0.21), n.y * 0.5 + 0.5), uXmas);
+  float snowUp = uXmas * smoothstep(0.55, 0.85, n.y) * smoothstep(0.25, 0.6, vW.y);
 
   if (uMd == 1) {
     // High-Quality Procedural Biome-Splatted Terrain
@@ -917,8 +997,9 @@ void main() {
       microShade = 1.0;
     }
 
+    surf = mix(surf, vec3(0.86, 0.89, 0.94) * (0.92 + nFine * 0.1), snowUp * (0.82 + 0.18 * smoothstep(0.3, 0.6, nMed)));
     float shG = shadowAt(vW, n);
-    vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG);
+    vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG) + xmasGlow(vW, nG);
     col = surf * vC * light * microShade;
   } else if (uMd == 2) {
     // Lake Bolmen Water: multi-layered animated waves, Fresnel sky reflection, sun sparkles & shore shimmer
@@ -957,6 +1038,7 @@ void main() {
     col = mix(lakeCol, reflSky, clamp(fr * 0.88 + 0.10, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.86) * (spSharp + spBroad);
     col = mix(col, vec3(0.88, 0.93, 0.95), foam * 0.32);
+    col = mix(col, col * vec3(0.16, 0.18, 0.26) + xmasGlow(vW, nn) * 0.25, uXmas);
     col += evalSpotlight(vW, nn) * 0.48;
     al = mix(0.76, 0.96, fr) * uA;
   } else {
@@ -1008,15 +1090,19 @@ void main() {
       n = normalize(n + (Ta * tn.x + Ba * tn.y) * 0.9);
       ndl = max(dot(n, L), 0.0);
     }
+    if (uMd == 0) base = mix(base, vec3(0.88, 0.9, 0.95), snowUp * 0.9);
+    transl *= 1.0 - uXmas * 0.85;
     float sh0 = shadowAt(vW, n);
     transl *= sh0;
     float bounce = max(dot(n, normalize(vec3(-L.x, 0.25, -L.z))), 0.0) * 0.14;
-    float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0) * 0.22;
+    float rim = pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 3.0) * max(dot(V, -L) * 0.5 + 0.5, 0.0) * 0.22 * (1.0 - uXmas * 0.85);
+    bounce *= 1.0 - uXmas * 0.8;
     vec3 light = hemi * 0.62 * hemiK
                + sunCol * (ndl * 0.72 * sh0)
                + vec3(0.36, 0.42, 0.34) * bounce
                + vec3(1.0, 0.92, 0.76) * rim
-               + evalSpotlight(vW, n);
+               + evalSpotlight(vW, n)
+               + xmasGlow(vW, n);
     col = base * light + transl;
     if (uMd == 7) {
       // Glossy gelcoat / stainless: sky & water reflection, sharp sun glint, and sunlight dancing off the water (caustics)
@@ -1024,9 +1110,10 @@ void main() {
       vec3 sky = mix(mix(uFC, vec3(0.86, 0.90, 0.94), 0.3), vec3(0.30, 0.52, 0.84), pow(max(R.y, 0.0), 0.55));
       sky = mix(vec3(0.10, 0.20, 0.27), sky, smoothstep(-0.12, 0.04, R.y));
       float fr = 0.03 + 0.32 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
+      sky *= 1.0 - uXmas * 0.85;
       col = mix(col, sky * (0.55 + 0.45 * sh0), fr);
       vec3 Hs = normalize(V + L);
-      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0;
+      col += vec3(1.0, 0.97, 0.9) * pow(max(dot(n, Hs), 0.0), 90.0) * 0.9 * sh0 * (1.0 - uXmas * 0.8);
       float hy = vW.y;
       if (hy > -0.2 && hy < 1.6 && abs(n.y) < 0.75) {
         vec2 q = vec2(vW.x + vW.z, hy * 1.7) * 2.2;
@@ -1041,7 +1128,7 @@ void main() {
   // Atmospheric distance fog with subtle warm sun-side horizon glow (modes 0, 1, 2)
   float fogF = smoothstep(uF.x, uF.y, camDist);
   float sunAmt = pow(max(dot(-V, L), 0.0), 5.0);
-  vec3 fogCol = mix(uFC, mix(uFC, vec3(0.96, 0.88, 0.75), 0.42), sunAmt);
+  vec3 fogCol = mix(uFC, mix(uFC, vec3(0.96, 0.88, 0.75), 0.42), sunAmt * (1.0 - uXmas));
   col = mix(col, fogCol, fogF);
 
   o = vec4(filmic(col), al);
@@ -1277,7 +1364,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1304,6 +1391,20 @@ void main() {
     gl.uniform1i(U.uMt, 6);
 
     initParticles();
+    {
+      const q = [-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1], d = [];
+      for (let i = 0; i < 6; i++) d.push(q[i * 2], q[i * 2 + 1], 0, 0, 0, 1, 1, 1, 1, 0, 0);
+      glowMesh = mesh({ d });
+      glowIb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, glowIb);
+      gl.bufferData(gl.ARRAY_BUFFER, glowBuf.byteLength, gl.DYNAMIC_DRAW);
+      gl.bindVertexArray(glowMesh.vao);
+      gl.enableVertexAttribArray(4); gl.enableVertexAttribArray(5);
+      gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, 16);
+      gl.vertexAttribDivisor(4, 1); gl.vertexAttribDivisor(5, 1);
+      gl.bindVertexArray(null);
+    }
     initRealistic();
 
     return { gl, ok: true };
@@ -1524,7 +1625,9 @@ void main() {
       canvas.height = ch;
     }
 
-    const fogColor = opts.fogColor || DEFAULT_FOG;
+    let fogColor = opts.fogColor || DEFAULT_FOG;
+    if (xmas > 0) fogColor = fogColor.map((c, i) => c + ([0.035, 0.045, 0.075][i] - c) * xmas);
+    glowN = 0;
     const fogNear = opts.fogNear !== undefined ? opts.fogNear : 110;
     const fogFar = opts.fogFar !== undefined ? opts.fogFar : 310;
     const sunDir = norm3(opts.sunDir, DEFAULT_SUN);
@@ -1564,6 +1667,29 @@ void main() {
     gl.uniformMatrix4fv(U.uLightVP, false, lightVP);
     gl.uniform1f(U.uMatOn, matOn);
     gl.uniform1f(U.uTone, quality === 'high' ? 1 : 0);
+    gl.uniform1f(U.uXmas, xmas);
+  }
+
+  // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
+  function glow(x, y, z, r, cr, cg, cb) {
+    if (inShadowPass || glowN >= GLOW_MAX) return;
+    const o = glowN++ * 8;
+    glowBuf[o] = x; glowBuf[o + 1] = y; glowBuf[o + 2] = z; glowBuf[o + 3] = r;
+    glowBuf[o + 4] = cr; glowBuf[o + 5] = cg; glowBuf[o + 6] = cb; glowBuf[o + 7] = 0;
+  }
+  // Draw every queued glow additively on top of the finished scene (depth-tested, no depth write)
+  function flushGlow() {
+    if (!gl || !glowN || inShadowPass) { glowN = 0; return; }
+    gl.bindVertexArray(glowMesh.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glowIb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, glowBuf.subarray(0, glowN * 8));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(U.uM, false, I);
+    gl.uniform1i(U.uMd, 9); gl.uniform1f(U.uA, 1); gl.uniform1f(U.uSw, 0); gl.uniform1f(U.uFade, 0);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, glowN);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
+    glowN = 0;
   }
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
@@ -1759,7 +1885,11 @@ void main() {
     shadowsEnabled,
     beginShadow,
     endShadow,
-    getQuality: () => quality
+    getQuality: () => quality,
+    glow,
+    flushGlow,
+    setXmas(v) { xmas = v ? 1 : 0; },
+    get xmas() { return xmas > 0; }
   };
 })();
 
@@ -2966,6 +3096,8 @@ const RACE = (() => {
       ENG.draw(wakeMs, M4.id(), 5, 0.3);
       ENG.setCull(true);
       ENG.setBlend(false, false, true);
+      if (ENG.xmas && window.__drawSnow) window.__drawSnow(eye);
+      ENG.flushGlow();
       hudUpdate();
     }
 
@@ -12029,6 +12161,22 @@ const FAMILY = (() => {
     if (b) b.addEventListener('click', e => { e.stopPropagation(); applyGfx(id === 'gfxHigh' ? 'high' : 'low'); });
   });
   applyGfx(gfxPref);
+  // ---------- Christmas mode: winter night, snow and the elk as an illuminated light sculpture ----------
+  let xmasPref = null;
+  try { xmasPref = localStorage.getItem('elkXmas'); } catch (e) {}
+  const dNow = new Date(), xmasSeason = dNow.getMonth() === 11 || (dNow.getMonth() === 0 && dNow.getDate() <= 6);
+  function applyXmas(on, save) {
+    ENG.setXmas(on);
+    if (save) try { localStorage.setItem('elkXmas', on ? '1' : '0'); } catch (e) {}
+    ['xmasOn', 'xmasOff'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle('on', (id === 'xmasOn') === on); });
+    const pb = document.getElementById('xmas-btn'); if (pb) pb.textContent = 'Julläge: ' + (on ? 'PÅ' : 'AV');
+  }
+  ['xmasOn', 'xmasOff'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', e => { e.stopPropagation(); applyXmas(id === 'xmasOn', true); });
+  });
+  { const pb = document.getElementById('xmas-btn'); if (pb) pb.addEventListener('click', e => { e.stopPropagation(); applyXmas(!ENG.xmas, true); }); }
+  applyXmas(xmasPref === null ? xmasSeason : xmasPref === '1', false);
   let shadowTick = 0;
 
   // ---------- World Heightmap ----------
@@ -12847,6 +12995,7 @@ const FAMILY = (() => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
+    if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -13611,7 +13760,7 @@ const FAMILY = (() => {
     if (elk.drivePose && BARNX && BARNX.aboard) {
       // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
       const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
-      ENG.draw(ELKI.ms, S, 6);
+      drawElkMesh(S);
       return;
     }
     const gallop = elk.sp > 7.6;
@@ -13620,16 +13769,93 @@ const FAMILY = (() => {
     const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
     const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
     const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
-    ENG.draw(ELKI.ms, E, 6);
+    drawElkMesh(E);
   }
+
+  // ---------- Christmas mode: the elk becomes an illuminated gold-wire sculpture covered in warm-white LEDs ----------
+  let XM = null;
+  function xmasInit() {
+    const R = ELKR, n = R.nI, idx = R.idx;
+    SKIN.rest(R, ELKP); SKIN.skin(ELKI, ELKP); elkSkinT = -1;
+    const rp = ELKI.sp.slice();                       // rest-pose positions: the wire lattice is laid out in these
+    let ymax = 0, xmax = 0;
+    for (let v = 0; v < R.nV; v++) { ymax = Math.max(ymax, rp[v * 3 + 1]); xmax = Math.max(xmax, Math.abs(rp[v * 3])); }
+    const head = EJ('neck02_JNT_026');
+    const antler = v => R.jnt[v * 4] === head && R.wgt[v * 4] > 200 && rp[v * 3 + 1] > ymax * 0.8 && Math.abs(rp[v * 3]) > xmax * 0.22;
+    const buf = new Float32Array(n * 11);
+    for (let k = 0; k < n; k++) {
+      const v = idx[k], o = k * 11;
+      buf[o + 6] = rp[v * 3]; buf[o + 7] = rp[v * 3 + 1]; buf[o + 8] = rp[v * 3 + 2];
+      buf[o + 9] = 0; buf[o + 10] = 0;
+    }
+    // whole triangles in the antler palms are filled gold
+    for (let t = 0; t < n / 3; t++) {
+      const s = antler(idx[t * 3]) && antler(idx[t * 3 + 1]) && antler(idx[t * 3 + 2]) ? 1 : 0;
+      for (let c = 0; c < 3; c++) buf[(t * 3 + c) * 11 + 9] = s;
+    }
+    // LEDs spread evenly over the surface (area-weighted), a few more along the antler rims
+    const nT = n / 3, cum = new Float32Array(nT);
+    let tot = 0;
+    for (let t = 0; t < nT; t++) {
+      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+      const ux = rp[b] - rp[a], uy = rp[b + 1] - rp[a + 1], uz = rp[b + 2] - rp[a + 2];
+      const vx = rp[c] - rp[a], vy = rp[c + 1] - rp[a + 1], vz = rp[c + 2] - rp[a + 2];
+      tot += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5 * (buf[t * 33 + 9] ? 0.5 : 1);
+      cum[t] = tot;
+    }
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const N = gfxMobile ? 2200 : 3600, led = [];
+    for (let i = 0; i < N; i++) {
+      const r = rnd() * tot;
+      let lo = 0, hi = nT - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
+      let u = rnd(), w = rnd();
+      if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      if (buf[lo * 33 + 9]) { if (rnd() < 0.5) u = 1 - w; }   // antlers: push towards an edge so the rims sparkle
+      led.push(idx[lo * 3], idx[lo * 3 + 1], idx[lo * 3 + 2], u, w);
+    }
+    XM = { buf, ms: ENG.dynMesh(n), led: Float32Array.from(led), N };
+    window.__xm = XM;
+  }
+  const SNOW = Array.from({ length: gfxMobile ? 500 : 900 }, (_, i) => [Math.random() * 60 - 30, Math.random() * 24, Math.random() * 60 - 30, 0.6 + Math.random() * 0.6, Math.random() * 6.28]);
+  let snowT = performance.now();
+  function drawSnow(eye) {
+    const now = performance.now(), dt = Math.min(0.1, (now - snowT) / 1000); snowT = now;
+    for (const s of SNOW) {
+      s[1] -= s[3] * dt; s[4] += dt * 0.9;
+      if (s[1] < 0) { s[1] += 24; s[0] = Math.random() * 60 - 30; s[2] = Math.random() * 60 - 30; }
+      let x = s[0] + Math.sin(s[4]) * 0.3, z = s[2] + Math.cos(s[4] * 0.8) * 0.3;
+      // wrap the flakes in a box that follows the camera
+      x = ((x - eye[0]) % 60 + 90) % 60 - 30 + eye[0]; z = ((z - eye[2]) % 60 + 90) % 60 - 30 + eye[2];
+      ENG.glow(x, eye[1] - 8 + s[1], z, 0.035, 0.32, 0.34, 0.4);
+    }
+  }
+  // Draw the elk mesh with model matrix M: the normal textured moose, or the Christmas light sculpture
+  function drawElkMesh(M) {
+    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(ELKI.ms, M, 6); return; }
+    if (!XM) xmasInit();
+    const src = ELKI.buf, dst = XM.buf, n = ELKR.nI;
+    for (let k = 0; k < n; k++) { const o = k * 11; for (let c = 0; c < 6; c++) dst[o + c] = src[o + c]; }
+    ENG.updateMesh(XM.ms, dst, n);
+    ENG.setCull(false); ENG.draw(XM.ms, M, 8); ENG.setCull(true);
+    const sp = ELKI.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
+    const rad = 0.024 * sc / ELK_S * 1.55;
+    for (let i = 0; i < XM.N; i++) {
+      const a = L[i * 5] * 3, b = L[i * 5 + 1] * 3, c = L[i * 5 + 2] * 3, u = L[i * 5 + 3], w = L[i * 5 + 4], t = 1 - u - w;
+      const x = sp[a] * t + sp[b] * u + sp[c] * w, y = sp[a + 1] * t + sp[b + 1] * u + sp[c + 1] * w, z = sp[a + 2] * t + sp[b + 2] * u + sp[c + 2] * w;
+      ENG.glow(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14],
+        rad * 1.15, 1.0, 0.84, 0.55);
+    }
+  }
+  window.__drawSnow = drawSnow;
 
   // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
   let seatSkinT = -1;
   function drawElkSeated(M, wheel) {
     const now = performance.now();
     if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
-    ENG.bindModelTex(elkTex || SKIN.whiteTex());
-    ENG.draw(ELKI.ms, M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)), 6);
+    drawElkMesh(M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)));
   }
 
   // ---------- The Coronet 32 Oceanfarer moored in the small bay north of Hjärtsvik (the race minigame) ----------
@@ -14284,6 +14510,8 @@ const FAMILY = (() => {
     ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
     if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
     ENG.setBlend(false, false, true);
+    if (ENG.xmas) drawSnow(eye);
+    ENG.flushGlow();
 
     drawMap(T);
     requestAnimationFrame(frame);

@@ -136,6 +136,9 @@ The people living around the start, as the owner described them. Their exact act
 - **House 10**, labelled **Hjärtstorp** on the map, is the house where **Åsa and Oskar** hang out.
 - If you **enter house 10**, you get to play **Skip-Bo** with **Alva and Jonathan**.
 
+### Christmas mode
+- A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
+
 ## 3. Map data sources
 
 - **Lantmäteriet** (the Swedish mapping agency): the owner applied for, and got, access through Geotorget. The login is kept as GitHub repository secrets. It is never pasted in chat.

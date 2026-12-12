@@ -29,6 +29,22 @@
     if (b) b.addEventListener('click', e => { e.stopPropagation(); applyGfx(id === 'gfxHigh' ? 'high' : 'low'); });
   });
   applyGfx(gfxPref);
+  // ---------- Christmas mode: winter night, snow and the elk as an illuminated light sculpture ----------
+  let xmasPref = null;
+  try { xmasPref = localStorage.getItem('elkXmas'); } catch (e) {}
+  const dNow = new Date(), xmasSeason = dNow.getMonth() === 11 || (dNow.getMonth() === 0 && dNow.getDate() <= 6);
+  function applyXmas(on, save) {
+    ENG.setXmas(on);
+    if (save) try { localStorage.setItem('elkXmas', on ? '1' : '0'); } catch (e) {}
+    ['xmasOn', 'xmasOff'].forEach(id => { const b = document.getElementById(id); if (b) b.classList.toggle('on', (id === 'xmasOn') === on); });
+    const pb = document.getElementById('xmas-btn'); if (pb) pb.textContent = 'Julläge: ' + (on ? 'PÅ' : 'AV');
+  }
+  ['xmasOn', 'xmasOff'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', e => { e.stopPropagation(); applyXmas(id === 'xmasOn', true); });
+  });
+  { const pb = document.getElementById('xmas-btn'); if (pb) pb.addEventListener('click', e => { e.stopPropagation(); applyXmas(!ENG.xmas, true); }); }
+  applyXmas(xmasPref === null ? xmasSeason : xmasPref === '1', false);
   let shadowTick = 0;
 
   // ---------- World Heightmap ----------
@@ -847,6 +863,7 @@
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
+    if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -1611,7 +1628,7 @@
     if (elk.drivePose && BARNX && BARNX.aboard) {
       // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
       const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
-      ENG.draw(ELKI.ms, S, 6);
+      drawElkMesh(S);
       return;
     }
     const gallop = elk.sp > 7.6;
@@ -1620,16 +1637,93 @@
     const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
     const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
     const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
-    ENG.draw(ELKI.ms, E, 6);
+    drawElkMesh(E);
   }
+
+  // ---------- Christmas mode: the elk becomes an illuminated gold-wire sculpture covered in warm-white LEDs ----------
+  let XM = null;
+  function xmasInit() {
+    const R = ELKR, n = R.nI, idx = R.idx;
+    SKIN.rest(R, ELKP); SKIN.skin(ELKI, ELKP); elkSkinT = -1;
+    const rp = ELKI.sp.slice();                       // rest-pose positions: the wire lattice is laid out in these
+    let ymax = 0, xmax = 0;
+    for (let v = 0; v < R.nV; v++) { ymax = Math.max(ymax, rp[v * 3 + 1]); xmax = Math.max(xmax, Math.abs(rp[v * 3])); }
+    const head = EJ('neck02_JNT_026');
+    const antler = v => R.jnt[v * 4] === head && R.wgt[v * 4] > 200 && rp[v * 3 + 1] > ymax * 0.8 && Math.abs(rp[v * 3]) > xmax * 0.22;
+    const buf = new Float32Array(n * 11);
+    for (let k = 0; k < n; k++) {
+      const v = idx[k], o = k * 11;
+      buf[o + 6] = rp[v * 3]; buf[o + 7] = rp[v * 3 + 1]; buf[o + 8] = rp[v * 3 + 2];
+      buf[o + 9] = 0; buf[o + 10] = 0;
+    }
+    // whole triangles in the antler palms are filled gold
+    for (let t = 0; t < n / 3; t++) {
+      const s = antler(idx[t * 3]) && antler(idx[t * 3 + 1]) && antler(idx[t * 3 + 2]) ? 1 : 0;
+      for (let c = 0; c < 3; c++) buf[(t * 3 + c) * 11 + 9] = s;
+    }
+    // LEDs spread evenly over the surface (area-weighted), a few more along the antler rims
+    const nT = n / 3, cum = new Float32Array(nT);
+    let tot = 0;
+    for (let t = 0; t < nT; t++) {
+      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+      const ux = rp[b] - rp[a], uy = rp[b + 1] - rp[a + 1], uz = rp[b + 2] - rp[a + 2];
+      const vx = rp[c] - rp[a], vy = rp[c + 1] - rp[a + 1], vz = rp[c + 2] - rp[a + 2];
+      tot += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5 * (buf[t * 33 + 9] ? 0.5 : 1);
+      cum[t] = tot;
+    }
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const N = gfxMobile ? 2200 : 3600, led = [];
+    for (let i = 0; i < N; i++) {
+      const r = rnd() * tot;
+      let lo = 0, hi = nT - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
+      let u = rnd(), w = rnd();
+      if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      if (buf[lo * 33 + 9]) { if (rnd() < 0.5) u = 1 - w; }   // antlers: push towards an edge so the rims sparkle
+      led.push(idx[lo * 3], idx[lo * 3 + 1], idx[lo * 3 + 2], u, w);
+    }
+    XM = { buf, ms: ENG.dynMesh(n), led: Float32Array.from(led), N };
+    window.__xm = XM;
+  }
+  const SNOW = Array.from({ length: gfxMobile ? 500 : 900 }, (_, i) => [Math.random() * 60 - 30, Math.random() * 24, Math.random() * 60 - 30, 0.6 + Math.random() * 0.6, Math.random() * 6.28]);
+  let snowT = performance.now();
+  function drawSnow(eye) {
+    const now = performance.now(), dt = Math.min(0.1, (now - snowT) / 1000); snowT = now;
+    for (const s of SNOW) {
+      s[1] -= s[3] * dt; s[4] += dt * 0.9;
+      if (s[1] < 0) { s[1] += 24; s[0] = Math.random() * 60 - 30; s[2] = Math.random() * 60 - 30; }
+      let x = s[0] + Math.sin(s[4]) * 0.3, z = s[2] + Math.cos(s[4] * 0.8) * 0.3;
+      // wrap the flakes in a box that follows the camera
+      x = ((x - eye[0]) % 60 + 90) % 60 - 30 + eye[0]; z = ((z - eye[2]) % 60 + 90) % 60 - 30 + eye[2];
+      ENG.glow(x, eye[1] - 8 + s[1], z, 0.035, 0.32, 0.34, 0.4);
+    }
+  }
+  // Draw the elk mesh with model matrix M: the normal textured moose, or the Christmas light sculpture
+  function drawElkMesh(M) {
+    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(ELKI.ms, M, 6); return; }
+    if (!XM) xmasInit();
+    const src = ELKI.buf, dst = XM.buf, n = ELKR.nI;
+    for (let k = 0; k < n; k++) { const o = k * 11; for (let c = 0; c < 6; c++) dst[o + c] = src[o + c]; }
+    ENG.updateMesh(XM.ms, dst, n);
+    ENG.setCull(false); ENG.draw(XM.ms, M, 8); ENG.setCull(true);
+    const sp = ELKI.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
+    const rad = 0.024 * sc / ELK_S * 1.55;
+    for (let i = 0; i < XM.N; i++) {
+      const a = L[i * 5] * 3, b = L[i * 5 + 1] * 3, c = L[i * 5 + 2] * 3, u = L[i * 5 + 3], w = L[i * 5 + 4], t = 1 - u - w;
+      const x = sp[a] * t + sp[b] * u + sp[c] * w, y = sp[a + 1] * t + sp[b + 1] * u + sp[c + 1] * w, z = sp[a + 2] * t + sp[b + 2] * u + sp[c + 2] * w;
+      ENG.glow(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14],
+        rad * 1.15, 1.0, 0.84, 0.55);
+    }
+  }
+  window.__drawSnow = drawSnow;
 
   // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
   let seatSkinT = -1;
   function drawElkSeated(M, wheel) {
     const now = performance.now();
     if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
-    ENG.bindModelTex(elkTex || SKIN.whiteTex());
-    ENG.draw(ELKI.ms, M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)), 6);
+    drawElkMesh(M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)));
   }
 
   // ---------- The Coronet 32 Oceanfarer moored in the small bay north of Hjärtsvik (the race minigame) ----------
@@ -2284,6 +2378,8 @@
     ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
     if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
     ENG.setBlend(false, false, true);
+    if (ENG.xmas) drawSnow(eye);
+    ENG.flushGlow();
 
     drawMap(T);
     requestAnimationFrame(frame);
