@@ -705,8 +705,8 @@ void main() {
     float wz = cos(wp.x * 0.75 - wp.y * 1.05 + uT * 1.45) * 0.055 + w2 * 0.035 - w3 * 0.04;
     // rough water (open fjärd in the boat race): steeper, longer waves on top of the ripples
     float sw = sin(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95);
-    wx = wx * (1.0 + uChop * 1.6) + uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.11 + w3 * 0.05);
-    wz = wz * (1.0 + uChop * 1.6) - uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.12 - sin(wp.y * 0.17 + wp.x * 0.04 - uT * 1.15) * 0.06);
+    wx = wx * (1.0 + uChop * 2.0) + uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.14 + w3 * 0.05);
+    wz = wz * (1.0 + uChop * 2.0) - uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.15 - sin(wp.y * 0.17 + wp.x * 0.04 - uT * 1.15) * 0.06);
     vec3 nn = normalize(vec3(wx, 1.0, wz));
 
     float ndv = clamp(dot(V, nn), 0.0, 1.0);

@@ -252,7 +252,7 @@ const RACE = (() => {
     // ---------- chop: a few crossing wave trains (metres), much bigger out on the open fjärd ----------
     function waveH(x, z, t) {
       const r = rough(x, z);
-      return (1 + 1.5 * r) * waveBase(x, z, t) + r * (0.45 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.25 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
+      return (1 + 2.0 * r) * waveBase(x, z, t) + r * (0.6 * Math.sin(x * 0.11 - z * 0.13 + t * 0.95) + 0.33 * Math.sin(z * 0.17 + x * 0.04 - t * 1.15));
     }
     function waveBase(x, z, t) {
       return 0.26 * Math.sin(x * 0.21 + z * 0.05 + t * 1.25) + 0.2 * Math.sin(z * 0.27 - x * 0.08 - t * 1.6)
@@ -560,7 +560,7 @@ const RACE = (() => {
       const wt = st.windT, wdir = 0.75 + Math.sin(wt * 0.021) * 0.45;               // direction the wind blows toward
       const gust = 1 + 0.4 * Math.sin(wt * 0.37) * Math.sin(wt * 0.113 + 1) + 0.35 * Math.max(0, Math.sin(wt * 0.71 + Math.sin(wt * 0.23) * 2));
       const rB = rough(b.x, b.z);
-      st.wind = 6.5 * gust * (1 + 1.0 * rB) + rB * 2.5 * Math.max(0, Math.sin(wt * 1.3) * Math.sin(wt * 0.47));   // strong gusty wind out on the fjärd
+      st.wind = 6.5 * gust * (1 + 1.3 * rB) + rB * 3.5 * Math.max(0, Math.sin(wt * 1.3) * Math.sin(wt * 0.47));   // strong gusty wind out on the fjärd
       st.windDir = wdir;
       if (rB > 0.5 && !st.roughSaid) { st.roughSaid = true; say('Ut på öppna fjärden! Det blåser upp och sjön går grov. Håll i ratten!', 3200); }
       if (rB < 0.2) st.roughSaid = false;
