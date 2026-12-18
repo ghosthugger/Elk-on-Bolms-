@@ -109,8 +109,8 @@ const NET = (() => {
         for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
         emit('status', true);
         if (m.save && typeof m.save === 'object') emit('restore', m.save);
-        if (Array.isArray(m.history)) {
-          emit('history', m.history
+        {   // always emitted (empty from servers without history) so the game knows the welcome is done
+          emit('history', (Array.isArray(m.history) ? m.history : [])
             .filter(h => Array.isArray(h) && typeof h[2] === 'string' && h[2])
             .map(h => ({ at: Number(h[0]) || 0, name: String(h[1] || 'Älg'), text: h[2] })));
         }

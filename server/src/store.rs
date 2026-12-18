@@ -20,6 +20,8 @@ pub const CHAT_TTL_MS: u64 = 24 * 3600 * 1000;
 pub const CHAT_KEEP: usize = 40;
 /// Largest saved state accepted, as compact JSON.
 pub const MAX_SAVE_BYTES: usize = 1024;
+/// Database writes waiting while the database is slow or down; newer writes are dropped beyond this.
+const DB_QUEUE_CAP: usize = 2048;
 
 /// Names that everyone shares by default; their elks are never saved.
 const SHARED_NAMES: &[&str] = &["älg", "anonym älg"];
@@ -61,7 +63,7 @@ struct Inner {
 
 pub struct Store {
     inner: Mutex<Inner>,
-    db: Option<mpsc::UnboundedSender<DbOp>>,
+    db: Option<mpsc::Sender<DbOp>>,
 }
 
 impl std::fmt::Debug for Store {
@@ -91,7 +93,7 @@ impl Store {
         match db::open(url).await {
             Ok((client, saves, chat)) => {
                 println!("elk store: PostgreSQL connected, {} saved elks, {} chat messages", saves.len(), chat.len());
-                let (tx, rx) = mpsc::unbounded_channel();
+                let (tx, rx) = mpsc::channel(DB_QUEUE_CAP);
                 tokio::spawn(db::writer(url.to_owned(), client, rx));
                 Self {
                     inner: Mutex::new(Inner { saves, chat: chat.into() }),
@@ -115,7 +117,9 @@ impl Store {
 
     fn send_db(&self, op: DbOp) {
         if let Some(tx) = &self.db {
-            let _ = tx.send(op);
+            if tx.try_send(op).is_err() {
+                eprintln!("elk store: database write queue full, change kept in memory only");
+            }
         }
     }
 
@@ -290,7 +294,7 @@ mod db {
 
     /// Writes changes in order. If the connection breaks it reconnects and retries, so a short
     /// database restart loses nothing; an operation that keeps failing is dropped after a few tries.
-    pub(super) async fn writer(url: String, client: Client, mut rx: mpsc::UnboundedReceiver<DbOp>) {
+    pub(super) async fn writer(url: String, client: Client, mut rx: mpsc::Receiver<DbOp>) {
         let mut client = Some(client);
         while let Some(op) = rx.recv().await {
             for attempt in 0..5u32 {
