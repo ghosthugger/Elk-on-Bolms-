@@ -1942,7 +1942,7 @@
     for (let i = 0; i < APPLES.length; i++) if (APPLES[i].got) a.push(i);
     return { v: 1, x: +elk.x.toFixed(2), z: +elk.z.toFixed(2), h: +elk.h.toFixed(3), hp: Math.round(elk.hp), sta: Math.round(elk.stam), got, t: Math.round(runT), a };
   }
-  function saveElkNow() { if (canSaveElk()) NET.save(savedElkState()); }
+  function saveElkNow() { if (!mpRestoreArmed && canSaveElk()) NET.save(savedElkState()); }
   function clearSavedElk() { if (NET.online) NET.save(null); }
   function restoreElk(st) {
     const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);

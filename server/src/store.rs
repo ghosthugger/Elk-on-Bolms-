@@ -22,6 +22,8 @@ pub const CHAT_KEEP: usize = 40;
 pub const MAX_SAVE_BYTES: usize = 1024;
 /// Database writes waiting while the database is slow or down; newer writes are dropped beyond this.
 const DB_QUEUE_CAP: usize = 2048;
+/// Saved elks kept in memory at most.
+const MAX_SAVES_IN_MEMORY: usize = 20_000;
 
 /// Names that everyone shares by default; their elks are never saved.
 const SHARED_NAMES: &[&str] = &["älg", "anonym älg"];
@@ -160,6 +162,17 @@ impl Store {
                 return true;
             }
             inner.saves.insert(key.clone(), (text.clone(), at_ms));
+            if inner.saves.len() > MAX_SAVES_IN_MEMORY {
+                // Forget expired saves, and if that isn't enough the oldest ones (the database keeps them).
+                inner.saves.retain(|_, (_, at)| at_ms.saturating_sub(*at) <= SAVE_TTL_MS);
+                while inner.saves.len() > MAX_SAVES_IN_MEMORY {
+                    let oldest = inner.saves.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone());
+                    match oldest {
+                        Some(k) => inner.saves.remove(&k),
+                        None => break,
+                    };
+                }
+            }
         }
         self.send_db(DbOp::Save { key, name: name.to_owned(), state: text, at_ms });
         true
