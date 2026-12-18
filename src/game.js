@@ -947,6 +947,7 @@
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
     ended = true;
+    clearSavedElk();
     if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
@@ -970,6 +971,7 @@
   function finishAndSave(allDone) {
     if (ended || !got) return;
     ended = true;
+    clearSavedElk();
     paused = false;
     if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
@@ -1026,6 +1028,8 @@
 
   function resetGame(lockNow = true) {
     ended = false;
+    mpRestoreArmed = false;
+    clearSavedElk();
     paused = false;
     if (chatOpen) closeChat(false);
     got = 0;
@@ -1927,6 +1931,56 @@
   const mpVoicePauseBtn = document.getElementById('mp-voice-pause-btn');
   let mpChatFadeT = null, mpWelcomeShown = false, mpPillTxt = '';
 
+  // ---- Saved elk: the server keeps your run under your name, so you continue where you were next time ----
+  let mpRestoreArmed = false, mpHistoryShown = false, mpSaveT = 0;
+  function canSaveElk() {
+    return started && !ended && !elk.wasAirborne && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) &&
+      !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active);
+  }
+  function savedElkState() {
+    const a = [];
+    for (let i = 0; i < APPLES.length; i++) if (APPLES[i].got) a.push(i);
+    return { v: 1, x: +elk.x.toFixed(2), z: +elk.z.toFixed(2), h: +elk.h.toFixed(3), hp: Math.round(elk.hp), sta: Math.round(elk.stam), got, t: Math.round(runT), a };
+  }
+  function saveElkNow() { if (!mpRestoreArmed && canSaveElk()) NET.save(savedElkState()); }
+  function clearSavedElk() { if (NET.online) NET.save(null); }
+  function restoreElk(st) {
+    const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
+    const x = num(st.x, -20000, 20000), z = num(st.z, -20000, 20000);
+    if (x === null || z === null) return false;
+    elk.x = x; elk.z = z;
+    elk.gy = hAt(x, z); elk.y = elk.gy; elk.vy = 0; elk.sp = 0;
+    elk.h = num(st.h, -100, 100) ?? elk.h;
+    elk.hp = num(st.hp, 1, 100) ?? 100;
+    elk.stam = num(st.sta, 0, 100) ?? 100;
+    if (Array.isArray(st.a)) for (const i of st.a) if (Number.isInteger(i) && APPLES[i]) APPLES[i].got = true;
+    got = Math.round(num(st.got, 0, APPLE_GOAL - 1) ?? 0);
+    runT = num(st.t, 0, 1e6) ?? 0;
+    lastSec = -1;
+    cntEl.textContent = got;
+    if (got > 0) {
+      if (stopBtn) stopBtn.classList.add('on');
+      if (stopPauseBtn) stopPauseBtn.style.display = 'block';
+    }
+    camYaw = elk.h + Math.PI; actualCamDist = camDist;
+    return true;
+  }
+  NET.on('restore', st => {
+    if (!mpRestoreArmed) return;
+    mpRestoreArmed = false;
+    if (!started || ended || got > 0 || runT > 60) return;   // already well into a new run: keep it
+    if (restoreElk(st)) say('Välkommen tillbaka! Du fortsätter där du var' + (got ? ', med ' + got + ' / ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
+  });
+  NET.on('history', list => {
+    mpRestoreArmed = false;
+    if (mpHistoryShown || !list.length) return;
+    mpHistoryShown = true;
+    appendChatMsg(null, 'Senaste i chatten:', 'sys');
+    for (const m of list) appendChatMsg(m.name, m.text, 'hist');
+  });
+  addEventListener('pagehide', saveElkNow);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveElkNow(); });
+
   if (NET.enabled && mpRow) {
     try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
     mpName.addEventListener('keydown', e => e.stopPropagation());
@@ -1943,6 +1997,7 @@
     let n = mpName ? mpName.value.trim().slice(0, 16) : '';
     if (!n) { try { n = localStorage.getItem('elkName') || ''; } catch (e) {} }
     if (mpName && mpName.value.trim()) { try { localStorage.setItem('elkName', n); } catch (e) {} }
+    mpRestoreArmed = true;
     NET.start(n || 'Anonym älg');
   }
 
@@ -2207,6 +2262,8 @@
       if (away) NET.placeTags(null, null, 0, 0, true);
     }
     NET.update(dt);
+    const nowMs = performance.now();   // wall clock, so slow frames still save every 5 s
+    if (nowMs - mpSaveT >= 5000 && NET.online && !mpRestoreArmed) { mpSaveT = nowMs; saveElkNow(); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
       const c = NET.count;

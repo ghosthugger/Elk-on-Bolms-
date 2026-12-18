@@ -1,7 +1,10 @@
 use std::env;
 use std::net::SocketAddr;
 
+use std::sync::Arc;
+
 use elk_server::relay::Config;
+use elk_server::store::Store;
 use tokio::net::TcpListener;
 
 #[tokio::main(flavor = "current_thread")]
@@ -29,8 +32,16 @@ async fn main() {
         .collect();
 
     let origins_display = allowed_origins.join(" ");
+    let store = match env::var("DATABASE_URL").ok().filter(|s| !s.trim().is_empty()) {
+        Some(url) => Store::connect(url.trim()).await,
+        None => {
+            println!("elk store: no DATABASE_URL, saves and chat history are kept in memory only");
+            Store::memory()
+        }
+    };
     let config = Config {
         max_players,
+        store: Arc::new(store),
         allowed_origins,
         ..Config::default()
     };

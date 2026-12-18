@@ -6,6 +6,9 @@
 // relay in server/. Other elks are drawn 150 ms in the past and blended between updates, so they move
 // smoothly even when packets arrive unevenly. If the server can't be reached, the game is single player.
 //
+// Saved elks: the server remembers each player's elk by name (no accounts, so anyone typing the same name gets
+// the same elk) and sends it back with the welcome, together with the last day's chat. See server/src/store.rs.
+//
 // The server address is MP_URL below; ?mp=wss://… in the page address overrides it (?mp=off turns it off).
 const NET = (() => {
   const MP_URL = 'wss://elk.gosta.cloud.forsum.se';
@@ -27,7 +30,7 @@ const NET = (() => {
   let myName = 'Älg', hasChatVoice = false;
   const others = new Map();      // n -> { name, buf, st, tag, ramT, inst, skinT, voice, speaking }
   const mutedPlayers = new Set(); // locally muted player ids (blocks both chat and voice)
-  const listeners = { event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
+  const listeners = { restore: [], history: [], event: [], chat: [], chat_err: [], status: [], join: [], leave: [], voice: [], voice_data: [], mute: [] };
   const clock = () => performance.now() / 1000;
   function emit(k, ...args) {
     (listeners[k] || []).forEach(fn => {
@@ -105,6 +108,12 @@ const NET = (() => {
         const vSet = new Set(hasChatVoice ? m.voice : []);
         for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
         emit('status', true);
+        if (m.save && typeof m.save === 'object') emit('restore', m.save);
+        {   // always emitted (empty from servers without history) so the game knows the welcome is done
+          emit('history', (Array.isArray(m.history) ? m.history : [])
+            .filter(h => Array.isArray(h) && typeof h[2] === 'string' && h[2])
+            .map(h => ({ at: Number(h[0]) || 0, name: String(h[1] || 'Älg'), text: h[2] })));
+        }
       } else if (m.t === 'join') {
         const o = addOther(m.n, m.name, false);
         if (o) emit('join', m.n, o);
@@ -200,6 +209,14 @@ const NET = (() => {
     ws.send(JSON.stringify({ t: 'chat', text: clean }));
     return true;
   }
+  // Saves the elk's state on the server under this player's name (null clears it, e.g. after a finished run).
+  function save(st) {
+    if (!open || !ws || ws.readyState !== 1 || me === 0) return false;
+    const msg = JSON.stringify({ t: 'save', st: st || null });
+    if (msg.length > 1100) return false;
+    ws.send(msg);
+    return true;
+  }
   function setVoice(on) {
     if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'voice', on: !!on }));
   }
@@ -282,7 +299,7 @@ const NET = (() => {
     get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
     F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY,
-    start, peek, send, event, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
+    start, peek, send, event, save, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
     on(k, fn) { (listeners[k] = listeners[k] || []).push(fn); },
   };
 })();

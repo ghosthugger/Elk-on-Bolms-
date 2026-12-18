@@ -18,6 +18,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
 use crate::filter::{clean_chat, clean_name, origin_ok};
+use crate::store::Store;
 use crate::voice::{
     build_relay_frame, is_valid_voice_frame, F_AWAY, MAX_VOICE_FANOUT, VOICE_RANGE_SQ,
 };
@@ -33,6 +34,7 @@ const MAX_RAW_PER_S: f64 = 100.0; // hard abuse cap across all message types
 const MAX_VOICE_TOGGLES: f64 = 4.0; // burst allowance for voice on/off toggles (refills 1/s)
 const CHAT_MIN_MS: u64 = 800; // chat rate limit per player
 const EVENT_MIN_MS: u64 = 300; // event rate limit per player
+const SAVE_MIN_MS: u64 = 1_000; // saved-state rate limit per player
 const SEND_QUEUE_CAP: usize = 64; // bounded outbound queue per player
 const VOICE_MIN_QUEUE_FREE: usize = 16; // drop voice frames if recipient queue is congested
 const SNAPSHOT_MIN_QUEUE_FREE: usize = 8; // keep headroom for reliable control frames
@@ -42,6 +44,8 @@ const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone, Debug)]
 pub struct Config {
     pub max_players: usize,
+    /// Saved elks and chat history. Defaults to memory only.
+    pub store: Arc<Store>,
     pub allowed_origins: Vec<String>,
     pub stale_timeout: Duration,
     pub ping_interval: Duration,
@@ -51,6 +55,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             max_players: 64,
+            store: Arc::new(Store::memory()),
             allowed_origins: vec!["https://ghosthugger.github.io".to_owned()],
             stale_timeout: Duration::from_millis(STALE_MS),
             ping_interval: Duration::from_millis(PING_MS),
@@ -88,6 +93,7 @@ struct Player {
     voice_toggle_budget: f64,
     ev_at: Option<Instant>,
     chat_at: Option<Instant>,
+    save_at: Option<Instant>,
     voice: bool,
     tx: mpsc::Sender<Message>,
     cancel: watch::Sender<bool>,
@@ -172,6 +178,7 @@ impl Relay {
                 voice_toggle_budget: MAX_VOICE_TOGGLES,
                 ev_at: None,
                 chat_at: None,
+                save_at: None,
                 voice: false,
                 tx,
                 cancel: cancel_tx,
@@ -324,11 +331,19 @@ impl Relay {
                     p.joined = true;
                     p.tx.clone()
                 };
+                let store = &self.config.store;
+                let recent = store.recent_chat();
+                let history: Vec<(u64, &str, &str)> = recent
+                    .iter()
+                    .map(|c| (c.at_ms, c.name.as_str(), c.text.as_str()))
+                    .collect();
                 let welcome = text_msg(&serde_json::json!({
                     "t": "welcome",
                     "you": id,
                     "players": others,
                     "voice": voice,
+                    "save": store.load(&name),
+                    "history": history,
                 }));
                 if tx.try_send(welcome).is_err() {
                     return false;
@@ -411,6 +426,7 @@ impl Relay {
                     p.chat_at = Some(now);
                     (p.name.clone(), text)
                 };
+                self.config.store.add_chat(&sender_name.0, &sender_name.1);
                 let msg = text_msg(&serde_json::json!({
                     "t": "chat",
                     "n": id,
@@ -418,6 +434,30 @@ impl Relay {
                     "text": sender_name.1,
                 }));
                 broadcast_best_effort_locked(&inner.players, msg, None);
+            }
+            "save" => {
+                let Some(state) = obj.get("st") else {
+                    return true;
+                };
+                let name = {
+                    let Some(p) = inner.players.get_mut(&id) else {
+                        return false;
+                    };
+                    if !p.joined {
+                        return true;
+                    }
+                    // Clearing (a finished run) always goes through; saving is rate limited.
+                    if !state.is_null() {
+                        if let Some(prev) = p.save_at {
+                            if now.duration_since(prev) < Duration::from_millis(SAVE_MIN_MS) {
+                                return true;
+                            }
+                        }
+                    }
+                    p.save_at = Some(now);
+                    p.name.clone()
+                };
+                self.config.store.save(&name, state);
             }
             "voice" => {
                 let Some(on) = obj.get("on").and_then(Value::as_bool) else {

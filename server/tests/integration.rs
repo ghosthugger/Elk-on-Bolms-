@@ -456,3 +456,48 @@ async fn voice_fanout_caps_to_nearest_16() {
 
     let _ = stop.send(());
 }
+
+#[tokio::test]
+async fn saves_state_by_name_and_shows_recent_chat() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let origin = "https://ghosthugger.github.io";
+
+    // First visit: save some state and chat.
+    let mut a = connect_ws(port, "/ws", origin).await.unwrap();
+    send_json(&mut a, json!({"t": "hello", "name": "Åsa"})).await;
+    let w = wait_json(&mut a, "welcome").await;
+    assert!(w["save"].is_null());
+    send_json(&mut a, json!({"t": "save", "st": {"v": 1, "x": 12.5, "z": -3.0, "got": 4}})).await;
+    send_json(&mut a, json!({"t": "chat", "text": "hej från förra gången"})).await;
+    wait_json(&mut a, "chat").await;
+    a.close(None).await.unwrap();
+
+    // Coming back under the same name (any letter case) continues the elk and shows the chat.
+    let mut b = connect_ws(port, "/ws", origin).await.unwrap();
+    send_json(&mut b, json!({"t": "hello", "name": "åsa"})).await;
+    let w = wait_json(&mut b, "welcome").await;
+    assert_eq!(w["save"], json!({"v": 1, "x": 12.5, "z": -3.0, "got": 4}));
+    let hist = w["history"].as_array().unwrap();
+    assert_eq!(hist.len(), 1);
+    assert_eq!(hist[0][1], "Åsa");
+    assert_eq!(hist[0][2], "hej från förra gången");
+
+    // A finished run clears the save.
+    send_json(&mut b, json!({"t": "save", "st": null})).await;
+    b.close(None).await.unwrap();
+
+    // Another name doesn't see Åsa's elk, and the shared default name is never saved.
+    let mut c = connect_ws(port, "/ws", origin).await.unwrap();
+    send_json(&mut c, json!({"t": "hello", "name": "Åsa"})).await;
+    assert!(wait_json(&mut c, "welcome").await["save"].is_null());
+    c.close(None).await.unwrap();
+
+    let mut d = connect_ws(port, "/ws", origin).await.unwrap();
+    send_json(&mut d, json!({"t": "hello", "name": "Anonym älg"})).await;
+    wait_json(&mut d, "welcome").await;
+    send_json(&mut d, json!({"t": "save", "st": {"x": 1}})).await;
+    d.close(None).await.unwrap();
+    let mut e = connect_ws(port, "/ws", origin).await.unwrap();
+    send_json(&mut e, json!({"t": "hello", "name": "Anonym älg"})).await;
+    assert!(wait_json(&mut e, "welcome").await["save"].is_null());
+}
