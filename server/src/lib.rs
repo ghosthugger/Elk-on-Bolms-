@@ -1,5 +1,6 @@
 pub mod filter;
 pub mod relay;
+pub mod store;
 pub mod voice;
 
 use std::future::Future;
