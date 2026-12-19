@@ -3794,7 +3794,8 @@ const MTB = (() => {
     const $ = id => document.getElementById(id);
     const fmtT = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
     const fmtD = d => (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1).replace('.', ',') + ' s';
-    const best = { trail: +(localStorage.getItem('mtbBestTrail') || 0) || 0, pump: +(localStorage.getItem('mtbBestPump') || 0) || 0 };
+    const lsGet = k => { try { return +(localStorage.getItem(k) || 0) || 0; } catch (e) { return 0; } };   // private browsing can throw
+    const best = { trail: lsGet('mtbBestTrail'), pump: lsGet('mtbBestPump') };
     function saveBest(k, t) { if (!best[k] || t < best[k]) { best[k] = t; try { localStorage.setItem(k === 'trail' ? 'mtbBestTrail' : 'mtbBestPump', t.toFixed(2)); } catch (e) {} return true; } return false; }
 
     // A cylinder from point a to point b (radius r1 at a, r2 at b)
