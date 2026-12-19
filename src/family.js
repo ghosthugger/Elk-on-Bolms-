@@ -671,7 +671,7 @@ const FAMILY = (() => {
       a.q.push({ t: 'walk', x: FORD.park.x - Math.sin(FORD.h) * 3.2, z: FORD.park.z - Math.cos(FORD.h) * 3.2, mode: 'mtb' });
       a.q.push({ t: 'do', act: 'stand', dur: 3.5 });
       a.q.push({ t: 'fn', f: () => {
-        if (FORD.state !== 'parked') return;
+        if (FORD.state !== 'parked') { FORD.t = 300; return; }   // someone else took it after all: the trip is off
         FORD.bikeOn = true; FORD.oskarRun = true;
         a.inCar = FORD; FORD.driver = a;
         const pts = [[FORD.x, FORD.z]].concat(SURF.slice(0, MEET_I + 1));
@@ -681,7 +681,7 @@ const FAMILY = (() => {
       return true;
     }
     function oskarWaiting() { return FORD.state === 'meet' ? FORD : null; }
-    function oskarTripOn() { return !!(FORD.oskarRun || FORD.state === 'meet'); }
+    function oskarTripOn() { return !!(FORD.oskarRun || FORD.state === 'meet' || FORD.t > 1e8); }   // t > 1e8: on his way to the Ford
     function oskarGone() { FORD.state = 'trip'; }
     function oskarHome() {
       // back from Värnamo: Oskar drives the Ford home from the barn, the bike still on the rack

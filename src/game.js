@@ -1145,12 +1145,13 @@
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
     if (MTBX && MTBX.active) {
+      if (MTBX.key(e.code)) { e.preventDefault(); return; }
       K[e.code] = 1;
       if (e.code === 'Escape') MTBX.exit();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (MTBX && MTBX.inviteOpen && (e.code === 'KeyY' || e.code === 'KeyN')) { e.preventDefault(); MTBX.answer(e.code === 'KeyY'); return; }
+    if (MTBX && MTBX.inviteOpen && (e.code === 'KeyY' || e.code === 'KeyN' || e.code === 'Enter')) { e.preventDefault(); MTBX.key(e.code); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();

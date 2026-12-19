@@ -836,6 +836,9 @@ const MTB = (() => {
 #mtb-ask p{margin:0 0 10px;font-size:15px;line-height:1.35}
 #mtb-ask button{border:0;border-radius:10px;padding:10px 20px;margin:0 6px;font-weight:800;font-size:15px;background:#ffd23a;color:#222}
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
+#mtb-hud kbd,#mtb-ask kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-right:8px;border-radius:5px;background:rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.25);font:800 13px system-ui,sans-serif;text-align:center}
+#mtb-hud .panel button.sec kbd,#mtb-ask button.sec kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
+body.touch #mtb-hud kbd,body.touch #mtb-ask kbd{display:none}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
 body.mtb-on #warn-stack{top:122px}
 body.mtb-on #mp-chat{display:none!important}
@@ -923,7 +926,7 @@ body.touch #mtb-hud .meter{bottom:112px}
 <button id="mh-go-trail">Svarta SM-banan<small>Teknisk singeltrack genom granskogen: rötter, stenparti, doseringar, spång och hopp. Hoppa i hoppen för backflip!${b('trail')}</small></button>
 <button id="mh-go-pump">Pumptracken<small>Du står på en stor skateboard med fatbike-hjul. Pumpa fart i vallarna och doseringarna, tre varv mot Oskar.${b('pump')}</small></button>
 <button class="sec" id="mh-go-home">Åk hem till Bolmsö<small>Oskar kör tillbaka till ladan vid Gärdstorp.</small></button>`;
-      P.style.display = 'block';
+      P.style.display = 'block'; keyBadges(P);
       $('mh-go-trail').onclick = () => fadeTo(startTrail);
       $('mh-go-pump').onclick = () => fadeTo(startPump);
       $('mh-go-home').onclick = () => exit();
@@ -1117,7 +1120,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       setTimeout(() => {
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block';
+        P.style.display = 'block'; keyBadges(P);
         $('mh-again').onclick = () => fadeTo(startTrail); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
@@ -1245,7 +1248,7 @@ body.touch #mtb-hud .meter{bottom:112px}
         const P = $('mh-panel');
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block';
+        P.style.display = 'block'; keyBadges(P);
         $('mh-again').onclick = () => fadeTo(startPump); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
@@ -1343,10 +1346,26 @@ body.touch #mtb-hud .meter{bottom:112px}
     // ================================================================================================
     // Oskar's question on Bolmsö: a little card with Ja / Nej
     // ================================================================================================
+    // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
+    function keyBadges(P) { P.querySelectorAll('button').forEach((b, i) => b.insertAdjacentHTML('afterbegin', `<kbd>${i + 1}</kbd>`)); }
+    function key(code) {
+      if (askCb) {
+        if (code === 'KeyY' || code === 'Enter' || code === 'NumpadEnter') { answer(true); return true; }
+        if (code === 'KeyN') { answer(false); return true; }
+        return false;
+      }
+      const P = $('mh-panel');
+      if (!st.active || st.leaving || !P || P.style.display !== 'block') return false;
+      const bs = P.querySelectorAll('button');
+      const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+      const i = m ? +m[1] - 1 : (code === 'Enter' || code === 'NumpadEnter' ? 0 : -1);
+      if (i >= 0 && bs[i]) { bs[i].click(); return true; }
+      return false;
+    }
     let askCb = null, askT = null;
     function invite(cb) {
       askCb = cb;
-      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small>Tryck Y för ja, N för nej</small>`;
+      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes"><kbd>Y</kbd>Ja, gärna!</button><button class="sec" id="mtb-no"><kbd>N</kbd>Nej tack</button><small>Tryck Y för ja eller N för nej (Enter betyder ja)</small>`;
       ask.style.display = 'block';
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
       clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
@@ -1359,7 +1378,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
 
     return {
-      start, exit, frame, invite, answer,
+      start, exit, frame, invite, answer, key,
       get active() { return st.active; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; } },
