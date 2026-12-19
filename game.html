@@ -4124,8 +4124,8 @@ const MTB = (() => {
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.box(M4.ch(M, M4.T(sx * w / 2, hh / 2, sz * d / 2)), 0.2, hh, 0.2, [0.93, 0.92, 0.88]);
         if (!barn) for (const sx of [-0.28, 0.28]) { g.box(M4.ch(M, M4.T(sx * w, hh * 0.5, d / 2 + 0.02)), 1.1, 1.2, 0.06, [0.93, 0.92, 0.88]); g.box(M4.ch(M, M4.T(sx * w, hh * 0.5, d / 2 + 0.05)), 0.9, 1.0, 0.04, [0.15, 0.2, 0.25]); }
       }
-      const [sx0, sz0, sh0] = off(p, 175, -5.6);
-      const SM = M4.ch(M4.T(sx0, arrAt(p, roadY, 175), sz0), M4.RY(sh0 + Math.PI));
+      const [sx0, sz0, sh0] = off(p, 232, -5.6);
+      const SM = M4.ch(M4.T(sx0, arrAt(p, roadY, 232), sz0), M4.RY(sh0 + Math.PI));
       for (const px of [-0.9, 0.9]) g.cyl(M4.ch(SM, M4.T(px, 0, -0.05)), 0.05, 0.05, 2.4, 6, [0.6, 0.6, 0.62]);
       signBack(g, M4.ch(SM, M4.T(0, 1.6, -0.1)), 2.6, 0.75);
       const mesh = ENG.mesh(g);
@@ -4186,7 +4186,7 @@ const MTB = (() => {
       ENG.draw(rackMs, M);
       if (bike) drawBike(M4.ch(M, M4.T(0, 0.47, -2.72), M4.RY(Math.PI / 2)), 0, 0.7, eye);
     }
-    const drv = { t: 0, dur: 9.5 };
+    const drv = { t: 0, dur: 12 };
     function driveFrame(dt, w, h, T) {
       if (!DRV) buildDrive();
       drv.t += dt;
@@ -4195,7 +4195,7 @@ const MTB = (() => {
       const cy = arrAt(p, DRV.roadY, s) + 0.04, bump = Math.sin(t * 9) * 0.006 + Math.sin(t * 23) * 0.003;
       const pitch = Math.atan2(arrAt(p, DRV.roadY, s + 2) - arrAt(p, DRV.roadY, s - 2), 4);
       const CM = M4.ch(M4.T(cx, cy + bump, cz), M4.RY(A.h), M4.RX(-pitch), M4.RZ(-A.k * 3));
-      let eye, tgt, inside = t > 2.8;
+      let eye, tgt, inside = t > 3.2;
       if (!inside) {   // first a look from the verge as the Ford drives by, the bike on the back and antlers out of the sunroof
         const [ex, ez] = off(p, 108, -6.5);
         eye = [ex, DRV.ground(ex, ez) + 1.5, ez]; tgt = [cx, cy + 1.1, cz];
@@ -4221,11 +4221,14 @@ const MTB = (() => {
       for (const tb of DRV.trees) ENG.drawInstanced(tb, eye, f[0], f[1], 700, 0.4, false);
       if (ENG.xmas && window.__drawSnow) window.__drawSnow(eye);
       ENG.flushGlow();
-      const cap = t < 2.8 ? 'Oskar och älgen kör iväg från Bolmsö, med fatbiken på cykelhållaren…'
-        : t < 6.2 ? 'Oskar: "Spänn fast dig, älgen! Det är ungefär en timme till Värnamo."'
+      const cap = t < 3.2 ? 'Oskar och älgen kör iväg från Bolmsö, med fatbiken på cykelhållaren…'
+        : t < 7.6 ? 'Oskar: "Spänn fast dig, älgen! Det är ungefär en timme till Värnamo."'
         : 'Oskar: "Borgen Outdoor i Alandsryd. Där har de grymma stigar, och en pumptrack!"';
       const ce = $('mh-cap'); ce.style.display = 'block'; ce.innerHTML = cap + '<small>Tryck mellanslag eller tryck på skärmen för att hoppa fram</small>';
-      if ((K.Space || TB.skip) && t > 0.6) drv.t = Math.max(drv.t, drv.dur);
+      // skipping needs a fresh press: the jump that got the elk into the car (or its key repeat) must not skip the drive
+      const skipDown = K.Space || K.Enter || TB.skip;
+      if (!skipDown) drv.armed = true;
+      if (drv.armed && skipDown && t > 1.5) drv.t = Math.max(drv.t, drv.dur);
       if (t > drv.dur && !st.leaving) { ce.style.display = 'none'; toVarnamo(); }
     }
 
@@ -4677,7 +4680,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       st.onExit = onExit; st.leaving = false;
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fadeTo(() => {
-        st.active = true; st.mode = 'drive'; drv.t = 0; hud.style.display = 'block'; hideWorldUI(true); showButtons('none'); document.body.classList.add('mtb-on');
+        st.active = true; st.mode = 'drive'; drv.t = 0; drv.armed = false; hud.style.display = 'block'; hideWorldUI(true); showButtons('none'); document.body.classList.add('mtb-on');
         $('mh-panel').style.display = 'none'; $('mh-home').style.display = 'none';
       });
     }
@@ -5149,7 +5152,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       start, exit, frame, invite, answer, key,
       get active() { return st.active; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
-      _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; } },
+      _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },
       _trailStep: dt => trailStep(dt), _rebuildTrail: () => { TR = null; }, _pumpStep: dt => pumpStepAll(dt), _K: K, _TB: TB, _st: st, _E: E, _OS: OS, _arr: (A, s) => arrAt(PT.p, A, s), _snapCam: () => { cam = null; }, _PE: PE, _PO: PO, _PUMP: PUMP, _OSK_PUMP: OSK_PUMP, _OSK_TRAIL: OSK_TRAIL, _drv: drv, _build: () => { if (!TR) buildTrail(); if (!PT) buildPump(); if (!DRV) buildDrive(); return { TR, PT, DRV }; },
       drawRack: (M, eye) => { ENG.draw(rackMs, M); drawBike(M4.ch(M, M4.T(0, 0.47, -2.72), M4.RY(Math.PI / 2)), 0, 0.7, eye); },
     };
