@@ -2965,7 +2965,7 @@ const CHOICES = (() => {
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
     b.click();
-    if (api.onPick) setTimeout(api.onPick, 0);
+    if (api.onPick) api.onPick();   // still inside the key event, so the browser lets it lock the mouse again
   }, true);
   return api;
 })();
