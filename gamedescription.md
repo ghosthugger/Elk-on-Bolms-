@@ -142,6 +142,17 @@ The people living around the start, as the owner described them. Their exact act
   - **Obstacles:** something friendly in the water to avoid, nothing violent: e.g. **ducks** (families of ducks) you have to steer around.
 - **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
+### Minigame: mountain biking with Oskar in Värnamo
+- **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer with **Yes or No** (buttons, or Y/N).
+- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Gärdstorp**. If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
+- **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
+- **Real place:** the tracks are based on **Borgen Outdoor** in Alandsryd, Värnamo (marked trails, the very technical black SM track, a pump track, Borgenstugan and the Alandsrydsbacken ski slope).
+- **Two tracks, chosen from a menu:**
+  - **Svarta SM-banan:** an adventurous, technical **single track in the woods** (spruce, pine and birch, roots, logs, rock gardens, a boardwalk over a bog, banked berms). The elk **runs** it while Oskar rides his fat bike. You steer and brake; braking before sharp corners matters. **Pressing jump in a jump makes the elk do a backflip**, which gives a speed boost if it lands; landing upside down is a crash.
+  - **Pumptracken:** an asphalt pump track with rollers and berms. The elk rides a **big skateboard with fat-bike wheels** and gains speed only by **pumping**: pushing down on the downslopes after each roller and in the berms, and letting up on the upslopes. A meter shows when to push. Three laps.
+- **The competition:** beat Oskar. It should be **really hard**: on the single track you need clean lines and backflips, and on the pump track your pumping must be almost perfectly timed. Best times are saved.
+- Afterwards Oskar drives the elk back to Bolmsö.
+
 ### Minigame: Skip-Bo in house 10
 - **House 10** is called **Gärdstorp**. It is the house where **Åsa and Oskar** hang out. In the game it is always called Gärdstorp (on the map, in messages and in what people say), never "house 10".
 - If you **enter house 10**, you get to play **Skip-Bo** with **Alva and Jonathan**.
