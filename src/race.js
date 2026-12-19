@@ -507,6 +507,7 @@ const RACE = (() => {
     const wUp = () => { wheelDrag = null; };
     $('rh-wheel').addEventListener('pointerup', wUp); $('rh-wheel').addEventListener('pointercancel', wUp);
     $('rh-home').onclick = () => exit(); $('rh-home2').onclick = () => exit(); $('rh-again').onclick = () => reset();
+    CHOICES.mark($('rh-panel'));   // 1 / Enter: race again · 2: back to Bolmsö (the mouse is locked while you steer)
 
     const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
     function reset() {

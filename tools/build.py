@@ -12,6 +12,7 @@ MODULES = [
     "src/coronet.js",
     "src/ferry.js",
     "src/tannaker.js",
+    "src/choices.js",
     "src/race.js",
     "src/skipbo.js",
     "src/svamp.js",

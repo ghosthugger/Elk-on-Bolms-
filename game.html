@@ -2901,6 +2901,76 @@ const TANNAKER = (() => {
 })();
 
 
+// === src/choices.js ===
+// Keyboard shortcuts for the choice screens of the minigames (Skip-Bo, the Coronet race, the bird room and the
+// bird contest, the chanterelle contest). On a computer the mouse is pointer-locked while you play, so the buttons on
+// these screens can't be clicked. A minigame marks a box of buttons with CHOICES.mark(box): each button gets a small
+// number badge, the number keys 1-9 press that button, and Enter presses the first one (the main choice). The badges
+// are hidden on touch devices, where you just tap the buttons.
+const CHOICES = (() => {
+  const css = document.createElement('style');
+  css.textContent = '.ck-n{display:inline-block;min-width:1.25em;padding:0 .3em;margin-right:.45em;border-radius:.35em;' +
+    'background:rgba(0,0,0,.32);color:inherit;font:700 .8em/1.45 system-ui,sans-serif;text-align:center;vertical-align:.08em;box-sizing:border-box}' +
+    'body.touch .ck-n{display:none}';
+  document.head.appendChild(css);
+
+  const boxes = new Set();
+  const shown = el => el.isConnected && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+  const ready = b => !b.disabled && shown(b);
+
+  // number the buttons in a box. Call it again whenever the box's buttons are rebuilt or their text is replaced.
+  // opt.enter: false when Enter must not pick anything (a quiz, where the first button is just a guess)
+  function mark(box, opt = {}) {
+    if (!box) return;
+    boxes.add(box);
+    box.dataset.ckEnter = opt.enter === false ? '0' : '1';
+    let n = 0;
+    for (const b of box.querySelectorAll('button')) {
+      const old = b.querySelector(':scope > .ck-n');
+      if (old) old.remove();
+      if (++n > 9) { delete b.dataset.ck; continue; }
+      b.dataset.ck = n;
+      const s = document.createElement('span');
+      s.className = 'ck-n'; s.textContent = n; s.setAttribute('aria-hidden', 'true');
+      b.prepend(s);
+    }
+  }
+  // the choice screen in front: the last one on the page that is showing
+  function current() {
+    let top = null;
+    for (const box of boxes) {
+      if (!box.isConnected) { boxes.delete(box); continue; }
+      if (!shown(box)) continue;
+      if (!top || (top.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING)) top = box;
+    }
+    return top;
+  }
+
+  const api = { mark, current, open: () => !!current(), blocked: null, onPick: null };
+  // capture phase, so the game's own key handling (Enter opens the chat, number keys in minigames) never sees the key
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (api.blocked && api.blocked()) return;
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+    const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (!m && !enter) return;
+    const box = current();
+    if (!box) return;
+    let b = null;
+    if (m) b = box.querySelector(`button[data-ck="${m[1]}"]`);
+    else if (box.dataset.ckEnter !== '0') b = [...box.querySelectorAll('button[data-ck]')].find(ready);
+    if (!b || !ready(b)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.repeat) return;
+    b.click();
+    if (api.onPick) setTimeout(api.onPick, 0);
+  }, true);
+  return api;
+})();
+
+
 // === src/race.js ===
 // Minigame: the Coronet 32 Oceanfarer race in the Stockholm archipelago.
 // Board the Coronet moored in the bay north of Hjärtsvik and you are taken to the outer archipelago: granite islands
@@ -3411,6 +3481,7 @@ const RACE = (() => {
     const wUp = () => { wheelDrag = null; };
     $('rh-wheel').addEventListener('pointerup', wUp); $('rh-wheel').addEventListener('pointercancel', wUp);
     $('rh-home').onclick = () => exit(); $('rh-home2').onclick = () => exit(); $('rh-again').onclick = () => reset();
+    CHOICES.mark($('rh-panel'));   // 1 / Enter: race again · 2: back to Bolmsö (the mouse is locked while you steer)
 
     const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
     function reset() {
@@ -3976,7 +4047,7 @@ const SKIPBO = (() => {
         $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">${me ? 'Du vann!' : P.name + ' vann!'}</h2>
           <p style="margin:0 0 10px">${me ? 'Älgen blev av med sin Skip-Bo-hög först. Alva och Jonathan vill ha revansch.' : 'Bättre lycka nästa gång, korten blandas om.'}</p>
           <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Lämna bordet</button>`;
-        $('sb-over').style.display = 'flex';
+        $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
         $('sb-again').onclick = () => { $('sb-over').style.display = 'none'; deal(stockSize); };
         $('sb-leave').onclick = () => exit();
       }, 500);
@@ -4051,11 +4122,12 @@ const SKIPBO = (() => {
         <p style="margin:0 0 10px">Alva: "Ska vi köra Skip-Bo? Jag blandar!"<br>Jonathan: "Älgen börjar, det är bara rättvist."</p>
         <p style="margin:0 0 4px;font-size:13px">Antal kort i varje Skip-Bo-hög:</p>
         <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button>`;
-      $('sb-over').style.display = 'flex';
+      $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
     function start() {
       active = true; root.style.display = 'block';
+      if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
       chooseLength();
@@ -4279,6 +4351,7 @@ const SVAMP = (() => {
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) panel.addEventListener(ev, stop);
     panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); });
     panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; if (o.onClose) o.onClose(); });
+    CHOICES.mark(panel.firstElementChild);   // 1 / Enter: pick again · 2: carry on
 
     function hudUpdate() {
       const rows = [st.elk, ...st.pickers].map(p => `<span style="margin:0 6px;white-space:nowrap">${p.name} <b style="color:#ffd27a">${fmtL(p.ml)}</b></span>`).join('');
@@ -4640,6 +4713,7 @@ const BIRDROOM = (() => {
     function cardText(extra) {
       $('br-text').innerHTML = (extra ? extra + '<br>' : '') + `Vald utrustning: ${GEARTXT[st.sel]}`;
       $('br-go').textContent = 'Ta med ut på altanen';
+      CHOICES.mark($('br-card'));
     }
     $('br-go').addEventListener('click', e => { e.stopPropagation(); close(); st.cb && st.cb.onGo && st.cb.onGo(); });
     $('br-leave').addEventListener('click', e => { e.stopPropagation(); close(); st.cb && st.cb.onLeave && st.cb.onLeave(); });
@@ -4953,6 +5027,7 @@ const BIRDS = (() => {
       root.querySelectorAll('.bg-item').forEach(b => b.addEventListener('click', () => { st.gear = GEAR.find(g => g.id === b.dataset.g); showRoom(); }));
       root.querySelector('#bd-go').addEventListener('click', startGame);
       root.querySelector('#bd-leave').addEventListener('click', exit);
+      CHOICES.mark(root);
       if (document.pointerLockElement) document.exitPointerLock();
     }
 
@@ -5012,6 +5087,7 @@ const BIRDS = (() => {
         root.querySelector('#bd-round').textContent = `Fågel ${st.round} av ${st.rounds}`;
         root.querySelector('#bd-opts').innerHTML = opts.map((x, i) => `<button data-i="${i}" style="font:700 16px system-ui;padding:13px 6px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(25,40,30,.85);color:#fff;cursor:pointer">${x.n}</button>`).join('');
         root.querySelectorAll('#bd-opts button').forEach(b => b.addEventListener('click', () => answer(opts[+b.dataset.i], b)));
+        CHOICES.mark(root.querySelector('#bd-opts'), { enter: false });   // 1-4 names the bird; Enter would just be a guess
       }, delay * 1000);
     }
     function msg(t, ms) {
@@ -5051,6 +5127,7 @@ const BIRDS = (() => {
       root.querySelector('#bd-again').addEventListener('click', startGame);
       root.querySelector('#bd-room').addEventListener('click', showRoom);
       root.querySelector('#bd-out').addEventListener('click', exit);
+      CHOICES.mark(root);
     }
     function exit() {
       if (o.room && o.room.active) o.room.close();
@@ -16123,13 +16200,26 @@ const VOICE = (() => {
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
       pauseOv.classList.add('on');
     }
   });
+
+  // A minigame screen or choice box is in front: the cursor is let go so its buttons can be clicked, without the pause menu
+  function inMinigameScreen() {
+    return CHOICES.open() || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
+  }
+  // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
+  CHOICES.blocked = () => paused || chatOpen;
+  // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
+  CHOICES.onPick = () => {
+    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active)) return;
+    if (!cv.requestPointerLock) return;
+    try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  };
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {

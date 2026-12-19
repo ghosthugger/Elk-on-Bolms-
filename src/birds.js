@@ -180,6 +180,7 @@ const BIRDS = (() => {
       root.querySelectorAll('.bg-item').forEach(b => b.addEventListener('click', () => { st.gear = GEAR.find(g => g.id === b.dataset.g); showRoom(); }));
       root.querySelector('#bd-go').addEventListener('click', startGame);
       root.querySelector('#bd-leave').addEventListener('click', exit);
+      CHOICES.mark(root);
       if (document.pointerLockElement) document.exitPointerLock();
     }
 
@@ -239,6 +240,7 @@ const BIRDS = (() => {
         root.querySelector('#bd-round').textContent = `Fågel ${st.round} av ${st.rounds}`;
         root.querySelector('#bd-opts').innerHTML = opts.map((x, i) => `<button data-i="${i}" style="font:700 16px system-ui;padding:13px 6px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(25,40,30,.85);color:#fff;cursor:pointer">${x.n}</button>`).join('');
         root.querySelectorAll('#bd-opts button').forEach(b => b.addEventListener('click', () => answer(opts[+b.dataset.i], b)));
+        CHOICES.mark(root.querySelector('#bd-opts'), { enter: false });   // 1-4 names the bird; Enter would just be a guess
       }, delay * 1000);
     }
     function msg(t, ms) {
@@ -278,6 +280,7 @@ const BIRDS = (() => {
       root.querySelector('#bd-again').addEventListener('click', startGame);
       root.querySelector('#bd-room').addEventListener('click', showRoom);
       root.querySelector('#bd-out').addEventListener('click', exit);
+      CHOICES.mark(root);
     }
     function exit() {
       if (o.room && o.room.active) o.room.close();

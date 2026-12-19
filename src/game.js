@@ -1187,13 +1187,26 @@
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
       pauseOv.classList.add('on');
     }
   });
+
+  // A minigame screen or choice box is in front: the cursor is let go so its buttons can be clicked, without the pause menu
+  function inMinigameScreen() {
+    return CHOICES.open() || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
+  }
+  // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
+  CHOICES.blocked = () => paused || chatOpen;
+  // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
+  CHOICES.onPick = () => {
+    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active)) return;
+    if (!cv.requestPointerLock) return;
+    try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  };
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {
