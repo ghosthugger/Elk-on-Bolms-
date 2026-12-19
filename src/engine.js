@@ -1215,7 +1215,7 @@ void main() {
 
   function loadImage(url) {
     return new Promise(res => {
-      const im = new Image();
+      const im = new Image(); im.crossOrigin = 'anonymous';
       im.onload = () => res(im);
       im.onerror = () => res(null);
       im.src = url;

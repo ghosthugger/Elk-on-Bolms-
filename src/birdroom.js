@@ -201,7 +201,7 @@ const BIRDROOM = (() => {
       return ENG.mesh(g);
     })();
     for (const [name, p, ry, w] of POSTER) {
-      const img = new Image();
+      const img = new Image(); img.crossOrigin = 'anonymous';   // lets the posters load when the game is served from another host (e.g. a branch preview)
       const rec = { tex: null, ms: null };
       img.onload = () => {
         rec.tex = ENG.modelTex(img);

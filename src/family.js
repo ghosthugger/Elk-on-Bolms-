@@ -654,7 +654,14 @@ const FAMILY = (() => {
     const MEET = SURF[MEET_I];
     function startOskarTrip() {
       const a = byName('Oskar');
-      if (!a || a.inCar || FORD.state !== 'parked') return false;
+      if (!a || a.inCar) return false;
+      // someone was just walking over to take the Ford on an errand: Värnamo wins, the errand waits
+      if (FORD.state === 'waiting') {
+        const d = FORD.driver;
+        if (d && d !== a && !d.inCar) d.q = [];
+        Object.assign(FORD, { state: 'parked', driver: null });
+      }
+      if (FORD.state !== 'parked') return false;
       a.q = []; a.waitElk = 0;
       a.q.push({ t: 'fn', f: () => { a.ride = mtb; } });
       if (area(a.x, a.z) === 'upper') {
