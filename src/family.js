@@ -81,7 +81,7 @@ const FAMILY = (() => {
       { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shoes: [0.95, 0.95, 0.95] }),
         lines: ['"Hej! Jag ska ut och springa, upp till Perstorp och tillbaka."', '"Vidar! Jonathan! Ni skjuter inte på älgen!"', '"En mil idag. Hänger du med?"'] },
       { name: 'Oskar', home: 'upper', s: 1.03, c: C([0.95, 0.5, 0.1], [0.1, 0.1, 0.12], [0.3, 0.22, 0.15], { helmet: [0.95, 0.95, 0.95], sleeves: 'short', shoes: [0.15, 0.15, 0.17] }),
-        lines: ['"Akta, här kommer jag på mountainbiken!"', '"Det finns en grym stig genom skogen bakom ladan."', '"Snygga horn du har, älgen."'] },
+        lines: ['"Akta, här kommer jag på mountainbiken!"', '"Det finns en grym stig genom skogen bakom ladan."', '"Snygga horn du har, älgen."', '"Har du varit på Borgen i Värnamo? Bästa stigarna i Småland."'] },
       { name: 'Vidar', home: 'upper', s: 0.99, kid: true, c: C([0.2, 0.45, 0.85], [0.25, 0.3, 0.45], [0.75, 0.6, 0.3], { sleeves: 'short' }),
         lines: ['"En älg! Jonathan, kolla!"', '"En garde! Ska vi fäktas med pinnsvärd?"', '"Jag träffade mitt i prick tre gånger!"'] },
       { name: 'Jonathan', home: 'upper', s: 0.97, kid: true, c: C([0.9, 0.25, 0.2], [0.25, 0.3, 0.45], [0.7, 0.55, 0.28]),
@@ -376,6 +376,11 @@ const FAMILY = (() => {
           car.x = x - Math.cos(hh) * car.lane + (car.ox || 0); car.z = z + Math.sin(hh) * car.lane + (car.oz || 0); car.h = hh + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
+          if (car.dir > 0 && car.d >= total && car.oskarRun) {
+            car.state = 'meet'; car.t = 300; car.v = 0;
+            if (Math.hypot(elk.x - car.x, elk.z - car.z) < 60) say('Oskar: "Här är jag! Hoppa in, älgen, så åker vi till Värnamo." (Hoppa när du står vid bilen.)', 4200);
+            continue;
+          }
           if (car.dir > 0 && car.d >= total) {
             car.state = 'away'; car.t = car.away;
             // shopping: the Kia stands parked by ICA To Go while Urban is inside (other trips drive on, out of sight)
@@ -390,8 +395,14 @@ const FAMILY = (() => {
               if (U) Object.assign(U, { state: 'idle', home: 0, x: car.park.x + 2.2, z: car.park.z + 1, tx: U.homes0 ? U.homes0[0] : car.park.x + 2.2, tz: U.homes0 ? U.homes0[1] : car.park.z + 1, t: 40 + rnd() * 40 });
               if (Math.hypot(elk.x - car.x, elk.z - car.z) < 30) say('Urban: "Hemma igen! Det blev mat för hela veckan från ICA i Tannåker."', 3200);
             } else if (a) { a.inCar = null; a.x = car.park.x + 2.2; a.z = car.park.z + 1; a.q = []; }
-            car.driver = null; car.errand = null;
+            car.driver = null; car.errand = null; car.bikeOn = false; car.oskarRun = false;
           }
+        } else if (car.state === 'meet') {
+          // Oskar waits by the barn at Gärdstorp; after a good while without the elk he drives home again
+          car.t -= dt;
+          if (car.t <= 0) { car.oskarRun = false; car.state = 'back'; car.dir = -1; car.d = car.cum[car.cum.length - 1]; if (Math.hypot(elk.x - car.x, elk.z - car.z) < 80) say('Oskar: "Älgen kom visst aldrig. Då blir det Värnamo en annan dag."', 3200); }
+        } else if (car.state === 'trip') {
+          /* in Värnamo with the elk */
         } else if (car.state === 'away') {
           car.t -= dt;
           if (car.t <= 0) { car.state = 'back'; car.dir = -1; car.stopped = false; car.stopT = 18; car.d = car.cum[car.cum.length - 1]; }
@@ -445,13 +456,14 @@ const FAMILY = (() => {
 
     function drawCars(eye, far) {
       for (const car of CARS) {
-        if (car.state === 'away' && car.errand !== 'food') continue;
+        if ((car.state === 'away' && car.errand !== 'food') || car.state === 'trip') continue;
         if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
         const dn = car.dents || 0, wob = Math.sin(performance.now() / 60) * (car.wob || 0) * 0.4;
         const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
         ENG.draw(car.mesh, dn ? M4.ch(Mc, M4.S(1 + dn * 0.012, 1 - dn * 0.03, 1 - dn * 0.02)) : Mc);
         if (car.hazard > 0 && Math.floor(performance.now() / 420) % 2 === 0) ENG.draw(hazMs, Mc, 5, 1, [1, 0.6, 0.05]);
         if (car.board) ENG.draw(surfboard, M4.ch(Mc, M4.T(0, car.kind === 'volvo' ? 2.1 : 1.85, -0.2)));
+        if (car.bikeOn && opts.drawRack) opts.drawRack(Mc, eye);
       }
       if (boardHome && Math.hypot(eye[0] - SURF_AT[0], eye[2] - SURF_AT[1]) < far) {
         const bx = SURF_AT[0] + 3, bz = SURF_AT[1] + 2;
@@ -472,7 +484,10 @@ const FAMILY = (() => {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
-        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
+        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat' && a.name === 'Oskar' && !a.inCar && opts.canInvite && opts.canInvite()) {
+          a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
+          opts.invite();
+        } else if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
           a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
           say(a.name + ': ' + pick(a.lines), 3600);
         }
@@ -617,6 +632,13 @@ const FAMILY = (() => {
       if (Math.hypot(eye[0] - T[0], eye[2] - T[1]) < far) ENG.draw(targets, M4.ch(M4.T(T[0], Math.max(0.2, hAt(T[0], T[1])), T[1]), M4.RY(Math.atan2(R[0] - T[0], R[1] - T[1]))));
     }
     function minimap(P2, mx, big, k) {
+      const fd = CARS[0];
+      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn at Gärdstorp
+        const [x, y] = P2(MEET[0], MEET[1]), r = (big ? 6 : 4.5) * Math.max(1, k * 0.5);
+        mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
+        mx.beginPath(); mx.arc(x, y, r, 0, 7); mx.fill(); mx.stroke();
+        if (big) { mx.fillStyle = '#fff'; mx.font = '700 12px system-ui,sans-serif'; mx.textAlign = 'center'; mx.fillText('Oskar', x, y - r - 4); }
+      }
       for (const a of P) {
         if (a.inCar || a.away) continue;
         const [x, y] = P2(a.x, a.z);
@@ -624,6 +646,45 @@ const FAMILY = (() => {
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
       }
     }
+    // ---------- Oskar takes the elk to Värnamo ----------
+    // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn at Gärdstorp,
+    // where he waits for the elk (the surf route passes the barn; he stops on the road beside it).
+    const FORD = CARS[0], SURF = F.carRoutes.surf;
+    const MEET_I = (() => { const B = opts.barn; if (!B) return Math.min(SURF.length - 1, 52); let bi = 0, bd = 1e9; for (let i = 0; i < SURF.length / 2; i++) { const d = Math.hypot(SURF[i][0] - B[0], SURF[i][1] - B[1]); if (d < bd) { bd = d; bi = i; } } return bi; })();
+    const MEET = SURF[MEET_I];
+    function startOskarTrip() {
+      const a = byName('Oskar');
+      if (!a || a.inCar || FORD.state !== 'parked') return false;
+      a.q = []; a.waitElk = 0;
+      a.q.push({ t: 'fn', f: () => { a.ride = mtb; } });
+      if (area(a.x, a.z) === 'upper') {
+        a.q.push({ t: 'walk', x: S.upperYard[0], z: S.upperYard[1], mode: 'mtb' });
+        a.q.push({ t: 'path', road: true, pts: BP.slice().reverse(), mode: 'mtb', bike: mtb });
+      }
+      a.q.push({ t: 'walk', x: FORD.park.x - Math.sin(FORD.h) * 3.2, z: FORD.park.z - Math.cos(FORD.h) * 3.2, mode: 'mtb' });
+      a.q.push({ t: 'do', act: 'stand', dur: 3.5 });
+      a.q.push({ t: 'fn', f: () => {
+        if (FORD.state !== 'parked') return;
+        FORD.bikeOn = true; FORD.oskarRun = true;
+        a.inCar = FORD; FORD.driver = a;
+        const pts = [[FORD.x, FORD.z]].concat(SURF.slice(0, MEET_I + 1));
+        Object.assign(FORD, { path: pts, cum: routeLen(pts), d: 0, dir: 1, surf: false, stopped: false, state: 'out', v: 0, errand: null });
+      } });
+      FORD.t = 1e9;   // nobody else takes the Ford meanwhile
+      return true;
+    }
+    function oskarWaiting() { return FORD.state === 'meet' ? FORD : null; }
+    function oskarTripOn() { return !!(FORD.oskarRun || FORD.state === 'meet'); }
+    function oskarGone() { FORD.state = 'trip'; }
+    function oskarHome() {
+      // back from Värnamo: Oskar drives the Ford home from the barn, the bike still on the rack
+      const a = byName('Oskar');
+      if (a) { a.inCar = FORD; FORD.driver = a; }
+      FORD.oskarRun = false; FORD.bikeOn = true;
+      FORD.state = 'back'; FORD.dir = -1; FORD.d = FORD.cum[FORD.cum.length - 1];
+      const [x, z, h] = carAt(FORD, FORD.d); FORD.x = x; FORD.z = z; FORD.h = h + Math.PI; FORD.v = 0;
+    }
+
     function reset() {
       // The family just carries on, except Urban's shopping trip: barn.reset() puts Urban back in his yard,
       // so the Kia goes back to its parking spot too (otherwise it would drive home with nobody in it).
@@ -634,8 +695,16 @@ const FAMILY = (() => {
         }
       }
       if (U) U.atCar = false;
+      // a trip to Värnamo that was under way is called off
+      if (FORD.oskarRun || FORD.state === 'meet' || FORD.state === 'trip') {
+        const a = byName('Oskar');
+        Object.assign(FORD, { state: 'parked', driver: null, oskarRun: false, bikeOn: false, x: FORD.park.x, z: FORD.park.z, h: FORD.park.h, ox: 0, oz: 0, oh: 0, v: 0, t: 300 });
+        FORD.y = Math.max(0.2, hAt(FORD.x, FORD.z));
+        if (a) { a.inCar = null; a.q = []; a.x = FORD.park.x + 2.2; a.z = FORD.park.z + 1; }
+      } else if (byName('Oskar').q.some(s => s.t === 'fn') && FORD.t > 1e8) { byName('Oskar').q = []; FORD.t = 300; }
     }
-    return { people: P, cars: CARS, update, draw, minimap, reset, ramCars };
+    return { people: P, cars: CARS, update, draw, minimap, reset, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
+      oskar: { c: byName('Oskar').c, s: byName('Oskar').s }, fordMesh: CARS[0].mesh };
   }
   return { create };
 })();
