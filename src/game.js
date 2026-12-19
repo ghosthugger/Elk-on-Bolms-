@@ -2484,7 +2484,7 @@
   window.__mtb = MTBX;
   let mtbNoUntil = 0, mtbHint = true;
   function mtbCanInvite() {
-    return !!(MTBX && started && !ended && !paused && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+    return !!(MTBX && started && !ended && !paused && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
   function mtbInvite() {
@@ -2507,11 +2507,14 @@
     if (d < 4.8 && elk.wasAirborne) {
       clearKeys();
       FAMX.oskarGone();
+      msgEl.classList.remove('on');   // an old world message shouldn't hang over the drive
       // when you come back you stand beside the car, on whichever side is free
-      let bx = car.x + Math.cos(car.h) * 3, bz = car.z - Math.sin(car.h) * 3;
-      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 3; bz = car.z + Math.sin(car.h) * 3; }
+      let bx = car.x + Math.cos(car.h) * 4.5, bz = car.z - Math.sin(car.h) * 4.5;
+      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 4.5; bz = car.z + Math.sin(car.h) * 4.5; }
       MTBX.start(() => {
         elk.x = bx; elk.z = bz; elk.gy = hAt(bx, bz); elk.y = elk.gy; elk.vy = 0; elk.sp = 0; elk.wasAirborne = false;
+        // face along the road, so the camera behind the elk looks past the Ford instead of into its roof
+        elk.h = car.h;
         camYaw = elk.h + Math.PI;
         FAMX.oskarHome();
         clearKeys();

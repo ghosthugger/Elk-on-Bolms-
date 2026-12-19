@@ -880,6 +880,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-meter').style.display = p ? 'block' : 'none';
       $('mh-prog').style.display = t ? 'block' : 'none';
       for (const id of ['mh-top', 'mh-keys']) $(id).style.display = t || p ? '' : 'none';
+      document.querySelector('#mtb-hud .spd').style.display = t || p ? '' : 'none';
       $('mh-keys').textContent = t ? 'A/D eller ←/→ styr · S/↓ bromsar · Mellanslag hoppar (i hoppen blir det backflip!) · Esc hem'
         : 'Håll mellanslag (eller ↓) för att trycka ner i nedförslutet och i doseringarna, släpp i uppförslutet · Esc hem';
     }

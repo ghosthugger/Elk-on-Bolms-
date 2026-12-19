@@ -4647,6 +4647,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-meter').style.display = p ? 'block' : 'none';
       $('mh-prog').style.display = t ? 'block' : 'none';
       for (const id of ['mh-top', 'mh-keys']) $(id).style.display = t || p ? '' : 'none';
+      document.querySelector('#mtb-hud .spd').style.display = t || p ? '' : 'none';
       $('mh-keys').textContent = t ? 'A/D eller ←/→ styr · S/↓ bromsar · Mellanslag hoppar (i hoppen blir det backflip!) · Esc hem'
         : 'Håll mellanslag (eller ↓) för att trycka ner i nedförslutet och i doseringarna, släpp i uppförslutet · Esc hem';
     }
@@ -15117,8 +15118,8 @@ const FAMILY = (() => {
             continue;
           }
           const [x0, z0] = carAt(car, car.d);
-          // brake for the elk
-          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6 * car.dir), elk.z - (z0 + Math.cos(car.h) * 6 * car.dir));
+          // brake for the elk (car.h already points the way the car is going, also on the way back)
+          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6), elk.z - (z0 + Math.cos(car.h) * 6));
           const nearEnds = Math.min(car.d, total - car.d) < 50;
           let target = nearEnds ? 6 : 16;
           if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
@@ -18863,7 +18864,7 @@ const VOICE = (() => {
   window.__mtb = MTBX;
   let mtbNoUntil = 0, mtbHint = true;
   function mtbCanInvite() {
-    return !!(MTBX && started && !ended && !paused && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+    return !!(MTBX && started && !ended && !paused && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
   function mtbInvite() {
@@ -18886,11 +18887,14 @@ const VOICE = (() => {
     if (d < 4.8 && elk.wasAirborne) {
       clearKeys();
       FAMX.oskarGone();
+      msgEl.classList.remove('on');   // an old world message shouldn't hang over the drive
       // when you come back you stand beside the car, on whichever side is free
-      let bx = car.x + Math.cos(car.h) * 3, bz = car.z - Math.sin(car.h) * 3;
-      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 3; bz = car.z + Math.sin(car.h) * 3; }
+      let bx = car.x + Math.cos(car.h) * 4.5, bz = car.z - Math.sin(car.h) * 4.5;
+      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 4.5; bz = car.z + Math.sin(car.h) * 4.5; }
       MTBX.start(() => {
         elk.x = bx; elk.z = bz; elk.gy = hAt(bx, bz); elk.y = elk.gy; elk.vy = 0; elk.sp = 0; elk.wasAirborne = false;
+        // face along the road, so the camera behind the elk looks past the Ford instead of into its roof
+        elk.h = car.h;
         camYaw = elk.h + Math.PI;
         FAMX.oskarHome();
         clearKeys();

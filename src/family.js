@@ -357,8 +357,8 @@ const FAMILY = (() => {
             continue;
           }
           const [x0, z0] = carAt(car, car.d);
-          // brake for the elk
-          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6 * car.dir), elk.z - (z0 + Math.cos(car.h) * 6 * car.dir));
+          // brake for the elk (car.h already points the way the car is going, also on the way back)
+          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6), elk.z - (z0 + Math.cos(car.h) * 6));
           const nearEnds = Math.min(car.d, total - car.d) < 50;
           let target = nearEnds ? 6 : 16;
           if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
