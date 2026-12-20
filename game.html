@@ -226,7 +226,7 @@ body.touch #mp-chat-send{height:42px}
 #guide-panel button:hover,#guide-map-tip button:hover{filter:brightness(1.16)}
 #guide-map-tip{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(24px + env(safe-area-inset-right));z-index:24;padding-top:14px;width:min(330px,88vw);max-height:70dvh}
 .hud-right:has(#mm.big){z-index:19}
-#mm.big{height:min(75dvh,calc(min(86vw,420px)*1.6));width:min(46.875dvh,86vw,420px)}
+#mm.big{height:min(75vh,calc(min(86vw,420px)*1.6));width:min(46.875vh,86vw,420px);height:min(75dvh,calc(min(86vw,420px)*1.6));width:min(46.875dvh,86vw,420px)}
 body.touch #guide-prox{bottom:calc(164px + env(safe-area-inset-bottom));font-size:13px}
 body.touch #mp-chat:not(.open){top:calc(env(safe-area-inset-top) + 370px);width:min(250px,60vw)}
 body.touch #mp-chat:not(.open) #mp-chat-log{max-height:clamp(0px,100dvh - 610px,110px)}
@@ -6068,7 +6068,7 @@ const CASINO = (() => {
       board(face, false, tau * (start + (3 - wheel.indexOf(n) / 37 - start) * (1 - (1 - t) ** 3)), (1 - t) ** 2);
       if (t < 1) return;
       const prize = amount * payout(n, bet, exact);
-      if (prize) onWin?.();
+      if (prize >= 4 * amount) onWin?.();
       treebux += prize; last = n; spin = null;
       roulette(n + (n === 0 ? ' grönt' : red(n) ? ' rött' : ' svart') + '! ' +
         (prize ? 'Du får ' + prize + ' TB.' : 'Du förlorade ' + amount + ' TB.'));
@@ -6128,7 +6128,7 @@ const CASINO = (() => {
         return;
       }
       const prize = Math.floor(d.amount * (d.total >= 120 ? 4 : d.total >= 90 ? 2.5 : d.total >= 60 ? 1.5 : 0));
-      if (prize) onWin?.();
+      if (prize >= 4 * d.amount) onWin?.();
       treebux += prize;
       dartRoom(line + (prize ? ' – du får ' + prize + ' TB!' : ' – ingen vinst.'));
     }
@@ -16094,7 +16094,8 @@ const FAMILY = (() => {
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
         if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && !a.inCar && !a.away && a.mode !== 'swim' && a.act !== 'boat') {
-          const tip = GUIDE.chooseTip(a, tips[a.name], opts, rnd);
+          const pool = a.name === 'Åsa' && !opts.canInvite?.() ? tips[a.name].filter(([id]) => id !== 'mtb') : tips[a.name];
+          const tip = GUIDE.chooseTip(a, pool, opts, rnd);
           if (a.name === 'Oskar' && opts.canInvite?.()) {
             a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
             opts.invite(tip);
@@ -18024,7 +18025,8 @@ const GUIDE = (() => {
     if (!byId.has(id) || !p) return;
     waypoint = id; selected = p;
     // From the starting yard the terrace is already within 15 m. Still show the way to its door.
-    arrivalRadius = distance(p) < 15 ? 3 : 15;
+    // Viking sanctuaries only clear stars within 7.8 m, so keep the route active until inside.
+    arrivalRadius = id === 'sanctuary' ? 6 : distance(p) < 15 ? 3 : 15;
     showWaypoint();
   }
   function clearWaypoint() {

@@ -502,7 +502,8 @@ const FAMILY = (() => {
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
         if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && !a.inCar && !a.away && a.mode !== 'swim' && a.act !== 'boat') {
-          const tip = GUIDE.chooseTip(a, tips[a.name], opts, rnd);
+          const pool = a.name === 'Åsa' && !opts.canInvite?.() ? tips[a.name].filter(([id]) => id !== 'mtb') : tips[a.name];
+          const tip = GUIDE.chooseTip(a, pool, opts, rnd);
           if (a.name === 'Oskar' && opts.canInvite?.()) {
             a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
             opts.invite(tip);

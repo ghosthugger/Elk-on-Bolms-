@@ -151,7 +151,8 @@ const GUIDE = (() => {
     if (!byId.has(id) || !p) return;
     waypoint = id; selected = p;
     // From the starting yard the terrace is already within 15 m. Still show the way to its door.
-    arrivalRadius = distance(p) < 15 ? 3 : 15;
+    // Viking sanctuaries only clear stars within 7.8 m, so keep the route active until inside.
+    arrivalRadius = id === 'sanctuary' ? 6 : distance(p) < 15 ? 3 : 15;
     showWaypoint();
   }
   function clearWaypoint() {

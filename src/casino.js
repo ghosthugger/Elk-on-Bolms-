@@ -196,7 +196,7 @@ const CASINO = (() => {
       board(face, false, tau * (start + (3 - wheel.indexOf(n) / 37 - start) * (1 - (1 - t) ** 3)), (1 - t) ** 2);
       if (t < 1) return;
       const prize = amount * payout(n, bet, exact);
-      if (prize) onWin?.();
+      if (prize >= 4 * amount) onWin?.();
       treebux += prize; last = n; spin = null;
       roulette(n + (n === 0 ? ' grönt' : red(n) ? ' rött' : ' svart') + '! ' +
         (prize ? 'Du får ' + prize + ' TB.' : 'Du förlorade ' + amount + ' TB.'));
@@ -256,7 +256,7 @@ const CASINO = (() => {
         return;
       }
       const prize = Math.floor(d.amount * (d.total >= 120 ? 4 : d.total >= 90 ? 2.5 : d.total >= 60 ? 1.5 : 0));
-      if (prize) onWin?.();
+      if (prize >= 4 * d.amount) onWin?.();
       treebux += prize;
       dartRoom(line + (prize ? ' – du får ' + prize + ' TB!' : ' – ingen vinst.'));
     }
