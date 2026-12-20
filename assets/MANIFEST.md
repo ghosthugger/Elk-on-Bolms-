@@ -21,4 +21,5 @@ Elevation: Copernicus DEM GLO-30. Map data: (c) OpenStreetMap contributors, ODbL
 - dem: 96x76 cells, 137.5-178.2 m
 - osm: https://overpass-api.de/api/interpreter failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
 - osm: https://overpass.kumi.systems/api/interpreter failed: Expecting value: line 1 column 1 (char 0)
-- osm: {'other': 7, 'highway': 37, 'landuse': 5, 'natural': 5} via https://maps.mail.ru/osm/tools/overpass/api/interpreter
+- osm: https://maps.mail.ru/osm/tools/overpass/api/interpreter failed: 504 Server Error: Gateway Time-out for url: https://maps.mail.ru/osm/tools/overpass/api/interpreter
+- osm: {'node': 3594, 'way': 56, 'relation': 4} via api.openstreetmap.org
