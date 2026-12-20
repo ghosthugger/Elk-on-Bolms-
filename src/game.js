@@ -49,6 +49,8 @@
 
   // ---------- World Heightmap ----------
   const Wd = WORLD;
+  // Test mode (game.html?test): tests/ step the game by hand through window.__test, see tests/README.md
+  const TEST = { on: /[?&]test(=|&|$)/.test(location.search), manual: false, inStep: false, noDraw: false, why: [] };
   const ox = Wd.ox, oz = Wd.oz, cell = Wd.cell, GW = Wd.gw, GH = Wd.gh;
   const WM = Wd.W, HM = Wd.H;
   const hraw = Uint8Array.from(atob(Wd.hgt), c => c.charCodeAt(0));
@@ -999,7 +1001,8 @@
   POLICE.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
     onSay: say,
     onStars: updateStarsUI,
-    onChaos: (score) => {
+    onChaos: (score, reason) => {
+      if (TEST.on && reason) TEST.why.push(reason);
       chaosVal.textContent = score;
       if (score > 0) chaosPill.classList.add('on');
     },
@@ -2870,29 +2873,32 @@
   let t0 = performance.now(), T = 0, fpsA = 60;
   let lastPolState = { spotOn: false, spotPos: [0, 30, 0], spotDir: [0, -1, 0], nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false };
 
+  function nextFrame() { if (!TEST.manual) requestAnimationFrame(frame); }
+
   function frame(now) {
+    if (TEST.manual && !TEST.inStep) return;   // a test has taken over the clock; drop the browser's pending frame
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
-    if (SBX && SBX.active) { requestAnimationFrame(frame); return; }   // the card table covers the screen; the world waits
+    if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
     if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
       if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
-      requestAnimationFrame(frame); return;
+      nextFrame(); return;
     }
     if (BDX && BDX.onTerrace) BDX.frame(dt);
     if (MTBX && MTBX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
       MTBX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      requestAnimationFrame(frame);
+      nextFrame();
       return;
     }
     if (RACEX && RACEX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
       RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      requestAnimationFrame(frame);
+      nextFrame();
       return;
     }
 
@@ -3050,6 +3056,8 @@
       if (!started) camYaw += dt * 0.09;
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
+
+    if (TEST.noDraw) return;   // test steps run the game without drawing it
 
     const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
@@ -3255,7 +3263,7 @@
     NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !started);
 
     drawMap(T);
-    requestAnimationFrame(frame);
+    nextFrame();
   }
 
   // ---------- Load Biome Splat Texture & Stylized Minimap ----------
@@ -3293,6 +3301,50 @@
     camDist = v.dist ?? camDist;
     actualCamDist = camDist;
   };
+
+  if (TEST.on) {
+    let clock = 0;
+    window.__test = {
+      // Run n frames of dt seconds each; only the last one is drawn, and only if draw is true
+      step(n = 1, dt = 1 / 60, draw = false) {
+        if (!TEST.manual) { TEST.manual = true; clock = t0; }
+        TEST.inStep = true;
+        try {
+          for (let i = 0; i < n; i++) {
+            TEST.noDraw = !(draw && i === n - 1);
+            clock += dt * 1000;
+            frame(clock);
+          }
+        } finally { TEST.inStep = false; TEST.noDraw = false; }
+      },
+      // Start a new run the way "Spela igen" does, without reloading the page
+      restart() { resetGame(false); TEST.why.length = 0; },
+      // Give the clock back to the browser
+      resume() { TEST.manual = false; t0 = performance.now(); requestAnimationFrame(frame); },
+      teleport(x, z, h) {
+        elk.x = x; elk.z = z; elk.y = elk.gy = hAt(x, z); elk.vy = 0; elk.sp = 0;
+        if (h !== undefined) { elk.h = h; camYaw = h + Math.PI; }
+      },
+      // Point the camera so that W runs the elk towards heading h
+      face(h) { camYaw = h + Math.PI; },
+      state() {
+        const p = POLICE.getStats();
+        return {
+          started, ended, paused, got, goal: APPLE_GOAL, runT,
+          elk: { x: elk.x, z: elk.z, y: elk.y, h: elk.h, sp: elk.sp, hp: elk.hp, stam: elk.stam, swim: !!elk.swim },
+          police: { stars: lastPolState.stars || 0, heat: lastPolState.heat || 0, chaos: p.chaos, smashed: p.smashed, spooked: p.villagersSpooked, busted: p.busted },
+          why: TEST.why.slice(-20),   // reasons the police heat or chaos score went up, newest last
+          asking: !!CHOICES.asking,
+          minigame: SBX && SBX.active ? 'skipbo' : BDX && BDX.active ? 'birdroom' : MTBX && MTBX.active ? 'mtb'
+            : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
+        };
+      },
+      villagers: () => POLICE.getMinimapEntities().villagers,
+      apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
+      props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),
+      coronet: () => ({ x: COR_AT.x, z: COR_AT.z }),
+    };
+  }
 
   requestAnimationFrame(frame);
 })();

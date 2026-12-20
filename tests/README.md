@@ -1,0 +1,58 @@
+# Tests
+
+These tests play the game in a real browser (headless Chromium) and check that it still works. They run on every pull request in the **Tests** GitHub workflow (`.github/workflows/tests.yml`), and you can run them on your own computer too.
+
+The game itself still has no dependencies. Only the tests need [Playwright](https://playwright.dev), and it is installed in this folder only.
+
+## What is checked
+
+The **game.html is rebuilt** job checks that every file in `src/` is valid JavaScript, and that `game.html` and `version.txt` match what `python3 tools/build.py` makes from `src/`.
+
+The **Play-test in Chromium** job opens `game.html` and plays it:
+
+- `smoke.test.mjs`: the game loads without errors and starts, on a desktop and on a phone-sized touch screen (constitution rule 10). On the desktop the elk trots with W. On the phone the touch buttons show and Hoppa makes the elk jump.
+- `rules.test.mjs`: short scripted scenes.
+  - **Rule 7:** the elk gallops past villagers without touching anything, and no one calls the police.
+  - **Mischief:** ramming a mailbox smashes it and raises police heat.
+  - **Apples:** eating an apple counts up, and the run ends at 25.
+  - **Coronet:** walking up to the boat shows the start card, the race starts, and Esc brings the elk back to Bolmsö.
+
+Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
+
+## Running them yourself
+
+You need Node.js 22 or newer.
+
+```sh
+cd tests
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Run one test with `npm test -- --test-name-pattern="rule 7"`. To use a Chrome that is already installed, set `CHROME_PATH`, for example `CHROME_PATH=/usr/bin/google-chrome npm test`.
+
+## How the tests control the game
+
+Opening `game.html?test` turns on test mode. Nothing changes for players, who never open the page this way. Test mode can't save a high score, so it can't be used to cheat on the shared board.
+
+- `Math.random` gives the same numbers on every run, so a test plays out the same way each time. `?test=7` picks another seed.
+- `window.__test` lets a test run the game by hand. A browser without a graphics card draws only a frame or two per second, so the tests don't wait in real time. Instead `__test.step(n)` runs `n` frames of 1/60 s each without drawing them, which takes a few milliseconds.
+
+| Call | What it does |
+| --- | --- |
+| `step(n, dt, draw)` | Run `n` frames of `dt` seconds (default 1/60). If `draw` is true, the last frame is drawn. |
+| `restart()` | Start a new run, as the end screen's play-again button does. |
+| `resume()` | Give the clock back to the browser. |
+| `teleport(x, z, h)` | Put the elk at a point, facing heading `h` (0 = +z, π/2 = +x). The camera turns with it, so W runs that way. |
+| `face(h)` | Turn the camera so W runs towards heading `h`. |
+| `state()` | Apples eaten, run time, whether the run has ended, the elk, police stars and heat, why heat went up (`why`), the start card and which minigame is open. |
+| `villagers()`, `apples()`, `props(type)`, `coronet()` | Where things are in the world. |
+
+The harness (`harness.mjs`) keeps the tests offline. No high scores are read or saved, and no multiplayer server is joined.
+
+## Adding a test
+
+Write the scene the way a player would play it: put the elk somewhere, hold or press keys (`g.hold(['ShiftLeft', 'KeyW'], 5)`, `g.press('KeyF')`), run the clock with `g.seconds(s)`, and check `g.state()`. If you need to know something the game doesn't expose yet, add it to `window.__test` at the end of `src/game.js`.
+
+A good test checks a rule in [CONSTITUTION.md](../CONSTITUTION.md) or something [gamedescription.md](../gamedescription.md) promises, so that a later change can't quietly break it.

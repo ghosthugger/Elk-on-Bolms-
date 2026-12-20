@@ -1,0 +1,96 @@
+// Gameplay rules from CONSTITUTION.md and gamedescription.md, checked by playing short scripted scenes
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, shutdown } from './harness.mjs';
+
+let g;
+before(async () => { g = await openGame(); });
+after(async () => { if (g) await g.close(); await shutdown(); });   // must not throw, or the browser keeps the run alive
+
+// A fresh run for each test, with the elk at the start. Reloading the page takes a minute on a CI runner,
+// so the run is restarted the way the "Spela igen" button does it.
+let first = true;
+async function freshRun() {
+  if (first) { first = false; await g.start(); } else await g.call('restart');
+  await g.seconds(0.5);
+  const s = await g.state();
+  assert.equal(s.got, 0); assert.equal(s.police.heat, 0); assert.equal(s.ended, false);
+}
+
+const heading = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+
+test('rule 7: an elk that only runs past villagers gets no police', async () => {
+  await freshRun();
+  const props = await g.call('props');
+  const clear = (a, b) => props.every(p => distToSegment(p, a, b) > 8);
+  let passed = 0;
+  for (const v of await g.call('villagers')) {
+    // Gallop past 3 m to the side of the villager, on a line with nothing to smash (galloping into things is mischief)
+    const from = { x: v.x - 30, z: v.z + 3 }, to = { x: v.x + 30, z: v.z + 3 };
+    if (!clear(from, to)) continue;
+    await g.call('teleport', from.x, from.z, heading(from, to));
+    await g.hold(['ShiftLeft', 'KeyW'], 6);
+    await g.seconds(15);   // time for anyone who panicked to call 112
+    if (++passed === 5) break;
+  }
+  assert.ok(passed >= 3, `galloped past ${passed} villagers`);
+  const s = await g.state();
+  assert.ok(s.police.spooked >= 1, 'at least one villager was startled, so the test means something');
+  assert.deepEqual(s.why, [], 'reasons for police heat');
+  assert.equal(s.police.stars, 0, 'police stars');
+});
+
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+}
+
+test('mischief: ramming a mailbox smashes it and makes the neighbours watch out', async () => {
+  await freshRun();
+  const mb = (await g.call('props', 'mailbox'))[0];
+  await g.call('teleport', mb.x - 2.2, mb.z, Math.PI / 2);   // facing +x, towards the mailbox
+  await g.press('KeyF');
+  await g.seconds(1);
+  const s = await g.state();
+  assert.equal(s.police.smashed, 1, 'smashed things');
+  assert.ok(s.police.heat > 0, 'police heat goes up');
+});
+
+test('apples: eating one counts up, and the run ends at 25', async () => {
+  await freshRun();
+  const apples = await g.call('apples');
+  assert.equal(apples.length, 30, 'apples on the map');
+  await g.call('teleport', apples[0].x, apples[0].z);
+  await g.seconds(0.5);
+  assert.equal((await g.state()).got, 1);
+  assert.equal(await g.page.textContent('#cnt'), '1');
+  for (const a of apples.slice(1, 25)) {
+    await g.call('teleport', a.x, a.z);
+    await g.seconds(0.3);
+  }
+  const s = await g.state();
+  assert.equal(s.got, 25);
+  assert.equal(s.ended, true, 'the run is over');
+  assert.ok(await g.page.isVisible('#win'), 'the end screen shows');
+  assert.ok(!(await g.page.isVisible('#saveBox')), 'test mode cannot save a high score');
+});
+
+test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö', async () => {
+  await freshRun();
+  const c = await g.call('coronet');
+  // Walk up to the buoy from 20 m away, so the start card is armed
+  await g.call('teleport', c.x + 20, c.z, -Math.PI / 2);
+  await g.seconds(0.5);
+  await g.call('teleport', c.x + 5, c.z, -Math.PI / 2);
+  await g.seconds(0.5);
+  assert.equal((await g.state()).asking, true, 'the start card is up');
+  await g.press('Digit1');
+  await g.until(s => s.minigame === 'race', 'the race to start');   // it fades in on a real-time timer
+  await g.step(30, 1 / 60, true);
+  await g.shot('coronet-race');
+  await g.press('Escape');
+  const s = await g.until(s => s.minigame === null, 'the elk to be back on Bolmsö');
+  assert.equal(s.ended, false);
+  assert.deepEqual(g.errors, [], 'JavaScript errors');
+});
