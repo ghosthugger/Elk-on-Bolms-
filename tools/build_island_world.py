@@ -1178,7 +1178,7 @@ json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries"
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
 # props and villagers were placed next to the traced buildings: move them along with the buildings
 props = [dict(p, x=round(p["x"] + shift(p["x"], p["z"])[0], 1), z=round(p["z"] + shift(p["x"], p["z"])[1], 1)) for p in props]
-# the owner: around houses 2 and 10 (Gärdstorp) there should be no other cars than the family's own three
+# the owner: around houses 2 and 10 at Hjärtstorp there should be no other cars than the family's own three
 props = [p for p in props if not (p["t"] == "car" and min(math.dist((p["x"], p["z"]), W2(6.6, -1.2)), math.dist((p["x"], p["z"]), W2(265.2, 212.7))) < 250)]
 # Nothing stands on a road: a prop the road runs over (after the roads and buildings got their real places) is
 # moved straight out to beside the road, mailboxes and signs right at the verge, the rest a little further off.

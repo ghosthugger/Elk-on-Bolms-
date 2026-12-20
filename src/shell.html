@@ -235,7 +235,7 @@ body.touch #mp-chat-send{height:42px}
 </div>
 
 <div id="keys-bar">
-  <span><b>WASD</b> Gå</span>
+  <span><b>WASD</b> Trava</span>
   <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
   <span><b>Mellanslag</b> Hoppa</span>
   <span><b>Klick / F</b> Stånga</span>
@@ -257,7 +257,7 @@ body.touch #mp-chat-send{height:42px}
 
 <div id="intro" class="overlay on"><div class="card">
   <h1>Älgen på Bolmsö</h1>
-  <p>Ströva runt i Bollstad, byarna söderut, skogsstigarna och Bolmen. Ät upp alla äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
+  <p>Ströva runt på hela Bolmsö, i skogarna och i Bolmen. Ät 25 av öns 30 äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
     <li><b>Styrning:</b> Klicka för att låsa musen (<b>Esc</b> släpper/pausar). WASD travar (blir aldrig trött), <b>Shift</b> galopperar (tar ork, ungefär 25 s), <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>Vänsterklick / F</b> stångar, <b>Q</b> bölar.</li>
     <li><b>Snäll eller laglös:</b> Skogsäpplen lockar aldrig dit polisen, så du kan beta i lugn och ro. Eller råna bybor (gula prickar på kartan) med <b>Q / klick / F</b> för en stor genväg: <b>+2 extraäpplen och 14 s fikaturbo</b> (då kommer POLISEN!).</li>
@@ -265,22 +265,25 @@ body.touch #mp-chat-send{height:42px}
     <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
     <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
     <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
-    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) vid hus 2 eller på Gärdstorp, eller på cykeln mellan dem. Han ger dig nycklarna till långladan vid Gärdstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
+    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) nere vid sjön eller uppe hos Åsa och Oskar, eller på cykeln mellan husen. Han ger dig nycklarna till långladan uppe på Hjärtstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
     <li><b>Färjan Bolmsöleden:</b> den gula bilfärjan går fram och tillbaka mellan Bolmsö och Sunnaryd på fastlandet i nordväst. Gå ut på bildäcket när hon ligger vid färjeläget, så tar hon dig över. Gult fyrkant på kartan.</li>
     <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
-    <li><b>Skip-Bo:</b> gå in på <b>Gärdstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Skip-Bo:</b> gå in i <b>Åsas och Oskars hus</b> på Hjärtstorp och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Kantareller:</b> i skogen vid <b>Haganäs</b> står en svampkorg på en stubbe (orange prick på kartan). Gå fram till den och tävla mot Lisa och Åsa om vem som plockar flest liter.</li>
+    <li><b>Fågelskådning:</b> gå upp på altanen på huset vid sjön och in genom altandörren till <b>Urbans fågelrum</b>. Välj kikare, tub eller kamera och tävla mot Urban i att känna igen fåglar.</li>
+    <li><b>Minispelen:</b> varje minispel börjar med en fråga (<b>1</b> / <b>Enter</b> = ja, <b>2</b> = inte nu). <b>Esc</b> eller knappen <b>⟵ Tillbaka till Bolmsö</b> tar dig alltid tillbaka dit du kom ifrån.</li>
     <li><b>Cykla i Värnamo:</b> gå förbi <b>Oskar</b> och säg ja när han frågar. Möt honom vid ladan, hoppa in i röda Forden och försök slå honom på Borgens svarta SM-bana (hoppa i hoppen för backflip) eller på pumptracken.</li>
     <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
   </ul>
   <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
   <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
-  <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (J byter)</em></div>
+  <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (går också att byta i pausmenyn)</em></div>
   <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">Hela Bolmsö i verklig skala 1:1 (18 km). Höjddata, marktäcke och ortnamn © Lantmäteriet; vägar © OpenStreetMaps bidragsgivare. Älgmodell: ”Low Poly: Moose” av Ulrik Langvandsbråten (CC BY 4.0); människor: Quaternius / Mesh2Motion (CC0).</p>
   <h2>Topplista</h2>
   <ol class="hs" id="hs"></ol>
   <p class="where"></p>
-  <p class="src">Hela Bolmsö i sjön Bolmen · Bollstad, Kyrkby, Bolmsöbron och färjan</p>
+  <p class="src">Hela Bolmsö i sjön Bolmen · Hjärtstorp, kyrkan, broarna till Tannåker och färjan</p>
 </div></div>
 
 <div id="pause" class="overlay"><div class="card">

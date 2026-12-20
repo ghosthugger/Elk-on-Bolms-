@@ -574,7 +574,8 @@
     hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     people: () => FAMX.people.filter(a => a.name === 'Lisa' || a.name === 'Åsa').map(a => ({ name: a.name, look: a.c, s: a.s })),
     onStart: () => { for (const a of FAMX.people) if (a.name === 'Lisa' || a.name === 'Åsa') a.away = true; },
-    onClose: () => { for (const a of FAMX.people) a.away = false; }
+    onClose: () => { for (const a of FAMX.people) a.away = false; },
+    ask: o => askStart(o), relock: () => relockMouse()
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
@@ -1142,16 +1143,17 @@
     }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
+    // Esc always leaves a minigame and puts the elk back where it came in
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
+    if (SVX && SVX.active && e.code === 'Escape') { SVX.quit(); return; }
     if (MTBX && MTBX.active) {
-      if (MTBX.key(e.code)) { e.preventDefault(); return; }
       K[e.code] = 1;
       if (e.code === 'Escape') MTBX.exit();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (MTBX && MTBX.inviteOpen && (e.code === 'KeyY' || e.code === 'KeyN' || e.code === 'Enter')) { e.preventDefault(); MTBX.key(e.code); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();
@@ -1163,7 +1165,6 @@
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
-    if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -1200,7 +1201,10 @@
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting))) {
+    } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
+      // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
+      SVX.quit();
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting)) && !(RACEX && (RACEX.active || RACEX.starting))) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -1215,11 +1219,14 @@
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
   CHOICES.blocked = () => paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
-  CHOICES.onPick = () => {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active) || (MTBX && (MTBX.active || MTBX.starting))) return;
+  function relockMouse() {
+    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
     if (!cv.requestPointerLock) return;
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
-  };
+  }
+  CHOICES.onPick = relockMouse;
+  // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
+  function askStart(o) { clearKeys(); elk.sp = 0; CHOICES.ask(o); }
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {
@@ -1237,6 +1244,7 @@
     if (isTouch) return;
     if (!started || ended) return;
     if (MTBX && (MTBX.active || MTBX.starting)) return;
+    if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
@@ -2490,7 +2498,7 @@
 
   // ---------- Mountain biking with Oskar at Borgen Outdoor in Värnamo (src/mtb.js) ----------
   // Pass Oskar and he asks if the elk wants to come along. Say yes and he fetches the red Ford, puts his fat bike on
-  // the rack and drives up to the barn at Gärdstorp; jump in beside the car and you are off to Värnamo.
+  // the rack and drives up to the barn up at Hjärtstorp; jump in beside the car and you are off to Värnamo.
   const MTBX = FAMX && typeof MTB !== 'undefined' ? MTB.create(ENG, {
     skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, fordMesh: FAMX.fordMesh,
   }) : null;
@@ -2504,7 +2512,7 @@
   function mtbInvite() {
     MTBX.invite((yes, timeout) => {
       if (yes) {
-        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe vid Gärdstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
+        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
         else say('Oskar: "Äsch, Forden är inte hemma just nu. Vi tar det en annan gång!"', 3000);
       } else {
         mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
@@ -2548,7 +2556,7 @@
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
-    say('Ute från Gärdstorp igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
+    say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
@@ -2606,7 +2614,7 @@
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Gärdstorp', hx + 7 * k, hy + 4 * k); }
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -2946,23 +2954,25 @@
       if (sbArmed && d < 1.4) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knack knack… Du kliver in på Gärdstorp, Åsas och Oskars hus. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
+        say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         setTimeout(() => SBX.start(), 900);
       }
     }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
       if (d > 9) corArmed = true;
-      if (corArmed && d < 7.5) {
-        corArmed = false; clearKeys();
-        say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
+      if (corArmed && d < 7.5 && !CHOICES.asking) {
+        corArmed = false;
         const inRow = BOATX && BOATX.aboard;
-        RACEX.start(() => {
-          // swimming beside her on the shore side, just out of reach: swim back to her to go again
-          if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
-          clearKeys();
-          say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
-        });
+        askStart({ title: 'Coronet 32 "Cheri"', text: 'Kliv ombord och kör race med Coronet:en runt öarna i Stockholms skärgård?', yes: 'Ja, kasta loss!', no: 'Inte nu', onYes: () => {
+          say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
+          RACEX.start(() => {
+            // swimming beside her on the shore side, just out of reach: swim back to her to go again
+            if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
+            clearKeys();
+            say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
+          });
+        } });
       }
     }
     if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();

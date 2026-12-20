@@ -162,7 +162,7 @@ const BIRDS = (() => {
           <div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;opacity:.8;font-size:12px">${['📷 Gammal Hasselblad', '🔭 Mässingstub från 1950-talet', '📚 Fågelboken (Mullarney)', '🗂️ Lådor med diabilder', '🪶 Fjädersamling'].map(x => `<span style="background:rgba(0,0,0,.25);border-radius:8px;padding:4px 8px">${x}</span>`).join('')}</div>
           <div style="display:flex;gap:10px;margin-top:6px">
             <button id="bd-go" style="flex:2;font:700 16px system-ui;padding:12px;border-radius:12px;border:0;background:#3f7a4a;color:#fff;cursor:pointer">Ta med ut på altanen</button>
-            <button id="bd-leave" style="flex:1;font:600 14px system-ui;padding:12px;border-radius:12px;border:0;background:rgba(0,0,0,.35);color:#fff;cursor:pointer">Gå ut igen</button>
+            <button id="bd-leave" style="flex:1;font:600 14px system-ui;padding:12px;border-radius:12px;border:0;background:rgba(0,0,0,.35);color:#fff;cursor:pointer">Inte nu</button>
           </div>
         </div></div>`;
     }
@@ -199,8 +199,8 @@ const BIRDS = (() => {
         <div id="bd-msg" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;max-width:88%;text-align:center;display:none"></div>
         <div id="bd-opts" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;max-width:520px;margin:0 auto"></div>
         <div id="bd-time" style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);max-width:496px;margin:0 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
-        <button id="bd-quit" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ In igen</button>`;
-      root.querySelector('#bd-quit').addEventListener('click', showRoom);
+        <button id="bd-quit" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ Tillbaka till Bolmsö</button>`;
+      root.querySelector('#bd-quit').addEventListener('click', exit);
       drawMask();
       if (o.onTerrace) o.onTerrace();
       say(`Urban: "Ut på altanen med ${st.gear.n.split(' ')[0].toLowerCase()}n! Först att säga rätt art får poängen."`, 3500);
@@ -276,7 +276,7 @@ const BIRDS = (() => {
         <h2 style="margin:0 0 8px;font-size:22px">${res}</h2><p style="margin:0 0 16px;line-height:1.45">${line}</p>
         <button id="bd-again" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#3f7a4a;color:#fff;margin:4px">En runda till</button>
         <button id="bd-room" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#8a6a3a;color:#fff;margin:4px">Byt utrustning</button>
-        <button id="bd-out" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#4a5a6a;color:#fff;margin:4px">Avsluta</button></div></div>`;
+        <button id="bd-out" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#4a5a6a;color:#fff;margin:4px">Tillbaka till Bolmsö</button></div></div>`;
       root.querySelector('#bd-again').addEventListener('click', startGame);
       root.querySelector('#bd-room').addEventListener('click', showRoom);
       root.querySelector('#bd-out').addEventListener('click', exit);

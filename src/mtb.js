@@ -1,6 +1,6 @@
 // Minigame: mountain biking with Oskar at Borgen Outdoor in Värnamo (Alandsryd).
 // Oskar loves mountain biking, and his favourite place is Borgen Outdoor, about an hour's drive from Bolmsö.
-// He asks the elk along, picks it up by the barn at Gärdstorp in the red Ford with his fat bike on the rack,
+// He asks the elk along, picks it up by the barn up at Hjärtstorp in the red Ford with his fat bike on the rack,
 // and the two of them drive off towards Värnamo (a short ride, seen from the back seat). At Borgen there are two tracks:
 //  - Svarta SM-banan, the black SM track: a technical single track through the spruce forest with roots, a rock garden,
 //    berms, a boardwalk over the bog and kickers. The elk runs it, and jumping on a kicker makes the elk do a backflip.
@@ -840,9 +840,7 @@ const MTB = (() => {
 #mtb-ask p{margin:0 0 10px;font-size:15px;line-height:1.35}
 #mtb-ask button{border:0;border-radius:10px;padding:10px 20px;margin:0 6px;font-weight:800;font-size:15px;background:#ffd23a;color:#222}
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
-#mtb-hud kbd,#mtb-ask kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-right:8px;border-radius:5px;background:rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.25);font:800 13px system-ui,sans-serif;text-align:center}
-#mtb-hud .panel button.sec kbd,#mtb-ask button.sec kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
-body.touch #mtb-hud kbd,body.touch #mtb-ask kbd{display:none}
+body.touch #mtb-ask .ck-tip{display:none}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
 body.mtb-on #warn-stack{top:122px}
 body.mtb-on #mp-chat{display:none!important}
@@ -909,6 +907,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       fade.textContent = text || ''; fade.style.opacity = 1;
       setTimeout(() => { fn(); setTimeout(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
     }
+    const go = fn => { $('mh-panel').style.display = 'none'; fadeTo(fn); };   // a choice on a panel: hide it, then fade to the next part
     function start(onExit) {
       st.onExit = onExit; st.leaving = false; st.starting = true;   // set before the mouse is released, so the game doesn't open its pause menu
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
@@ -929,10 +928,10 @@ body.touch #mtb-hud .meter{bottom:112px}
       P.innerHTML = `<h2>Borgen Outdoor, Värnamo</h2><p>${first ? 'Oskar lyfter ner fatbiken från bilen. "Här är det! Vad vill du köra först? Jag slår dig ändå, haha."' : 'Oskar: "En gång till? Vilken bana?"'}</p>
 <button id="mh-go-trail">Svarta SM-banan<small>Teknisk singeltrack genom granskogen: rötter, stenparti, doseringar, spång och hopp. Hoppa i hoppen för backflip!${b('trail')}</small></button>
 <button id="mh-go-pump">Pumptracken<small>Du står på en stor skateboard med fatbike-hjul. Pumpa fart i vallarna och doseringarna, tre varv mot Oskar.${b('pump')}</small></button>
-<button class="sec" id="mh-go-home">Åk hem till Bolmsö<small>Oskar kör tillbaka till ladan vid Gärdstorp.</small></button>`;
-      P.style.display = 'block'; keyBadges(P);
-      $('mh-go-trail').onclick = () => fadeTo(startTrail);
-      $('mh-go-pump').onclick = () => fadeTo(startPump);
+<button class="sec" id="mh-go-home">Tillbaka till Bolmsö<small>Oskar kör tillbaka till ladan på Hjärtstorp.</small></button>`;
+      P.style.display = 'block'; CHOICES.mark(P);
+      $('mh-go-trail').onclick = () => go(startTrail);
+      $('mh-go-pump').onclick = () => go(startPump);
       $('mh-go-home').onclick = () => exit();
     }
     function exit() {
@@ -1123,9 +1122,9 @@ body.touch #mtb-hud .meter{bottom:112px}
         : oT - E.time > -4 ? 'Oskar: "Så nära! Bromsa lite senare och flippa i alla hopp, så tar du mig nästa gång."' : 'Oskar: "Haha, bra kört för en älg! Men fatbiken är snabbare i kurvorna."';
       setTimeout(() => {
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
-<button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block'; keyBadges(P);
-        $('mh-again').onclick = () => fadeTo(startTrail); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
+<button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
+        P.style.display = 'block'; CHOICES.mark(P);
+        $('mh-again').onclick = () => go(startTrail); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
     function hudTrail(q) {
@@ -1251,9 +1250,9 @@ body.touch #mtb-hud .meter{bottom:112px}
       setTimeout(() => {
         const P = $('mh-panel');
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
-<button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block'; keyBadges(P);
-        $('mh-again').onclick = () => fadeTo(startPump); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
+<button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
+        P.style.display = 'block'; CHOICES.mark(P);
+        $('mh-again').onclick = () => go(startPump); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
     const meter = $('mh-meter'), mctx = meter.getContext('2d');
@@ -1351,26 +1350,12 @@ body.touch #mtb-hud .meter{bottom:112px}
     // Oskar's question on Bolmsö: a little card with Ja / Nej
     // ================================================================================================
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
-    function keyBadges(P) { P.querySelectorAll('button').forEach((b, i) => b.insertAdjacentHTML('afterbegin', `<kbd>${i + 1}</kbd>`)); }
-    function key(code) {
-      if (askCb) {
-        if (code === 'KeyY' || code === 'Enter' || code === 'NumpadEnter') { answer(true); return true; }
-        if (code === 'KeyN') { answer(false); return true; }
-        return false;
-      }
-      const P = $('mh-panel');
-      if (!st.active || st.leaving || !P || P.style.display !== 'block') return false;
-      const bs = P.querySelectorAll('button');
-      const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-      const i = m ? +m[1] - 1 : (code === 'Enter' || code === 'NumpadEnter' ? 0 : -1);
-      if (i >= 0 && bs[i]) { bs[i].click(); return true; }
-      return false;
-    }
+    // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
     let askCb = null, askT = null;
     function invite(cb) {
       askCb = cb;
-      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes"><kbd>Y</kbd>Ja, gärna!</button><button class="sec" id="mtb-no"><kbd>N</kbd>Nej tack</button><small>Tryck Y för ja eller N för nej (Enter betyder ja)</small>`;
-      ask.style.display = 'block';
+      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
+      ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
       clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
     }
@@ -1382,7 +1367,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
 
     return {
-      start, exit, frame, invite, answer, key,
+      start, exit, frame, invite, answer,
       get active() { return st.active; }, get starting() { return !!st.starting; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },
