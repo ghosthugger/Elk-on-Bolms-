@@ -17,9 +17,10 @@ function loadLocal() {
 }
 function saveLocal(rec) {
   const list = [...loadLocal(), rec].sort(rank).slice(0, 10);
+  if (!list.includes(rec)) return 'outside';
   try { localStorage.setItem('elkHS', JSON.stringify(list)); }
-  catch (e) { return false; }
-  return true;
+  catch (e) { return 'failed'; }
+  return 'saved';
 }
 async function getScores() {
   if (TESTMODE || !scoresUrl) return null;
@@ -82,7 +83,7 @@ function showWin(t, a, all) {
   if (!TESTMODE) try { nm.value = localStorage.getItem('elkName') || ''; } catch (e) {}
   renderHS(board);
   document.getElementById('win').classList.add('on');
-  let rec, localSaved = false, busy = false;
+  let rec, localResult, busy = false;
   const save = async () => {
     if (TESTMODE || busy) return;
     busy = true;
@@ -94,7 +95,7 @@ function showWin(t, a, all) {
       rec = {n, a, t:Math.round(t*10)/10, d:dstr(new Date())};
       try { localStorage.setItem('elkName', n); } catch (e) {}
     }
-    if (!localSaved) localSaved = saveLocal(rec);
+    if (!localResult || localResult === 'failed') localResult = saveLocal(rec);
     let submitted = false;
     if (scoresUrl) {
       try {
@@ -106,14 +107,23 @@ function showWin(t, a, all) {
       } catch (e) {}
     }
     if (button.onclick !== save) return; // A different round is now on screen.
-    if (submitted || (!scoresUrl && localSaved)) {
+    if (submitted || (!scoresUrl && localResult === 'saved')) {
       saveBox.style.display = 'none';
     } else {
-      feedback.textContent = localSaved ? 'Sparad lokalt, men inte på den gemensamma topplistan.' : 'Kunde inte spara poängen.';
-      button.textContent = 'Försök igen';
-      button.disabled = busy = false;
+      const messages = {
+        saved: 'Sparad lokalt.',
+        outside: 'Poängen nådde inte den lokala topp 10-listan och sparades inte på enheten.',
+        failed: 'Kunde inte spara poängen på enheten.',
+      };
+      feedback.textContent = messages[localResult] + (scoresUrl ? ' Den gemensamma topplistan bekräftade inte resultatet.' : '');
+      if (scoresUrl || localResult === 'failed') {
+        button.textContent = 'Försök igen';
+        button.disabled = busy = false;
+      } else {
+        button.textContent = 'Utanför topp 10';
+      }
     }
-    await renderHS(board, rec, !submitted);
+    await renderHS(board, submitted || localResult === 'saved' ? rec : null, !submitted);
   };
   button.onclick = save;
   nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(); };

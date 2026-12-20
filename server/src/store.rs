@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
+use tokio::time::{timeout_at, Instant};
 
 /// Saves untouched this long are forgotten.
 pub const SAVE_TTL_MS: u64 = 30 * 24 * 3600 * 1000;
@@ -19,7 +20,9 @@ pub const CHAT_TTL_MS: u64 = 24 * 3600 * 1000;
 pub const CHAT_KEEP: usize = 40;
 /// Largest saved state accepted, as compact JSON.
 pub const MAX_SAVE_BYTES: usize = 2048;
-/// Database writes waiting while the database is slow or down; refuse new writes beyond this.
+/// Leave headroom before the browser's five-second welcome timer.
+const JOIN_BUDGET: Duration = Duration::from_secs(4);
+/// Database requests waiting while the database is slow or down.
 const DB_QUEUE_CAP: usize = 2048;
 /// Saved elks kept in memory at most.
 const MAX_SAVES_IN_MEMORY: usize = 20_000;
@@ -72,10 +75,54 @@ enum DbOp {
     },
 }
 
+impl DbOp {
+    fn kind(&self) -> &'static str {
+        match self {
+            Self::Load { .. } => "load",
+            Self::Save { .. } => "save",
+            Self::Clear { .. } => "clear",
+            Self::Chat { .. } => "chat",
+        }
+    }
+}
+
 struct Request {
+    queued: Instant,
     op: DbOp,
     // A dropped reply means failure, distinct from a confirmed missing or cleared save.
     reply: Option<oneshot::Sender<Option<Saved>>>,
+}
+
+impl Request {
+    async fn run<F>(self, execute: impl FnOnce(DbOp) -> F)
+    where
+        F: std::future::Future<Output = Result<Option<Saved>, ()>>,
+    {
+        let kind = self.op.kind();
+        let result = if matches!(self.op, DbOp::Load { .. }) {
+            let deadline = self.queued + JOIN_BUDGET;
+            if Instant::now() >= deadline
+                || self.reply.as_ref().is_some_and(oneshot::Sender::is_closed)
+            {
+                return;
+            }
+            let Ok(result) = timeout_at(deadline, execute(self.op)).await else {
+                return;
+            };
+            result
+        } else {
+            // An abandoned acknowledgement must not cancel or reorder a write.
+            execute(self.op).await
+        };
+        match result {
+            Ok(saved) => {
+                if let Some(reply) = self.reply {
+                    let _ = reply.send(saved);
+                }
+            }
+            Err(()) => eprintln!("elk store: event=failed op={kind}"),
+        }
+    }
 }
 
 struct DbWriter {
@@ -84,15 +131,27 @@ struct DbWriter {
 }
 
 impl DbWriter {
-    fn submit(&self, op: DbOp) -> Option<oneshot::Receiver<Option<Saved>>> {
+    fn enqueue(&self, req: Request) -> Option<()> {
+        if let Err(err) = self.tx.try_send(req) {
+            eprintln!(
+                "elk store: event=rejected op={} depth={}",
+                err.into_inner().op.kind(),
+                self.tx.max_capacity() - self.tx.capacity()
+            );
+            return None;
+        }
+        Some(())
+    }
+
+    fn submit(&self, op: DbOp) -> Option<(Instant, oneshot::Receiver<Option<Saved>>)> {
         let (tx, rx) = oneshot::channel();
-        self.tx
-            .try_send(Request {
-                op,
-                reply: Some(tx),
-            })
-            .ok()?;
-        Some(rx)
+        let queued = Instant::now();
+        self.enqueue(Request {
+            queued,
+            op,
+            reply: Some(tx),
+        })?;
+        Some((queued, rx))
     }
 }
 
@@ -185,7 +244,7 @@ impl Store {
         let Some(key) = save_key(name) else {
             return Ok(None);
         };
-        let pending = {
+        let (queued, reply) = {
             let inner = self.lock();
             if inner.closed {
                 return Err("store closed");
@@ -195,7 +254,13 @@ impl Store {
                 None => return decode(inner.saves.get(&key).cloned()),
             }
         };
-        decode(pending.await.map_err(|_| "database read failed")?)
+        let deadline = queued + JOIN_BUDGET;
+        match timeout_at(deadline, reply).await {
+            Ok(result) if Instant::now() < deadline => {
+                decode(result.map_err(|_| "database read failed")?)
+            }
+            _ => Err("timeout"),
+        }
     }
 
     /// Return the confirmed timestamp, zero for a clear, or None on refusal or failure.
@@ -212,7 +277,7 @@ impl Store {
             }
             _ => return None,
         };
-        let pending = {
+        let (_, reply) = {
             let mut inner = self.lock();
             if inner.closed {
                 return None;
@@ -252,7 +317,7 @@ impl Store {
                 return Some(at_ms);
             }
         };
-        match pending.await.ok()? {
+        match reply.await.ok()? {
             Some((_, at)) if !state.is_null() => Some(at),
             None if state.is_null() => Some(0),
             _ => None,
@@ -272,16 +337,11 @@ impl Store {
             inner.chat.pop_front();
         }
         if let Some(db) = &inner.db {
-            if db
-                .tx
-                .try_send(Request {
-                    op: DbOp::Chat { entry, id: None },
-                    reply: None,
-                })
-                .is_err()
-            {
-                eprintln!("elk store: database write queue full, chat kept in memory only");
-            }
+            db.enqueue(Request {
+                queued: Instant::now(),
+                op: DbOp::Chat { entry, id: None },
+                reply: None,
+            });
         }
     }
 
@@ -445,30 +505,47 @@ mod db {
 
     pub(super) async fn writer(url: String, client: Client, mut rx: mpsc::Receiver<Request>) {
         let mut client = client;
-        while let Some(Request { mut op, reply }) = rx.recv().await {
-            for attempt in 0..3 {
-                let result = tokio::time::timeout(Duration::from_secs(2), async {
-                    if client.is_closed() {
-                        client = connect(&url).await?;
-                    }
-                    apply(&client, &mut op).await
-                })
-                .await;
-                match result {
-                    Ok(Ok(saved)) => {
-                        if let Some(tx) = reply {
-                            let _ = tx.send(saved);
-                        }
-                        break;
-                    }
-                    Ok(Err(e)) => eprintln!("elk store: database operation failed: {e}"),
-                    Err(_) => eprintln!("elk store: database operation timed out"),
+        let mut next_warning = Instant::now();
+        while let Some(req) = rx.recv().await {
+            let wait_ms = req.queued.elapsed().as_millis();
+            let depth = rx.len();
+            if (wait_ms >= 250 || depth >= DB_QUEUE_CAP / 2) && Instant::now() >= next_warning {
+                eprintln!(
+                    "elk store: event=pressure op={} depth={depth} wait_ms={wait_ms}",
+                    req.op.kind()
+                );
+                next_warning = Instant::now() + Duration::from_secs(10);
+            }
+            req.run(|op| retry(&url, &mut client, op)).await;
+        }
+    }
+
+    async fn retry(url: &str, client: &mut Client, mut op: DbOp) -> Result<Option<Saved>, ()> {
+        for attempt in 0..3 {
+            if attempt > 0 {
+                eprintln!(
+                    "elk store: event=retry op={} attempt={}",
+                    op.kind(),
+                    attempt + 1
+                );
+            }
+            let result = tokio::time::timeout(Duration::from_secs(2), async {
+                if client.is_closed() {
+                    *client = connect(url).await?;
                 }
-                if attempt < 2 {
-                    tokio::time::sleep(Duration::from_millis(250 << attempt)).await;
-                }
+                apply(client, &mut op).await
+            })
+            .await;
+            match result {
+                Ok(Ok(saved)) => return Ok(saved),
+                Ok(Err(_)) => eprintln!("elk store: event=error op={}", op.kind()),
+                Err(_) => eprintln!("elk store: event=timeout op={}", op.kind()),
+            }
+            if attempt < 2 {
+                tokio::time::sleep(Duration::from_millis(250 << attempt)).await;
             }
         }
+        Err(())
     }
 
     #[tokio::test]
@@ -512,6 +589,31 @@ mod db {
         let rows = client.query("SELECT id FROM elk_chat", &[]).await.unwrap();
         assert_eq!(rows.len(), 2);
     }
+}
+
+#[cfg(test)]
+pub(crate) fn slow_store() -> Store {
+    let store = Store::memory();
+    let (tx, mut rx) = mpsc::channel::<Request>(8);
+    let task = tokio::spawn(async move {
+        let mut saved = None;
+        while let Some(req) = rx.recv().await {
+            req.run(|op| async {
+                match op {
+                    DbOp::Save { state, at_ms, .. } => {
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        saved = Some((state, at_ms));
+                    }
+                    DbOp::Load { key } => assert_eq!(key, "bo", "expired lookup ran"),
+                    _ => panic!("unexpected operation"),
+                }
+                Ok(saved.clone())
+            })
+            .await;
+        }
+    });
+    store.lock().db = Some(DbWriter { tx, task });
+    store
 }
 
 #[cfg(test)]
@@ -605,7 +707,7 @@ mod tests {
         let (done, mut drained) = tokio::sync::oneshot::channel();
         let task = tokio::spawn(async move {
             let mut keys = Vec::new();
-            while let Some(Request { op, reply }) = rx.recv().await {
+            while let Some(Request { op, reply, .. }) = rx.recv().await {
                 match op {
                     DbOp::Save {
                         key, state, at_ms, ..
@@ -641,6 +743,24 @@ mod tests {
         assert!(!store.has_database());
         assert_eq!(store.save_with_ts("Bo", &json!({})).await, None);
         store.flush().await; // idempotent
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn in_flight_read_only_gets_the_remaining_join_budget() {
+        let store = Store::memory();
+        let (tx, mut rx) = mpsc::channel::<Request>(1);
+        let task = tokio::spawn(async move {
+            let req = rx.recv().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            req.run(|_| std::future::pending()).await;
+            rx.recv().await.unwrap().run(|_| async { Ok(None) }).await;
+        });
+        store.lock().db = Some(DbWriter { tx, task });
+        let start = Instant::now();
+        assert_eq!(store.load_with_ts("Bo").await, Err("timeout"));
+        assert_eq!(store.load_with_ts("Eva").await, Ok(None));
+        assert_eq!(start.elapsed(), Duration::from_secs(4));
+        store.flush().await;
     }
 
     #[tokio::test]

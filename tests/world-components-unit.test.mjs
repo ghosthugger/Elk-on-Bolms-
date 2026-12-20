@@ -1,0 +1,134 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+function load(file, factory, globals = {}) {
+  const source = readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8');
+  return runInNewContext(`${source}\n${factory}`, globals);
+}
+const createCamera = load('camera', 'createCamera');
+const createWagonPassenger = load('wagon', 'createWagonPassenger');
+const createElkRenderer = load('elk-renderer', 'createElkRenderer', {
+  performance: { now: () => 100 }, Image: class {},
+});
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+
+function camera(trees = new Map()) {
+  const elk = { x: 0, y: 0, z: 0, h: -Math.PI, sp: 3 };
+  const view = createCamera({ elk, trees, hAt: () => 0, SOLID: { hit: () => -1 } });
+  view.set({ pitch: 0, dist: 14 });
+  return view;
+}
+
+test('camera pulls in at a trunk and eases back even under a fixed view', () => {
+  const trees = new Map([['0,1', [[0, 6]]]]);
+  const view = camera(trees);
+  close(view.compute(0.1).eye[2], 5.2);
+  trees.clear();
+  const fixed = { tgt: [1, 2, 3], eye: [4, 5, 6] };
+  const result = view.compute(0.1, fixed);
+  assert.deepEqual(result.eye, fixed.eye);
+  assert.notEqual(result.eye, fixed.eye);
+  close(view.compute(0).eye[2], 5.2 + (14 - 5.2) * 0.45);
+});
+
+test('touch follow waits after a drag then takes the short turn across zero', () => {
+  const view = camera();
+  view.rotate(2 * Math.PI);
+  view.look(20, 0, 1, true, 100);
+  view.follow(1, 1900);
+  close(view.yaw, 2 * Math.PI - 0.15);
+  view.follow(1, 1901);
+  close(view.yaw, 2 * Math.PI);
+});
+
+function passenger() {
+  const elk = { x: 11, y: 2, z: 20, h: 0 };
+  const tractor = { name: 'A', hold: 1, wx: 10, wz: 20 };
+  const farm = {
+    tractors: [tractor], deckAt: () => ({ tractor, y: 2.2 }),
+    tryBoard: () => null, nearest: () => [tractor, 3],
+  };
+  const turns = [], messages = [];
+  const wagon = createWagonPassenger({ farm, elk, rotateCamera: d => turns.push(d), say: m => messages.push(m) });
+  const moves = [{ t: tractor, ox: 10, oz: 20, dx: 3, dz: 2, dh: -1.5 * Math.PI }];
+  return { elk, farm, tractor, wagon, turns, messages, moves };
+}
+
+test('wagon rotates the offset about the old origin and turns camera and rider together', () => {
+  const { elk, tractor, wagon, turns, messages, moves } = passenger();
+  wagon.update(moves, true);
+  close(elk.x, 13); close(elk.z, 21); close(elk.y, 2.2);
+  close(elk.h, Math.PI / 2); close(turns[0], elk.h);
+  assert.ok(wagon.riding);
+  assert.equal(tractor.hold, 0);
+  wagon.update(moves, true);
+  assert.equal(messages.length, 1);
+  wagon.update(moves, false);
+  assert.equal(wagon.riding, false);
+});
+
+test('assisted boarding rechecks the deck; dismount sets cooldown and prompts once', () => {
+  const { elk, farm, tractor, wagon, messages, moves } = passenger();
+  elk.y = 0;
+  farm.tryBoard = () => { elk.y = 2.2; return tractor; };
+  wagon.update(moves, true);
+  assert.ok(wagon.riding);
+  elk.y = 3;
+  farm.tryBoard = () => null;
+  wagon.update(moves, true);
+  assert.equal(wagon.riding, false);
+  assert.equal(tractor.boardCd, 2.5);
+  tractor.boardCd = 2;
+  wagon.update(moves, true);
+  assert.equal(tractor.boardCd, 2);
+  assert.equal(messages.length, 2);
+  elk.x += 50;
+  wagon.update(moves, true);
+  assert.ok(!tractor.promptShown && !tractor.greeted);
+});
+
+function renderer() {
+  const player = { x: 1, y: 2, z: 3, h: 0, sp: 8, ph: Math.PI / 2, idle: 0, ramT: 0.18 };
+  const peers = new Map(), draws = [], skins = [];
+  const tuple = (...args) => args;
+  const noop = () => {};
+  const draw = createElkRenderer({
+    player, others: () => peers, isDriving: () => false, sparkle: noop, debug: {},
+    ENG: { draw: (mesh, matrix) => draws.push(matrix), bindModelTex: noop },
+    M4: { T: tuple, RX: tuple, RY: tuple, S: tuple, ch: tuple },
+    model: { clips: {} }, SKIN: {
+      rig: () => ({ ji: {} }), instance: () => ({}), pose: noop, clip: noop,
+      rest: noop, play: noop, rot: noop, whiteTex: noop, skin: instance => skins.push(instance),
+    },
+  });
+  return { draw, player, peers, draws, skins };
+}
+
+test('local and visible remote elk share gallop and ram transforms but not mesh instances', () => {
+  const { draw, player, peers, draws, skins } = renderer();
+  peers.set('near', { st: { ...player }, skinT: 0 });
+  peers.set('away', { st: { ...player, away: true }, skinT: 0 });
+  peers.set('far', { st: { ...player, x: 401 }, skinT: 0 });
+  draw.drawElk();
+  draw.drawOtherElks([0, 0, 0]);
+  assert.equal(draws.length, 2);
+  assert.deepEqual(draws[0], draws[1]);
+  close(draws[0][0][1], 2.13);
+  close(draws[0][2][0], 0.17);
+  assert.notEqual(skins[0], skins[1]);
+});
+
+test('shadow and color passes reuse a pose, switching to the helm invalidates it', () => {
+  const { draw, player, draws, skins } = renderer();
+  draw.drawElkPosed('board', player, true);
+  draw.drawElkPosed('board', player, false);
+  assert.equal(skins.length, 1);
+  draw.drawElkSeated('helm', 1);
+  draw.drawElkSeated('helm', 1);
+  assert.equal(skins.length, 2);
+  assert.deepEqual(draws[2], ['helm', [-0.62], [0, -1.45, 0.82], [1.55, 1.55, 1.55]]);
+  draw.drawElk();
+  assert.equal(skins.length, 3);
+});

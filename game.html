@@ -382,9 +382,10 @@ function loadLocal() {
 }
 function saveLocal(rec) {
   const list = [...loadLocal(), rec].sort(rank).slice(0, 10);
+  if (!list.includes(rec)) return 'outside';
   try { localStorage.setItem('elkHS', JSON.stringify(list)); }
-  catch (e) { return false; }
-  return true;
+  catch (e) { return 'failed'; }
+  return 'saved';
 }
 async function getScores() {
   if (TESTMODE || !scoresUrl) return null;
@@ -447,7 +448,7 @@ function showWin(t, a, all) {
   if (!TESTMODE) try { nm.value = localStorage.getItem('elkName') || ''; } catch (e) {}
   renderHS(board);
   document.getElementById('win').classList.add('on');
-  let rec, localSaved = false, busy = false;
+  let rec, localResult, busy = false;
   const save = async () => {
     if (TESTMODE || busy) return;
     busy = true;
@@ -459,7 +460,7 @@ function showWin(t, a, all) {
       rec = {n, a, t:Math.round(t*10)/10, d:dstr(new Date())};
       try { localStorage.setItem('elkName', n); } catch (e) {}
     }
-    if (!localSaved) localSaved = saveLocal(rec);
+    if (!localResult || localResult === 'failed') localResult = saveLocal(rec);
     let submitted = false;
     if (scoresUrl) {
       try {
@@ -471,14 +472,23 @@ function showWin(t, a, all) {
       } catch (e) {}
     }
     if (button.onclick !== save) return; // A different round is now on screen.
-    if (submitted || (!scoresUrl && localSaved)) {
+    if (submitted || (!scoresUrl && localResult === 'saved')) {
       saveBox.style.display = 'none';
     } else {
-      feedback.textContent = localSaved ? 'Sparad lokalt, men inte på den gemensamma topplistan.' : 'Kunde inte spara poängen.';
-      button.textContent = 'Försök igen';
-      button.disabled = busy = false;
+      const messages = {
+        saved: 'Sparad lokalt.',
+        outside: 'Poängen nådde inte den lokala topp 10-listan och sparades inte på enheten.',
+        failed: 'Kunde inte spara poängen på enheten.',
+      };
+      feedback.textContent = messages[localResult] + (scoresUrl ? ' Den gemensamma topplistan bekräftade inte resultatet.' : '');
+      if (scoresUrl || localResult === 'failed') {
+        button.textContent = 'Försök igen';
+        button.disabled = busy = false;
+      } else {
+        button.textContent = 'Utanför topp 10';
+      }
     }
-    await renderHS(board, rec, !submitted);
+    await renderHS(board, submitted || localResult === 'saved' ? rec : null, !submitted);
   };
   button.onclick = save;
   nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(); };
@@ -3207,10 +3217,14 @@ const CHOICES = (() => {
   let askOpt = null;
   function answer(yes) {
     const o = askOpt; if (!o) return;
-    askOpt = null; card.style.display = 'none';
+    cancel();
     const fn = yes ? o.onYes : o.onNo;
     if (fn) fn();
     if (api.onPick) api.onPick();
+  }
+  // Session teardown is not a player choice: don't run callbacks or relock the mouse.
+  function cancel() {
+    askOpt = null; card.style.display = 'none';
   }
   function ask(o) {
     if (!card.isConnected) document.body.appendChild(card);
@@ -3225,7 +3239,7 @@ const CHOICES = (() => {
   card.querySelector('#ck-ask-y').addEventListener('click', () => answer(true));
   card.querySelector('#ck-ask-n').addEventListener('click', () => answer(false));
 
-  const api = { mark, current, ask, open: () => !!current(), get asking() { return !!askOpt; }, blocked: null, onPick: null };
+  const api = { mark, current, ask, cancel, open: () => !!current(), get asking() { return !!askOpt; }, blocked: null, onPick: null };
   // capture phase, so the game's own key handling (Enter opens the chat, number keys in minigames) never sees the key
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3261,6 +3275,7 @@ const CHOICES = (() => {
 // things as you pass. Drive with the twin throttles (one per engine) and the steering wheel.
 const RACE = (() => {
   function create(ENG, o) {
+    const timers = createActivityTimers();
     const { skyMesh, waterMesh, models, say, K, audioIdle, drawElkSeated } = o;
     const B = CORONET.build(ENG);
     const S = 0.7;   // course scale
@@ -3630,7 +3645,7 @@ const RACE = (() => {
             ENG.particles.burst(m.x, 0.1, m.z, 4, [0.95, 0.97, 1], 2, 0.12, 0.6, 7);
           }
           f.cx = f.members[0].x + f.members[0].fx * 3; f.cz = f.members[0].z + f.members[0].fz * 3;
-          for (let q = 0; q < 3; q++) setTimeout(() => AUDIO.quack(0.14), q * 140);
+          for (let q = 0; q < 3; q++) timers.after(() => AUDIO.quack(0.14), q * 140);
           b.v *= 0.65; st.ducks++;
           if (st.started && !st.finished) st.time += 3;
           const swan = f.members[0].kind === 'swan';
@@ -3768,6 +3783,7 @@ const RACE = (() => {
 
     const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
     function reset() {
+      timers.clear();
       const g0 = GATES[0], d = gateDir[0];
       b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
       Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
@@ -3781,7 +3797,7 @@ const RACE = (() => {
       // the race is steered with the keys or the touch wheel; the mouse is let go so the buttons can be clicked
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fade.style.opacity = 1;
-      setTimeout(() => {
+      timers.after(() => {
         st.active = true; st.starting = false; reset();
         hud.style.display = 'block';
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
@@ -3790,17 +3806,26 @@ const RACE = (() => {
         say('Stockholms skärgård! Följ bojarna runt öarna, genom varje port och tillbaka över mållinjen. Styr runt ankfamiljerna!', 6000);
       }, 650);
     }
+    function close() {
+      timers.clear();
+      st.starting = st.leaving = false; st.onExit = null;
+      fade.style.opacity = 0;
+      if (!st.active) return;
+      st.active = false; hud.style.display = 'none';
+      levDrag.clear(); wheelDrag = null;
+      AUDIO.boat({ on: false }); ENG.setChop(0, true);
+      for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
+      document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
+    }
     function exit() {
+      if (st.starting) { close(); return; }
       if (!st.active || st.leaving) return;
       st.leaving = true;
       fade.style.opacity = 1;
-      setTimeout(() => {
-        st.active = false; st.leaving = false; hud.style.display = 'none';
-        AUDIO.boat({ on: false }); ENG.setChop(0, true);
-        for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
-        document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
-        if (st.onExit) st.onExit();
-        fade.style.opacity = 0;
+      timers.after(() => {
+        const onExit = st.onExit;
+        close();
+        onExit?.();
       }, 650);
     }
 
@@ -4004,7 +4029,7 @@ const RACE = (() => {
         st.count -= dt;
         const n = Math.ceil(st.count);
         $('rh-big').textContent = st.count > 0.2 ? (n > 0 ? n : 'Kör!') : '';
-        if (st.count <= 0) { $('rh-big').textContent = 'Kör!'; setTimeout(() => { if ($('rh-big').textContent === 'Kör!') $('rh-big').textContent = ''; }, 900); }
+        if (st.count <= 0) { $('rh-big').textContent = 'Kör!'; timers.after(() => { if ($('rh-big').textContent === 'Kör!') $('rh-big').textContent = ''; }, 900); }
       }
       if (st.finished) return;
       const g = GATES[st.gate], d = Math.hypot(b.x - g[0], b.z - g[1]);
@@ -4116,7 +4141,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
+    return { start, exit, reset: close, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();
@@ -4134,6 +4159,7 @@ const RACE = (() => {
 // Both are races against Oskar on his fat bike, which is really hard to win, even for an elk.
 const MTB = (() => {
   function create(ENG, o) {
+    const timers = createActivityTimers();
     const { skyMesh, models, say, K } = o;
     const G = 9.81, TAU = Math.PI * 2;
 
@@ -5000,7 +5026,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       el.addEventListener('pointerup', offF); el.addEventListener('pointercancel', offF);
     }
     $('mh-home').addEventListener('click', () => exit());
-    addEventListener('pointerdown', e => { if (st.active && st.mode === 'drive') { TB.skip = 1; setTimeout(() => { TB.skip = 0; }, 200); } });
+    addEventListener('pointerdown', e => { if (st.active && st.mode === 'drive') { TB.skip = 1; timers.after(() => { TB.skip = 0; }, 200); } });
     let jumpPressed = false, spaceWas = false;
     function showButtons(mode) {
       if (mode !== 'none') $('mh-cap').style.display = 'none';
@@ -5030,10 +5056,11 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
     function fadeTo(fn, text) {
       fade.textContent = text || ''; fade.style.opacity = 1;
-      setTimeout(() => { fn(); setTimeout(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
+      timers.after(() => { fn(); timers.after(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
     }
     const go = fn => { $('mh-panel').style.display = 'none'; fadeTo(fn); };   // a choice on a panel: hide it, then fade to the next part
     function start(onExit) {
+      timers.clear();
       st.onExit = onExit; st.leaving = false; st.starting = true;   // set before the mouse is released, so the game doesn't open its pause menu
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fadeTo(() => {
@@ -5059,14 +5086,25 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-go-pump').onclick = () => go(startPump);
       $('mh-go-home').onclick = () => exit();
     }
+    function reset() {
+      timers.clear(); cancelInvite();
+      fade.style.opacity = 0;
+      if (st.active) hideWorldUI(false);
+      st.active = st.starting = st.leaving = false; st.mode = 'none'; st.onExit = null;
+      hud.style.display = 'none'; document.body.classList.remove('mtb-on');
+      $('mh-panel').style.display = 'none'; big('');
+      jumpPressed = spaceWas = false;
+      for (const k in TB) TB[k] = 0;
+    }
     function exit() {
-      if (!st.active || st.leaving) return;
+      if ((!st.active && !st.starting) || st.leaving) return;
+      const onExit = st.onExit;
+      if (st.starting) { reset(); onExit?.(); return; }
+      timers.clear();
       st.leaving = true;
       fadeTo(() => {
-        st.active = false; st.mode = 'none'; st.leaving = false; hud.style.display = 'none'; hideWorldUI(false); document.body.classList.remove('mtb-on');
-        $('mh-panel').style.display = 'none'; big('');
-        for (const k in TB) TB[k] = 0;
-        if (st.onExit) st.onExit();
+        reset(); fade.style.opacity = 1;
+        onExit?.();
       }, 'Tillbaka på Bolmsö');
     }
     function input() {
@@ -5228,7 +5266,7 @@ body.touch #mtb-hud .meter{bottom:112px}
           E.flips++; E.boostT = 2.4; E.v = Math.min(16.5, E.v + 2.4);
           big(E.flips > 1 ? 'BACKFLIP! <small>' + E.flips + ' st · extra fart</small>' : 'BACKFLIP! <small>extra fart</small>', 1300);
           AUDIO.land('grass');
-          if (E.flips === 1) setTimeout(() => say('Oskar: "Vad i... En älg som gör backflip?! Det har jag aldrig sett!"', 2600), 700);
+          if (E.flips === 1) timers.after(() => say('Oskar: "Vad i... En älg som gör backflip?! Det har jag aldrig sett!"', 2600), 700);
         } else {
           E.crashes++; E.v = 1.5; E.stumble = 1.2;
           big('PLUMS!', 1100); say('Älgen landade på rumpan. Hoppa tidigare, på väg upp för hoppet, så hinner den runt.', 3000);
@@ -5246,7 +5284,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       const P = $('mh-panel');
       const line = won ? (E.flips ? 'Oskar: "Slagen av en älg! Och de där backflipsen... helt sjukt."' : 'Oskar: "Va?! Slagen av en älg. Jag måste träna mer."')
         : oT - E.time > -4 ? 'Oskar: "Så nära! Bromsa lite senare och flippa i alla hopp, så tar du mig nästa gång."' : 'Oskar: "Haha, bra kört för en älg! Men fatbiken är snabbare i kurvorna."';
-      setTimeout(() => {
+      timers.after(() => {
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
         P.style.display = 'block'; CHOICES.mark(P);
@@ -5374,7 +5412,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       big(won ? 'DU VANN!' : 'MÅL!', 2200);
       const line = won ? 'Oskar: "Slagen på pumptracken av en älg på skateboard. Det här berättar vi inte för Åsa."'
         : 'Oskar: "' + (oT - PE.time > -3 ? 'Nästan! Tryck lite tidigare i nedförslutet, och pumpa ur doseringarna.' : 'Pumpa i takt med vallarna: ner, upp, ner, upp. Det sitter i kroppen efter ett tag!') + '"';
-      setTimeout(() => {
+      timers.after(() => {
         const P = $('mh-panel');
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
@@ -5478,23 +5516,28 @@ body.touch #mtb-hud .meter{bottom:112px}
     // ================================================================================================
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
     // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
-    let askCb = null, askT = null;
+    const inviteTimers = createActivityTimers();
+    let askCb = null;
     function invite(cb) {
       askCb = cb;
       ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
       ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
-      clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
+      inviteTimers.after(() => answer(false, true), 16000);
+    }
+    function cancelInvite() {
+      askCb = null; inviteTimers.clear();
+      ask.style.display = 'none';
     }
     function answer(yes, timeout) {
       if (!askCb) return;
-      const cb = askCb; askCb = null; clearTimeout(askT);
-      ask.style.display = 'none';
+      const cb = askCb;
+      cancelInvite();
       cb(!!yes, !!timeout);
     }
 
     return {
-      start, exit, frame, invite, answer,
+      start, exit, reset, frame, invite, answer, cancelInvite,
       get active() { return st.active; }, get starting() { return !!st.starting; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },
@@ -5615,6 +5658,8 @@ const HOLDEM = (() => {
 const SKIPBO = (() => {
   function create(o) {
     const { say, onExit } = o;
+    const timers = createActivityTimers();
+    let returnSpot;
     const WILD = 0;
     let G = null, active = false, sel = null, busy = false, stockSize = 15;
 
@@ -5690,6 +5735,7 @@ const SKIPBO = (() => {
     function fillHand(P) { while (P.hand.length < 5) { const c = draw(); if (c === undefined) break; P.hand.push(c); } }
 
     function deal(n) {
+      timers.clear();
       stockSize = n;
       G = { deck: newDeck(), done: [], build: [[], [], [], []], orig: [[], [], [], []], turn: 0, over: false,
         P: [{ name: 'Du (älgen)', me: true }, { name: 'Alva' }, { name: 'Jonathan' }].map(p => Object.assign(p, { stock: [], hand: [], disc: [[], [], [], []] })) };
@@ -5720,7 +5766,7 @@ const SKIPBO = (() => {
       sel = null;
       busy = !P.me;
       render();
-      if (!P.me) setTimeout(() => aiTurn(P), 900);
+      if (!P.me) timers.after(() => aiTurn(P), 900);
       else {
         const tips = ['Din tur, älgen!', 'Kör, älgen! Vad har du för kort?', 'Din tur! Glöm inte att slänga ett kort sist.'];
         talk(G.P[1 + Math.floor(Math.random() * 2)].name, tips[Math.floor(Math.random() * tips.length)]);
@@ -5755,14 +5801,14 @@ const SKIPBO = (() => {
         if (r.done) talk(P.name, 'Tolv! Den högen är klar.');
         render();
         if (G.over) return;
-        setTimeout(() => aiTurn(P), 750);
+        timers.after(() => aiTurn(P), 750);
         return;
       }
       // no more useful plays: discard and end the turn
       const [i, d] = aiDiscard(P);
       discard(P, i, d);
       render();
-      setTimeout(endTurn, 650);
+      timers.after(endTurn, 650);
     }
     // what can be played: list of {s, c}
     function sources(P) {
@@ -5811,7 +5857,7 @@ const SKIPBO = (() => {
     function finish(P) {
       const me = P.me;
       if (me) o.onComplete?.();
-      setTimeout(() => {
+      timers.after(() => {
         const L = me ? null : LINES[P.name];
         const other = me ? LINES[pick(['Alva', 'Jonathan'])] : null;
         talk(me ? pick(['Alva', 'Jonathan']) : P.name, me ? other.lose : L.win);
@@ -5879,7 +5925,7 @@ const SKIPBO = (() => {
       }
       if (el.dataset.d !== undefined) {
         const d = +el.dataset.d;
-        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; render(); setTimeout(endTurn, 400); return; }
+        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; render(); timers.after(endTurn, 400); return; }
         if (P.disc[d].length) { sel = isSame(sel, { k: 'disc', i: d }) ? null : { k: 'disc', i: d }; render(); }
         return;
       }
@@ -5897,19 +5943,25 @@ const SKIPBO = (() => {
       $('sb-not').onclick = () => exit();
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
-    function start() {
+    function start(back) {
+      returnSpot = back;
       active = true; root.style.display = 'block';
       if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
       chooseLength();
     }
-    function exit() {
+    function reset() {
+      timers.clear(); returnSpot = null;
       active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; G = null;
-      if (onExit) onExit();
+    }
+    function exit() {
+      const back = returnSpot;
+      reset();
+      onExit?.(back);
     }
     $('sb-exit').onclick = () => exit();
-    return { start, exit, get active() { return active; } };
+    return { start, exit, reset, get active() { return active; } };
   }
   return { create };
 })();
@@ -6494,6 +6546,11 @@ const SVAMP = (() => {
     for (const ev of ['pointerdown', 'mousedown', 'touchstart']) back.addEventListener(ev, e => e.stopPropagation());
     back.addEventListener('click', e => { e.stopPropagation(); quit(); });
     document.body.appendChild(back);
+    function reset() {
+      if (st.active || st.ended) o.onClose?.();
+      st.active = st.ended = false; st.cool = 0; st.armed = true;
+      panel.style.display = hud.style.display = back.style.display = 'none';
+    }
     function quit(msg) {
       if (!st.active) return;
       st.active = false; hud.style.display = 'none'; back.style.display = 'none'; st.cool = 20; st.armed = false;
@@ -6599,7 +6656,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, get active() { return st.active; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();
@@ -7142,6 +7199,7 @@ const BIRDS = (() => {
 
   function create(o) {
     const { say } = o;
+    const timers = createActivityTimers();
     const st = { mode: null, gear: GEAR[0], round: 0, me: 0, urban: 0, bird: null, t: 0, urbanT: 0, answered: false, urbanSaid: false, rounds: 10 };
     const root = document.createElement('div');
     root.id = 'birds';
@@ -7224,8 +7282,8 @@ const BIRDS = (() => {
       st.bird = null; st.answered = false; st.urbanSaid = false; st.myWrong = false;
       root.querySelector('#bd-opts').innerHTML = '';
       root.querySelector('#bd-view').innerHTML = ''; root.querySelector('#bd-view').dataset.sp = '';
-      if (st.round >= st.rounds) { setTimeout(endGame, 1200); return; }
-      setTimeout(() => {
+      if (st.round >= st.rounds) { timers.after(endGame, 1200); return; }
+      timers.after(() => {
         if (st.mode !== 'game') return;
         st.round++;
         const sp = order[(st.round - 1) % order.length];
@@ -7287,9 +7345,13 @@ const BIRDS = (() => {
       root.querySelector('#bd-out').addEventListener('click', exit);
       CHOICES.mark(root);
     }
-    function exit() {
+    function reset() {
+      timers.clear(); clearTimeout(msg.tm);
       if (o.room && o.room.active) o.room.close();
-      st.mode = null; root.style.display = 'none'; root.innerHTML = '';
+      st.mode = null; st.bird = null; root.style.display = 'none'; root.innerHTML = '';
+    }
+    function exit() {
+      reset();
       if (o.onExit) o.onExit();
     }
 
@@ -7335,7 +7397,7 @@ const BIRDS = (() => {
       if (v) v.innerHTML = `<defs><clipPath id="bdc"><circle cx="${st.cx}" cy="${st.cy}" r="${st.viewR * 1.3}"/></clipPath></defs><g clip-path="url(#bdc)"><g transform="translate(${st.cx + b.x + sx} ${st.cy + b.y + sy}) scale(${sc * b.dir} ${sc})">${draw(b.sp, b.t)}</g></g>`;
     }
 
-    return { showRoom, frame, exit, get active() { return !!st.mode; }, get onTerrace() { return st.mode === 'game' || st.mode === 'end'; }, st, SP, draw };
+    return { showRoom, frame, exit, reset, get active() { return !!st.mode; }, get onTerrace() { return st.mode === 'game' || st.mode === 'end'; }, st, SP, draw };
   }
   return { create };
 })();
@@ -17386,12 +17448,21 @@ const VOICE = (() => {
 // === src/save.js ===
 // One saved elk per name. The game supplies getContext() (elk, apples, got, runT, onFoot,
 // barnKeys, barnOpen, done), applyState(st, source), sendToServer(st) and optional onStatus(info).
-// Pass appleCount, appleGoal and isTest to init. At start, setName(name, waitForWelcome),
+// Pass appleIds, appleGoal and isTest to init. At start, setName(name, waitForWelcome),
 // then apply consumeGlResume() if present, otherwise tryRestoreLocal(). Call onServerWelcome
 // for every welcome, even an empty one, and onServerAck for each save reply.
 const SAVE = (() => {
   const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
   const SEND_MS = 600, URGENT_MS = 550, WELCOME_MS = 5000;
+  // Frozen v1/v2 index order. Never regenerate this from a newer world.
+  const LEGACY_APPLES = Object.freeze([
+    '-4.6:-352', '180.8:563.9', '465.8:-309.5', '150.2:692.7', '424.3:393.6', '343:-510.5',
+    '214:345.5', '446.8:460.3', '372.6:464.9', '150.4:215.8', '53.4:297.5', '52.3:-267.4',
+    '-1048:-5766.4', '-1197.2:-7348.7', '5582.8:548.5', '770.6:-1323.8', '3642.3:2390.3',
+    '573.6:-3622.8', '754.7:-4716.5', '-862.9:6888.5', '6182.2:5318.2', '5897.5:6944.3',
+    '1354:-5882.8', '-718.1:4383', '1066:-2116.1', '5787.8:8187.3', '1703.1:7094.4',
+    '3102.9:-4330.3', '-239:3803.3', '5069.1:6096.6',
+  ]);
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
   const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
@@ -17423,41 +17494,54 @@ const SAVE = (() => {
     if (!safeSpot) safeSpot = {};
     safeSpot.x = elk.x; safeSpot.z = elk.z; safeSpot.h = elk.h;
   }
+  // Previews share the live relay. Old clients still need a in the original order.
+  function legacyIndices(ids) {
+    return ids.map(id => LEGACY_APPLES.indexOf(id)).filter(i => i >= 0).sort((a, b) => a - b);
+  }
   function buildState(ctx) {
     const { elk, apples = [] } = ctx;
     if (ctx.onFoot !== false && !ctx.inBoat && !ctx.inTractor && !ctx.inMinigame && !ctx.airborne) recordSafeSpot(elk);
-    const pos = safeSpot || START, a = [];
-    for (let i = 0; i < apples.length; i++) if (apples[i].got) a.push(i);
+    const pos = safeSpot || START, ids = [];
+    for (let i = 0; i < apples.length; i++) if (apples[i].got) ids.push(opts.appleIds[i]);
     return {
       v: 2, at: Date.now(), x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), h: +pos.h.toFixed(3),
-      hp: Math.round(elk.hp), sta: Math.round(elk.stam), got: Math.round(ctx.got), t: Math.round(ctx.runT), a,
+      hp: Math.round(elk.hp), sta: Math.round(elk.stam), got: Math.round(ctx.got), t: Math.round(ctx.runT), ids, a: legacyIndices(ids),
       keys: ctx.barnKeys ? 1 : 0, barn: ctx.barnOpen ? 1 : 0, done: activities(ctx.done),
     };
   }
   const timestamp = n => Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-  function normalizeState(raw, appleCount = opts.appleCount ?? 30, appleGoal = opts.appleGoal ?? 25) {
+  function normalizeState(raw, appleCount = opts.appleCount ?? opts.appleIds.length, appleGoal = opts.appleGoal ?? 25) {
     if (!validPosition(raw) || (raw.v !== 1 && raw.v !== 2)) return null;
     const num = (v, lo, hi, fallback) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
     const got = Number.isFinite(raw.got) ? raw.got : 0;
     if (got >= appleGoal) return null;
-    const indices = new Set();
-    if (Array.isArray(raw.a)) {
-      for (const i of raw.a) if (Number.isInteger(i) && i >= 0 && i < appleCount) indices.add(i);
+    const collected = new Set(Array.isArray(raw.ids) ? raw.ids : []);
+    if (!Array.isArray(raw.ids) && Array.isArray(raw.a)) {
+      for (const i of raw.a) if (Number.isInteger(i)) collected.add(LEGACY_APPLES[i]);
     }
+    // Keep earned points even if an apple has since been removed from the map.
+    const a = [];
+    opts.appleIds.forEach((id, i) => { if (i < appleCount && collected.has(id)) a.push(i); });
     return {
       v: 2, at: timestamp(raw.at), x: raw.x, z: raw.z, h: num(raw.h, -100, 100, START.h),
       hp: num(raw.hp, 1, 100, 100), sta: num(raw.sta, 0, 100, 100),
       got: num(Math.round(got), 0, appleGoal - 1, 0), t: num(raw.t, 0, 1e6, 0),
-      a: [...indices].sort((a, b) => a - b), keys: !!raw.keys, barn: !!raw.barn, done: activities(raw.done),
+      a, ids: a.map(i => opts.appleIds[i]), keys: !!raw.keys, barn: !!raw.barn, done: activities(raw.done),
     };
   }
 
   const candidateKey = n => 'pending:' + storageKey(n);
-  function readLocal(key, appleCount, appleGoal) {
+  const restartKey = n => 'restart:' + storageKey(n);
+  function readValue(key) {
     try {
       const json = localStorage.getItem(key);
-      if (!json || (opts.isTest && !opts.allowLocalInTest && testWrites.get(key) !== json)) return null;
-      return normalizeState(JSON.parse(json), appleCount, appleGoal);
+      if (opts.isTest && !opts.allowLocalInTest && testWrites.get(key) !== json) return null;
+      return json;
+    } catch (e) { return null; }
+  }
+  function readLocal(key, appleCount, appleGoal) {
+    try {
+      return normalizeState(JSON.parse(readValue(key)), appleCount, appleGoal);
     } catch (e) { return null; }
   }
   function peekLocal(n, appleCount, appleGoal) {
@@ -17468,7 +17552,7 @@ const SAVE = (() => {
   }
   // The game reads booleans. Keep the compact 0/1 format for both local and server copies.
   function compact(st) {
-    return { ...st, keys: st.keys ? 1 : 0, barn: st.barn ? 1 : 0 };
+    return { ...st, a: legacyIndices(st.ids), keys: st.keys ? 1 : 0, barn: st.barn ? 1 : 0 };
   }
   function writeLocal(st, provisional = false) {
     activeState = normalizeState(st);
@@ -17559,22 +17643,22 @@ const SAVE = (() => {
     finishWaiting();
     name = String(n || '').trim().slice(0, 16);
     safeSpot = restoredLocal = activeState = provisionalState = lastServerSendMs = null;
-    glRestored = cleared = clearPending = false;
+    glRestored = cleared = false;
+    clearPending = readValue(restartKey(name)) === '1';
     awaitingAck = serverConfirmedAt = localSavedAt = 0;
     lastSavedJson = '';
-    // A server that never answers mustn't disable offline saves for the whole run.
-    if (waitForWelcome && !isSharedDefaultName(name)) {
-      restorePending = true;
+    // The timeout releases offline writes, not permission to replace the canonical save.
+    restorePending = !isSharedDefaultName(name) && (waitForWelcome || !!readValue(candidateKey(name)));
+    if (restorePending && waitForWelcome) {
       welcomeTimer = setTimeout(() => {
-        const retry = deferred;
-        finishWaiting();
-        if (retry) requestSave('offline', true);
+        welcomeTimer = null;
+        if (deferred) requestSave('offline', true);
       }, WELCOME_MS);
     }
     setStatus('idle');
   }
   function init(options = {}) {
-    opts = { appleGoal: 25, isTest: typeof location !== 'undefined' && /[?&]test(=|&|$)/.test(location.search), ...options };
+    opts = { appleIds: LEGACY_APPLES, appleGoal: 25, isTest: typeof location !== 'undefined' && /[?&]test(=|&|$)/.test(location.search), ...options };
     testWrites.clear();
     setName(opts.name);
   }
@@ -17582,6 +17666,8 @@ const SAVE = (() => {
   function send(st) {
     if (!opts.sendToServer || isSharedDefaultName(name)) return false;
     try {
+      // Oversized runs remain available locally; never truncate collected IDs for the relay.
+      if (st && new TextEncoder().encode(JSON.stringify(st)).length > 2048) return false;
       if (opts.sendToServer(st) === false) return false;
       lastServerSendMs = Date.now(); // a clear also starts the relay's cooldown
       return true;
@@ -17599,7 +17685,7 @@ const SAVE = (() => {
     }
   }
   function persist(st, urgent) {
-    cleared = clearPending = false;
+    cleared = false;
     writeLocal(st);
     pendingState = st;
     // Local writes are immediate. Even a rapid pause + manual save must respect
@@ -17628,14 +17714,17 @@ const SAVE = (() => {
     return true;
   }
   function requestSave(reason, urgent = false) {
-    if (restorePending) {
+    if (welcomeTimer !== null) {
       deferred = true;
       if (reason !== 'leave' && reason !== 'glloss') return false;
     }
     return saveCurrent(opts.getContext?.(), urgent);
   }
   function onServerAck(msg) {
-    if (msg?.ok && msg.cleared) clearPending = false;
+    if (clearPending && msg?.ok && (msg.cleared || awaitingAck)) {
+      clearPending = false;
+      removeLocal(restartKey(name));
+    }
     if (!msg || msg.cleared || !awaitingAck) return;
     // WebSocket replies are ordered. An older reply can't confirm a newer queued or sent save.
     awaitingAck--;
@@ -17659,6 +17748,7 @@ const SAVE = (() => {
     return true;
   }
   function onServerWelcome(serverSave, serverAt, currentRun = opts.getContext?.()) {
+    const provisional = restorePending;
     const previous = restoredLocal;
     const retry = deferred || awaitingAck > 0 || pendingState !== null;
     finishWaiting();
@@ -17668,25 +17758,29 @@ const SAVE = (() => {
     restoredLocal = null;
     if (status === 'saving') setStatus(lastSavedJson ? 'local' : 'idle');
     if (isSharedDefaultName(name)) return;
-    if (cleared) { if (clearPending) send(null); return; }
+    if (cleared || (clearPending && !activeState)) { if (clearPending) send(null); return; }
     if (currentRun?.ended || currentRun?.started === false) return;
     const live = currentRun?.elk ? currentRun : opts.getContext?.();
-    // Compare with the local starting point: its apples and elapsed time aren't new progress.
-    if (glRestored || currentRun?.glRestored || currentRun?.got > (previous?.got || 0) ||
-        currentRun?.runT > (previous?.t || 0) + 60) {
+    // Reconnects can keep playing an established run. First welcomes must still
+    // compare even a long offline session against the server's starting point.
+    const advanced = currentRun?.got > (previous?.got || 0) || currentRun?.runT > (previous?.t || 0) + 60;
+    if (clearPending || glRestored || currentRun?.glRestored || (!provisional && advanced)) {
       saveCurrent(live, true);
       return;
     }
     const server = normalizeState(serverSave);
     // Compare confirmed snapshots first. A pre-welcome exit's timestamp says nothing
     // about which run is newer, even after a reload. Keep it if it adds progress.
-    const candidate = provisionalState || readLocal(candidateKey(name));
+    let candidate = provisionalState || readLocal(candidateKey(name));
+    if (provisional && live?.elk && (advanced || retry || candidate)) {
+      const snapshot = normalizeState(buildState(live));
+      if (snapshot && (!candidate || compareProgress(snapshot, candidate) >= 0)) candidate = snapshot;
+    }
     let local = readLocal(storageKey(name));
     if (!candidate && (!local || !lastSavedJson) && activeState) local = activeState;
     const { winner, state, shouldPushToServer } = pickNewer(local, server, serverAt);
     const progress = candidate && state ? compareProgress(candidate, state) : 0;
     if (candidate && (!state || progress > 0 || (progress === 0 && shouldPushToServer))) {
-      if (retry && saveCurrent(live, true)) return;
       persist(compact(candidate), true);
       return;
     }
@@ -17696,7 +17790,7 @@ const SAVE = (() => {
     }
     const same = activeState && JSON.stringify(activeState) === JSON.stringify(state);
     // A deferred milestone or interrupted send may be ahead of the snapshot we started from.
-    if (same && retry && saveCurrent(live, true)) return;
+    if (same && retry && !provisional && saveCurrent(live, true)) return;
     if (!same && !apply(state, winner)) return;
     if (shouldPushToServer) persist(compact(state), true);
     else {
@@ -17707,8 +17801,15 @@ const SAVE = (() => {
   }
   function clear() {
     setName(name, false);
+    restorePending = false;
     cleared = clearPending = true;
     clearLocal(name);
+    if (!isSharedDefaultName(name)) {
+      try {
+        localStorage.setItem(restartKey(name), '1');
+        if (opts.isTest) testWrites.set(restartKey(name), '1');
+      } catch (e) {}
+    }
     try { takeGlResume(); } catch (e) {}
     send(null);
   }
@@ -18006,7 +18107,7 @@ const MPSYNC = (() => {
 // === src/session.js ===
 // Keep overlays and activities independent of the run. A delayed pointer-lock
 // notification may resume a paused run, but must never resurrect a finished one.
-function createGameSession() {
+function createGameSession({ onPause, onReset } = {}) {
   let mode = 'intro';
   return {
     get mode() { return mode; },
@@ -18015,46 +18116,202 @@ function createGameSession() {
     get playing() { return mode === 'playing'; },
     get paused() { return mode === 'paused'; },
     get ended() { return mode === 'finished'; },
-    start() { mode = 'playing'; },
-    pause() { if (mode === 'playing') mode = 'paused'; },
+    start() { mode = 'playing'; onReset?.(); },
+    pause() {
+      if (!this.playing) return;
+      mode = 'paused';
+      onPause?.();
+    },
     resume() { if (mode === 'paused') mode = 'playing'; },
     togglePause() { if (this.paused) this.resume(); else this.pause(); },
-    finish() { if (this.live) mode = 'finished'; },
+    finish() {
+      if (!this.live) return;
+      mode = 'finished';
+      onReset?.();
+    },
   };
 }
 
 
 // === src/activities.js ===
-// An activity exposes its existing active state, whether it replaces the world,
-// and an optional frame callback. DOM-only games do not need a render loop.
-function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms }) {
-  function scene(id, game) {
+// A callback from a previous visit must not act on a new game, even if active again.
+function createActivityTimers() {
+  const pending = new Set();
+  return {
+    after(fn, ms) {
+      const id = setTimeout(() => {
+        if (pending.delete(id)) fn();
+      }, ms);
+      pending.add(id);
+    },
+    clear() {
+      for (const id of pending) clearTimeout(id);
+      pending.clear();
+    },
+  };
+}
+
+// Features own their UI, timers and silent reset. The registry owns entry priority,
+// door rearming, and the distinction between leaving normally and ending a run.
+function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
+  session, choices, elk, boat, barn, family, terrace, houseDoor, atHouseDoor, coronet,
+  say, clearKeys, askStart, boardBike, chatOpen, keys }) {
+  const timers = createActivityTimers();
+  let knocking = false, houseArmed = true, raceArmed = true, birdsArmed = true, birdsHint = true;
+  let inviteAfter = 0, bikeHint = true;
+
+  function scene(id, game, approach) {
     return {
-      id, game,
+      id, game, approach,
+      key(e) {
+        if (e.code === 'Escape') game.exit();
+        else if (game.active) keys[e.code] = 1;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      },
       frame(dt, width, height, time) { game.frame(dt, width, height, time); },
     };
   }
   const entries = [
-    { id: 'casino', game: casino, frame: dt => casino.frame(dt) },
-    { id: 'skipbo', game: skipbo },
     {
-      id: 'birds', game: birds,
+      id: 'casino', game: casino, frame: dt => casino.frame(dt), key: e => casino.key(e),
+      approach(dt) { if (barn && onLand() && !family?.oskarTripOn()) casino.approach(elk, dt); },
+    },
+    { id: 'skipbo', game: skipbo, approach: knock },
+    scene('race', race, approachRace),
+    scene('mtb', mtb, approachBike),
+    {
+      id: 'svamp', game: mushrooms, inWorld: true, mouseLook: true,
+      update(dt, canEnter) { mushrooms.update(dt, elk, canEnter && !boat?.aboard); },
+    },
+    {
+      id: 'birds', game: birds, approach: approachBirds,
       get inWorld() { return birds.onTerrace; },
       frame(dt, width, height, time) {
         if (birds.onTerrace) birds.frame(dt);
         else if (room?.active) room.frame(dt, width, height, time);
       },
     },
-    scene('mtb', mtb),
-    scene('race', race),
-    { id: 'svamp', game: mushrooms, inWorld: true },
   ].filter(entry => entry.game);
 
   function current() { return entries.find(entry => entry.game.active); }
+  function onLand() { return !boat?.aboard && !elk.swim; }
+  function available() {
+    return session.playing && !barn?.aboard && !chatOpen() && !knocking && !choices.asking && !mtb?.inviteOpen && !mushrooms?.resultOpen &&
+      !entries.some(({ game }) => game.active || game.starting);
+  }
+  function knock() {
+    if (!onLand()) return;
+    if (Math.hypot(elk.x - houseDoor.x, elk.z - houseDoor.z) > 6) houseArmed = true;
+    if (!houseArmed || !atHouseDoor(elk.x, elk.z, elk.h)) return;
+    houseArmed = false; knocking = true; clearKeys();
+    const back = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
+    say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
+    timers.after(() => {
+      knocking = false;
+      if (available() && onLand()) skipbo.start(back);
+    }, 900);
+  }
+  function approachRace() {
+    const d = Math.hypot(elk.x - coronet.x, elk.z - coronet.z);
+    if (d > 9) raceArmed = true;
+    if (!raceArmed || d >= 7.5) return;
+    raceArmed = false;
+    const inRow = boat?.aboard;
+    askStart({ title: 'Coronet 32 "Cheri"', text: 'Kliv ombord och kör race med Coronet:en runt öarna i Stockholms skärgård?', yes: 'Ja, kasta loss!', no: 'Inte nu', onYes: () => {
+      say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
+      race.start(() => {
+        // Swimmers return just out of reach; rowers stay in their boat.
+        if (!inRow) { elk.x = coronet.x + 9.5; elk.z = coronet.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; }
+        clearKeys();
+        say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
+      });
+    } });
+  }
+  function approachBike() {
+    if (boat?.aboard) return;
+    const car = family.oskarWaiting();
+    if (!car) return;
+    const d = Math.hypot(elk.x - car.x, elk.z - car.z);
+    if (d > 14) bikeHint = true;
+    if (bikeHint && d < 9) { bikeHint = false; say('Oskar: "Hoppa in, älgen!" (Hoppa när du står vid bilen.)', 2600); }
+    if (d < 4.8 && elk.wasAirborne) {
+      clearKeys();
+      family.oskarGone();
+      boardBike(car);
+    }
+  }
+  function approachBirds() {
+    if (!terrace) return;
+    const ox = elk.x - terrace.hx, oz = elk.z - terrace.hz;
+    const lx = ox * terrace.cr + oz * terrace.sr, lz = -ox * terrace.sr + oz * terrace.cr;
+    const facing = Math.sin(elk.h) * -terrace.sr + Math.cos(elk.h) * terrace.cr;
+    const d = Math.hypot(elk.x - terrace.door[0], elk.z - terrace.door[1]);
+    if (d > 2.4) birdsArmed = true;
+    if (d > 14) birdsHint = true;
+    if (Math.abs(elk.y - terrace.y) >= 0.9) return;
+    if (birdsHint && d < 7) { birdsHint = false; say('Altandörren leder in till Urbans fågelrum. Gå rakt fram till dörren för att gå in!', 2600); }
+    if (birdsArmed && Math.abs(lx - terrace.doorX) < 0.95 && lz > terrace.wallZ - 1.75 && lz < terrace.wallZ && facing > 0.55) {
+      birdsArmed = false;
+      say('Du kliver in genom altandörren…', 1500);
+      birds.showRoom();
+    }
+  }
+  function dismissPrompts() {
+    timers.clear(); knocking = false;
+    choices.cancel();
+  }
+  function cancelEntry() {
+    dismissPrompts();
+    mtb?.cancelInvite();
+    for (const { game } of entries) if (game.starting) game.exit();
+  }
   return {
-    current,
+    current, cancelEntry,
+    reset() {
+      dismissPrompts();
+      clearKeys();
+      for (const { game } of entries) game.reset();
+      houseArmed = raceArmed = birdsArmed = birdsHint = bikeHint = true;
+      inviteAfter = 0;
+    },
+    canInvite() { return !!mtb && available() && onLand() && !family.oskarTripOn() && performance.now() > inviteAfter; },
+    invite() {
+      mtb.invite((yes, timeout) => {
+        if (yes) {
+          bikeHint = true;
+          if (family.startOskarTrip()) say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600);
+          else say('Oskar: "Äsch, Forden är inte hemma just nu. Vi tar det en annan gång!"', 3000);
+        } else {
+          inviteAfter = performance.now() + (timeout ? 60000 : 150000);
+          say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
+        }
+      });
+    },
+    update(dt) {
+      if (!session.playing) return;
+      for (const entry of entries) {
+        if (entry.update) entry.update(dt, available());
+        else if (available()) entry.approach(dt);
+      }
+    },
+    key(e) {
+      const entry = current() || entries.find(({ game }) => game.starting);
+      if (!entry) return false;
+      if (entry.mouseLook) {
+        if (e.code !== 'Escape') return false;
+        entry.game.quit();
+      } else if (entry.key) entry.key(e);
+      else if (e.code === 'Escape') entry.game.exit();
+      return true;
+    },
+    pointerLost() {
+      const entry = current();
+      if (!entry?.mouseLook) return false;
+      entry.game.quit();
+      return true;
+    },
     blocksMouseLook() {
-      return room?.active || entries.some(({ game, id }) => id !== 'svamp' && (game.active || game.starting));
+      return room?.active || entries.some(({ game, mouseLook }) => !mouseLook && (game.active || game.starting));
     },
     frame(dt, canvas, scale, time) {
       const entry = current();
@@ -18377,6 +18634,381 @@ function createMinimap({
       mx.fillStyle = '#fff'; mx.font = '700 15px system-ui,sans-serif';
       mx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + bw / 2, by - 13);
     }
+  };
+}
+
+
+// === src/camera.js ===
+function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
+  let yaw, pitch, dist, arm, lastManualLook = 0;
+  reset();
+
+  function set(view) {
+    yaw = view.yaw ?? yaw;
+    pitch = view.pitch ?? pitch;
+    dist = view.dist ?? dist;
+    arm = dist;
+  }
+
+  function reset() {
+    set({ yaw: elk.h + Math.PI, pitch: 0.28, dist: 10.5 });
+  }
+
+  function look(dx, dy, sensitivity, touch, now) {
+    yaw -= dx * (touch ? 0.0075 : 0.0024) * sensitivity;
+    pitch = Math.max(touch ? -0.04 : -0.08, Math.min(1.18, pitch + dy * (touch ? 0.005 : 0.002) * sensitivity));
+    lastManualLook = now;
+  }
+
+  function follow(dt, now) {
+    if (now - lastManualLook <= 1800 || elk.sp <= 1.5) return;
+    const d = elk.h + Math.PI - yaw;
+    yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 1.4);
+  }
+
+  // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
+  function compute(dt, override) {
+    const tgt = [elk.x, elk.y + 2.35, elk.z];
+    const dirX = Math.sin(yaw) * Math.cos(pitch);
+    const dirY = Math.sin(pitch);
+    const dirZ = Math.cos(yaw) * Math.cos(pitch);
+
+    let maxD = dist;
+    // Ray-march 14 samples along camera arm against buildings, tree trunks, and ground!
+    const steps = 14;
+    for (let s = 2; s <= steps; s++) {
+      const d = (s / steps) * dist;
+      const px = tgt[0] + dirX * d;
+      const py = tgt[1] + dirY * d;
+      const pz = tgt[2] + dirZ * d;
+
+      // Ground clearance check
+      const gh = Math.max(hAt(px, pz), 0) + 0.65;
+      if (py < gh) {
+        maxD = Math.min(maxD, Math.max(3.2, d - 0.8));
+        break;
+      }
+
+      // Building & tall landmark OBB check
+      let hitSolid = SOLID.hit(buildings, px, pz, 0.45, b => py < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
+        SOLID.hit(landmarks, px, pz, 0.45, b => (b.h || 0) >= 2.5 && py < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+      if (hitSolid) maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
+      if (hitSolid) break;
+
+      // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
+      const kx = Math.floor(px / 6), kz = Math.floor(pz / 6);
+      for (let a = -1; a <= 1 && !hitSolid; a++) {
+        for (let c = -1; c <= 1 && !hitSolid; c++) {
+          const L = trees.get((kx + a) + ',' + (kz + c));
+          if (!L) continue;
+          for (let i = 0; i < L.length; i++) {
+            const t = L[i];
+            if (Math.hypot(px - t[0], pz - t[1]) < 0.85) {
+              maxD = Math.min(maxD, Math.max(3.6, d - 0.8));
+              hitSolid = true;
+              break;
+            }
+          }
+        }
+      }
+      if (hitSolid) break;
+    }
+
+    const rate = maxD < arm ? 14.0 : 4.5;
+    arm += (maxD - arm) * Math.min(1, dt * rate);
+
+    const eye = [
+      tgt[0] + dirX * arm,
+      Math.max(tgt[1] + dirY * arm, Math.max(hAt(tgt[0] + dirX * arm, tgt[2] + dirZ * arm), 0) + 0.75),
+      tgt[2] + dirZ * arm,
+    ];
+    if (override) return { tgt: override.tgt.slice(), eye: override.eye.slice() };
+    return { tgt, eye };
+  }
+
+  return {
+    get yaw() { return yaw; },
+    reset, set, compute, look, follow,
+    rotate(delta) { yaw += delta; },
+    face(heading) { yaw = heading + Math.PI; },
+    zoom(delta) { dist = Math.max(4.5, Math.min(24, dist * (1 + delta * 0.001))); },
+    cycleZoom() { dist = dist > 13 ? 7 : (dist > 8.5 ? 16 : 10.5); },
+  };
+}
+
+
+// === src/elk-renderer.js ===
+function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving, others, sparkle, debug }) {
+  // ---------- Draw Elk ----------
+  // ---------- The elk: skinned moose model (src/skin.js) with procedural gaits on top of its idle clip ----------
+  const ELKR = SKIN.rig(model), ELKI = SKIN.instance(ELKR, null), ELKP = SKIN.pose(ELKR), ELKIDLE = SKIN.clip(model.clips.idle);
+  const ELK_S = 1.55;            // model is 0.94 m to the hip joints; the game's elk stands about 1.45 m there
+  let elkTex = null, elkSkinT = -1;
+  { const im = new Image(); im.onload = () => { elkTex = ENG.modelTex(im); }; im.src = model.tex; }
+  const EJ = n => ELKR.ji[n];
+  const ELEGS = [
+    { hip: EJ('L_F_hip_JNT_029'), knee: EJ('L_F_knee_JNT_030'), ank: EJ('L_F_ankle_JNT_031'), front: true, left: true },
+    { hip: EJ('R_F_hip_JNT_035'), knee: EJ('R_F_knee_JNT_036'), ank: EJ('R_F_ankle_JNT_037'), front: true, left: false },
+    { hip: EJ('L_B_hip_JNT_010'), knee: EJ('L_B_knee_JNT_011'), ank: EJ('L_B_ankle_JNT_012'), front: false, left: true },
+    { hip: EJ('R_B_hip_JNT_016'), knee: EJ('R_B_knee_JNT_017'), ank: EJ('R_B_ankle_JNT_02'), front: false, left: false },
+  ];
+  const ENECK = [EJ('neck01_JNT_025'), EJ('neck02_JNT_026'), EJ('neck03_JNT_027')];
+  const ETAIL = EJ('tail01_JNT_07');
+  // leg phase offsets (fraction of a stride): lateral walk, diagonal trot, rotary gallop
+  const GAIT_OFF = { walk: [0, 0.5, 0.75, 0.25], trot: [0, 0.5, 0.5, 0], gallop: [0, 0.12, 0.55, 0.68] };
+
+  function poseElk(elk) {
+    const P = ELKP, t = performance.now() / 1000;
+    SKIN.rest(ELKR, P);
+    const driving = elk.drivePose && (elk !== player || isDriving());
+    const a = Math.min(1, elk.sp / 4.5);
+    if (!driving) SKIN.play(P, ELKIDLE, t, Math.max(0, 1 - a * 1.6));
+    const rot = (j, ang) => SKIN.rot(P, j, 0, 0, 1, ang);   // local z: + swings the hoof back / dips the head
+    if (driving) {
+      const w = elk.drivePose.wheel || 0;
+      for (const L of ELEGS) {
+        if (L.front) { rot(L.hip, -1.25 + (L.left ? 1 : -1) * w * 0.18); rot(L.knee, 0.9); }
+        else { rot(L.hip, -1.35); rot(L.knee, -1.1); }
+      }
+      rot(ENECK[0], -0.25); rot(ENECK[1], 0.35 + Math.sin(t * 3) * 0.03);
+      return;
+    }
+    if (elk.board) {
+      // standing on the pump-track skateboard: legs bend (crouch 1) and stretch (crouch 0) as the elk pumps
+      const c = elk.board.crouch || 0;
+      for (const L of ELEGS) {
+        if (L.front) { rot(L.hip, -0.32 * c); rot(L.knee, 0.72 * c); rot(L.ank, -0.38 * c); }
+        else { rot(L.hip, 0.38 * c); rot(L.knee, -0.78 * c); rot(L.ank, 0.4 * c); }
+      }
+      rot(ENECK[0], -0.12 + c * 0.12); rot(ENECK[1], 0.06);
+      return;
+    }
+    const gallop = elk.sp > 7.6, swim = elk.swim;
+    const gait = gallop ? 'gallop' : elk.sp > 3.2 ? 'trot' : 'walk';
+    const amp = swim ? 0.62 : gallop ? 0.72 : gait === 'trot' ? 0.5 : 0.36 * a;
+    const air = elk.wasAirborne && !swim;
+    ELEGS.forEach((L, i) => {
+      if (air) { rot(L.hip, L.front ? -0.55 : 0.45); rot(L.knee, L.front ? 1.1 : -0.9); return; }
+      if (amp < 0.01) return;
+      const p = elk.ph + GAIT_OFF[gait][i] * Math.PI * 2;
+      const hip = -Math.sin(p) * amp;                 // negative = leg reaching forward
+      const lift = Math.max(0, Math.cos(p));          // swing phase: hoof travelling forward
+      rot(L.hip, hip + (L.front ? 0 : 0.05));
+      rot(L.knee, (L.front ? 1 : -1) * lift * amp * (swim ? 1.5 : 1.35));
+      rot(L.ank, (L.front ? 1 : -1) * lift * amp * 0.5);
+    });
+    const graze = Math.min(1, Math.max(0, elk.idle - 3) * 0.6);
+    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
+    const nod = Math.sin(elk.ph * 2) * 0.05 * a;
+    rot(ENECK[0], graze * 0.75 + ramLunge * 0.45 + (gallop ? -0.12 : 0) + (swim ? -0.35 : 0));
+    rot(ENECK[1], graze * 0.45 + ramLunge * 0.25 + nod);
+    rot(ENECK[2], graze * 0.2 + nod * 0.5);
+    if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
+  }
+
+  const MP_MAX_DRAWN = 15;
+  function drawOtherElks(tgt) {
+    const peers = others();
+    if (!peers.size) return;
+    const list = [];
+    for (const o of peers.values()) {
+      const s = o.st;
+      if (!s || s.away) continue;
+      const d = Math.hypot(s.x - tgt[0], s.z - tgt[2]);
+      if (d < 400) list.push([d, o]);
+    }
+    if (!list.length) return;
+    list.sort((a, b) => a[0] - b[0]);
+    const now = performance.now();
+    for (let i = 0; i < Math.min(MP_MAX_DRAWN, list.length); i++) {
+      const [d, o] = list[i], s = o.st;
+      if (d < 120) sparkle(o, now);
+      if (!o.inst) o.inst = SKIN.instance(ELKR, null);
+      // Far elks are re-posed less often; it doesn't show at a distance
+      if (now - o.skinT > (d < 60 ? 30 : 90)) { poseElk(s); SKIN.skin(o.inst, ELKP); o.skinT = now; }
+      drawElkMesh(worldMatrix(s, s.seat), o.inst);
+    }
+    elkSkinT = -1;   // ELKP was reused for the others: re-pose the player's own elk next frame
+  }
+
+  function drawElk() {
+    const elk = player;
+    const now = performance.now();
+    const dbg = debug.__elkDbg;   // test hook: {sp, ph, swim, air, idle} freezes the pose for screenshots
+    const st = dbg ? { sp: dbg.sp, ph: dbg.ph, swim: !!dbg.swim, wasAirborne: !!dbg.air, idle: dbg.idle || 0, ramT: 0, drivePose: dbg.drive ? { wheel: dbg.wheel || 0 } : null } : elk;
+    if (dbg) elkSkinT = -1;
+    if (now - elkSkinT > 6) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = now; }
+    drawElkMesh(worldMatrix(elk, elk.drivePose && isDriving()));
+  }
+
+  function seatedMatrix(...base) {
+    return M4.ch(...base, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
+  }
+
+  function worldMatrix(elk, seated) {
+    if (seated) return seatedMatrix(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h));
+    const gallop = elk.sp > 7.6;
+    const a = Math.min(1, elk.sp / 4.5);
+    const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;
+    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
+    const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
+    return M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
+  }
+
+  // ---------- Christmas mode: the elk becomes an illuminated gold-wire sculpture covered in warm-white LEDs ----------
+  let XM = null;
+  function xmasInit() {
+    const R = ELKR, n = R.nI, idx = R.idx;
+    SKIN.rest(R, ELKP); SKIN.skin(ELKI, ELKP); elkSkinT = -1;
+    const rp = ELKI.sp.slice();                       // rest-pose positions: the wire lattice is laid out in these
+    let ymax = 0, xmax = 0;
+    for (let v = 0; v < R.nV; v++) { ymax = Math.max(ymax, rp[v * 3 + 1]); xmax = Math.max(xmax, Math.abs(rp[v * 3])); }
+    const head = EJ('neck02_JNT_026');
+    const antler = v => R.jnt[v * 4] === head && R.wgt[v * 4] > 200 && rp[v * 3 + 1] > ymax * 0.8 && Math.abs(rp[v * 3]) > xmax * 0.22;
+    const buf = new Float32Array(n * 11);
+    for (let k = 0; k < n; k++) {
+      const v = idx[k], o = k * 11;
+      buf[o + 6] = rp[v * 3]; buf[o + 7] = rp[v * 3 + 1]; buf[o + 8] = rp[v * 3 + 2];
+      buf[o + 9] = 0; buf[o + 10] = 0;
+    }
+    // whole triangles in the antler palms are filled gold
+    for (let t = 0; t < n / 3; t++) {
+      const s = antler(idx[t * 3]) && antler(idx[t * 3 + 1]) && antler(idx[t * 3 + 2]) ? 1 : 0;
+      for (let c = 0; c < 3; c++) buf[(t * 3 + c) * 11 + 9] = s;
+    }
+    // LEDs spread evenly over the surface (area-weighted), a few more along the antler rims
+    const nT = n / 3, cum = new Float32Array(nT);
+    let tot = 0;
+    for (let t = 0; t < nT; t++) {
+      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+      const ux = rp[b] - rp[a], uy = rp[b + 1] - rp[a + 1], uz = rp[b + 2] - rp[a + 2];
+      const vx = rp[c] - rp[a], vy = rp[c + 1] - rp[a + 1], vz = rp[c + 2] - rp[a + 2];
+      tot += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5 * (buf[t * 33 + 9] ? 0.5 : 1);
+      cum[t] = tot;
+    }
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const N = gfxMobile ? 2200 : 3600, led = [];
+    for (let i = 0; i < N; i++) {
+      const r = rnd() * tot;
+      let lo = 0, hi = nT - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
+      let u = rnd(), w = rnd();
+      if (u + w > 1) { u = 1 - u; w = 1 - w; }
+      if (buf[lo * 33 + 9]) { if (rnd() < 0.5) u = 1 - w; }   // antlers: push towards an edge so the rims sparkle
+      led.push(idx[lo * 3], idx[lo * 3 + 1], idx[lo * 3 + 2], u, w);
+    }
+    XM = { buf, ms: ENG.dynMesh(n), led: Float32Array.from(led), N };
+    debug.__xm = XM;
+  }
+  // Draw the elk mesh with model matrix M: the normal textured moose, or the Christmas light sculpture
+  function drawElkMesh(M, I = ELKI) {
+    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(I.ms, M, 6); return; }
+    if (!XM) xmasInit();
+    const src = I.buf, dst = XM.buf, n = ELKR.nI;
+    for (let k = 0; k < n; k++) { const o = k * 11; for (let c = 0; c < 6; c++) dst[o + c] = src[o + c]; }
+    ENG.updateMesh(XM.ms, dst, n);
+    ENG.setCull(false); ENG.draw(XM.ms, M, 8); ENG.setCull(true);
+    const sp = I.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
+    const rad = 0.024 * sc / ELK_S * 1.55;
+    for (let i = 0; i < XM.N; i++) {
+      const a = L[i * 5] * 3, b = L[i * 5 + 1] * 3, c = L[i * 5 + 2] * 3, u = L[i * 5 + 3], w = L[i * 5 + 4], t = 1 - u - w;
+      const x = sp[a] * t + sp[b] * u + sp[c] * w, y = sp[a + 1] * t + sp[b + 1] * u + sp[c + 1] * w, z = sp[a + 2] * t + sp[b + 2] * u + sp[c + 2] * w;
+      ENG.glow(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14],
+        rad * 1.15, 1.0, 0.84, 0.55);
+    }
+  }
+
+  // The elk drawn by a minigame with its own pose (st like the elk state, plus st.board for the skateboard);
+  // skinNow = false reuses the pose skinned earlier in the same frame (shadow pass first, then the real one)
+  function drawElkPosed(M, st, skinNow) {
+    if (skinNow !== false) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = -1; seatSkinT = -1; }
+    drawElkMesh(M4.ch(M, M4.S(ELK_S, ELK_S, ELK_S)));
+  }
+
+  // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
+  let seatSkinT = -1;
+  function drawElkSeated(M, wheel) {
+    const now = performance.now();
+    if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
+    drawElkMesh(seatedMatrix(M));
+  }
+
+  return { drawElk, drawOtherElks, drawElkPosed, drawElkSeated };
+}
+
+
+// === src/wagon.js ===
+// The farm moves the tractors and checks boarding geometry. Passenger state stays
+// on each tractor so clock sync and stop announcements see the previous ride.
+function createWagonPassenger({ farm, elk, rotateCamera, say }) {
+  function standingDeck() {
+    const deck = farm.deckAt(elk.x, elk.z, elk.y);
+    return deck && Math.abs(elk.y - deck.y) < 0.35 ? deck : null;
+  }
+
+  function ride({ tractor, y }, move) {
+    const dh = Math.atan2(Math.sin(move.dh), Math.cos(move.dh));
+    const rx = elk.x - move.ox, rz = elk.z - move.oz;
+    const c = Math.cos(dh), sn = Math.sin(dh);
+    elk.x = move.ox + move.dx + rx * c + rz * sn;
+    elk.z = move.oz + move.dz - rx * sn + rz * c;
+    elk.h += dh;
+    rotateCamera(dh);
+    elk.y = y;
+    tractor.rider = true;
+    tractor.hold = 0;
+    if (!tractor.greeted) {
+      tractor.greeted = true;
+      say(tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, ICA To Go i Tannåker och Bakarebo." (Hoppa för att kliva av.)', 3400);
+    }
+  }
+
+  function update(moves, live) {
+    const previous = farm.tractors.find(t => t.rider);
+    if (previous) previous.rider = false;
+    if (!live) return;
+
+    let deck = standingDeck();
+    if (!deck && farm.tryBoard(elk)) deck = standingDeck();
+    if (deck) {
+      const move = moves.find(m => m.t === deck.tractor);
+      if (move) ride(deck, move);
+      return;
+    }
+
+    // Don't pull the elk straight back onto the wagon after jumping off.
+    if (previous) previous.boardCd = 2.5;
+    const [nearest, distance] = farm.nearest(elk.x, elk.z);
+    if (nearest && distance < 14 && !nearest.promptShown) {
+      nearest.promptShown = true;
+      say('Hoppa upp på ' + nearest.name + 's hövagn!', 2200);
+    }
+    for (const t of farm.tractors) {
+      if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) {
+        t.greeted = false;
+        t.promptShown = false;
+      }
+    }
+  }
+
+  return {
+    get riding() { return farm?.tractors.some(t => t.rider); },
+    update,
+  };
+}
+
+
+// === src/frame-time.js ===
+// A slow frame still costs its full wall time even when physics skips part of it.
+function createFrameTime() {
+  let average = 1 / 60;
+  return {
+    get fps() { return 1 / average; },
+    advance(seconds) {
+      if (seconds > 0) average += 0.05 * (seconds - average);
+      return seconds > 0 && seconds < 0.5 ? Math.min(0.05, seconds) : 0.016;
+    },
   };
 }
 
@@ -18946,7 +19578,7 @@ function createMinimap({
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
-    canInvite: () => mtbCanInvite(), invite: () => mtbInvite(), drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
+    canInvite: () => activities.canInvite(), invite: () => activities.invite(), drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
     barn: Wd.barnTractor ? (() => { const B = Wd.barnTractor, u = B.w / 2; return [B.x + Math.cos(B.r) * B.door * u, B.z + Math.sin(B.r) * B.door * u]; })() : null,
   }) : null;
   window.__fam = FAMX;
@@ -18961,14 +19593,13 @@ function createMinimap({
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
-  let bdArmed = true, bdHint = true;
   const ROOMX = typeof BIRDROOM !== 'undefined' ? BIRDROOM.create(ENG) : null;
   window.__room = ROOMX;
   const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
     onComplete: () => completed('birds'),
     say: (m, ms) => say(m, ms), room: ROOMX,
     onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
-    onExit: () => { bdArmed = false; if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
+    onExit: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
   }) : null;
   window.__birds = BDX;
   function tractorMove(dt) {
@@ -18980,7 +19611,7 @@ function createMinimap({
     fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
     const fast = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
     const r = BARNX.drive(dt, fwd, turn, fast);
-    camYaw += r.dh;
+    camera.rotate(r.dh);
     const st = BARNX.seat();
     elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
     elk.drivePose = { wheel: st.wheel };
@@ -18999,7 +19630,7 @@ function createMinimap({
     fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
     const motor = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
     const r = BOATX.drive(dt, fwd, turn, motor);
-    camYaw += r.dh;
+    camera.rotate(r.dh);
     const st = BOATX.seat();
     elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
     elk.sp = 0; elk.swim = false; elk.idle = 0;
@@ -19301,7 +19932,10 @@ function createMinimap({
   }
 
   // ---------- Game State & Elk ----------
-  const session = createGameSession();
+  const session = createGameSession({
+    onPause: () => activities.cancelEntry(),
+    onReset: () => activities.reset(),
+  });
   let got = 0, runT = 0, lastSec = -1;
   const tmEl = document.getElementById('tm');
   const stopBtn = document.getElementById('stop');
@@ -19330,8 +19964,7 @@ function createMinimap({
     tranqSlow: 1,
   };
 
-  let camYaw = elk.h + Math.PI, camPitch = 0.28, camDist = 10.5, actualCamDist = 10.5;
-  let lastManualLook = 0;
+  const camera = createCamera({ elk, hAt, SOLID, buildings: BLD, landmarks: ISLAND_COLS, trees: TH });
 
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
@@ -19413,7 +20046,6 @@ function createMinimap({
   });
 
   function resetGame(lockNow = true) {
-    CASINOX.reset();
     done.clear(); mpSaveT = performance.now();
     elk.drivePose = null; elk.wasAirborne = false;
     SAVE.clear(); MPSYNC.reset();
@@ -19443,7 +20075,7 @@ function createMinimap({
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
-    camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
+    camera.reset();
     POLICE.reset(); famCarsRammed = 0;
     MPSYNC.restoreWorld();
     WOLVES.reset();
@@ -19522,7 +20154,7 @@ function createMinimap({
       if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
       return;
     }
-    if (CASINOX.active) { CASINOX.key(e); return; }
+    if (activities.key(e)) return;
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
@@ -19530,22 +20162,6 @@ function createMinimap({
       clearKeys(); MPSYNC.togglePlayers(); return;
     }
     if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
-    // Esc always leaves a minigame and puts the elk back where it came in
-    if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
-    if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
-    if (SVX && SVX.active && e.code === 'Escape') { SVX.quit(); return; }
-    if (MTBX && MTBX.active) {
-      K[e.code] = 1;
-      if (e.code === 'Escape') MTBX.exit();
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      return;
-    }
-    if (RACEX && RACEX.active) {
-      K[e.code] = 1;
-      if (e.code === 'Escape') RACEX.exit();
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-      return;
-    }
     if (session.playing && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
@@ -19599,9 +20215,8 @@ function createMinimap({
       pauseOv.classList.remove('on');
     } else if (MPSYNC.playersOpen) {
       clearKeys();
-    } else if (SVX && SVX.active && session.playing && !chatOpen && !voicePrompting && document.hasFocus()) {
-      // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
-      SVX.quit();
+    } else if (session.playing && !chatOpen && !voicePrompting && document.hasFocus() && activities.pointerLost()) {
+      return;
     } else if (session.live && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       session.pause();
@@ -19642,17 +20257,14 @@ function createMinimap({
     // Clamp extreme browser jump spikes on lock entry
     const dx = Math.max(-180, Math.min(180, e.movementX || 0));
     const dy = Math.max(-180, Math.min(180, e.movementY || 0));
-    camYaw -= dx * 0.0024 * mouseSens;
-    camPitch = Math.max(-0.08, Math.min(1.18, camPitch + dy * 0.0020 * mouseSens));
-    lastManualLook = performance.now();
+    camera.look(dx, dy, mouseSens, false, performance.now());
   });
 
   // Mouse clicks on canvas: lock cursor or antler ram / bellow when locked
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
     if (!session.live) return;
-    if (MTBX && (MTBX.active || MTBX.starting)) return;
-    if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
+    if (inMinigameScreen()) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
@@ -19665,7 +20277,7 @@ function createMinimap({
   cv.addEventListener('contextmenu', e => e.preventDefault());
 
   cv.addEventListener('wheel', e => {
-    camDist = Math.max(4.5, Math.min(24, camDist * (1 + e.deltaY * 0.001)));
+    camera.zoom(e.deltaY);
     e.preventDefault();
   }, { passive: false });
 
@@ -19719,10 +20331,8 @@ function createMinimap({
       jx = dx / m; jz = -dy / m;
       jk.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
     } else if (drag && e.pointerId === drag.id) {
-      camYaw -= (e.clientX - drag.x) * 0.0075 * mouseSens;
-      camPitch = Math.max(-0.04, Math.min(1.18, camPitch + (e.clientY - drag.y) * 0.005 * mouseSens));
+      camera.look(e.clientX - drag.x, e.clientY - drag.y, mouseSens, true, performance.now());
       drag.x = e.clientX; drag.y = e.clientY;
-      lastManualLook = performance.now();
     }
   });
   const endTouch = e => {
@@ -19735,7 +20345,7 @@ function createMinimap({
   document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doJump(); });
   document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doRam(); });
   document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doBellow(); });
-  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); camDist = camDist > 13 ? 7 : (camDist > 8.5 ? 16 : 10.5); });
+  document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); camera.cycleZoom(); });
   const pauseBtn = document.getElementById('pause-btn');
   if (pauseBtn) {
     pauseBtn.addEventListener('pointerdown', e => {
@@ -19917,8 +20527,8 @@ function createMinimap({
     }
     elk.gait = gait;
 
-    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
-    const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    const fx = -Math.sin(camera.yaw), fz = -Math.cos(camera.yaw);
+    const rx = Math.cos(camera.yaw), rz = -Math.sin(camera.yaw);
     const mvx = fx * iz + rx * ix;
     const mvz = fz * iz + rz * ix;
     const ml = Math.hypot(mvx, mvz);
@@ -20088,11 +20698,7 @@ function createMinimap({
     }
 
     // Gentle auto-follow camera ONLY on touch devices when not dragging (desktop pointer-lock stays fully under mouse control!)
-    if (isTouch && ml > 0.01 && !drag && performance.now() - lastManualLook > 1800 && elk.sp > 1.5) {
-      let d = elk.h + Math.PI - camYaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      camYaw += d * Math.min(1, dt * 1.4);
-    }
+    if (isTouch && ml > 0.01 && !drag) camera.follow(dt, performance.now());
 
     function collectApple(ax, az, isYard, customQuip) {
       got = Math.min(APPLE_GOAL, got + 1);
@@ -20180,133 +20786,10 @@ function createMinimap({
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
-  // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
-  function computeCamera(dt) {
-    const tgt = [elk.x, elk.y + 2.35, elk.z];
-    const dirX = Math.sin(camYaw) * Math.cos(camPitch);
-    const dirY = Math.sin(camPitch);
-    const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
-
-    let maxD = camDist;
-    // Ray-march 14 samples along camera arm against buildings, tree trunks, and ground!
-    const steps = 14;
-    for (let s = 2; s <= steps; s++) {
-      const d = (s / steps) * camDist;
-      const px = tgt[0] + dirX * d;
-      const py = tgt[1] + dirY * d;
-      const pz = tgt[2] + dirZ * d;
-
-      // Ground clearance check
-      const gh = Math.max(hAt(px, pz), 0) + 0.65;
-      if (py < gh) {
-        maxD = Math.min(maxD, Math.max(3.2, d - 0.8));
-        break;
-      }
-
-      // Building & tall landmark OBB check
-      let hitSolid = SOLID.hit(BLD, px, pz, 0.45, b => py < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
-        SOLID.hit(ISLAND_COLS, px, pz, 0.45, b => (b.h || 0) >= 2.5 && py < hAt(b.x, b.z) + b.h + 2.0) >= 0;
-      if (hitSolid) maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-      if (hitSolid) break;
-
-      // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
-      const kx = Math.floor(px / 6), kz = Math.floor(pz / 6);
-      for (let a = -1; a <= 1 && !hitSolid; a++) {
-        for (let c = -1; c <= 1 && !hitSolid; c++) {
-          const L = TH.get((kx + a) + ',' + (kz + c));
-          if (!L) continue;
-          for (let i = 0; i < L.length; i++) {
-            const t = L[i];
-            if (Math.hypot(px - t[0], pz - t[1]) < 0.85) {
-              maxD = Math.min(maxD, Math.max(3.6, d - 0.8));
-              hitSolid = true;
-              break;
-            }
-          }
-        }
-      }
-      if (hitSolid) break;
-    }
-
-    const rate = maxD < actualCamDist ? 14.0 : 4.5;
-    actualCamDist += (maxD - actualCamDist) * Math.min(1, dt * rate);
-
-    const eye = [
-      tgt[0] + dirX * actualCamDist,
-      Math.max(tgt[1] + dirY * actualCamDist, Math.max(hAt(tgt[0] + dirX * actualCamDist, tgt[2] + dirZ * actualCamDist), 0) + 0.75),
-      tgt[2] + dirZ * actualCamDist,
-    ];
-    if (window.__camLook) return { tgt: window.__camLook.tgt.slice(), eye: window.__camLook.eye.slice() };   // test hook
-    if (BDX && BDX.onTerrace && TERRACE_INFO) return { tgt: TERRACE_INFO.tgt.slice(), eye: TERRACE_INFO.eye.slice() };   // bird watching from the terrace
-    return { tgt, eye };
-  }
-
-  // ---------- Draw Elk ----------
-  // ---------- The elk: skinned moose model (src/skin.js) with procedural gaits on top of its idle clip ----------
-  const ELKR = SKIN.rig(SKDATA.elk), ELKI = SKIN.instance(ELKR, null), ELKP = SKIN.pose(ELKR), ELKIDLE = SKIN.clip(SKDATA.elk.clips.idle);
-  const ELK_S = 1.55;            // model is 0.94 m to the hip joints; the game's elk stands about 1.45 m there
-  let elkTex = null, elkSkinT = -1;
-  { const im = new Image(); im.onload = () => { elkTex = ENG.modelTex(im); }; im.src = SKDATA.elk.tex; }
-  const EJ = n => ELKR.ji[n];
-  const ELEGS = [
-    { hip: EJ('L_F_hip_JNT_029'), knee: EJ('L_F_knee_JNT_030'), ank: EJ('L_F_ankle_JNT_031'), front: true, left: true },
-    { hip: EJ('R_F_hip_JNT_035'), knee: EJ('R_F_knee_JNT_036'), ank: EJ('R_F_ankle_JNT_037'), front: true, left: false },
-    { hip: EJ('L_B_hip_JNT_010'), knee: EJ('L_B_knee_JNT_011'), ank: EJ('L_B_ankle_JNT_012'), front: false, left: true },
-    { hip: EJ('R_B_hip_JNT_016'), knee: EJ('R_B_knee_JNT_017'), ank: EJ('R_B_ankle_JNT_02'), front: false, left: false },
-  ];
-  const ENECK = [EJ('neck01_JNT_025'), EJ('neck02_JNT_026'), EJ('neck03_JNT_027')];
-  const ETAIL = EJ('tail01_JNT_07');
-  // leg phase offsets (fraction of a stride): lateral walk, diagonal trot, rotary gallop
-  const GAIT_OFF = { walk: [0, 0.5, 0.75, 0.25], trot: [0, 0.5, 0.5, 0], gallop: [0, 0.12, 0.55, 0.68] };
-
-  function poseElk(elk) {
-    const P = ELKP, t = performance.now() / 1000;
-    SKIN.rest(ELKR, P);
-    const driving = elk.drivePose && (elk !== window.__elk || (BARNX && BARNX.aboard));
-    const a = Math.min(1, elk.sp / 4.5);
-    if (!driving) SKIN.play(P, ELKIDLE, t, Math.max(0, 1 - a * 1.6));
-    const rot = (j, ang) => SKIN.rot(P, j, 0, 0, 1, ang);   // local z: + swings the hoof back / dips the head
-    if (driving) {
-      const w = elk.drivePose.wheel || 0;
-      for (const L of ELEGS) {
-        if (L.front) { rot(L.hip, -1.25 + (L.left ? 1 : -1) * w * 0.18); rot(L.knee, 0.9); }
-        else { rot(L.hip, -1.35); rot(L.knee, -1.1); }
-      }
-      rot(ENECK[0], -0.25); rot(ENECK[1], 0.35 + Math.sin(t * 3) * 0.03);
-      return;
-    }
-    if (elk.board) {
-      // standing on the pump-track skateboard: legs bend (crouch 1) and stretch (crouch 0) as the elk pumps
-      const c = elk.board.crouch || 0;
-      for (const L of ELEGS) {
-        if (L.front) { rot(L.hip, -0.32 * c); rot(L.knee, 0.72 * c); rot(L.ank, -0.38 * c); }
-        else { rot(L.hip, 0.38 * c); rot(L.knee, -0.78 * c); rot(L.ank, 0.4 * c); }
-      }
-      rot(ENECK[0], -0.12 + c * 0.12); rot(ENECK[1], 0.06);
-      return;
-    }
-    const gallop = elk.sp > 7.6, swim = elk.swim;
-    const gait = gallop ? 'gallop' : elk.sp > 3.2 ? 'trot' : 'walk';
-    const amp = swim ? 0.62 : gallop ? 0.72 : gait === 'trot' ? 0.5 : 0.36 * a;
-    const air = elk.wasAirborne && !swim;
-    ELEGS.forEach((L, i) => {
-      if (air) { rot(L.hip, L.front ? -0.55 : 0.45); rot(L.knee, L.front ? 1.1 : -0.9); return; }
-      if (amp < 0.01) return;
-      const p = elk.ph + GAIT_OFF[gait][i] * Math.PI * 2;
-      const hip = -Math.sin(p) * amp;                 // negative = leg reaching forward
-      const lift = Math.max(0, Math.cos(p));          // swing phase: hoof travelling forward
-      rot(L.hip, hip + (L.front ? 0 : 0.05));
-      rot(L.knee, (L.front ? 1 : -1) * lift * amp * (swim ? 1.5 : 1.35));
-      rot(L.ank, (L.front ? 1 : -1) * lift * amp * 0.5);
-    });
-    const graze = Math.min(1, Math.max(0, elk.idle - 3) * 0.6);
-    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
-    const nod = Math.sin(elk.ph * 2) * 0.05 * a;
-    rot(ENECK[0], graze * 0.75 + ramLunge * 0.45 + (gallop ? -0.12 : 0) + (swim ? -0.35 : 0));
-    rot(ENECK[1], graze * 0.45 + ramLunge * 0.25 + nod);
-    rot(ENECK[2], graze * 0.2 + nod * 0.5);
-    if (ETAIL !== undefined) SKIN.rot(P, ETAIL, 1, 0, 0, Math.sin(t * 2.3) * 0.15);
-  }
+  const { drawElk, drawOtherElks, drawElkPosed, drawElkSeated } = createElkRenderer({
+    ENG, M4, SKIN, model: SKDATA.elk, gfxMobile, player: elk, isDriving: () => BARNX?.aboard,
+    others: () => NET.others, sparkle: MPSYNC.sparkle, debug: window,
+  });
 
   // ---------- Multiplayer: other players' elks, text chat & experimental proximity voice ----------
   const mpRow = document.getElementById('mp-row'), mpName = document.getElementById('mp-name'), mpNote = document.getElementById('mp-note');
@@ -20327,10 +20810,10 @@ function createMinimap({
   // Resume from the last safe position, including when a ride or minigame was interrupted.
   const done = new Set();
   let mpHistoryShown = false, mpSaveT = 0, freshName = null;
-  function ridingWagon() { return FARMX?.tractors.some(t => t.rider); }
+  const wagon = createWagonPassenger({ farm: FARMX, elk, rotateCamera: camera.rotate, say });
   function onFoot() {
     return !BOATX?.aboard && !BARNX?.aboard && !activities.current() && !FERRYRUN?.st.onDeck &&
-      !ridingWagon() && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
+      !wagon.riding && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
   }
   function saveContext() {
     return { elk, apples: APPLES, got, runT, started: session.started, ended: session.ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
@@ -20352,7 +20835,7 @@ function createMinimap({
     BARNX?.setSaveState(st.keys, st.barn);
     done.clear();
     for (const id of st.done) done.add(id);
-    camYaw = elk.h + Math.PI; actualCamDist = camDist;
+    camera.set({ yaw: elk.h + Math.PI });
     say((source === 'gl' ? 'Grafiken är tillbaka!' : 'Välkommen tillbaka!') +
       ' Du fortsätter där du var' + (got ? ', med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
   }
@@ -20361,7 +20844,7 @@ function createMinimap({
     NET.milestone(id + '_win', time);
     SAVE.requestSave('activity');
   }
-  SAVE.init({ appleCount: APPLES.length, appleGoal: APPLE_GOAL, isTest: TEST.on,
+  SAVE.init({ appleIds: APPLES.map(a => `${a.x}:${a.z}`), appleGoal: APPLE_GOAL, isTest: TEST.on,
     allowLocalInTest: TEST.on && new URLSearchParams(location.search).has('testSave'),
     getContext: saveContext, applyState, sendToServer: NET.save,
     onStatus(info) { document.getElementById('pause-save-status').textContent = info.text; }
@@ -20430,7 +20913,7 @@ function createMinimap({
     if (mpRow.style.display !== 'none') {
       try { localStorage.setItem('elkName', mpName.value.trim()); } catch (e) {}
     }
-    SAVE.setName(name, connect && mpRow.style.display !== 'none');
+    SAVE.setName(name, connect);
     mpSaveT = performance.now();
     if (connect) NET.start(name);
     if (freshName === name.toLowerCase()) { SAVE.clear(); return false; }
@@ -20686,116 +21169,15 @@ function createMinimap({
     const game = activity?.id;
     const away = !session.live || (!!activity && !activity.inWorld);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, session.live, act === 'casino' ? '' : act, away, ridingWagon());
+    MPSYNC.tick(dt, session.live, act === 'casino' ? '' : act, away, wagon.riding);
     const nowMs = performance.now();
     if (session.playing && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
-    if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
+    if (typeof VOICE !== 'undefined') VOICE.update(elk, camera.yaw, away);
     if (mpPill) {
       const c = NET.count;
       const t = NET.online ? (c === 1 ? '1 älg online' : c + ' älgar online') : '';
       if (t !== mpPillTxt) { mpPillTxt = t; mpPill.textContent = t; mpPill.style.display = t ? '' : 'none'; }
     }
-  }
-  const MP_MAX_DRAWN = 15;
-  function drawOtherElks(tgt) {
-    if (!NET.others.size) return;
-    const list = [];
-    for (const o of NET.others.values()) {
-      const s = o.st;
-      if (!s || s.away) continue;
-      const d = Math.hypot(s.x - tgt[0], s.z - tgt[2]);
-      if (d < 400) list.push([d, o]);
-    }
-    if (!list.length) return;
-    list.sort((a, b) => a[0] - b[0]);
-    const now = performance.now();
-    for (let i = 0; i < Math.min(MP_MAX_DRAWN, list.length); i++) {
-      const [d, o] = list[i], s = o.st;
-      if (d < 120) MPSYNC.sparkle(o, now);
-      if (!o.inst) o.inst = SKIN.instance(ELKR, null);
-      // Far elks are re-posed less often; it doesn't show at a distance
-      if (now - o.skinT > (d < 60 ? 30 : 90)) { poseElk(s); SKIN.skin(o.inst, ELKP); o.skinT = now; }
-      let M;
-      if (s.seat) M = M4.ch(M4.T(s.x, s.y, s.z), M4.RY(s.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
-      else {
-        const gallop = s.sp > 7.6, a = Math.min(1, s.sp / 4.5);
-        const bob = gallop ? Math.abs(Math.sin(s.ph)) * 0.13 : Math.sin(s.ph * 2) * 0.03 * a;
-        const lunge = s.ramT > 0 ? Math.sin((s.ramT / 0.36) * Math.PI) : 0;
-        const pitch = (gallop ? Math.sin(s.ph) * 0.05 : 0) + lunge * 0.12;
-        M = M4.ch(M4.T(s.x, s.y + bob, s.z), M4.RY(s.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
-      }
-      drawElkMesh(M, o.inst);
-    }
-    elkSkinT = -1;   // ELKP was reused for the others: re-pose the player's own elk next frame
-  }
-
-  function drawElk() {
-    const now = performance.now();
-    const dbg = window.__elkDbg;   // test hook: {sp, ph, swim, air, idle} freezes the pose for screenshots
-    const st = dbg ? { sp: dbg.sp, ph: dbg.ph, swim: !!dbg.swim, wasAirborne: !!dbg.air, idle: dbg.idle || 0, ramT: 0, drivePose: dbg.drive ? { wheel: dbg.wheel || 0 } : null } : elk;
-    if (dbg) elkSkinT = -1;
-    if (now - elkSkinT > 6) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = now; }
-    ENG.bindModelTex(elkTex || SKIN.whiteTex());
-    if (elk.drivePose && BARNX && BARNX.aboard) {
-      // Sitting up on the tractor seat like a person: hips on the seat, body leaning back, front hooves on the wheel
-      const S = M4.ch(M4.T(elk.x, elk.y, elk.z), M4.RY(elk.h), M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S));
-      drawElkMesh(S);
-      return;
-    }
-    const gallop = elk.sp > 7.6;
-    const a = Math.min(1, elk.sp / 4.5);
-    const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;
-    const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
-    const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
-    const E = M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
-    drawElkMesh(E);
-  }
-
-  // ---------- Christmas mode: the elk becomes an illuminated gold-wire sculpture covered in warm-white LEDs ----------
-  let XM = null;
-  function xmasInit() {
-    const R = ELKR, n = R.nI, idx = R.idx;
-    SKIN.rest(R, ELKP); SKIN.skin(ELKI, ELKP); elkSkinT = -1;
-    const rp = ELKI.sp.slice();                       // rest-pose positions: the wire lattice is laid out in these
-    let ymax = 0, xmax = 0;
-    for (let v = 0; v < R.nV; v++) { ymax = Math.max(ymax, rp[v * 3 + 1]); xmax = Math.max(xmax, Math.abs(rp[v * 3])); }
-    const head = EJ('neck02_JNT_026');
-    const antler = v => R.jnt[v * 4] === head && R.wgt[v * 4] > 200 && rp[v * 3 + 1] > ymax * 0.8 && Math.abs(rp[v * 3]) > xmax * 0.22;
-    const buf = new Float32Array(n * 11);
-    for (let k = 0; k < n; k++) {
-      const v = idx[k], o = k * 11;
-      buf[o + 6] = rp[v * 3]; buf[o + 7] = rp[v * 3 + 1]; buf[o + 8] = rp[v * 3 + 2];
-      buf[o + 9] = 0; buf[o + 10] = 0;
-    }
-    // whole triangles in the antler palms are filled gold
-    for (let t = 0; t < n / 3; t++) {
-      const s = antler(idx[t * 3]) && antler(idx[t * 3 + 1]) && antler(idx[t * 3 + 2]) ? 1 : 0;
-      for (let c = 0; c < 3; c++) buf[(t * 3 + c) * 11 + 9] = s;
-    }
-    // LEDs spread evenly over the surface (area-weighted), a few more along the antler rims
-    const nT = n / 3, cum = new Float32Array(nT);
-    let tot = 0;
-    for (let t = 0; t < nT; t++) {
-      const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
-      const ux = rp[b] - rp[a], uy = rp[b + 1] - rp[a + 1], uz = rp[b + 2] - rp[a + 2];
-      const vx = rp[c] - rp[a], vy = rp[c + 1] - rp[a + 1], vz = rp[c + 2] - rp[a + 2];
-      tot += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * 0.5 * (buf[t * 33 + 9] ? 0.5 : 1);
-      cum[t] = tot;
-    }
-    let seed = 7;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const N = gfxMobile ? 2200 : 3600, led = [];
-    for (let i = 0; i < N; i++) {
-      const r = rnd() * tot;
-      let lo = 0, hi = nT - 1;
-      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
-      let u = rnd(), w = rnd();
-      if (u + w > 1) { u = 1 - u; w = 1 - w; }
-      if (buf[lo * 33 + 9]) { if (rnd() < 0.5) u = 1 - w; }   // antlers: push towards an edge so the rims sparkle
-      led.push(idx[lo * 3], idx[lo * 3 + 1], idx[lo * 3 + 2], u, w);
-    }
-    XM = { buf, ms: ENG.dynMesh(n), led: Float32Array.from(led), N };
-    window.__xm = XM;
   }
   const SNOW = Array.from({ length: gfxMobile ? 500 : 900 }, (_, i) => [Math.random() * 60 - 30, Math.random() * 24, Math.random() * 60 - 30, 0.6 + Math.random() * 0.6, Math.random() * 6.28]);
   let snowT = performance.now();
@@ -20810,39 +21192,7 @@ function createMinimap({
       ENG.glow(x, eye[1] - 8 + s[1], z, 0.035, 0.32, 0.34, 0.4);
     }
   }
-  // Draw the elk mesh with model matrix M: the normal textured moose, or the Christmas light sculpture
-  function drawElkMesh(M, I = ELKI) {
-    if (!ENG.xmas) { ENG.bindModelTex(elkTex || SKIN.whiteTex()); ENG.draw(I.ms, M, 6); return; }
-    if (!XM) xmasInit();
-    const src = I.buf, dst = XM.buf, n = ELKR.nI;
-    for (let k = 0; k < n; k++) { const o = k * 11; for (let c = 0; c < 6; c++) dst[o + c] = src[o + c]; }
-    ENG.updateMesh(XM.ms, dst, n);
-    ENG.setCull(false); ENG.draw(XM.ms, M, 8); ENG.setCull(true);
-    const sp = I.sp, L = XM.led, sc = Math.cbrt(Math.abs(M[0] * (M[5] * M[10] - M[6] * M[9]) - M[4] * (M[1] * M[10] - M[2] * M[9]) + M[8] * (M[1] * M[6] - M[2] * M[5])));
-    const rad = 0.024 * sc / ELK_S * 1.55;
-    for (let i = 0; i < XM.N; i++) {
-      const a = L[i * 5] * 3, b = L[i * 5 + 1] * 3, c = L[i * 5 + 2] * 3, u = L[i * 5 + 3], w = L[i * 5 + 4], t = 1 - u - w;
-      const x = sp[a] * t + sp[b] * u + sp[c] * w, y = sp[a + 1] * t + sp[b + 1] * u + sp[c + 1] * w, z = sp[a + 2] * t + sp[b + 2] * u + sp[c + 2] * w;
-      ENG.glow(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14],
-        rad * 1.15, 1.0, 0.84, 0.55);
-    }
-  }
   window.__drawSnow = drawSnow;
-
-  // The elk drawn by a minigame with its own pose (st like the elk state, plus st.board for the skateboard);
-  // skinNow = false reuses the pose skinned earlier in the same frame (shadow pass first, then the real one)
-  function drawElkPosed(M, st, skinNow) {
-    if (skinNow !== false) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = -1; seatSkinT = -1; }
-    drawElkMesh(M4.ch(M, M4.S(ELK_S, ELK_S, ELK_S)));
-  }
-
-  // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
-  let seatSkinT = -1;
-  function drawElkSeated(M, wheel) {
-    const now = performance.now();
-    if (now - seatSkinT > 6) { poseElk({ sp: 0, ph: 0, swim: false, wasAirborne: false, idle: 0, ramT: 0, drivePose: { wheel } }); SKIN.skin(ELKI, ELKP); seatSkinT = now; elkSkinT = -1; }
-    drawElkMesh(M4.ch(M, M4.RX(-0.62), M4.T(0, -1.45, 0.82), M4.S(ELK_S, ELK_S, ELK_S)));
-  }
 
   // ---------- The Coronet 32 Oceanfarer moored in the small bay north of Hjärtsvik (the race minigame) ----------
   const COR_AT = { x: 75, z: -520, h: -Math.PI / 2 };
@@ -20855,7 +21205,6 @@ function createMinimap({
     return ENG.mesh(g);
   })();
   const corRope = (() => { const g = new Geo(); g.box(M4.T(0, 0, 0.5), 0.03, 0.03, 1, [0.85, 0.8, 0.65]); return ENG.mesh(g); })();
-  let corArmed = true;
   function corMatrix() {
     const t = performance.now() / 1000;
     return M4.ch(M4.T(COR_AT.x, Math.sin(t * 1.1) * 0.05, COR_AT.z), M4.RY(COR_AT.h + Math.sin(t * 0.13) * 0.06), M4.RZ(Math.sin(t * 0.9) * 0.015), M4.RX(Math.sin(t * 0.7) * 0.008));
@@ -20887,45 +21236,20 @@ function createMinimap({
   }) : null;
   sayGate = () => MTBX && MTBX.active;
   window.__mtb = MTBX;
-  let mtbNoUntil = 0, mtbHint = true;
-  function mtbCanInvite() {
-    return !!(MTBX && session.playing && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
-      !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
-  }
-  function mtbInvite() {
-    MTBX.invite((yes, timeout) => {
-      if (yes) {
-        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
-        else say('Oskar: "Äsch, Forden är inte hemma just nu. Vi tar det en annan gång!"', 3000);
-      } else {
-        mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
-        say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
-      }
-    });
-  }
-  function mtbBoard() {
-    const car = FAMX && FAMX.oskarWaiting();
-    if (!car) return;
-    const d = Math.hypot(elk.x - car.x, elk.z - car.z);
-    if (d > 14) mtbHint = true;
-    if (mtbHint && d < 9) { mtbHint = false; say('Oskar: "Hoppa in, älgen!" (Hoppa när du står vid bilen.)', 2600); }
-    if (d < 4.8 && elk.wasAirborne) {
+  function mtbBoard(car) {
+    msgEl.classList.remove('on');   // an old world message shouldn't hang over the drive
+    // when you come back you stand beside the car, on whichever side is free
+    let bx = car.x + Math.cos(car.h) * 4.5, bz = car.z - Math.sin(car.h) * 4.5;
+    if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 4.5; bz = car.z + Math.sin(car.h) * 4.5; }
+    MTBX.start(() => {
+      elk.x = bx; elk.z = bz; elk.gy = hAt(bx, bz); elk.y = elk.gy; elk.vy = 0; elk.sp = 0; elk.wasAirborne = false;
+      // face along the road, so the camera behind the elk looks past the Ford instead of into its roof
+      elk.h = car.h;
+      camera.face(elk.h);
+      FAMX.oskarHome();
       clearKeys();
-      FAMX.oskarGone();
-      msgEl.classList.remove('on');   // an old world message shouldn't hang over the drive
-      // when you come back you stand beside the car, on whichever side is free
-      let bx = car.x + Math.cos(car.h) * 4.5, bz = car.z - Math.sin(car.h) * 4.5;
-      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 4.5; bz = car.z + Math.sin(car.h) * 4.5; }
-      MTBX.start(() => {
-        elk.x = bx; elk.z = bz; elk.gy = hAt(bx, bz); elk.y = elk.gy; elk.vy = 0; elk.sp = 0; elk.wasAirborne = false;
-        // face along the road, so the camera behind the elk looks past the Ford instead of into its roof
-        elk.h = car.h;
-        camYaw = elk.h + Math.PI;
-        FAMX.oskarHome();
-        clearKeys();
-        say('Hemma på Bolmsö igen. Oskar: "Tack för idag, älgen! Nu kör jag hem Forden."', 3600);
-      });
-    }
+      say('Hemma på Bolmsö igen. Oskar: "Tack för idag, älgen! Nu kör jag hem Forden."', 3600);
+    });
   }
 
   // ---------- Skip-Bo with Alva and Jonathan inside house 10 (Åsa and Oskar's house) ----------
@@ -20935,9 +21259,8 @@ function createMinimap({
     for (const b of BLD) { const d = Math.hypot(b.x - hx, b.z - hz); if (d < bd && b.hw * b.hd > 12) { bd = d; best = b; } }
     return bd < 25 ? best : null;
   })() : null;
-  let sbArmed = true, sbBack = null;
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({
-    onComplete: () => completed('skipbo'), say, onExit: () => {
+    onComplete: () => completed('skipbo'), say, onExit: sbBack => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
@@ -20946,11 +21269,8 @@ function createMinimap({
   const CASINOX = CASINO.create(BARNX && BARNX.casinoDoor, askStart, (door, message) => {
     elk.x = door.x - 3 * door.ux; elk.z = door.z - 3 * door.uz;
     elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
-    elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
+    elk.h = door.h + Math.PI; camera.face(elk.h);
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
-  });
-  const activities = createActivities({
-    casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
   });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
@@ -20959,6 +21279,12 @@ function createMinimap({
     const u = w > 6.0 ? ((Math.floor(nw / 2) + 0.5) / nw) * w - w / 2 : 0, v = H10.d / 2;
     return { u, v, x: H10.x + H10.c * u - H10.s * v, z: H10.z + H10.s * u + H10.c * v };
   })() : null;
+  const activities = createActivities({
+    casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
+    session, choices: CHOICES, elk, boat: BOATX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
+    houseDoor: H10_DOOR, atHouseDoor: atH10Door, coronet: COR_AT, boardBike: mtbBoard,
+    say, clearKeys, askStart, chatOpen: () => chatOpen, keys: K,
+  });
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
   function h10Dist(x, z) {   // distance from a point to house 10's walls (negative inside)
     const b = H10, dx = x - b.x, dz = z - b.z, u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
@@ -20980,7 +21306,8 @@ function createMinimap({
   });
 
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
-  let t0 = performance.now(), T = 0, fpsA = 60;
+  const frameTime = createFrameTime();
+  let t0 = performance.now(), T = 0;
   let lastPolState = { spotOn: false, spotPos: [0, 30, 0], spotDir: [0, -1, 0], nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false };
 
   function nextFrame() { if (!TEST.manual) requestAnimationFrame(frame); }
@@ -20990,11 +21317,10 @@ function createMinimap({
     if (ENG.contextLost()) { t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
     const rawDt = (now - t0) / 1000;
     t0 = now;
-    const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
+    const dt = frameTime.advance(rawDt);
     if (!session.paused) T += dt;
-    fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
-    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+    const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
     if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }
 
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
@@ -21004,46 +21330,12 @@ function createMinimap({
       if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
       const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
-      const wasRiding = FARMX.tractors.filter(t => t.rider);
-      for (const t of FARMX.tractors) t.rider = false;
-      if (session.live) {
-        let dk = FARMX.deckAt(elk.x, elk.z, elk.y);
-        if (!(dk && Math.abs(elk.y - dk.y) < 0.35)) {
-          const bt = FARMX.tryBoard(elk);
-          if (bt) dk = FARMX.deckAt(elk.x, elk.z, elk.y);
-        }
-        if (dk && Math.abs(elk.y - dk.y) < 0.35) {
-          const m = moves.find(q => q.t === dk.tractor);
-          if (m) {
-            let dh = m.dh;
-            dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-            const rx = elk.x - m.ox, rz = elk.z - m.oz;
-            const c = Math.cos(dh), sn = Math.sin(dh);
-            elk.x = m.ox + m.dx + rx * c + rz * sn;
-            elk.z = m.oz + m.dz - rx * sn + rz * c;
-            elk.h += dh;
-            camYaw += dh;
-            elk.y = dk.y;
-            dk.tractor.rider = true;
-            dk.tractor.hold = 0;
-            if (!dk.tractor.greeted) {
-              dk.tractor.greeted = true;
-              say(dk.tractor.name + ': "Välkommen ombord! Vi åker förbi kyrkan, ICA To Go i Tannåker och Bakarebo." (Hoppa för att kliva av.)', 3400);
-            }
-          }
-        } else {
-          // just hopped off: don't pull the elk straight back on
-          for (const t of wasRiding) t.boardCd = 2.5;
-          const [nt, nd] = FARMX.nearest(elk.x, elk.z);
-          if (nt && nd < 14 && !nt.promptShown) { nt.promptShown = true; say('Hoppa upp på ' + nt.name + 's hövagn!', 2200); }
-          for (const t of FARMX.tractors) if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) { t.greeted = false; t.promptShown = false; }
-        }
-      }
+      wagon.update(moves, session.live);
     }
     if (STR) STR.update(elk.x, elk.z);
     window.__farm = FARMX; window.__str = STR;
 
-    const { tgt, eye } = computeCamera(dt);
+    const { tgt, eye } = camera.compute(dt, window.__camLook || (BDX?.onTerrace && TERRACE_INFO));
 
     if (BOATX && !session.paused) {
       BOATX.update(dt);
@@ -21059,59 +21351,10 @@ function createMinimap({
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
-    if (session.playing && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
-        !elk.swim && !chatOpen && !CHOICES.asking && !(SVX && SVX.active) && !FAMX.oskarTripOn()) CASINOX.approach(elk, dt);
-    if (SBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
-      // walk up to the front door to knock; walk away from it before you can knock again
-      if (Math.hypot(elk.x - H10_DOOR.x, elk.z - H10_DOOR.z) > 6) sbArmed = true;
-      if (sbArmed && atH10Door(elk.x, elk.z, elk.h)) {
-        sbArmed = false; clearKeys();
-        sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
-        // the run may end (a wolf, the police) or be paused while the door opens: only go in if it is still on
-        setTimeout(() => { if (session.playing && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
-      }
-    }
-    if (RACEX && session.playing && !(BARNX && BARNX.aboard)) {
-      const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
-      if (d > 9) corArmed = true;
-      if (corArmed && d < 7.5 && !CHOICES.asking) {
-        corArmed = false;
-        const inRow = BOATX && BOATX.aboard;
-        askStart({ title: 'Coronet 32 "Cheri"', text: 'Kliv ombord och kör race med Coronet:en runt öarna i Stockholms skärgård?', yes: 'Ja, kasta loss!', no: 'Inte nu', onYes: () => {
-          say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
-          RACEX.start(() => {
-            // swimming beside her on the shore side, just out of reach: swim back to her to go again
-            if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
-            clearKeys();
-            say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
-          });
-        } });
-      }
-    }
-    if (MTBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
     if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
     if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
-    if (SVX && !session.paused) SVX.update(dt, elk, session.live && !(BOATX && BOATX.aboard));
-    // the terrace door of the start house: walk through it into Urban's bird room
-    if (BDX && TERRACE_INFO && session.playing && !BDX.active) {
-      // you go in by walking up to the door itself: right in front of it, facing it, nose to the wall
-      // (the house wall stops the elk's body about 1.3 m out)
-      const I = TERRACE_INFO, ox = elk.x - I.hx, oz = elk.z - I.hz;
-      const lx = ox * I.cr + oz * I.sr, lz = -ox * I.sr + oz * I.cr;
-      const facing = Math.sin(elk.h) * -I.sr + Math.cos(elk.h) * I.cr;          // 1 = facing the wall
-      const atDoor = Math.abs(lx - I.doorX) < 0.95 && lz > I.wallZ - 1.75 && lz < I.wallZ && facing > 0.55;
-      const dd = Math.hypot(elk.x - I.door[0], elk.z - I.door[1]);
-      if (dd > 2.4) bdArmed = true;
-      if (dd > 14) bdHint = true;
-      if (bdHint && dd < 7 && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) { bdHint = false; say('Altandörren leder in till Urbans fågelrum. Gå rakt fram till dörren för att gå in!', 2600); }
-      if (bdArmed && atDoor && Math.abs(elk.y - TERRACE_INFO.y) < 0.9) {
-        bdArmed = false;
-        say('Du kliver in genom altandörren…', 1500);
-        BDX.showRoom();
-      }
-    }
+    activities.update(dt);
     if (session.playing) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
@@ -21157,12 +21400,12 @@ function createMinimap({
       });
     } else if (session.ended) {
       // Gentle cinematic orbit around the elk on BUSTED / VICTORY screen!
-      camYaw += dt * 0.35;
+      camera.rotate(dt * 0.35);
       ENG.particles.update(dt);
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false });
     } else {
       // Intro/paused idle slow camera drift
-      if (!session.started) camYaw += dt * 0.09;
+      if (!session.started) camera.rotate(dt * 0.09);
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
 
@@ -21267,7 +21510,7 @@ function createMinimap({
     if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
-    const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw);
+    const fwdX = -Math.sin(camera.yaw), fwdZ = -Math.cos(camera.yaw);
     if (models.border) {
       if (models.border.barrier) {
         for (let i = 0; i < BARRIERS.length; i++) {
@@ -21370,7 +21613,7 @@ function createMinimap({
     ENG.flushGlow();
     NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
-    drawMap(T, camYaw, mmBig, mmZoom, mmCenter);
+    drawMap(T, camera.yaw, mmBig, mmZoom, mmCenter);
     nextFrame();
   }
 
@@ -21404,12 +21647,7 @@ function createMinimap({
     startMultiplayer(false);
     introOv.classList.remove('on');
   };
-  window.__cam = v => {
-    camYaw = v.yaw ?? camYaw;
-    camPitch = v.pitch ?? camPitch;
-    camDist = v.dist ?? camDist;
-    actualCamDist = camDist;
-  };
+  window.__cam = camera.set;
 
   if (TEST.on) {
     let clock = 0;
@@ -21432,10 +21670,10 @@ function createMinimap({
       resume() { TEST.manual = false; t0 = performance.now(); requestAnimationFrame(frame); },
       teleport(x, z, h) {
         elk.x = x; elk.z = z; elk.y = elk.gy = hAt(x, z); elk.vy = 0; elk.sp = 0;
-        if (h !== undefined) { elk.h = h; camYaw = h + Math.PI; }
+        if (h !== undefined) { elk.h = h; camera.face(h); }
       },
       // Point the camera so that W runs the elk towards heading h
-      face(h) { camYaw = h + Math.PI; },
+      face(h) { camera.face(h); },
       state() {
         const p = POLICE.getStats();
         const activity = activities.current()?.id;

@@ -14,7 +14,7 @@ cargo run       # listens on :8080
 
 Then open the game with `?mp=ws://localhost:8080` added to the address.
 
-To test the PostgreSQL queries and replay a chat write, set `ELK_TEST_DATABASE_URL` to a disposable PostgreSQL database and run `cargo test --locked postgres_retries -- --ignored`. This test uses temporary tables.
+Set `ELK_TEST_DATABASE_URL` to a **disposable PostgreSQL database only** and run `cargo test --locked postgres_ -- --ignored`. The retry test uses temporary tables. The restart test uses real tables (including startup expiry cleanup), saves over WebSocket, shuts down the relay, then checks the saved state and timestamp through a fresh relay and database connection. Neither test falls back to `DATABASE_URL`.
 
 ## Settings
 
@@ -52,6 +52,8 @@ There are no accounts. The `welcome` reply includes `save` (the elk left under t
 Send `{"t":"save","st":{...}}` at most every 500 ms, with up to 2048 bytes of compact state JSON in a 4096-byte message. A successful response is `{"t":"saved","ok":true,"at":123,"cleared":false}`. A null state clears immediately, even during the cooldown, with `at:0` and `cleared:true`. A refusal returns `{"t":"saved","ok":false}`. In memory-only mode, success confirms the in-memory change. This mode keeps at most 20,000 saves, evicts the oldest when full and loses everything on restart. With PostgreSQL, success waits for the database to confirm the save or clear. An unchanged, unexpired save keeps its original timestamp. A full queue or an unconfirmed write returns `ok:false`; if the connection failed after commit, the change may still have reached PostgreSQL.
 
 With `DATABASE_URL` set, the server creates `elk_saves` and `elk_chat` if missing and loads recent chat at startup. An ordered worker reads saves directly from PostgreSQL on join, so the memory limit does not hide saved elks. If the lookup fails, the connection closes instead of reporting an empty save. PostgreSQL connections use no TLS on Forsum Cloud's private network. A URL requiring TLS or a failed database initialization stops startup rather than silently switching to memory.
+
+Named joins have four seconds total for queueing, lookup and retries. Expired reads are skipped; writes still run in order. Shared names need no lookup. The deadline bounds server lookup time, not network delivery. Queue pressure logs show remaining depth and wait time when a request waited at least 250 ms or the queue is at least half full, at most once per ten seconds. Each active ping interval reports welcome count, maximum hello-to-welcome latency and disconnects. Failed joins include latency. Retries, rejections and failures identify the operation, never names or message contents.
 
 Chat appears immediately and is persisted in the background. Retries reuse the same database ID, so replaying an insert cannot duplicate the message. If the queue fills or retries fail, a message may exist only in memory. Graceful shutdown allows the worker up to five seconds to drain.
 

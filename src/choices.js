@@ -59,10 +59,14 @@ const CHOICES = (() => {
   let askOpt = null;
   function answer(yes) {
     const o = askOpt; if (!o) return;
-    askOpt = null; card.style.display = 'none';
+    cancel();
     const fn = yes ? o.onYes : o.onNo;
     if (fn) fn();
     if (api.onPick) api.onPick();
+  }
+  // Session teardown is not a player choice: don't run callbacks or relock the mouse.
+  function cancel() {
+    askOpt = null; card.style.display = 'none';
   }
   function ask(o) {
     if (!card.isConnected) document.body.appendChild(card);
@@ -77,7 +81,7 @@ const CHOICES = (() => {
   card.querySelector('#ck-ask-y').addEventListener('click', () => answer(true));
   card.querySelector('#ck-ask-n').addEventListener('click', () => answer(false));
 
-  const api = { mark, current, ask, open: () => !!current(), get asking() { return !!askOpt; }, blocked: null, onPick: null };
+  const api = { mark, current, ask, cancel, open: () => !!current(), get asking() { return !!askOpt; }, blocked: null, onPick: null };
   // capture phase, so the game's own key handling (Enter opens the chat, number keys in minigames) never sees the key
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;

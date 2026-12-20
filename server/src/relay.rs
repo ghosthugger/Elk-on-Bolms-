@@ -134,7 +134,15 @@ struct BarnState {
     updated_ms: u64,
 }
 
+#[derive(Default)]
+struct ConnectionStats {
+    welcomes: u64,
+    max_join_ms: u128,
+    disconnects: u64,
+}
+
 struct RelayInner {
+    stats: ConnectionStats,
     boat: Option<BoatState>,
     barn: BarnState,
     smashed: Vec<(u32, u64)>,
@@ -160,6 +168,7 @@ impl Relay {
         Arc::new(Self {
             config,
             inner: Mutex::new(RelayInner {
+                stats: ConnectionStats::default(),
                 boat: None,
                 barn: BarnState::default(),
                 smashed: Vec::new(),
@@ -380,10 +389,21 @@ impl Relay {
             if joined {
                 return true;
             }
+            let started = tokio::time::Instant::now();
+            let log_join = |result: &str| {
+                eprintln!(
+                    "elk relay: event=join result={result:?} latency_ms={}",
+                    started.elapsed().as_millis()
+                );
+            };
             let name = clean_name(obj.get("name").and_then(Value::as_str));
             // Don't expose the player to broadcasts until the welcome snapshot is ready.
-            let Ok(saved) = self.config.store.load_with_ts(&name).await else {
-                return false;
+            let saved = match self.config.store.load_with_ts(&name).await {
+                Ok(saved) => saved,
+                Err(reason) => {
+                    log_join(reason);
+                    return false;
+                }
             };
             let (save, save_at) = saved.unzip();
             let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -437,8 +457,11 @@ impl Relay {
                 "history": history,
             }));
             if tx.try_send(welcome).is_err() {
+                log_join("welcome queue full");
                 return false;
             }
+            inner.stats.welcomes += 1;
+            inner.stats.max_join_ms = inner.stats.max_join_ms.max(started.elapsed().as_millis());
             let join_msg = text_msg(&serde_json::json!({
                 "t": "join",
                 "n": id,
@@ -619,6 +642,13 @@ impl Relay {
     /// Runs every `ping_interval`: drops unresponsive connections and queues WebSocket pings.
     fn ping_all(&self) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let stats = std::mem::take(&mut inner.stats);
+        if stats.welcomes > 0 || stats.disconnects > 0 {
+            eprintln!(
+                "elk relay: event=connections welcomes={} max_join_ms={} disconnects={}",
+                stats.welcomes, stats.max_join_ms, stats.disconnects
+            );
+        }
         let mut dead_ids = Vec::new();
         for (&id, p) in &mut inner.players {
             if !p.alive {
@@ -904,6 +934,7 @@ fn drop_players_locked(inner: &mut RelayInner, mut pending: Vec<u32>) {
         let Some(p) = inner.players.remove(&id) else {
             continue;
         };
+        inner.stats.disconnects += 1;
         let _ = p.cancel.send(true);
         if !p.joined {
             continue;
@@ -1134,6 +1165,37 @@ mod tests {
         assert_eq!(quantize_num(Some(&serde_json::json!(-1.125)), 50_000.0), Some(-1.12));
         assert_eq!(quantize_num(Some(&serde_json::json!(-0.005)), 50_000.0), Some(0.0));
         assert_eq!(quantize_num(Some(&serde_json::json!(99_999.0)), 50_000.0), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn slow_write_bounds_other_joins_without_welcoming_an_empty_elk() {
+        use futures_util::FutureExt;
+        let store = Arc::new(crate::store::slow_store());
+        let relay = Relay::new(Config {
+            store: store.clone(),
+            ..Config::default()
+        });
+        let (id, mut messages, _) = relay.alloc_player().unwrap();
+        let (guest, mut guest_messages, _) = relay.alloc_player().unwrap();
+        let state = json!({"apples": 12});
+        let write = store.save_with_ts("Bo", &state);
+        tokio::pin!(write);
+        assert!(write.as_mut().now_or_never().is_none());
+        let start = tokio::time::Instant::now();
+        let join = relay.handle_text(id, r#"{"t":"hello","name":"Eva"}"#);
+        tokio::pin!(join);
+        assert!(join.as_mut().now_or_never().is_none());
+        assert!(relay.handle_text(guest, r#"{"t":"hello"}"#).await);
+        assert!(guest_messages.try_recv().is_ok());
+        assert_eq!(start.elapsed(), Duration::ZERO);
+        assert!(!join.await);
+        assert_eq!(start.elapsed(), Duration::from_secs(4));
+        assert!(messages.try_recv().is_err());
+        assert!(guest_messages.try_recv().is_err());
+        let (at, read) = tokio::join!(write, store.load_with_ts("Bo"));
+        assert_eq!(read.unwrap(), Some((state.clone(), at.unwrap())));
+        assert_eq!(start.elapsed(), Duration::from_secs(5));
+        store.flush().await;
     }
 
     #[tokio::test]
