@@ -233,6 +233,23 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     assert.ok((await rejoined.call('barn')).keys);
     assert.ok((await rejoined.call('propsState')).some(p => p.t === 'mailbox' && p.state === 'settled'));
     assert.equal((await rejoined.state()).police.heat, 0);
+
+    // Close the list in the same turn, before the queued pointerlockchange.
+    await wait(rejoined, () => !!document.querySelector('#reticle.on'));
+    const opened = await rejoined.page.evaluate(() => {
+      const press = code => window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      press('KeyP');
+      const visible = !document.querySelector('#mp-players').hidden;
+      press('Escape');
+      return visible;
+    });
+    assert.ok(opened);
+    await wait(rejoined, () => !document.querySelector('#reticle.on'));
+    assert.equal(await rejoined.page.isVisible('#mp-players'), false);
+    assert.equal((await rejoined.state()).paused, false);
+    await rejoined.press('Escape');
+    assert.ok((await rejoined.state()).paused, 'a separate Escape still pauses normal play');
+
     await rejoined.call('restart');
     assert.ok(distance(await rejoined.call('barn'), relay.world.barn) < 0.001);
     assert.ok(await rejoined.page.evaluate(() => Math.hypot(__barn.tractor.pitch, __barn.tractor.roll) > 0.01));

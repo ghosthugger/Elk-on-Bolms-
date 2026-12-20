@@ -199,7 +199,7 @@ const MPSYNC = (() => {
   // Keep the same buttons while refreshing distances so a tap or keyboard focus survives.
   const panel = document.getElementById('mp-players'), pill = document.getElementById('mp-pill');
   const rows = new Map();
-  let nextRefresh = 0, showMap, toggleMute;
+  let nextRefresh = 0, showMap, toggleMute, releaseMouse;
   function travel(o) {
     return activities.get(o.st?.boat ? 'boat' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
   }
@@ -244,10 +244,10 @@ const MPSYNC = (() => {
     panel.hidden = false;
     pill.setAttribute('aria-expanded', 'true');
     refresh();
-    if (document.pointerLockElement) document.exitPointerLock();
+    releaseMouse();
   }
   function init(options) {
-    ({ elk, boat, barn, say, chat, showMap, toggleMute } = options);
+    ({ elk, boat, barn, say, chat, showMap, toggleMute, releaseMouse } = options);
     NET.on('event', event);
     NET.on('world_init', initWorld);
     NET.on('world', receive);

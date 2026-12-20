@@ -45,7 +45,7 @@ const CHOICES = (() => {
   }
 
   // The start card every minigame opens with: a question with "1 / Enter = yes" and "2 / Esc = not now".
-  // opt: { title, text (HTML), yes, no, onYes, onNo }. The card lets go of the mouse so it can be clicked; a choice made
+  // opt: { title, text (HTML), yes, no, onYes, onNo }. The game releases the mouse before asking. A choice made
   // with the mouse or the keyboard calls onPick afterwards, so the game can lock the mouse again.
   const card = document.createElement('div');
   card.id = 'ck-ask';
@@ -73,7 +73,6 @@ const CHOICES = (() => {
     card.querySelector('#ck-ask-n').textContent = o.no || 'Inte nu';
     card.style.display = 'flex';
     mark(card.querySelector('#ck-ask-b'), { esc: true });
-    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   }
   card.querySelector('#ck-ask-y').addEventListener('click', () => answer(true));
   card.querySelector('#ck-ask-n').addEventListener('click', () => answer(false));

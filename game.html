@@ -3102,7 +3102,7 @@ const CHOICES = (() => {
   }
 
   // The start card every minigame opens with: a question with "1 / Enter = yes" and "2 / Esc = not now".
-  // opt: { title, text (HTML), yes, no, onYes, onNo }. The card lets go of the mouse so it can be clicked; a choice made
+  // opt: { title, text (HTML), yes, no, onYes, onNo }. The game releases the mouse before asking. A choice made
   // with the mouse or the keyboard calls onPick afterwards, so the game can lock the mouse again.
   const card = document.createElement('div');
   card.id = 'ck-ask';
@@ -3130,7 +3130,6 @@ const CHOICES = (() => {
     card.querySelector('#ck-ask-n').textContent = o.no || 'Inte nu';
     card.style.display = 'flex';
     mark(card.querySelector('#ck-ask-b'), { esc: true });
-    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   }
   card.querySelector('#ck-ask-y').addEventListener('click', () => answer(true));
   card.querySelector('#ck-ask-n').addEventListener('click', () => answer(false));
@@ -17720,7 +17719,7 @@ const MPSYNC = (() => {
   // Keep the same buttons while refreshing distances so a tap or keyboard focus survives.
   const panel = document.getElementById('mp-players'), pill = document.getElementById('mp-pill');
   const rows = new Map();
-  let nextRefresh = 0, showMap, toggleMute;
+  let nextRefresh = 0, showMap, toggleMute, releaseMouse;
   function travel(o) {
     return activities.get(o.st?.boat ? 'boat' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
   }
@@ -17765,10 +17764,10 @@ const MPSYNC = (() => {
     panel.hidden = false;
     pill.setAttribute('aria-expanded', 'true');
     refresh();
-    if (document.pointerLockElement) document.exitPointerLock();
+    releaseMouse();
   }
   function init(options) {
-    ({ elk, boat, barn, say, chat, showMap, toggleMute } = options);
+    ({ elk, boat, barn, say, chat, showMap, toggleMute, releaseMouse } = options);
     NET.on('event', event);
     NET.on('world_init', initWorld);
     NET.on('world', receive);
@@ -18757,9 +18756,7 @@ const MPSYNC = (() => {
     ended = true;
     SAVE.clear(); MPSYNC.reset();
     if (chatOpen) closeChat(false);
-    if (document.pointerLockElement === cv && document.exitPointerLock) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
     endCard.className = 'card ' + kind;
     document.getElementById('end-title').textContent = title;
     document.getElementById('end-sub').textContent = sub;
@@ -18782,9 +18779,7 @@ const MPSYNC = (() => {
     SAVE.clear(); MPSYNC.reset();
     paused = false;
     if (chatOpen) closeChat(false);
-    if (document.pointerLockElement === cv && document.exitPointerLock) {
-      document.exitPointerLock();
-    }
+    releaseMouse();
     pauseOv.classList.remove('on');
     endOv.classList.remove('on');
     if (stopBtn) stopBtn.classList.remove('on');
@@ -19008,12 +19003,18 @@ const MPSYNC = (() => {
   addEventListener('keyup', e => { K[e.code] = 0; });
   addEventListener('blur', clearKeys);
 
+  // An overlay may close before the browser delivers its unlock notification.
+  // Mark intentional releases now so only a live mouse lock can trigger pause.
+  function releaseMouse() {
+    isLocked = false;
+    if (document.pointerLockElement === cv && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (e) {}
+    }
+  }
   document.addEventListener('pointerlockchange', () => {
     const wasLocked = isLocked;
     isLocked = (document.pointerLockElement === cv);
     reticle.classList.toggle('on', isLocked);
-    // The start card can already be closed when its unlock notification arrives.
-    // Only a transition out of a live mouse lock should pause the game.
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
       if (chatOpen) closeChat(false);
@@ -19049,7 +19050,7 @@ const MPSYNC = (() => {
   // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
   function askStart(o) {
     clearKeys(); elk.sp = 0;
-    isLocked = false;  // CHOICES.ask releases the cursor intentionally
+    releaseMouse();
     CHOICES.ask(o);
   }
 
@@ -19819,7 +19820,7 @@ const MPSYNC = (() => {
       SAVE.saveGlResume(SAVE.buildState(saveContext()));
       SAVE.requestSave('glloss', true);
     }
-    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+    releaseMouse();
     clearKeys();
     document.getElementById('gl-lost').classList.add('on');
   });
@@ -19926,9 +19927,7 @@ const MPSYNC = (() => {
     clearKeys();
     joy = null; jx = jz = 0; drag = null;
     if (jb) jb.style.display = 'none';
-    if (document.pointerLockElement === cv && document.exitPointerLock) {
-      try { document.exitPointerLock(); } catch (e) {}
-    }
+    releaseMouse();
     mpChatIn.placeholder = isTouch ? 'Skriv till andra älgar…' : 'Skriv till andra älgar… (Esc stänger)';
     mpChat.classList.add('open');
     mpChat.classList.remove('idle');
@@ -19996,7 +19995,7 @@ const MPSYNC = (() => {
       // Release pointer lock before requesting microphone permission so the browser prompt is clickable.
       if (!isTouch && document.pointerLockElement === cv && document.exitPointerLock) {
         voicePrompting = true;
-        try { document.exitPointerLock(); } catch (e) {}
+        releaseMouse();
       }
       VOICE.join().then(res => {
         voicePrompting = false;
@@ -20112,7 +20111,7 @@ const MPSYNC = (() => {
     VOICE.onNotice(msg => say(msg, 3200));
     renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
   }
-  MPSYNC.init({ elk, boat: BOATX, barn: BARNX, say, chat: appendChatMsg, toggleMute: toggleMutePlayer,
+  MPSYNC.init({ elk, boat: BOATX, barn: BARNX, say, chat: appendChatMsg, toggleMute: toggleMutePlayer, releaseMouse,
     showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
   });
   function netTick(dt) {
