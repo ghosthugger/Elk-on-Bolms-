@@ -17,6 +17,14 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
   - **Apples:** eating an apple counts up, and the run ends at 25.
   - **Coronet:** walking up to the boat shows the start card, the race starts, and Esc brings the elk back to Bolmsö.
 
+- `world.test.mjs`: the safety net for changing the game's core (`game.js`, `police.js`, `wolves.js`).
+  - **Collision:** galloping at a house, from the front and from the side, stops the elk at the wall.
+  - **Water:** the elk swims in deep water near the Coronet's buoy and walks again on land.
+  - **Gaits:** galloping uses up stamina and trotting doesn't.
+  - **Police:** smashing mailboxes gives a star, and an elk that stands still gets caught, unhurt.
+  - **Wolves:** a pack can end the run, and wolves bring no police (rule 7).
+  - **Restart:** a new run starts clean, so the same keys lead to the same place.
+
 Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
 
 ## Running them yourself
@@ -48,6 +56,9 @@ Opening `game.html?test` turns on test mode. Nothing changes for players, who ne
 | `face(h)` | Turn the camera so W runs towards heading `h`. |
 | `state()` | Apples eaten, run time, whether the run has ended, the elk, police stars and heat, why heat went up (`why`), the start card and which minigame is open. |
 | `villagers()`, `apples()`, `props(type)`, `coronet()` | Where things are in the world. |
+| `buildings(x, z, r)` | Building colliders within `r` m: centre, half-sizes `hw`/`hd` and axis `c`/`s`. |
+| `wolves()` | Where each wolf lives (`x`, `z`) and how far it patrols (`r`). |
+| `ground(x, z)` | Ground height at a point. Below about -1.3 the elk swims. |
 
 The harness (`harness.mjs`) keeps the tests offline. No high scores are read or saved, and no multiplayer server is joined.
 
