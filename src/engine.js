@@ -1,6 +1,6 @@
 // ============================================================================
 //  The Elk of Bolmsö — WebGL2 3D Engine (src/engine.js)
-//  Provides top-level globals: M4, tp, rnd, Geo, ENG
+//  Provides top-level globals: M4, tp, rnd, Geo, SOLID, ENG
 // ============================================================================
 
 // ---------- 4x4 Column-Major Matrix Math ----------
@@ -228,6 +228,103 @@ class Geo {
     this.quad(P[0], P[1], P[2], P[3], [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5]);
   }
 }
+
+// ---------- Shared 2D collision against oriented boxes (buildings, cars, barriers) ----------
+// A box is { x, z, hw, hd, c, s }: centre, half-sizes along its own axes u = (c, s) and v = (-s, c).
+// Everything that keeps something out of a building or a car uses these, so a fix here reaches the elk,
+// the police, the wolves and the camera alike (constitution rule 16).
+const SOLID = (() => {
+  const CELL = 32;          // grid cell size (m) for big lists such as the island's ~2,000 buildings
+  const MAX_PAD = 4;        // grid lookups are exact for pads up to this; larger pads check every box
+  const GRID_MIN = 64;      // shorter lists are just scanned
+  const grids = new WeakMap();
+  const key = (i, j) => i * 65536 + j;
+
+  // The grid for a list: every box is filed under each cell its (padded) footprint touches, in list order
+  function gridFor(list) {
+    let g = grids.get(list);
+    if (g && g.n === list.length) return g;
+    g = { n: list.length, cells: new Map() };
+    for (let k = 0; k < list.length; k++) {
+      const b = list[k], R = Math.hypot(b.hw, b.hd) + MAX_PAD;
+      const i0 = Math.floor((b.x - R) / CELL), i1 = Math.floor((b.x + R) / CELL);
+      const j0 = Math.floor((b.z - R) / CELL), j1 = Math.floor((b.z + R) / CELL);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const kk = key(i, j);
+        let L = g.cells.get(kk);
+        if (!L) g.cells.set(kk, L = []);
+        L.push(k);
+      }
+    }
+    grids.set(list, g);
+    return g;
+  }
+  const ALL = [];
+  // Indices of the boxes in list that can contain (x, z) grown by pad, in list order
+  function candidates(list, x, z, pad) {
+    if (list.length < GRID_MIN || pad > MAX_PAD) return null;
+    return gridFor(list).cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || ALL;
+  }
+
+  function inBox(b, x, z, pad = 0) {
+    const dx = x - b.x, dz = z - b.z;
+    return Math.abs(dx * b.c + dz * b.s) < b.hw + pad && Math.abs(-dx * b.s + dz * b.c) < b.hd + pad;
+  }
+  // If (x, z) is inside b grown by pad, move it straight out through the nearest side.
+  // Writes the point to out and returns true if it moved.
+  function pushBox(b, x, z, pad, out) {
+    const dx = x - b.x, dz = z - b.z;
+    const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
+    const hw = b.hw + pad, hd = b.hd + pad;
+    if (!(Math.abs(u) < hw && Math.abs(v) < hd)) return false;
+    let U = u, V = v;
+    if (hw - Math.abs(u) < hd - Math.abs(v)) U = (u >= 0 ? 1 : -1) * hw;
+    else V = (v >= 0 ? 1 : -1) * hd;
+    out[0] = b.x + U * b.c - V * b.s;
+    out[1] = b.z + U * b.s + V * b.c;
+    return true;
+  }
+  // Cars and road barriers store a yaw r (u = (cos r, -sin r)); this is the same box in that form
+  const tmp = { x: 0, z: 0, hw: 0, hd: 0, c: 1, s: 0 };
+  function pushYawBox(cx, cz, hw, hd, r, x, z, out) {
+    tmp.x = cx; tmp.z = cz; tmp.hw = hw; tmp.hd = hd; tmp.c = Math.cos(r); tmp.s = -Math.sin(r);
+    return pushBox(tmp, x, z, 0, out);
+  }
+  // Keep (x, z) outside a circle of radius r around (cx, cz)
+  function pushCircle(cx, cz, r, x, z, out) {
+    const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (!(d2 < r * r && d2 > 1e-6)) return false;
+    const d = Math.sqrt(d2);
+    out[0] = cx + (dx / d) * r; out[1] = cz + (dz / d) * r;
+    return true;
+  }
+
+  // Push (x, z) out of every box in list in turn (grown by pad). onHit(box, index) is called for each box it was in.
+  // Returns a new [x, z].
+  function pushOut(list, x, z, pad = 0, onHit) {
+    const out = [x, z];
+    const ids = candidates(list, x, z, pad);
+    const n = ids ? ids.length : list.length;
+    for (let k = 0; k < n; k++) {
+      const i = ids ? ids[k] : k, b = list[i];
+      if (pushBox(b, out[0], out[1], pad, out) && onHit) onHit(b, i);
+    }
+    return out;
+  }
+  // Index of the first box in list that contains (x, z) grown by pad and passes test(box, index), or -1
+  function hit(list, x, z, pad = 0, test) {
+    const ids = candidates(list, x, z, pad);
+    const n = ids ? ids.length : list.length;
+    for (let k = 0; k < n; k++) {
+      const i = ids ? ids[k] : k, b = list[i];
+      if (inBox(b, x, z, pad) && (!test || test(b, i))) return i;
+    }
+    return -1;
+  }
+  const inside = (list, x, z, pad = 0) => hit(list, x, z, pad) >= 0;
+
+  return { inBox, pushBox, pushYawBox, pushCircle, pushOut, hit, inside };
+})();
 
 // ---------- WebGL2 Renderer & Particle Engine ----------
 const ENG = (() => {

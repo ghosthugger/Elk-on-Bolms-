@@ -248,40 +248,8 @@ const POLICE = (() => {
     return s;
   }
 
-  function isInBuilding(x, z, pad = 0) {
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = x - b.x;
-      const dz = z - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad) return true;
-    }
-    return false;
-  }
-
-  function pushOutBuildings(x, z, pad = 0) {
-    let nx = x, nz = z;
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = nx - b.x;
-      const dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      const hw = b.hw + pad;
-      const hd = b.hd + pad;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u);
-        const pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-      }
-    }
-    return [nx, nz];
-  }
+  const isInBuilding = (x, z, pad = 0) => SOLID.inside(blds, x, z, pad);
+  const pushOutBuildings = (x, z, pad = 0) => SOLID.pushOut(blds, x, z, pad);
 
   function hasClearLOS(ax, az, bx, bz) {
     const steps = 5;
@@ -841,14 +809,9 @@ const POLICE = (() => {
     }
 
     // 5. Buildings (rattling walls with 2.5s cooldown per building)
-    for (let i = 0; i < blds.length; i++) {
-      if (bldRamCd[i] > 0) continue;
-      const b = blds[i];
-      const dx = ix - b.x;
-      const dz = iz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + 1.15 && Math.abs(v) < b.hd + 1.15) {
+    {
+      const i = SOLID.hit(blds, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
+      if (i >= 0) {
         bldRamCd[i] = 2.5;
         const gy = safeH(ix, iz);
         burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
@@ -857,7 +820,6 @@ const POLICE = (() => {
         addHeat(12, 'Skallade en stuga!', ix, iz, 120);
         hitCount++;
         recordMsg('Skallade en stuga! Den arga ägaren ringde 112!', 1);
-        break;
       }
     }
 
@@ -2237,6 +2199,7 @@ const POLICE = (() => {
   function collide(nx, nz) {
     let x = Number.isFinite(nx) ? nx : 0;
     let z = Number.isFinite(nz) ? nz : 0;
+    const P = [x, z];
 
     // Parked cars & intact props
     for (let i = 0; i < props.length; i++) {
@@ -2245,57 +2208,17 @@ const POLICE = (() => {
 
       if (p.spec.isCar) {
         // Oriented bounding box push-out for parked Volvos
-        const c = Math.cos(p.ry);
-        const s = Math.sin(p.ry);
-        const dx = x - p.x;
-        const dz = z - p.z;
-        const u = dx * c - dz * s;
-        const v = dx * s + dz * c;
-        const hw = (p.spec.hw || 1.08) + 0.6;
-        const hd = (p.spec.hd || 2.35) + 0.6;
-        if (Math.abs(u) < hw && Math.abs(v) < hd) {
-          const pu = hw - Math.abs(u);
-          const pv = hd - Math.abs(v);
-          let U = u, V = v;
-          if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-          else V = (v >= 0 ? 1 : -1) * hd;
-          x = p.x + U * c + V * s;
-          z = p.z - U * s + V * c;
-        }
+        if (SOLID.pushYawBox(p.x, p.z, (p.spec.hw || 1.08) + 0.6, (p.spec.hd || 2.35) + 0.6, p.ry, x, z, P)) { x = P[0]; z = P[1]; }
       } else if (p.state === 'intact') {
         // Light circle collision for intact props (tables/fences/crates/etc.)
-        const r = p.spec.radius + 0.45;
-        const dx = x - p.x;
-        const dz = z - p.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r && d2 > 1e-6) {
-          const d = Math.sqrt(d2);
-          x = p.x + (dx / d) * r;
-          z = p.z + (dz / d) * r;
-        }
+        if (SOLID.pushCircle(p.x, p.z, p.spec.radius + 0.45, x, z, P)) { x = P[0]; z = P[1]; }
       }
     }
 
     // Active police cruisers (OBB push-out)
     for (let i = 0; i < cruisers.length; i++) {
       const car = cruisers[i];
-      const c = Math.cos(car.h);
-      const s = Math.sin(car.h);
-      const dx = x - car.x;
-      const dz = z - car.z;
-      const u = dx * c - dz * s;
-      const v = dx * s + dz * c;
-      const hw = 1.65;
-      const hd = 2.85;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u);
-        const pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        x = car.x + U * c + V * s;
-        z = car.z - U * s + V * c;
-      }
+      if (SOLID.pushYawBox(car.x, car.z, 1.65, 2.85, car.h, x, z, P)) { x = P[0]; z = P[1]; }
     }
 
     return [x, z];

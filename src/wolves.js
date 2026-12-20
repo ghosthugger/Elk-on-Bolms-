@@ -13,20 +13,7 @@ const WOLVES = (() => {
   let camEye = [0, 10, 0];
 
   function resolveSolid(nx, nz) {
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) {
-        const pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * b.hw;
-        else V = (v >= 0 ? 1 : -1) * b.hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-      }
-    }
+    [nx, nz] = SOLID.pushOut(blds, nx, nz);
     if (treeCollide) {
       const p = treeCollide(nx, nz, 0.45);
       nx = p[0]; nz = p[1];

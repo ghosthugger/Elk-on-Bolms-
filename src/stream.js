@@ -82,26 +82,8 @@ const STREAM = (() => {
     }
     const tileDist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x1), Math.max(t.z0 - z, 0, z - t.z1));
 
-    // building lookup for keeping trees out of houses
-    const BH = new Map();
-    for (const b of colliders) {
-      const k = Math.floor(b.x / 32) + ',' + Math.floor(b.z / 32);
-      if (!BH.has(k)) BH.set(k, []);
-      BH.get(k).push(b);
-    }
-    function inBuilding(x, z, pad) {
-      const kx = Math.floor(x / 32), kz = Math.floor(z / 32);
-      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
-        const L = BH.get((kx + a) + ',' + (kz + c));
-        if (!L) continue;
-        for (const b of L) {
-          const dx = x - b.x, dz = z - b.z;
-          const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
-          if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad) return true;
-        }
-      }
-      return false;
-    }
+    // keeping trees out of houses
+    const inBuilding = (x, z, pad) => SOLID.inside(colliders, x, z, pad);
 
     // exact road / track lookup so no tree or bush ever stands on a road (the 6 m biome map is too coarse for that)
     const RC = 32, RH = new Map();

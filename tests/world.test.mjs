@@ -44,6 +44,18 @@ test('collision: a house stops the elk, from the front and from the side', async
   assert.ok(tried >= 4, `the elk reached a wall ${tried} times`);
 });
 
+test('mischief: ramming a house rattles it once and raises police heat', async () => {
+  const s0 = await freshRun();
+  const b = (await g.call('buildings', s0.elk.x, s0.elk.z, 400)).find(b => b.hw > 3 && b.hd > 3);
+  const from = atB(b, 0, -b.hd - 1.6), to = atB(b, 0, 0);
+  await g.call('teleport', from.x, from.z, heading(from, to));
+  await g.press('KeyF');
+  await g.seconds(0.6);
+  const s = await g.state();
+  assert.ok(s.why.some(w => /stuga/.test(w)), `reasons for heat: ${JSON.stringify(s.why)}`);
+  assert.ok(s.police.heat > 0, 'police heat goes up');
+});
+
 test('water: the elk swims in deep water and walks on land', async () => {
   const s0 = await freshRun();
   assert.equal(s0.elk.swim, false, 'not swimming at the start');

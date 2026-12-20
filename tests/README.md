@@ -19,6 +19,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 
 - `world.test.mjs`: the safety net for changing the game's core (`game.js`, `police.js`, `wolves.js`).
   - **Collision:** galloping at a house, from the front and from the side, stops the elk at the wall.
+  - **Ramming a house:** headbutting a wall gives police heat ("Skallade en stuga!").
   - **Water:** the elk swims in deep water near the Coronet's buoy and walks again on land.
   - **Gaits:** galloping uses up stamina and trotting doesn't.
   - **Police:** smashing mailboxes gives a star, and an elk that stands still gets caught, unhurt.

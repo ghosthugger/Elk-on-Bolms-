@@ -385,7 +385,7 @@ window.showWin=showWin;window.fmt=fmt;
 // === src/engine.js ===
 // ============================================================================
 //  The Elk of Bolmsö — WebGL2 3D Engine (src/engine.js)
-//  Provides top-level globals: M4, tp, rnd, Geo, ENG
+//  Provides top-level globals: M4, tp, rnd, Geo, SOLID, ENG
 // ============================================================================
 
 // ---------- 4x4 Column-Major Matrix Math ----------
@@ -613,6 +613,103 @@ class Geo {
     this.quad(P[0], P[1], P[2], P[3], [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5]);
   }
 }
+
+// ---------- Shared 2D collision against oriented boxes (buildings, cars, barriers) ----------
+// A box is { x, z, hw, hd, c, s }: centre, half-sizes along its own axes u = (c, s) and v = (-s, c).
+// Everything that keeps something out of a building or a car uses these, so a fix here reaches the elk,
+// the police, the wolves and the camera alike (constitution rule 16).
+const SOLID = (() => {
+  const CELL = 32;          // grid cell size (m) for big lists such as the island's ~2,000 buildings
+  const MAX_PAD = 4;        // grid lookups are exact for pads up to this; larger pads check every box
+  const GRID_MIN = 64;      // shorter lists are just scanned
+  const grids = new WeakMap();
+  const key = (i, j) => i * 65536 + j;
+
+  // The grid for a list: every box is filed under each cell its (padded) footprint touches, in list order
+  function gridFor(list) {
+    let g = grids.get(list);
+    if (g && g.n === list.length) return g;
+    g = { n: list.length, cells: new Map() };
+    for (let k = 0; k < list.length; k++) {
+      const b = list[k], R = Math.hypot(b.hw, b.hd) + MAX_PAD;
+      const i0 = Math.floor((b.x - R) / CELL), i1 = Math.floor((b.x + R) / CELL);
+      const j0 = Math.floor((b.z - R) / CELL), j1 = Math.floor((b.z + R) / CELL);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const kk = key(i, j);
+        let L = g.cells.get(kk);
+        if (!L) g.cells.set(kk, L = []);
+        L.push(k);
+      }
+    }
+    grids.set(list, g);
+    return g;
+  }
+  const ALL = [];
+  // Indices of the boxes in list that can contain (x, z) grown by pad, in list order
+  function candidates(list, x, z, pad) {
+    if (list.length < GRID_MIN || pad > MAX_PAD) return null;
+    return gridFor(list).cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || ALL;
+  }
+
+  function inBox(b, x, z, pad = 0) {
+    const dx = x - b.x, dz = z - b.z;
+    return Math.abs(dx * b.c + dz * b.s) < b.hw + pad && Math.abs(-dx * b.s + dz * b.c) < b.hd + pad;
+  }
+  // If (x, z) is inside b grown by pad, move it straight out through the nearest side.
+  // Writes the point to out and returns true if it moved.
+  function pushBox(b, x, z, pad, out) {
+    const dx = x - b.x, dz = z - b.z;
+    const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
+    const hw = b.hw + pad, hd = b.hd + pad;
+    if (!(Math.abs(u) < hw && Math.abs(v) < hd)) return false;
+    let U = u, V = v;
+    if (hw - Math.abs(u) < hd - Math.abs(v)) U = (u >= 0 ? 1 : -1) * hw;
+    else V = (v >= 0 ? 1 : -1) * hd;
+    out[0] = b.x + U * b.c - V * b.s;
+    out[1] = b.z + U * b.s + V * b.c;
+    return true;
+  }
+  // Cars and road barriers store a yaw r (u = (cos r, -sin r)); this is the same box in that form
+  const tmp = { x: 0, z: 0, hw: 0, hd: 0, c: 1, s: 0 };
+  function pushYawBox(cx, cz, hw, hd, r, x, z, out) {
+    tmp.x = cx; tmp.z = cz; tmp.hw = hw; tmp.hd = hd; tmp.c = Math.cos(r); tmp.s = -Math.sin(r);
+    return pushBox(tmp, x, z, 0, out);
+  }
+  // Keep (x, z) outside a circle of radius r around (cx, cz)
+  function pushCircle(cx, cz, r, x, z, out) {
+    const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (!(d2 < r * r && d2 > 1e-6)) return false;
+    const d = Math.sqrt(d2);
+    out[0] = cx + (dx / d) * r; out[1] = cz + (dz / d) * r;
+    return true;
+  }
+
+  // Push (x, z) out of every box in list in turn (grown by pad). onHit(box, index) is called for each box it was in.
+  // Returns a new [x, z].
+  function pushOut(list, x, z, pad = 0, onHit) {
+    const out = [x, z];
+    const ids = candidates(list, x, z, pad);
+    const n = ids ? ids.length : list.length;
+    for (let k = 0; k < n; k++) {
+      const i = ids ? ids[k] : k, b = list[i];
+      if (pushBox(b, out[0], out[1], pad, out) && onHit) onHit(b, i);
+    }
+    return out;
+  }
+  // Index of the first box in list that contains (x, z) grown by pad and passes test(box, index), or -1
+  function hit(list, x, z, pad = 0, test) {
+    const ids = candidates(list, x, z, pad);
+    const n = ids ? ids.length : list.length;
+    for (let k = 0; k < n; k++) {
+      const i = ids ? ids[k] : k, b = list[i];
+      if (inBox(b, x, z, pad) && (!test || test(b, i))) return i;
+    }
+    return -1;
+  }
+  const inside = (list, x, z, pad = 0) => hit(list, x, z, pad) >= 0;
+
+  return { inBox, pushBox, pushYawBox, pushCircle, pushOut, hit, inside };
+})();
 
 // ---------- WebGL2 Renderer & Particle Engine ----------
 const ENG = (() => {
@@ -10838,20 +10935,7 @@ const WOLVES = (() => {
   let camEye = [0, 10, 0];
 
   function resolveSolid(nx, nz) {
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) {
-        const pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * b.hw;
-        else V = (v >= 0 ? 1 : -1) * b.hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-      }
-    }
+    [nx, nz] = SOLID.pushOut(blds, nx, nz);
     if (treeCollide) {
       const p = treeCollide(nx, nz, 0.45);
       nx = p[0]; nz = p[1];
@@ -11406,40 +11490,8 @@ const POLICE = (() => {
     return s;
   }
 
-  function isInBuilding(x, z, pad = 0) {
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = x - b.x;
-      const dz = z - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad) return true;
-    }
-    return false;
-  }
-
-  function pushOutBuildings(x, z, pad = 0) {
-    let nx = x, nz = z;
-    for (let i = 0; i < blds.length; i++) {
-      const b = blds[i];
-      const dx = nx - b.x;
-      const dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      const hw = b.hw + pad;
-      const hd = b.hd + pad;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u);
-        const pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-      }
-    }
-    return [nx, nz];
-  }
+  const isInBuilding = (x, z, pad = 0) => SOLID.inside(blds, x, z, pad);
+  const pushOutBuildings = (x, z, pad = 0) => SOLID.pushOut(blds, x, z, pad);
 
   function hasClearLOS(ax, az, bx, bz) {
     const steps = 5;
@@ -11999,14 +12051,9 @@ const POLICE = (() => {
     }
 
     // 5. Buildings (rattling walls with 2.5s cooldown per building)
-    for (let i = 0; i < blds.length; i++) {
-      if (bldRamCd[i] > 0) continue;
-      const b = blds[i];
-      const dx = ix - b.x;
-      const dz = iz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + 1.15 && Math.abs(v) < b.hd + 1.15) {
+    {
+      const i = SOLID.hit(blds, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
+      if (i >= 0) {
         bldRamCd[i] = 2.5;
         const gy = safeH(ix, iz);
         burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
@@ -12015,7 +12062,6 @@ const POLICE = (() => {
         addHeat(12, 'Skallade en stuga!', ix, iz, 120);
         hitCount++;
         recordMsg('Skallade en stuga! Den arga ägaren ringde 112!', 1);
-        break;
       }
     }
 
@@ -13395,6 +13441,7 @@ const POLICE = (() => {
   function collide(nx, nz) {
     let x = Number.isFinite(nx) ? nx : 0;
     let z = Number.isFinite(nz) ? nz : 0;
+    const P = [x, z];
 
     // Parked cars & intact props
     for (let i = 0; i < props.length; i++) {
@@ -13403,57 +13450,17 @@ const POLICE = (() => {
 
       if (p.spec.isCar) {
         // Oriented bounding box push-out for parked Volvos
-        const c = Math.cos(p.ry);
-        const s = Math.sin(p.ry);
-        const dx = x - p.x;
-        const dz = z - p.z;
-        const u = dx * c - dz * s;
-        const v = dx * s + dz * c;
-        const hw = (p.spec.hw || 1.08) + 0.6;
-        const hd = (p.spec.hd || 2.35) + 0.6;
-        if (Math.abs(u) < hw && Math.abs(v) < hd) {
-          const pu = hw - Math.abs(u);
-          const pv = hd - Math.abs(v);
-          let U = u, V = v;
-          if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-          else V = (v >= 0 ? 1 : -1) * hd;
-          x = p.x + U * c + V * s;
-          z = p.z - U * s + V * c;
-        }
+        if (SOLID.pushYawBox(p.x, p.z, (p.spec.hw || 1.08) + 0.6, (p.spec.hd || 2.35) + 0.6, p.ry, x, z, P)) { x = P[0]; z = P[1]; }
       } else if (p.state === 'intact') {
         // Light circle collision for intact props (tables/fences/crates/etc.)
-        const r = p.spec.radius + 0.45;
-        const dx = x - p.x;
-        const dz = z - p.z;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < r * r && d2 > 1e-6) {
-          const d = Math.sqrt(d2);
-          x = p.x + (dx / d) * r;
-          z = p.z + (dz / d) * r;
-        }
+        if (SOLID.pushCircle(p.x, p.z, p.spec.radius + 0.45, x, z, P)) { x = P[0]; z = P[1]; }
       }
     }
 
     // Active police cruisers (OBB push-out)
     for (let i = 0; i < cruisers.length; i++) {
       const car = cruisers[i];
-      const c = Math.cos(car.h);
-      const s = Math.sin(car.h);
-      const dx = x - car.x;
-      const dz = z - car.z;
-      const u = dx * c - dz * s;
-      const v = dx * s + dz * c;
-      const hw = 1.65;
-      const hd = 2.85;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u);
-        const pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        x = car.x + U * c + V * s;
-        z = car.z - U * s + V * c;
-      }
+      if (SOLID.pushYawBox(car.x, car.z, 1.65, 2.85, car.h, x, z, P)) { x = P[0]; z = P[1]; }
     }
 
     return [x, z];
@@ -13733,26 +13740,8 @@ const STREAM = (() => {
     }
     const tileDist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x1), Math.max(t.z0 - z, 0, z - t.z1));
 
-    // building lookup for keeping trees out of houses
-    const BH = new Map();
-    for (const b of colliders) {
-      const k = Math.floor(b.x / 32) + ',' + Math.floor(b.z / 32);
-      if (!BH.has(k)) BH.set(k, []);
-      BH.get(k).push(b);
-    }
-    function inBuilding(x, z, pad) {
-      const kx = Math.floor(x / 32), kz = Math.floor(z / 32);
-      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) {
-        const L = BH.get((kx + a) + ',' + (kz + c));
-        if (!L) continue;
-        for (const b of L) {
-          const dx = x - b.x, dz = z - b.z;
-          const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
-          if (Math.abs(u) < b.hw + pad && Math.abs(v) < b.hd + pad) return true;
-        }
-      }
-      return false;
-    }
+    // keeping trees out of houses
+    const inBuilding = (x, z, pad) => SOLID.inside(colliders, x, z, pad);
 
     // exact road / track lookup so no tree or bush ever stands on a road (the 6 m biome map is too coarse for that)
     const RC = 32, RH = new Map();
@@ -17129,15 +17118,7 @@ const VOICE = (() => {
   window.__boat = BOATX;
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
-  function inAnyBuilding(x, z) {
-    for (let i = 0; i < BLD.length; i++) {
-      const b = BLD[i], dx = x - b.x, dz = z - b.z;
-      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
-      const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + 0.3 && Math.abs(v) < b.hd + 0.3) return true;
-    }
-    return false;
-  }
+  const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
@@ -18138,39 +18119,14 @@ const VOICE = (() => {
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
     // Building OBB collisions + Full Island Landmark OBB colliders (Bolmsöbron barrier/rails, Ferry gate/hull, Church)
-    for (let i = 0; i < BLD.length; i++) {
-      const b = BLD[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) {
-        const pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * b.hw;
-        else V = (v >= 0 ? 1 : -1) * b.hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
+    [nx, nz] = SOLID.pushOut(BLD, nx, nz);
+    [nx, nz] = SOLID.pushOut(ISLAND_COLS, nx, nz, 0.55, b => {
+      if (b.msg && borderWarnCd <= 0) {
+        borderWarnCd = 3.2;
+        say(b.msg, 2600);
       }
-    }
-    for (let i = 0; i < ISLAND_COLS.length; i++) {
-      const b = ISLAND_COLS[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      const hw = b.hw + 0.55, hd = b.hd + 0.55;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-        if (b.msg && borderWarnCd <= 0) {
-          borderWarnCd = 3.2;
-          say(b.msg, 2600);
-        }
-      }
-    }
+    });
+    const P = [nx, nz];
 
     // Tree trunk collisions
     if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
@@ -18180,8 +18136,7 @@ const VOICE = (() => {
     // Log piles & boat collisions
     for (let i = 0; i < logColliders.length; i++) {
       const lc = logColliders[i];
-      const dx = nx - lc.x, dz = nz - lc.z, d = Math.hypot(dx, dz);
-      if (d < lc.r && d > 0.001) { nx = lc.x + (dx / d) * lc.r; nz = lc.z + (dz / d) * lc.r; }
+      if (SOLID.pushCircle(lc.x, lc.z, lc.r, nx, nz, P)) { nx = P[0]; nz = P[1]; }
     }
 
     // Large mossy boulders collision
@@ -18192,8 +18147,7 @@ const VOICE = (() => {
         if (!L) continue;
         for (let i = 0; i < L.length; i++) {
           const rk = L[i];
-          const dx = nx - rk[0], dz = nz - rk[1], rr = 0.72 * rk[2], d = Math.hypot(dx, dz);
-          if (d < rr && d > 0.001) { nx = rk[0] + (dx / d) * rr; nz = rk[1] + (dz / d) * rr; }
+          if (SOLID.pushCircle(rk[0], rk[1], 0.72 * rk[2], nx, nz, P)) { nx = P[0]; nz = P[1]; }
         }
       }
     }
@@ -18205,18 +18159,8 @@ const VOICE = (() => {
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
       const br = BARRIERS[i];
-      const dx = nx - br.x, dz = nz - br.z;
-      const c = Math.cos(br.r), s = Math.sin(br.r);
-      const u = dx * c - dz * s;
-      const v = dx * s + dz * c;
-      const hw = (br.w || 6) * 0.55, hd = 1.1;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = br.x + U * c + V * s;
-        nz = br.z - U * s + V * c;
+      if (SOLID.pushYawBox(br.x, br.z, (br.w || 6) * 0.55, 1.1, br.r, nx, nz, P)) {
+        nx = P[0]; nz = P[1];
         if (borderWarnCd <= 0) {
           borderWarnCd = 3.5;
           say('Här är vägen avstängd. Ta en annan väg runt.', 2400);
@@ -18419,32 +18363,9 @@ const VOICE = (() => {
       }
 
       // Building & tall landmark OBB check
-      let hitSolid = false;
-      for (let i = 0; i < BLD.length; i++) {
-        const b = BLD[i];
-        const dx = px - b.x, dz = pz - b.z;
-        const u = dx * b.c + dz * b.s;
-        const v = -dx * b.s + dz * b.c;
-        if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + (b.h || 4) + 2.5) {
-          maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-          hitSolid = true;
-          break;
-        }
-      }
-      if (!hitSolid) {
-        for (let i = 0; i < ISLAND_COLS.length; i++) {
-          const b = ISLAND_COLS[i];
-          if ((b.h || 0) < 2.5) continue;
-          const dx = px - b.x, dz = pz - b.z;
-          const u = dx * b.c + dz * b.s;
-          const v = -dx * b.s + dz * b.c;
-          if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + b.h + 2.0) {
-            maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-            hitSolid = true;
-            break;
-          }
-        }
-      }
+      let hitSolid = SOLID.hit(BLD, px, pz, 0.45, b => py < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
+        SOLID.hit(ISLAND_COLS, px, pz, 0.45, b => (b.h || 0) >= 2.5 && py < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+      if (hitSolid) maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
       if (hitSolid) break;
 
       // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
