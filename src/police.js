@@ -502,7 +502,7 @@ const POLICE = (() => {
       const gy = safeH(p.x, p.z);
       const r = Number.isFinite(p.r) ? p.r : 0;
       props.push({
-        id: i,
+        idx: i,
         t: p.t,
         spec,
         origX: p.x,
@@ -623,8 +623,8 @@ const POLICE = (() => {
   }
 
   // ---------- Prop Launching & Ramming ----------
-  function smashProp(p, dirX, dirZ, elkSpeed) {
-    const spec = p.spec;
+  // Purely visual launch. Only a local ram can award loot, chaos or police heat.
+  function launchProp(p, dirX, dirZ, elkSpeed, debris) {
     p.state = 'flying';
     const spd = 8.5 + Math.min(10, (elkSpeed || 0) * 0.65) + Math.random() * 3.0;
     const spread = (Math.random() - 0.5) * 0.45;
@@ -638,7 +638,21 @@ const POLICE = (() => {
     p.vry = (Math.random() - 0.5) * 10;
     p.vrz = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
 
-    burst(p.x, p.y + spec.comY, p.z, 13, spec.debris, 6.2, 0.22, 0.7, 14);
+    if (debris) burst(p.x, p.y + p.spec.comY, p.z, 13, p.spec.debris, 6.2, 0.22, 0.7, 14);
+  }
+  function applyRemoteSmash(idx, fromX, fromZ, elkX, elkZ) {
+    const p = props[idx]?.idx === idx ? props[idx] : props.find(q => q.idx === idx);
+    if (!p || p.state !== 'intact' || p.spec.isCar) return;
+    if (elkX === undefined) { p.state = 'settled'; p.rz = Math.PI / 2; return; }
+    const dist = Math.hypot(p.x - elkX, p.z - elkZ);
+    const dx = p.x - (fromX ?? p.x), dz = p.z - (fromZ ?? p.z), len = Math.hypot(dx, dz);
+    launchProp(p, len ? dx / len : Math.sin(p.ry), len ? dz / len : Math.cos(p.ry), 8, dist < 160);
+    if (dist < 90) playAudio('smash', p.spec.sound);
+  }
+  function smashProp(p, dirX, dirZ, elkSpeed) {
+    const spec = p.spec;
+    launchProp(p, dirX, dirZ, elkSpeed, true);
+    if (cb && cb.onPropSmash) cb.onPropSmash(p.idx, p.x, p.z);
     let outMsg = spec.msg;
     let heatAmt = spec.heat;
     if (p.t === 'crate') {
@@ -2408,6 +2422,7 @@ const POLICE = (() => {
     trySanctuary,
     hasNearbyVillager,
     getMinimapEntities,
-    getStats,
+    getStats, applyRemoteSmash,
+    propsState: () => props.map(({ idx, t, state }) => ({ idx, t, state })),
   };
 })();

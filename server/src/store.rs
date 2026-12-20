@@ -19,8 +19,8 @@ pub const CHAT_TTL_MS: u64 = 24 * 3600 * 1000;
 /// At most this many recent chat messages are kept and shown to a player who joins.
 pub const CHAT_KEEP: usize = 40;
 /// Largest saved state accepted, as compact JSON.
-pub const MAX_SAVE_BYTES: usize = 1024;
-/// Database writes waiting while the database is slow or down; newer writes are dropped beyond this.
+pub const MAX_SAVE_BYTES: usize = 2048;
+/// Database writes waiting while the database is slow or down; refuse new writes beyond this.
 const DB_QUEUE_CAP: usize = 2048;
 /// Saved elks kept in memory at most.
 const MAX_SAVES_IN_MEMORY: usize = 20_000;
@@ -58,19 +58,26 @@ enum DbOp {
     Chat(ChatEntry),
 }
 
+struct DbWriter {
+    tx: mpsc::Sender<DbOp>,
+    task: tokio::task::JoinHandle<()>,
+}
+
 struct Inner {
+    db: Option<DbWriter>,
     saves: HashMap<String, (String, u64)>,
     chat: VecDeque<ChatEntry>,
 }
 
 pub struct Store {
     inner: Mutex<Inner>,
-    db: Option<mpsc::Sender<DbOp>>,
 }
 
 impl std::fmt::Debug for Store {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Store").field("database", &self.db.is_some()).finish()
+        f.debug_struct("Store")
+            .field("database", &self.has_database())
+            .finish()
     }
 }
 
@@ -84,8 +91,11 @@ impl Store {
     /// A store that only keeps things in memory.
     pub fn memory() -> Self {
         Self {
-            inner: Mutex::new(Inner { saves: HashMap::new(), chat: VecDeque::new() }),
-            db: None,
+            inner: Mutex::new(Inner {
+                db: None,
+                saves: HashMap::new(),
+                chat: VecDeque::new(),
+            }),
         }
     }
 
@@ -96,10 +106,13 @@ impl Store {
             Ok((client, saves, chat)) => {
                 println!("elk store: PostgreSQL connected, {} saved elks, {} chat messages", saves.len(), chat.len());
                 let (tx, rx) = mpsc::channel(DB_QUEUE_CAP);
-                tokio::spawn(db::writer(url.to_owned(), client, rx));
+                let task = tokio::spawn(db::writer(url.to_owned(), client, rx));
                 Self {
-                    inner: Mutex::new(Inner { saves, chat: chat.into() }),
-                    db: Some(tx),
+                    inner: Mutex::new(Inner {
+                        db: Some(DbWriter { tx, task }),
+                        saves,
+                        chat: chat.into(),
+                    }),
                 }
             }
             Err(e) => {
@@ -110,85 +123,120 @@ impl Store {
     }
 
     pub fn has_database(&self) -> bool {
-        self.db.is_some()
+        self.lock().db.is_some()
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn send_db(&self, op: DbOp) {
-        if let Some(tx) = &self.db {
-            if tx.try_send(op).is_err() {
-                eprintln!("elk store: database write queue full, change kept in memory only");
+    /// Stop accepting database writes and drain the queue on shutdown.
+    pub async fn flush(&self) {
+        let writer = self.lock().db.take();
+        if let Some(DbWriter { tx, mut task }) = writer {
+            drop(tx);
+            match tokio::time::timeout(Duration::from_secs(5), &mut task).await {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => eprintln!("elk store: writer failed: {err}"),
+                Err(_) => {
+                    eprintln!("elk store: timed out draining database writes");
+                    task.abort();
+                }
             }
         }
     }
 
     /// The saved state for this player name, if any.
     pub fn load(&self, name: &str) -> Option<Value> {
+        self.load_with_ts(name).map(|(state, _)| state)
+    }
+
+    pub fn load_with_ts(&self, name: &str) -> Option<(Value, u64)> {
         let key = save_key(name)?;
         let inner = self.lock();
         let (state, at) = inner.saves.get(&key)?;
         if now_ms().saturating_sub(*at) > SAVE_TTL_MS {
             return None;
         }
-        serde_json::from_str(state).ok()
+        Some((serde_json::from_str(state).ok()?, *at))
     }
 
     /// Saves (an object) or clears (`null`) this player's state. Returns false if it was refused.
     pub fn save(&self, name: &str, state: &Value) -> bool {
-        let Some(key) = save_key(name) else {
-            return false;
-        };
+        self.save_with_ts(name, state).is_some()
+    }
+
+    /// Return the stored timestamp, zero for a clear, or None for a refused write.
+    /// Enqueue under the same lock as the cache change so their ordering always agrees.
+    pub fn save_with_ts(&self, name: &str, state: &Value) -> Option<u64> {
+        let key = save_key(name)?;
         if state.is_null() {
-            let removed = self.lock().saves.remove(&key).is_some();
-            if removed {
-                self.send_db(DbOp::Clear { key });
+            let mut inner = self.lock();
+            // The database can still have a row evicted from the in-memory cache.
+            if let Some(db) = &inner.db {
+                db.tx.try_send(DbOp::Clear { key: key.clone() }).ok()?;
             }
-            return true;
+            inner.saves.remove(&key);
+            return Some(0);
         }
         if !state.is_object() {
-            return false;
+            return None;
         }
         let text = state.to_string();
         if text.len() > MAX_SAVE_BYTES {
-            return false;
+            return None;
         }
+        let mut inner = self.lock();
         let at_ms = now_ms();
-        {
-            let mut inner = self.lock();
-            if inner.saves.get(&key).is_some_and(|(s, _)| *s == text) {
-                return true;
-            }
-            inner.saves.insert(key.clone(), (text.clone(), at_ms));
-            if inner.saves.len() > MAX_SAVES_IN_MEMORY {
-                // Forget expired saves, and if that isn't enough the oldest ones (the database keeps them).
-                inner.saves.retain(|_, (_, at)| at_ms.saturating_sub(*at) <= SAVE_TTL_MS);
-                while inner.saves.len() > MAX_SAVES_IN_MEMORY {
-                    let oldest = inner.saves.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone());
-                    match oldest {
-                        Some(k) => inner.saves.remove(&k),
-                        None => break,
-                    };
-                }
+        if let Some((old, at)) = inner.saves.get(&key) {
+            if *old == text && at_ms.saturating_sub(*at) <= SAVE_TTL_MS {
+                return Some(*at);
             }
         }
-        self.send_db(DbOp::Save { key, name: name.to_owned(), state: text, at_ms });
-        true
+        if let Some(db) = &inner.db {
+            db.tx
+                .try_send(DbOp::Save {
+                    key: key.clone(),
+                    name: name.to_owned(),
+                    state: text.clone(),
+                    at_ms,
+                })
+                .ok()?;
+        }
+        inner.saves.insert(key, (text, at_ms));
+        if inner.saves.len() > MAX_SAVES_IN_MEMORY {
+            // Forget expired saves, and if needed the oldest ones (the database keeps them).
+            inner
+                .saves
+                .retain(|_, (_, at)| at_ms.saturating_sub(*at) <= SAVE_TTL_MS);
+            while inner.saves.len() > MAX_SAVES_IN_MEMORY {
+                let oldest = inner
+                    .saves
+                    .iter()
+                    .min_by_key(|(_, (_, at))| *at)
+                    .map(|(k, _)| k.clone());
+                match oldest {
+                    Some(k) => inner.saves.remove(&k),
+                    None => break,
+                };
+            }
+        }
+        Some(at_ms)
     }
 
     /// Remembers one (already filtered) chat message.
     pub fn add_chat(&self, name: &str, text: &str) {
+        let mut inner = self.lock();
         let entry = ChatEntry { at_ms: now_ms(), name: name.to_owned(), text: text.to_owned() };
-        {
-            let mut inner = self.lock();
-            inner.chat.push_back(entry.clone());
-            while inner.chat.len() > CHAT_KEEP {
-                inner.chat.pop_front();
+        inner.chat.push_back(entry.clone());
+        while inner.chat.len() > CHAT_KEEP {
+            inner.chat.pop_front();
+        }
+        if let Some(db) = &inner.db {
+            if db.tx.try_send(DbOp::Chat(entry)).is_err() {
+                eprintln!("elk store: database write queue full, chat kept in memory only");
             }
         }
-        self.send_db(DbOp::Chat(entry));
     }
 
     /// Recent chat, oldest first.
@@ -370,5 +418,72 @@ mod tests {
         let c = s.recent_chat();
         assert_eq!(c.len(), CHAT_KEEP);
         assert_eq!(c.last().unwrap().text, format!("hej {}", CHAT_KEEP + 4));
+    }
+
+    #[test]
+    fn timestamps_match_the_stored_save_and_expired_saves_can_be_replaced() {
+        let s = Store::memory();
+        let state = json!({"pad": "x".repeat(2048 - 10)});
+        assert_eq!(state.to_string().len(), 2048);
+        let at = s.save_with_ts("Bo", &state).unwrap();
+        assert!(at > 0);
+        assert_eq!(s.load_with_ts("BO"), Some((state.clone(), at)));
+        assert_eq!(s.save_with_ts("bo", &state), Some(at));
+        assert_eq!(s.save_with_ts("Bo", &json!({"pad":"x".repeat(2039)})), None);
+        assert_eq!(s.load("bo"), Some(state.clone()));
+        s.lock().saves.get_mut("bo").unwrap().1 = at - SAVE_TTL_MS - 1;
+        assert!(s.load_with_ts("Bo").is_none());
+        assert!(s.save("Bo", &state));
+        assert_eq!(s.load("bo"), Some(state));
+        assert_eq!(s.save_with_ts("Bo", &Value::Null), Some(0));
+        assert!(s.load_with_ts("Bo").is_none());
+    }
+
+    #[tokio::test]
+    async fn shutdown_drains_ordered_writes_including_uncached_clear() {
+        let store = std::sync::Arc::new(Store::memory());
+        let (tx, mut rx) = mpsc::channel(4);
+        let (done, mut drained) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let mut keys = Vec::new();
+            while let Some(op) = rx.recv().await {
+                match op {
+                    DbOp::Save { key, .. } => keys.push(format!("save {key}")),
+                    DbOp::Clear { key } => keys.push(format!("clear {key}")),
+                    _ => panic!("unexpected chat"),
+                }
+            }
+            done.send(keys).unwrap();
+        });
+        store.lock().db = Some(DbWriter { tx, task });
+        assert!(store.save("Bo", &json!({"x":1})));
+        store.lock().saves.clear(); // simulate eviction while the database still has the row
+        assert!(store.save("BO", &Value::Null));
+        assert!(store.save("Åsa", &Value::Null));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = crate::relay::Config {
+            store: store.clone(),
+            ..Default::default()
+        };
+        crate::serve(listener, config, async {}).await.unwrap();
+        assert_eq!(
+            drained.try_recv().unwrap(),
+            ["save bo", "clear bo", "clear åsa"]
+        );
+        assert!(!store.has_database());
+        store.flush().await; // idempotent
+    }
+
+    #[tokio::test]
+    async fn full_database_queue_refuses_changes_without_diverging_from_cache() {
+        let s = Store::memory();
+        let (tx, mut rx) = mpsc::channel(1);
+        let task = tokio::spawn(async move { while rx.recv().await.is_some() {} });
+        s.lock().db = Some(DbWriter { tx, task });
+        assert!(s.save("Bo", &json!({"x":1})));
+        assert!(!s.save("Bo", &json!({"x":2})));
+        assert!(!s.save("Bo", &Value::Null));
+        assert_eq!(s.load("bo"), Some(json!({"x":1})));
+        s.flush().await;
     }
 }

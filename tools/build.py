@@ -34,6 +34,8 @@ MODULES = [
     "src/family.js",
     "src/net.js",
     "src/voice.js",
+    "src/save.js",
+    "src/mpsync.js",
     "src/game.js",
 ]
 

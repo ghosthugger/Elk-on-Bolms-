@@ -202,6 +202,7 @@ const SKIPBO = (() => {
 
     function finish(P) {
       const me = P.me;
+      if (me) o.onComplete?.();
       setTimeout(() => {
         const L = me ? null : LINES[P.name];
         const other = me ? LINES[pick(['Alva', 'Jonathan'])] : null;

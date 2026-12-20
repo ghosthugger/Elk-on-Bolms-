@@ -755,6 +755,7 @@ const RACE = (() => {
         if (st.gate === 0 && !st.started) { st.started = true; st.time = 0; st.gate = 1; say('Start! Sikta på de gula fyrbåkarna.', 2000); }
         else if (st.gate === 0 && st.started) {
           st.finished = true;
+          o.onComplete?.(Math.round(st.time * 1000));
           const best = st.best ? Math.min(st.best, st.time) : st.time, rec = !st.best || st.time < st.best;
           st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
           $('rh-res').innerHTML = `Tid <b>${fmt(st.time)}</b><br>${rec ? 'Nytt personligt rekord!' : 'Bästa tid ' + fmt(best)}<br><small>${st.ducks ? 'Störda fåglar: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'Inga störda fåglar. Snällt kört!'}</small>`;

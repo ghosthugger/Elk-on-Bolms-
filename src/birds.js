@@ -270,6 +270,7 @@ const BIRDS = (() => {
     }
     function endGame() {
       st.mode = 'end';
+      o.onComplete?.();
       const res = st.me > st.urban ? `Du vann ${st.me}–${st.urban} mot Urban!` : st.me < st.urban ? `Urban vann ${st.urban}–${st.me}.` : `Oavgjort, ${st.me}–${st.urban}!`;
       const line = st.me > st.urban ? 'Urban: "Jaså minsann! Du har bättre ögon än jag, älgen. Fast du har ju haft hela livet på dig att titta på fåglar."' : st.me < st.urban ? 'Urban: "Femtio år med kikaren ger utdelning! Vi tar en runda till sen."' : 'Urban: "Jämnt! Då får det bli kaffe på det."';
       root.innerHTML = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,10,.6)"><div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:22px;max-width:340px;width:86%;text-align:center;font:15px system-ui">

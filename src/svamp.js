@@ -242,6 +242,7 @@ const SVAMP = (() => {
       hud.style.display = 'none'; back.style.display = 'none';
       const all = [st.elk, ...st.pickers].sort((a, b) => b.ml - a.ml);
       const win = all[0];
+      if (win === st.elk) o.onComplete?.();
       panel.querySelector('#sv-title').textContent = win === st.elk ? 'Älgen vann kantarelltävlingen!' : win.name + ' vann kantarelltävlingen!';
       panel.querySelector('#sv-res').innerHTML = all.map((p, i) => `${['🥇', '🥈', '🥉'][i]} <b>${p.name}</b>: ${fmtL(p.ml)} <span style="opacity:.6">(${p.n} st)</span>`).join('<br>');
       panel.style.display = 'flex';

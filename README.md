@@ -14,8 +14,11 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **`1`–`9` / `Enter`** on minigame choice screens: press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
   - **Christmas mode**: switch it on the start screen or in the pause menu.
   - **`T` / `Enter`** *(multiplayer only)*: Open text chat (`Esc` closes)
+  - **`P`** or tap the online count to see activities, locate an elk on the map or mute a player. Approach a driven boat to ride along and jump to get out.
   - **`V`** *(multiplayer only)*: Join / mute experimental proximity voice chat
 - **Phone / Touch**: Drag on the left half to run (push far to gallop), drag on the right half to look, and use the Jump, Ram, Call, and Zoom buttons. Tap the minimap to enlarge it.
+
+Runs resume automatically from the last safe spot on foot. **Spara nu** in the pause menu saves immediately. **Börja ny runda** discards a local save. Custom names sync across devices and anyone using the same name can resume the run. The default names save only on this device.
 
 ## How it's built
 - Plain zero-dependency WebGL2 engine split into clean modules:
@@ -30,6 +33,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - The family and the rides: `src/family.js`, `src/barn.js` (Urban and his barn tractor), `src/farm.js` (tractors with hay wagons), `src/boat.js` (the rowing boat), `src/ferry.js`, `src/tannaker.js`, `src/traffic.js`
   - `src/game.js` & `src/shell.html` — Pointer Lock + mobile touch controls, spring-arm camera collision, walkable jetty/bridge/ferry decks, 360° Lake Bolmen escape-prevention currents, HUD & GTA radar minimap
 - The playable world is all of Bolmsö at 1:1 scale, plus Tannåker over the bridges and Sunnaryd over the ferry (see "Whole island" below). There are 30 apples, and a full run is 25 of them.
+- `src/save.js` handles local and server saves. `src/mpsync.js` coordinates the ferry and farm timetable, shared boat and barn tractor, visible prop damage, player list and activity messages. Police and loot remain personal.
 - `src/net.js`, `src/voice.js` & `server/` add multiplayer: other players' elks with their names above them, multiplayer-only text chat, and experimental server-relayed proximity voice chat (no P2P IP exposure) through a small Rust WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
 - `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island_world.py`; install its packages with `pip install -r tools/requirements.txt`). Hand-placed apples, villagers and props are in `tools/bollstad_objects.json`.

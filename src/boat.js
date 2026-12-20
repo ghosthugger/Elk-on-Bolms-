@@ -121,21 +121,44 @@ const BOAT = (() => {
 
     // ---------- state ----------
     const home = { x: pole.x + 2.75 * Math.sin(pole.h + Math.PI), z: pole.z + 2.75 * Math.cos(pole.h + Math.PI), h: pole.h };
-    const b = { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, motor: false,
+    const b = { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, passenger: false, remoteDriver: null, motor: false,
       oarPh: 0, propA: 0, armed: true, t: 0, roll: 0 };
 
     function reset() {
-      Object.assign(b, { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, motor: false, armed: true, npc: false, tieBack: false });
+      Object.assign(b, { x: home.x, z: home.z, h: home.h, v: 0, w: 0, tied: true, aboard: false, passenger: false, remoteDriver: null, motor: false, armed: true, npc: false, tieBack: false });
     }
     function near(x, z, r) { return Math.hypot(x - b.x, z - b.z) < r; }
+
+    function getSyncState() {
+      const { x, z, h, v, motor, oarPh, tied } = b;
+      return { x, z, h, v, motor, oarPh, tied };
+    }
+    function applyRemote(st, dt) {
+      b.remoteDriver = st.driver || null;
+      if (b.remoteDriver) {
+        b.npc = false;
+        if (b.aboard) b.passenger = true;
+      }
+      if (!Number.isFinite(st.x) || !Number.isFinite(st.z) || b.npc) return;
+      MPSYNC.follow(b, st, dt);
+      b.motor = st.motor; b.oarPh = st.oarPh; b.tied = st.tied; b.tieBack = false;
+      if (b.motor) b.propA += dt * 30;
+      if (b.passenger && !b.remoteDriver) {
+        // The relay released the helm. Let the remaining elk request it
+        // through the normal claim path, including arbitration with other riders.
+        b.passenger = b.tied = false;
+        b.v = b.w = 0;
+      }
+    }
 
     // Climb in when the elk walks / wades / swims up to it
     function tryBoard(elk) {
       if (b.aboard || b.npc) return false;
       const d = Math.hypot(elk.x - b.x, elk.z - b.z);
       if (d > 6) b.armed = true;
-      if (!b.armed || d > 2.3 || elk.y > 2.2) return false;
-      b.aboard = true; b.tied = false; b.armed = false; b.v = 0;
+      if (!b.armed || d > (b.remoteDriver ? 2.8 : 2.3) || elk.y > 2.2) return false;
+      b.aboard = true; b.armed = false; b.passenger = !!b.remoteDriver;
+      if (!b.passenger) { b.tied = b.tieBack = false; b.v = 0; }
       return true;
     }
     function leave(elk) {
@@ -147,6 +170,7 @@ const BOAT = (() => {
       const s = rightLand || !leftLand ? 1 : -1;
       elk.x = b.x + sx * 2.0 * s; elk.z = b.z + sz * 2.0 * s;
       elk.y = 0.7; elk.vy = 3.5;
+      if (b.passenger) { b.passenger = false; return; }
       // back at the pole? tie up
       if (Math.hypot(b.x - home.x, b.z - home.z) < 9) b.tieBack = true;
       b.v = 0; b.w = 0;
@@ -154,6 +178,7 @@ const BOAT = (() => {
 
     // Drive: fwd -1..1 (W/S or stick up/down), turn -1..1, motor true = electric outboard
     function drive(dt, fwd, turn, motor) {
+      if (b.passenger) return { dx: 0, dz: 0, dh: 0 };
       b.motor = motor;
       const vmax = motor ? 4.2 : 2.1, acc = motor ? 1.6 : 1.0;
       const target = fwd * vmax * (fwd < 0 ? 0.5 : 1);
@@ -178,7 +203,7 @@ const BOAT = (() => {
 
     function update(dt) {
       b.t += dt;
-      if (!b.aboard && !b.npc) {
+      if (!b.remoteDriver && !b.aboard && !b.npc) {
         b.v *= Math.exp(-0.8 * dt);
         if (b.tieBack) {   // drift gently back into its mooring
           const f = Math.min(1, dt * 0.8);
@@ -205,7 +230,7 @@ const BOAT = (() => {
       const B = matrix();
       ENG.draw(hull, B);
       // oars: shipped along the boat when idle or motoring, sweeping when rowing
-      const rowing = b.aboard && !b.motor;
+      const rowing = (b.aboard || b.remoteDriver) && !b.motor;
       for (const s of [1, -1]) {
         let O;
         if (rowing) {
@@ -230,10 +255,13 @@ const BOAT = (() => {
       }
     }
     // elk stands on the floorboards amidships
-    function seat() { return { x: b.x, z: b.z, y: bobY() - 0.06, h: b.h }; }
+    function seat() {
+      const offset = b.passenger ? 0.85 : 0;
+      return { x: b.x + Math.sin(b.h) * offset, z: b.z + Math.cos(b.h) * offset, y: bobY() - 0.06, h: b.h };
+    }
 
     // ---- someone from the family (Gösta) taking the boat out ----
-    function npcAvailable() { return !b.aboard && !b.npc && (b.tied || b.tieBack) && Math.hypot(b.x - home.x, b.z - home.z) < 3; }
+    function npcAvailable() { return !b.remoteDriver && !b.aboard && !b.npc && (b.tied || b.tieBack) && Math.hypot(b.x - home.x, b.z - home.z) < 3; }
     function npcBoard() { b.npc = true; b.tied = false; b.tieBack = false; b.v = 0; b.npcT = 0; }
     function npcDrive(dt, tx, tz) {
       b.npcT += dt;
@@ -255,7 +283,7 @@ const BOAT = (() => {
       return { x: b.x - Math.sin(b.h) * 1.55, z: b.z - Math.cos(b.h) * 1.55, y: y + 0.12, h: b.h };
     }
     function blockedAt(x, z) { return blocked(x, z); }
-    return { state: b, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
+    return { state: b, getSyncState, applyRemote, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
       get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
   }
   return { create };
