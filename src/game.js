@@ -3317,6 +3317,8 @@
           }
         } finally { TEST.inStep = false; TEST.noDraw = false; }
       },
+      // Start a new run the way "Spela igen" does, without reloading the page
+      restart() { resetGame(false); TEST.why.length = 0; },
       // Give the clock back to the browser
       resume() { TEST.manual = false; t0 = performance.now(); requestAnimationFrame(frame); },
       teleport(x, z, h) {

@@ -1,19 +1,20 @@
 // Gameplay rules from CONSTITUTION.md and gamedescription.md, checked by playing short scripted scenes
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, shutdown, waitForGame } from './harness.mjs';
+import { openGame, shutdown } from './harness.mjs';
 
 let g;
 before(async () => { g = await openGame(); });
 after(async () => { if (g) await g.close(); await shutdown(); });   // must not throw, or the browser keeps the run alive
 
-// A fresh run for each test, with the elk at the start
+// A fresh run for each test, with the elk at the start. Reloading the page takes a minute on a CI runner,
+// so the run is restarted the way the "Spela igen" button does it.
+let first = true;
 async function freshRun() {
-  g.errors.length = 0;
-  await g.page.reload({ waitUntil: 'domcontentloaded' });
-  await waitForGame(g.page);
-  await g.start();
+  if (first) { first = false; await g.start(); } else await g.call('restart');
   await g.seconds(0.5);
+  const s = await g.state();
+  assert.equal(s.got, 0); assert.equal(s.police.heat, 0); assert.equal(s.ended, false);
 }
 
 const heading = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);

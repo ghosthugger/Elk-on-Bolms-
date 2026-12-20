@@ -42,6 +42,7 @@ Opening `game.html?test` turns on test mode. Nothing changes for players, who ne
 | Call | What it does |
 | --- | --- |
 | `step(n, dt, draw)` | Run `n` frames of `dt` seconds (default 1/60). If `draw` is true, the last frame is drawn. |
+| `restart()` | Start a new run, as the end screen's play-again button does. |
 | `resume()` | Give the clock back to the browser. |
 | `teleport(x, z, h)` | Put the elk at a point, facing heading `h` (0 = +z, π/2 = +x). The camera turns with it, so W runs that way. |
 | `face(h)` | Turn the camera so W runs towards heading `h`. |
