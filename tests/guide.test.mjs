@@ -108,6 +108,21 @@ for (const phone of [false, true]) test((phone ? 'phone' : 'desktop') + ': famil
     assert.match(await p.textContent('[data-id="boat"]'), /Klart ✓/);
     assert.match(await p.textContent('[data-id="casino"]'), /Klart ✓/);
     assert.equal(await p.textContent('#guide-count'), '2/12');
+    await g.press('Escape');
+    // Decline Oskar so canInvite() is false, then greet Åsa (regression: tips[a.name] is an object, not an array)
+    const fam = await g.call('family');
+    const oskar = fam.find(a => a.name === 'Oskar');
+    const asa = fam.find(a => a.name === 'Åsa');
+    if (oskar && asa) {
+      await g.call('teleport', oskar.x - 2, oskar.z);
+      await g.step(2);
+      if ((await g.state()).asking) await g.press('Digit2');
+      await g.seconds(9);   // let family global talk cooldown expire
+      const asaNow = (await g.call('family')).find(a => a.name === 'Åsa');
+      await g.call('teleport', asaNow.x - 2, asaNow.z);
+      await g.step(4);
+      assert.equal(await p.textContent('#err'), '', 'no runtime error when greeting Åsa during Oskar cooldown');
+    }
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });

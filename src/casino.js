@@ -296,7 +296,8 @@ const CASINO = (() => {
         hand.seats.slice(1).map(seat).join('') + '</div><p>' + cards(hand.board, hand.count) +
         '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' TB') + '</strong></p><nav></nav>');
       if (hand.result) {
-        if (hand.prize > hand.seats[0].paid) onWin?.();
+        // Three-player pot tops out at 3x your own stake; require a full contested pot (60+ TB) to announce.
+        if (hand.seats[0].paid > 0 && hand.prize >= 3 * hand.seats[0].paid && hand.prize >= 60) onWin?.();
         pokerButtons(); return;
       }
       button(hand.call ? 'Syna ' + hand.call + ' TB' : 'Passa', () => act('call'));

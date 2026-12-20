@@ -189,9 +189,10 @@ const BARN = (() => {
           st.keys = true;
           say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
         } else {
-          const tip = GUIDE.chooseTip(ur, tips, opts, Math.random);
+          // Math.random is replaced by the seeded PRNG in shell.html under ?test=SEED (constitution rule 19).
+          const tip = GUIDE.chooseTip(ur, tips, opts, opts.rnd || Math.random);
           if (tip) say('Urban: "' + tip + '"', 4600);
-          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
+          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor((opts.rnd || Math.random)() * 4)], 3200);
         }
       }
       if (ur.wait > 0) {

@@ -6168,7 +6168,8 @@ const CASINO = (() => {
         hand.seats.slice(1).map(seat).join('') + '</div><p>' + cards(hand.board, hand.count) +
         '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' TB') + '</strong></p><nav></nav>');
       if (hand.result) {
-        if (hand.prize > hand.seats[0].paid) onWin?.();
+        // Three-player pot tops out at 3x your own stake; require a full contested pot (60+ TB) to announce.
+        if (hand.seats[0].paid > 0 && hand.prize >= 3 * hand.seats[0].paid && hand.prize >= 60) onWin?.();
         pokerButtons(); return;
       }
       button(hand.call ? 'Syna ' + hand.call + ' TB' : 'Passa', () => act('call'));
@@ -15395,9 +15396,10 @@ const BARN = (() => {
           st.keys = true;
           say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
         } else {
-          const tip = GUIDE.chooseTip(ur, tips, opts, Math.random);
+          // Math.random is replaced by the seeded PRNG in shell.html under ?test=SEED (constitution rule 19).
+          const tip = GUIDE.chooseTip(ur, tips, opts, opts.rnd || Math.random);
           if (tip) say('Urban: "' + tip + '"', 4600);
-          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
+          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor((opts.rnd || Math.random)() * 4)], 3200);
         }
       }
       if (ur.wait > 0) {
@@ -16094,7 +16096,9 @@ const FAMILY = (() => {
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
         if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && !a.inCar && !a.away && a.mode !== 'swim' && a.act !== 'boat') {
-          const pool = a.name === 'Åsa' && !opts.canInvite?.() ? tips[a.name].filter(([id]) => id !== 'mtb') : tips[a.name];
+          const all = tips[a.name];
+          const pool = (a.name === 'Åsa' || a.name === 'Oskar') && !opts.canInvite?.() && all
+            ? Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'mtb')) : all;
           const tip = GUIDE.chooseTip(a, pool, opts, rnd);
           if (a.name === 'Oskar' && opts.canInvite?.()) {
             a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
