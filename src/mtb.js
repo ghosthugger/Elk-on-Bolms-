@@ -289,8 +289,9 @@ const MTB = (() => {
 
     // ---------- people: Oskar ----------
     const OSK = o.oskar || { c: { shirt: [0.95, 0.5, 0.1], trousers: [0.1, 0.1, 0.12], hair: [0.3, 0.22, 0.15], hairStyle: 'short', helmet: [0.95, 0.95, 0.95], sleeves: 'short' }, s: 1.03 };
-    const oskBike = HUMAN.make(OSK.c), oskCar = HUMAN.make(Object.assign({}, OSK.c, { helmet: null }));
+    let oskBike, oskCar;
     function drawOskarOnBike(r, eye, shadow) {
+      oskBike ??= HUMAN.make(OSK.c);
       // r: {x, y, z, h, pitch, roll, wheel, crank, stand, lean}
       const B = M4.ch(M4.T(r.x, r.y, r.z), M4.RY(r.h), M4.RX(-r.pitch), M4.RZ(r.roll || 0));
       drawBike(B, r.wheel, r.crank, eye);
@@ -415,6 +416,7 @@ const MTB = (() => {
     const drv = { t: 0, dur: 12 };
     function driveFrame(dt, w, h, T) {
       if (!DRV) buildDrive();
+      oskCar ??= HUMAN.make({ ...OSK.c, helmet: null });
       drv.t += dt;
       const p = DRV.p, t = drv.t;
       const s = 30 + t * 23, A = at(p, s), cx = A.x + Math.cos(A.h) * -1.6, cz = A.z - Math.sin(A.h) * -1.6;   // keep right

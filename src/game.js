@@ -581,8 +581,8 @@
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
-  const ROOMX = typeof BIRDROOM !== 'undefined' ? BIRDROOM.create(ENG) : null;
-  window.__room = ROOMX;
+  const ROOMX = typeof BIRDROOM !== 'undefined' ? deferredScene(() => BIRDROOM.create(ENG)) : null;
+  Object.defineProperty(window, '__room', { get: () => ROOMX?.instance });
   const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
     onComplete: () => completed('birds'),
     say: (m, ms) => say(m, ms), room: ROOMX,
@@ -2243,13 +2243,13 @@
     const dx = by[0] - bow[0], dy = by[1] + 0.4 - bow[1], dz = by[2] - bow[2], L = Math.hypot(dx, dy, dz);
     ENG.draw(corRope, M4.ch(M4.T(...bow), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, Math.hypot(dx, dz))), M4.S(1, 1, L)));
   }
-  const RACEX = corB && typeof RACE !== 'undefined' ? RACE.create(ENG, {
+  const RACEX = corB && typeof RACE !== 'undefined' ? deferredScene(() => RACE.create(ENG, {
     onComplete: ms => completed('race', ms),
     skyMesh, waterMesh, models, say, K,
     audioIdle: dt => AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false }),
     drawElkSeated,
-  }) : null;
-  window.__race = RACEX;
+  })) : null;
+  Object.defineProperty(window, '__race', { get: () => RACEX?.instance });
 
   // ---------- Mountain biking with Oskar at Borgen Outdoor in Värnamo (src/mtb.js) ----------
   // Pass Oskar and he asks if the elk wants to come along. Say yes and he fetches the red Ford, puts his fat bike on
