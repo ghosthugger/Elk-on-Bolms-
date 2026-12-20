@@ -1,7 +1,8 @@
 """Download free-licensed assets for the realistic version of the game into assets/.
 
-Runs in GitHub Actions (see .github/workflows/fetch-assets.yml). Every item is optional:
-a failure is logged in assets/MANIFEST.md and the script carries on.
+Runs in GitHub Actions (see .github/workflows/fetch-assets.yml). A single texture that fails
+is logged in assets/MANIFEST.md and the script carries on. If a whole step fails (textures, elevation or
+OpenStreetMap), it exits with an error without writing the manifest, so the workflow commits nothing.
 
 Sources
 - Poly Haven ground and building textures (CC0) via https://api.polyhaven.com
