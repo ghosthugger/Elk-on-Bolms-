@@ -497,6 +497,7 @@ async fn saves_state_by_name_and_shows_recent_chat() {
 
     // A finished run clears the save.
     send_json(&mut b, json!({"t": "save", "st": null})).await;
+    assert_eq!(wait_json(&mut b, "saved").await["cleared"], true);
     b.close(None).await.unwrap();
 
     // Another name doesn't see Åsa's elk, and the shared default name is never saved.
@@ -781,6 +782,19 @@ async fn events_reject_free_text_and_only_forward_permitted_fields() {
             wait_json(&mut b, "e").await,
             json!({"t":"e","k":k,"n":wc["you"]})
         );
+    }
+}
+
+#[tokio::test]
+async fn unavailable_store_never_acknowledges_save_or_clear_as_success() {
+    let config = Config::default();
+    let store = config.store.clone();
+    let (port, _stop) = start_relay(config).await;
+    let (mut player, _) = join(port, "Bo").await;
+    store.flush().await;
+    for state in [json!({"x": 1}), Value::Null] {
+        send_json(&mut player, json!({"t":"save", "st":state})).await;
+        assert_eq!(wait_json(&mut player, "saved").await, json!({"t":"saved","ok":false}));
     }
 }
 
