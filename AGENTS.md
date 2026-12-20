@@ -22,5 +22,5 @@ All changes to this game must follow [CONSTITUTION.md](CONSTITUTION.md). Read it
 
 - Keep each pull request to one idea, and describe in the PR what changes for the player.
 - Every pull request description links to a playable build of the game with that pull request: `https://ghosthugger.github.io/Elk-on-Bolms-/pr/<number>/`. Put the link under a **Try it** heading as soon as you know the number. The **Pull request preview** workflow adds the link if it is missing, and the **Deploy the game** workflow builds the preview a few minutes after each push. Only pull requests from branches in this repository get a preview, not those from forks.
-- The preview runs on the same site as the real game, so it shares saved runs and settings with it in the browser. Say so in the description if the pull request changes what is saved.
+- A preview keeps its own saved runs and settings in the browser, apart from the real game's. It still uses the real high-score list and multiplayer server, so say so in the description if the pull request changes what it sends to them.
 - Every pull request is reviewed against the constitution, the game description and [REVIEW.md](REVIEW.md).

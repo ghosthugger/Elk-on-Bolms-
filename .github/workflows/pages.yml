@@ -4,9 +4,11 @@ name: Deploy the game
 # It also builds every open pull request from a branch in this repository into pr/<number>/,
 # so each pull request can be played at https://ghosthugger.github.io/Elk-on-Bolms-/pr/<number>/.
 # pr-preview.yml starts this workflow (on main) whenever a pull request is opened, pushed to or closed.
-# Pull requests from forks get no preview, because their code would run with permission to publish the site.
-# This only takes effect once Settings > Pages > "Build and deployment" > Source is set to
-# "GitHub Actions". Until then GitHub keeps serving the main branch as it is.
+#
+# Pull request code only runs in the "previews" job, which can read the repository and nothing else:
+# no token, no permission to publish. The "deploy" job runs no pull request code. It only puts main's
+# build and the previews together and publishes them. Fork pull requests get no preview.
+#
 # Building here means game.html (10 MB) no longer has to be committed for every change in src/.
 
 on:
@@ -16,61 +18,129 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  list:
+    name: List open pull requests
     if: github.repository == 'ghosthugger/Elk-on-Bolms-'
     runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prs="$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq "[.[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | \"\(.number) \(.head.sha)\"] | join(\",\")")"
+          echo "Open pull requests: ${prs:-none}"
+          echo "prs=$prs" >> "$GITHUB_OUTPUT"
+
+  previews:
+    name: Build the pull request previews
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build each pull request into pr/<number>/
+        env:
+          PRS: ${{ needs.list.outputs.prs }}
+        run: |
+          mkdir -p _previews/pr
+          touch _previews/pr/.built
+          IFS=, read -ra entries <<< "$PRS"
+          for entry in "${entries[@]}"; do
+            n="${entry%% *}"; sha="${entry##* }"
+            [[ "$n" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+            echo "::group::Pull request #$n ($sha)"
+            dir="$RUNNER_TEMP/pr-$n"; out="_previews/pr/$n"
+            if git fetch -q --depth 1 origin "$sha" && git worktree add -q --detach "$dir" "$sha" \
+               && (cd "$dir" && timeout 120 python3 tools/build.py); then
+              mkdir -p "$out/assets"
+              cp "$dir/index.html" "$dir/game.html" "$dir/version.txt" "$out/"
+              for d in textures birds; do [ -d "$dir/assets/$d" ] && cp -r "$dir/assets/$d" "$out/assets/"; done
+              for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do [ -f "$dir/$f" ] && cp "$dir/$f" "$out/"; done
+              echo "$sha" > "$out/commit.txt"
+              # Previews share the real game's address, so give each one its own saved runs and settings
+              python3 - "$out/index.html" "pr$n:" <<'PY'
+          import sys
+          path, prefix = sys.argv[1], sys.argv[2]
+          shim = ("<script>(function(p){var S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;"
+                  "S.getItem=function(k){return g.call(this,p+k)};S.setItem=function(k,v){return s.call(this,p+k,v)};"
+                  "S.removeItem=function(k){return r.call(this,p+k)}})(" + repr(prefix) + ");</script>\n")
+          html = open(path, encoding="utf-8").read()
+          open(path, "w", encoding="utf-8").write(html.replace("<script>", shim + "<script>", 1))
+          PY
+            else
+              echo "::warning::Pull request #$n did not build, so it has no preview this time."
+              mkdir -p "$out"
+              printf '<!DOCTYPE html><meta charset="utf-8"><title>Ingen förhandsvisning</title><p>Pull request #%s gick inte att bygga (commit %s). Se körningen av "Deploy the game" på GitHub.</p>\n' "$n" "$sha" > "$out/index.html"
+            fi
+            echo "::endgroup::"
+          done
+          du -sh _previews
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: previews
+          path: _previews
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy:
+    needs: previews
+    # Publish main even when the previews could not be built
+    if: always() && github.repository == 'ghosthugger/Elk-on-Bolms-'
+    runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: Build game.html and version.txt
         run: python3 tools/build.py
-      - name: Collect the site and the pull request previews
+      - name: Collect the site
         # The same files the branch used to serve, minus what only the tools, tests and server need
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          collect() {  # collect <checkout> <destination>
-            mkdir -p "$2/assets"
-            cp "$1/index.html" "$1/game.html" "$1/version.txt" "$2/"
-            for d in textures birds; do [ -d "$1/assets/$d" ] && cp -r "$1/assets/$d" "$2/assets/"; done
-            for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do [ -f "$1/$f" ] && cp "$1/$f" "$2/"; done
-            return 0
-          }
-          collect . _site
+          mkdir -p _site
+          cp index.html game.html version.txt _site/
+          mkdir -p _site/assets
+          cp -r assets/textures assets/birds _site/assets/
+          for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do cp "$f" _site/; done
           echo "$GITHUB_SHA" > _site/commit.txt
-
-          # A preview of every open pull request from this repository, in pr/<number>/
-          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
-            --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | \"\(.number) \(.head.sha)\"" |
-          while read -r n sha; do
-            echo "::group::Pull request #$n ($sha)"
-            dir="$RUNNER_TEMP/pr-$n"
-            if git fetch -q --depth 1 origin "$sha" && git worktree add -q --detach "$dir" "$sha" \
-               && (cd "$dir" && python3 tools/build.py); then
-              collect "$dir" "_site/pr/$n"
-              echo "$sha" > "_site/pr/$n/commit.txt"
-            else
-              echo "::warning::Pull request #$n did not build, so it has no preview this time."
-              mkdir -p "_site/pr/$n"
-              printf '<!DOCTYPE html><meta charset="utf-8"><title>Ingen förhandsvisning</title><p>Pull request #%s gick inte att bygga (commit %s). Se körningen av "Deploy the game" på GitHub.</p>\n' "$n" "$sha" > "_site/pr/$n/index.html"
-            fi
-            echo "::endgroup::"
-          done
+      - name: Fetch the pull request previews
+        if: needs.previews.result == 'success'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: previews
+          path: _site
+      - name: Size of the site
+        run: |
+          rm -f _site/pr/.built
           du -sh _site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
