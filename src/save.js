@@ -7,7 +7,7 @@ const SAVE = (() => {
   const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
   const SEND_MS = 600, URGENT_MS = 550, WELCOME_MS = 5000;
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
-  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry']);
+  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry', 'casino', 'wagon', 'sanctuary']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
   const storageKey = name => (opts.isTest ? 'elkTestSave:' : 'elkSave:') + nameKey(name);
   const testWrites = new Map();

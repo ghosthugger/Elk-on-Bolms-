@@ -241,6 +241,7 @@
       const was = st.onDeck;
       st.onDeck = playing && onDeck(elk);
       const toB = st.dir > 0;
+      if (st.onDeck && !was) markDone('ferry');
       if (st.onDeck && !was && st.v < 0.5) say(toB ? 'Ombord på Bolmsöleden! Färjan går snart över till fastlandet vid Sunnaryd.' : 'Ombord på Bolmsöleden! Färjan går snart tillbaka till Bolmsö.', 3200);
       const ox = st.x, oz = st.z, waiting = st.wait > 0;
       if (worldSeconds != null) {
@@ -551,7 +552,9 @@
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
   const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
+  const guideTips = { getDone: () => done, onTip: GUIDE.noteTip };
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
+    ...guideTips,
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
@@ -559,10 +562,11 @@
   window.__barn = BARNX;
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
+    ...guideTips,
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
-    canInvite: () => mtbCanInvite(), invite: () => mtbInvite(), drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
+    canInvite: () => mtbCanInvite(), invite: mtbInvite, drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
     barn: Wd.barnTractor ? (() => { const B = Wd.barnTractor, u = B.w / 2; return [B.x + Math.cos(B.r) * B.door * u, B.z + Math.sin(B.r) * B.door * u]; })() : null,
   }) : null;
   window.__fam = FAMX;
@@ -1032,6 +1036,7 @@
   function resetGame(lockNow = true) {
     CASINOX.reset();
     ended = false;
+    GUIDE.reset(); setMapBig(false);
     done.clear(); mpSaveT = performance.now();
     elk.drivePose = null; elk.wasAirborne = false;
     SAVE.clear(); MPSYNC.reset();
@@ -1146,7 +1151,17 @@
     if (CASINOX.active) { CASINOX.key(e); return; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (e.code === 'KeyG' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat) { GUIDE.toggle(); return; }
+    if (GUIDE.isOpen()) {
+      if (e.code === 'Escape') { e.preventDefault(); GUIDE.close(); }
+      return;
+    }
     if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
+    if (e.code === 'Escape' && !e.repeat && !paused && !CHOICES.asking && !minigame() && mmBig) {
+      if (GUIDE.getMapTip()) GUIDE.closeMapTip(); else setMapBig(false);
+      return;
+    }
+    if (e.code === 'Escape' && e.repeat) return;
     if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !paused && !ended && !minigame() && !CHOICES.asking && !e.repeat) {
       clearKeys(); MPSYNC.togglePlayers(); return;
     }
@@ -1203,9 +1218,11 @@
 
   // An overlay may close before the browser delivers its unlock notification.
   // Mark intentional releases now so only a live mouse lock can trigger pause.
+  let ignoreUnlockUntil = 0;
   function releaseMouse() {
     isLocked = false;
     if (document.pointerLockElement === cv && document.exitPointerLock) {
+      ignoreUnlockUntil = performance.now() + 350;
       try { document.exitPointerLock(); } catch (e) {}
     }
   }
@@ -1215,10 +1232,12 @@
     reticle.classList.toggle('on', isLocked);
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
+      if (GUIDE.isOpen() || MPSYNC.playersOpen || mmBig || MTBX.inviteOpen) { releaseMouse(); return; }
+      ignoreUnlockUntil = 0;
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (MPSYNC.playersOpen) {
+    } else if (GUIDE.isOpen() || mmBig || MPSYNC.playersOpen || performance.now() < ignoreUnlockUntil) {
       clearKeys();
     } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
       // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
@@ -1240,7 +1259,7 @@
   CHOICES.blocked = () => paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
   function relockMouse() {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
+    if (mmBig || isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
     if (!cv.requestPointerLock) return;
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   }
@@ -1267,6 +1286,7 @@
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
     if (!started || ended) return;
+    if (mmBig) { setMapBig(false); return; }
     if (MTBX && (MTBX.active || MTBX.starting)) return;
     if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
@@ -1376,7 +1396,17 @@
   function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
   function setMapBig(b) {
     mmBig = b; mm.classList.toggle('big', b);
-    if (!b) mmCenter = null;
+    GUIDE.closeMapTip();
+    if (b) { releaseMouse(); clearKeys(); }
+    else { mmCenter = null; mmPtrs.clear(); }
+  }
+  function showMap(p) {
+    setMapBig(true); mmZoom = 600; mmCenter = { x: p.x, z: p.z };
+  }
+  function mapProjection() {
+    const width = mmBig ? mmZoom : 900, scale = mm.width / width;
+    const c = mmBig && mmCenter ? mmCenter : elk;
+    return (x, z) => [(x - c.x) * scale + mm.width / 2, (z - c.z) * scale + mm.height / 2];
   }
   mm.addEventListener('pointerdown', e => {
     e.stopPropagation(); e.preventDefault();
@@ -1418,7 +1448,10 @@
   const mmUp = e => {
     if (!mmPtrs.has(e.pointerId)) return;
     mmPtrs.delete(e.pointerId);
-    if (mmPtrs.size === 0 && !mmMoved && e.type === 'pointerup') setMapBig(false);
+    if (mmBig && !mmPtrs.size && !mmMoved && e.type === 'pointerup') {
+      const k = mmK();
+      if (!GUIDE.hitMapLandmark(e.offsetX * k, e.offsetY * mm.height / mm.clientHeight, mapProjection(), 22 * k)) setMapBig(false);
+    }
     if (mmPtrs.size === 1) mmMoved = true;
   };
   mm.addEventListener('pointerup', mmUp);
@@ -1735,6 +1768,7 @@
         if (stopPauseBtn) stopPauseBtn.style.display = 'block';
       }
       if (got >= APPLE_GOAL) {
+        markDone('apples');
         AUDIO.victory();
         say(APPLE_GOAL + ' äpplen uppätna, rundan är klar! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
@@ -1789,7 +1823,7 @@
     }
 
     // Check Viking Stone Sanctuaries (instant Wanted clear!)
-    POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES);
+    if (POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES)) markDone('sanctuary');
 
     // Update HUD bars
     hpBar.style.width = Math.round(elk.hp) + '%';
@@ -1982,10 +2016,15 @@
     say((source === 'gl' ? 'Grafiken är tillbaka!' : 'Välkommen tillbaka!') +
       ' Du fortsätter där du var' + (got ? ', med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
   }
-  function completed(id, time) {
+  function markDone(id) {
+    if (GUIDE.getWaypoint() === id) GUIDE.clearWaypoint();
+    if (done.has(id)) return;
     done.add(id);
-    NET.milestone(id + '_win', time);
     SAVE.requestSave('activity');
+  }
+  function completed(id, time) {
+    markDone(id);
+    NET.milestone(id + '_win', time);
   }
   SAVE.init({ appleCount: APPLES.length, appleGoal: APPLE_GOAL, isTest: TEST.on,
     allowLocalInTest: TEST.on && new URLSearchParams(location.search).has('testSave'),
@@ -2014,6 +2053,7 @@
 
   // Preserve the run across a forced WebGL reload even without local storage or a relay.
   ENG.onContextLost(() => {
+    GUIDE.close();
     if (started && !ended) {
       SAVE.saveGlResume(SAVE.buildState(saveContext()));
       SAVE.requestSave('glloss', true);
@@ -2310,13 +2350,13 @@
     renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
   }
   MPSYNC.init({ elk, boat: BOATX, barn: BARNX, say, chat: appendChatMsg, toggleMute: toggleMutePlayer, releaseMouse,
-    showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
+    showMap
   });
   function netTick(dt) {
     const game = minigame();
     const away = !started || ended || (!!game && game !== 'svamp' && !BDX?.onTerrace);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, started && !ended, act === 'casino' ? '' : act, away, ridingWagon());
+    MPSYNC.tick(dt, started && !ended, act, away, ridingWagon());
     const nowMs = performance.now();
     if (started && !paused && !ended && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
@@ -2522,7 +2562,8 @@
     return !!(MTBX && started && !ended && !paused && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
-  function mtbInvite() {
+  function mtbInvite(tip) {
+    releaseMouse();
     MTBX.invite((yes, timeout) => {
       if (yes) {
         if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
@@ -2531,7 +2572,7 @@
         mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
         say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
       }
-    });
+    }, tip);
   }
   function mtbBoard() {
     const car = FAMX && FAMX.oskarWaiting();
@@ -2578,7 +2619,7 @@
     elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
     elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
-  });
+  }, () => NET.milestone('casino_win'), () => markDone('casino'));
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -2601,6 +2642,23 @@
 
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
+  const guideAvailable = () => started && !ended && !ENG.contextLost() && !chatOpen && !minigame() && !CHOICES.asking &&
+    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
+  GUIDE.init({
+    elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
+    wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
+    coronet: COR_AT, terrace: TERRACE_INFO.door, porch: H10_DOOR, house: H10,
+    available: guideAvailable, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
+    playing: () => !paused && !MPSYNC.playersOpen && guideAvailable(),
+    walking: () => !BOATX.aboard && !BARNX.aboard && !ridingWagon() && !FERRYRUN.st.onDeck,
+    enter() {
+      MPSYNC.closePlayers(); setMapBig(false); clearKeys(); releaseMouse();
+      joy = drag = null; jx = jz = 0; jb.style.display = 'none';
+      paused = true; pauseOv.classList.remove('on');
+    },
+    leave() { paused = false; }
+  });
+
   function drawMap(T) {
     const W = mm.width, H = mm.height;
     if (!mapImg.complete) return;
@@ -2614,7 +2672,7 @@
       mx.fillStyle = '#76aad6';
       mx.fillRect(0, 0, W, H);
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
-      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
+      P = mapProjection();
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
@@ -2641,19 +2699,16 @@
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
       }
       if (BARNX && BARNX.casinoDoor) {
         const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -2674,33 +2729,14 @@
       mx.stroke();
     }
 
-    // Nearest remaining apple: arrow on the map edge when it's outside the view
-    {
-      let best = null, bd = Infinity;
-      for (const a of APPLES) {
-        if (a.got) continue;
-        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
-        if (d < bd) { bd = d; best = a; }
-      }
-      if (best) {
-        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
-        const m = 14;
-        if (ax < m || ay < m || ax > W - m || ay > H - m) {
-          const dx = ax - ex, dy = ay - ey;
-          const cx = W / 2, cy = H / 2;
-          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
-          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
-          const s = mmBig ? 13 : 11;
-          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
-          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
-          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
-          mx.fill(); mx.stroke(); mx.restore();
-          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
-          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
-          mx.textAlign = 'center'; mx.textBaseline = 'middle';
-          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
-          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
-          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
+    if (!GUIDE.getWaypoint()) {
+      const apple = GUIDE.nearest(APPLES);
+      if (apple) {
+        const [x, y] = P(apple.x, apple.z);
+        if (x < 0 || y < 0 || x > W || y > H) {
+          const d = Math.hypot(apple.x - elk.x, apple.z - elk.z);
+          const label = d > 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m';
+          GUIDE.edgeArrow(mx, W, H, mmK(), x, y, '🍎 ' + label, '#ffd23a');
         }
       }
     }
@@ -2861,6 +2897,8 @@
       mx.fill(); mx.stroke();
     }
 
+    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T);
+
     // Elk player chevron + subtle camera view cone
     const [ex, ey] = P(elk.x, elk.z);
     mx.save();
@@ -2922,6 +2960,8 @@
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
+    if (mmBig && !guideAvailable()) setMapBig(false);
+    if (minigame()) GUIDE.update(0);
     if (CASINOX.active) { CASINOX.frame(dt); nextFrame(); return; }
     if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
     if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
@@ -2969,6 +3009,7 @@
             camYaw += dh;
             elk.y = dk.y;
             dk.tractor.rider = true;
+            markDone('wagon');
             dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
@@ -2992,14 +3033,14 @@
     if (BOATX && !paused) {
       BOATX.update(dt);
       if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
-        MPSYNC.claimBoat();
+        markDone('boat'); MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
     if (BARNX && !paused) {
       const { keys, open } = BARNX.state;
       BARNX.update(dt, elk, started && !ended && !BOATX?.aboard);
-      if (started && !ended && BARNX.aboard) MPSYNC.claimTractor();
+      if (started && !ended && BARNX.aboard) { markDone('tractor'); MPSYNC.claimTractor(); }
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
@@ -3110,6 +3151,7 @@
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
 
+    GUIDE.update(dt);
     if (TEST.noDraw) return;   // test steps run the game without drawing it
 
     const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
@@ -3394,6 +3436,9 @@
             : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
         };
       },
+      guide: () => ({ open: GUIDE.isOpen(), waypoint: GUIDE.getWaypoint(), prox: GUIDE.getProx(), tips: GUIDE.getTips(),
+        done: [...done], count: GUIDE.items.length, mapTip: GUIDE.getMapTip() }),
+      family: () => FAMX.people.map(({ name, x, z }) => ({ name, x, z })),
       saveState: SAVE.getState,
       mp: () => ({ online: NET.online, count: NET.count, worldTime: NET.worldTime(),
         others: [...NET.others].map(([id, o]) => ({ id, name: o.name, act: o.act, st: o.st })) }),

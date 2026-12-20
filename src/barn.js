@@ -119,7 +119,9 @@ const BARN = (() => {
       return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f, Math.atan2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])];
     }
     const homeSpot = k => k === 0 ? P[0] : P[P.length - 1];
-    const ur = { home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
+    const tips = { birds: 'Kom in genom altandörren nere vid sjön så ska jag visa dig fåglarna!',
+      casino: 'Sugen på att kasta pil? Gå in genom södra porten på långladan så hittar du Ladcasinot.' };
+    const ur = { name: 'Urban', home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
     ur.homes0 = P[0];   // where he potters about at house 2 (family.js sends him back here after shopping)
     const tr = { x: 0, z: 0, h: 0, v: 0, steer: 0, aboard: false, armed: true, pitch: 0, roll: 0 };
     const st = { keys: false, doorA: 0, open: false };
@@ -187,7 +189,9 @@ const BARN = (() => {
           st.keys = true;
           say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
         } else {
-          say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
+          const tip = GUIDE.chooseTip(ur, tips, opts, Math.random);
+          if (tip) say('Urban: "' + tip + '"', 4600);
+          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
         }
       }
       if (ur.wait > 0) {
@@ -373,7 +377,7 @@ const BARN = (() => {
         mx.fillText('🔑', bx, by);
       }
     }
-    return { casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz }, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create };
 })();

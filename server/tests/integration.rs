@@ -721,10 +721,10 @@ async fn activities_are_allowlisted_sorted_and_cleared() {
     let (port, _stop) = start_relay(Config::default()).await;
     let (mut a, wa) = join(port, "Anna").await;
     let (mut b, wb) = join(port, "Bo").await;
-    for act in ["unfiltered", "race", "race", "skipbo"] {
+    for act in ["unfiltered", "race", "race", "casino", "skipbo"] {
         send_json(&mut a, json!({"t":"act","act":act,"n":999})).await;
     }
-    for act in ["race", "skipbo"] {
+    for act in ["race", "casino", "skipbo"] {
         assert_eq!(
             wait_json(&mut b, "act").await,
             json!({"t":"act","act":act,"n":wa["you"]})
@@ -768,12 +768,14 @@ async fn events_reject_free_text_and_only_forward_permitted_fields() {
             json!({"t":"e","k":"milestone","m":"apple_25","v":clamped,"n":wa["you"]})
         );
     }
-    let (mut a, wa) = join(port, "Anna").await;
-    send_json(&mut a, json!({"t":"e","k":"milestone","m":"svamp_win"})).await;
-    assert_eq!(
-        wait_json(&mut b, "e").await,
-        json!({"t":"e","k":"milestone","m":"svamp_win","n":wa["you"]})
-    );
+    for m in ["svamp_win", "casino_win"] {
+        let (mut a, wa) = join(port, "Anna").await;
+        send_json(&mut a, json!({"t":"e","k":"milestone","m":m})).await;
+        assert_eq!(
+            wait_json(&mut b, "e").await,
+            json!({"t":"e","k":"milestone","m":m,"n":wa["you"]})
+        );
+    }
     for k in ["jump", "splash", "ram"] {
         let (mut c, wc) = join(port, "Cia").await;
         send_json(&mut c, json!({"t":"e","k":k,"m":"custom","v":"text"})).await;

@@ -448,6 +448,7 @@ impl Relay {
                         | "skipbo"
                         | "svamp"
                         | "birds"
+                        | "casino"
                         | "boat"
                         | "tractor"
                         | "ferry"
@@ -642,6 +643,7 @@ fn event_message(id: u32, val: &Value) -> Option<Message> {
                     | "skipbo_win"
                     | "svamp_win"
                     | "birds_win"
+                    | "casino_win"
             ) {
                 return None;
             }

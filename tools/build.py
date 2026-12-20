@@ -36,6 +36,7 @@ MODULES = [
     "src/voice.js",
     "src/save.js",
     "src/mpsync.js",
+    "src/guide.js",
     "src/game.js",
 ]
 

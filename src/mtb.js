@@ -1354,9 +1354,10 @@ body.touch #mtb-hud .meter{bottom:112px}
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
     // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
     let askCb = null, askT = null;
-    function invite(cb) {
+    function invite(cb, tip) {
       askCb = cb;
       ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
+      if (tip) ask.querySelector('p').textContent = 'Oskar: "' + tip + '"';
       ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
       clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);

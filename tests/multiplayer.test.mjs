@@ -179,6 +179,9 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     await a.step(5);
     assert.ok((await a.call('boat')).aboard);
     await wait(b, () => __test.mp().others[0].act === 'boat');
+    await b.page.tap('#guide-btn');
+    assert.match(await b.page.textContent('[data-id="boat"]'), /Alice är här nu/);
+    await b.page.tap('#guide-close');
     await b.call('teleport', boat.x, boat.z);
     await b.step(4);
     assert.ok((await b.call('boat')).passenger);

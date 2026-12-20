@@ -53,8 +53,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #chase-bar{height:100%;width:0%;background:linear-gradient(90deg,#10b981,#6ee7b7);transition:width .1s linear}
 @keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
 @keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
-#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20;touch-action:none}
-#mm.big{width:min(86vw,420px);height:min(80vh,calc(min(86vw,420px)*1.6))}
+#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;cursor:pointer;background:#1a2b20;touch-action:none}
 
 /* Center reticle & alerts */
 #reticle{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 0 1.5px #00000088;pointer-events:none;opacity:0;transition:opacity .15s;z-index:8}
@@ -202,6 +201,51 @@ body.touch #mp-chat-send{height:42px}
 .src{font-size:12px;color:#666;margin-top:10px}
 #err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:5px 10px;display:none;z-index:50}
 #err:not(:empty){display:block}
+/* Att göra */
+#guide-btn,#guide-wp,#guide-panel button,#guide-map-tip button{cursor:pointer;pointer-events:auto;color:#fff;background:#264d39;border:1px solid #ffffff55;border-radius:10px;font:700 14px system-ui;min-height:44px;padding:7px 13px}
+#guide-btn,#guide-wp{align-self:flex-start;background:#112319ed;box-shadow:0 3px 10px #0004}
+#guide-btn{color:#ffe49b;border-color:#ffc63caa}
+#guide-btn.news{animation:tipGlow 1.1s ease-in-out infinite alternate}
+@keyframes tipGlow{to{box-shadow:0 0 0 3px #ffd65a,0 0 18px #ffbd23}}
+#guide-wp{font-size:13px;max-width:min(330px,62vw);text-align:left;color:#fff1b6}
+#guide-prox{position:fixed;z-index:14;left:50%;bottom:105px;transform:translateX(-50%);pointer-events:none;background:#10291eeb;border:1px solid #ffe39490;border-radius:20px;text-align:center;padding:8px 16px;width:max-content;max-width:90vw;font-weight:600;box-shadow:0 4px 12px #0004}
+#guide-panel,#guide-map-tip{color:#fff;background:#112319fa;box-shadow:0 10px 38px #0008;border:1px solid #ffffff4d;border-radius:18px;padding:0 16px 16px;width:min(410px,94vw);max-width:94vw;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+#guide-panel{position:fixed;inset:calc(env(safe-area-inset-top) + 12px) auto auto max(3vw,env(safe-area-inset-left));margin:0;scroll-padding-top:75px}
+#guide-panel::backdrop{background:#07150e60}
+#guide-panel header{position:sticky;top:0;background:#112319;display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #ffffff44}
+#guide-panel h2,#guide-map-tip h2{font-size:19px;line-height:1.15;margin:0}
+#guide-count{margin-left:auto;color:#ffdd79;font-weight:700}
+#guide-panel h3{margin:18px 0 0;color:#ffdd79;font-size:16px}
+#guide-panel article{border-bottom:1px solid #ffffff26;padding:12px 0}
+#guide-panel small{float:right;color:#c5ddce;margin:2px 0 3px 8px;font-variant-numeric:tabular-nums}
+#guide-panel p,#guide-map-tip p{font-size:14px;color:#d9e7dd;margin:4px 0 9px}
+#guide-panel article span:not(:empty),#guide-status{display:inline-block;background:#214c38;color:#a6f1c4;border-radius:7px;padding:3px 7px;font-size:13px;font-weight:600;overflow-wrap:anywhere;margin-bottom:9px}
+#guide-panel article div,#guide-map-tip div{display:flex;gap:8px}
+#guide-panel article button,#guide-map-tip button{flex:1}
+#guide-panel article button:first-child,#guide-map-tip button:first-child{color:#142819;background:#ffda76}
+#guide-panel button:hover,#guide-map-tip button:hover{filter:brightness(1.16)}
+#guide-map-tip{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(24px + env(safe-area-inset-right));z-index:24;padding-top:14px;width:min(330px,88vw);max-height:70dvh}
+.hud-right:has(#mm.big){z-index:19}
+#mm.big{height:min(75dvh,calc(min(86vw,420px)*1.6));width:min(46.875dvh,86vw,420px)}
+body.touch #guide-prox{bottom:calc(164px + env(safe-area-inset-bottom));font-size:13px}
+body.touch #mp-chat:not(.open){top:calc(env(safe-area-inset-top) + 370px);width:min(250px,60vw)}
+body.touch #mp-chat:not(.open) #mp-chat-log{max-height:clamp(0px,100dvh - 610px,110px)}
+body:not(.touch):has(#mp-chat.on) #guide-prox{bottom:235px}
+@media(max-width:600px){
+  .hud-left{max-width:calc(100vw - 130px);gap:5px}
+  .hud{font-size:14px}
+  .chaos-pill{padding:5px;font-size:12px}
+  #warn-stack{top:43%;width:92vw}
+  #msg{font-size:13px}
+  body:has(#mm.big) .hud-left,body:has(#mm.big) #mp-chat:not(.open),body:has(#mm.big) #touch-ui{visibility:hidden}
+  body:has(#mm.big) #guide-wp{visibility:visible;position:fixed;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:92vw}
+  #mm.big{position:fixed;top:calc(12px + env(safe-area-inset-top));right:7vw}
+  #guide-map-tip{top:calc(20px + env(safe-area-inset-top));right:10vw;width:80vw}
+}
+@media(max-height:600px){
+  body.touch #mp-chat:not(.open){display:none}
+  body.touch #guide-prox{bottom:12px;max-width:45vw}
+}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="vignette"></div>
@@ -217,6 +261,8 @@ body.touch #mp-chat-send{height:42px}
     <div class="bar-wrap" title="Hälsa"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
+  <button id="guide-btn" aria-controls="guide-panel" aria-expanded="false">Att göra · 0/12</button>
+  <button id="guide-wp" hidden title="Sluta följa"></button>
   <button id="mp-pill" type="button" style="display:none" aria-controls="mp-players" aria-expanded="false" title="Vilka är på Bolmsö? (P)"></button>
   <div class="mp-controls" id="mp-controls">
     <button class="mp-btn" id="mp-chat-btn" type="button" title="Öppna chatt (T eller Enter)">Chatt</button>
@@ -230,7 +276,7 @@ body.touch #mp-chat-send{height:42px}
 <div class="hud-right">
   <div id="stars" aria-label="Efterlysningsnivå"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
   <div id="chase-status"><span id="chase-lbl">UPPTÄCKT</span><div id="chase-track"><div id="chase-bar"></div></div></div>
-  <canvas id="mm" width="360" height="576" title="Klicka eller tryck M för stora kartan: dra för att panorera, scrolla eller nyp för att zooma, tryck för att stänga"></canvas>
+  <canvas id="mm" width="360" height="576" title="Klicka eller tryck M för stora kartan: dra för att panorera, scrolla eller nyp för att zooma, tryck på en plats för tips eller på tom yta för att stänga"></canvas>
 </div>
 
 <div id="warn-stack">
@@ -250,6 +296,14 @@ body.touch #mp-chat-send{height:42px}
   </form>
 </div>
 
+<div id="guide-prox" hidden role="status"></div>
+<dialog id="guide-panel" aria-label="Att göra på Bolmsö">
+  <header><h2>Att göra på Bolmsö</h2><span id="guide-count"></span><button id="guide-close" aria-label="Stäng guiden">✕</button></header>
+</dialog>
+<section id="guide-map-tip" hidden aria-labelledby="guide-title">
+  <h2 id="guide-title"></h2><p id="guide-description"></p><span id="guide-status"></span>
+  <div><button id="guide-route">Visa väg</button><button id="guide-dismiss">Stäng</button></div>
+</section>
 <div id="keys-bar">
   <span><b>WASD</b> Trava</span>
   <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
@@ -257,6 +311,7 @@ body.touch #mp-chat-send{height:42px}
   <span><b>Klick / F</b> Stånga</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>
+  <span><b>G</b> Att göra</span>
   <span id="mp-keys" style="display:none"><b>P</b> Spelare · <b>T</b> Chatt · <b>V</b> Röst (beta)</span>
   <span><b>Esc</b> Släpp / Paus</span>
 </div>
@@ -275,21 +330,9 @@ body.touch #mp-chat-send{height:42px}
   <h1>Älgen på Bolmsö</h1>
   <p>Ströva runt på hela Bolmsö, i skogarna och i Bolmen. Ät 25 av öns 30 äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
-    <li><b>Styrning:</b> Klicka för att låsa musen (<b>Esc</b> släpper/pausar). WASD travar (blir aldrig trött), <b>Shift</b> galopperar (tar ork, ungefär 25 s), <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>Vänsterklick / F</b> stångar, <b>Q</b> bölar.</li>
-    <li><b>Snäll eller laglös:</b> Skogsäpplen lockar aldrig dit polisen, så du kan beta i lugn och ro. Eller råna bybor (gula prickar på kartan) med <b>Q / klick / F</b> för en stor genväg: <b>+2 extraäpplen och 14 s fikaturbo</b> (då kommer POLISEN!).</li>
-    <li><b>Fly från POLISEN:</b> Undvik deras synkoner, göm dig i djupa skogen (<b>dubbelt så snabb</b> flykt), simma ut i Bolmen eller smit in i de gröna <b>skeppsättningarna</b> för att bli av med stjärnorna direkt.</li>
-    <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
-    <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
-    <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
-    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) nere vid sjön eller uppe hos Åsa och Oskar, eller på cykeln mellan husen. Han ger dig nycklarna till långladan uppe på Hjärtstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
-    <li><b>Färjan Bolmsöleden:</b> den gula bilfärjan går fram och tillbaka mellan Bolmsö och Sunnaryd på fastlandet i nordväst. Gå ut på bildäcket när hon ligger vid färjeläget, så tar hon dig över. Gult fyrkant på kartan.</li>
-    <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
-    <li><b>Skip-Bo:</b> gå in i <b>Åsas och Oskars hus</b> på Hjärtstorp och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
-    <li><b>Kantareller:</b> i skogen vid <b>Haganäs</b> står en svampkorg på en stubbe (orange prick på kartan). Gå fram till den och tävla mot Lisa och Åsa om vem som plockar flest liter.</li>
-    <li><b>Fågelskådning:</b> gå upp på altanen på huset vid sjön och in genom altandörren till <b>Urbans fågelrum</b>. Välj kikare, tub eller kamera och tävla mot Urban i att känna igen fåglar.</li>
-    <li><b>Minispelen:</b> varje minispel börjar med en fråga (<b>1</b> / <b>Enter</b> = ja, <b>2</b> = inte nu). <b>Esc</b> eller knappen <b>⟵ Tillbaka till Bolmsö</b> tar dig alltid tillbaka dit du kom ifrån.</li>
-    <li><b>Cykla i Värnamo:</b> gå förbi <b>Oskar</b> och säg ja när han frågar. Möt honom vid ladan, hoppa in i röda Forden och försök slå honom på Borgens svarta SM-bana (hoppa i hoppen för backflip) eller på pumptracken.</li>
-    <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
+    <li><b>WASD</b> travar, <b>Shift</b> galopperar, <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>klick</b> stångar och <b>Q</b> bölar. <b>M</b> visar kartan och <b>Esc</b> pausar. På mobilen får du pekknappar automatiskt.</li>
+    <li>Plocka skogsäpplen i lugn och ro eller busa och få polisen efter dig. Se upp för vargarna i skogen!</li>
+    <li>Tryck på <b>Att göra</b> (eller <b>G</b>) i spelet för att se alla minispel, fordon och platser — och prata med familjen för tips!</li>
   </ul>
   <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <div class="save-info" id="save-resume-row" hidden><span id="save-resume-text"></span><button id="save-new" type="button">Börja ny runda</button></div>
@@ -317,6 +360,7 @@ body.touch #mp-chat-send{height:42px}
   <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
   <div class="row-ctrl" id="mp-voice-pause-row" style="display:none"><span>Röstchatt i närheten (beta)<br><small style="font-weight:400;color:#555">Hörs inom 85 m via servern. Hörlurar rekommenderas.</small></span><button class="cta sec" id="mp-voice-pause-btn" type="button" style="width:auto;padding:0 16px;margin:0">Gå med i röstchatt</button></div>
   <div class="save-info" id="pause-save-row"><span id="pause-save-status" role="status"></span><button id="save-now" type="button">Spara nu</button></div>
+  <button class="cta sec" id="guide-pause-btn">Att göra på Bolmsö</button>
   <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
   <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
   <button class="cta sec" id="restart-p">Börja om</button>
@@ -5388,9 +5432,10 @@ body.touch #mtb-hud .meter{bottom:112px}
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
     // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
     let askCb = null, askT = null;
-    function invite(cb) {
+    function invite(cb, tip) {
       askCb = cb;
       ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
+      if (tip) ask.querySelector('p').textContent = 'Oskar: "' + tip + '"';
       ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
       clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
@@ -5890,7 +5935,7 @@ const CASINO = (() => {
     }
   }
 
-  function create(door, askStart, onExit) {
+  function create(door, askStart, onExit, onWin, onEnter) {
     const root = document.createElement('div');
     root.id = 'casino';
     root.innerHTML = `<style>
@@ -5946,7 +5991,7 @@ const CASINO = (() => {
           Math.cos(elk.h - door.h) <= 0.5) return;
       armed = false;
       askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela med Treebux?',
-        onYes: () => { root.style.display = 'block'; lobby(); } });
+        onYes: () => { root.style.display = 'block'; lobby(); onEnter?.(); } });
     }
     function exit(message = 'Ute på gården igen. Välkommen tillbaka!') {
       root.style.display = 'none';
@@ -6023,6 +6068,7 @@ const CASINO = (() => {
       board(face, false, tau * (start + (3 - wheel.indexOf(n) / 37 - start) * (1 - (1 - t) ** 3)), (1 - t) ** 2);
       if (t < 1) return;
       const prize = amount * payout(n, bet, exact);
+      if (prize) onWin?.();
       treebux += prize; last = n; spin = null;
       roulette(n + (n === 0 ? ' grönt' : red(n) ? ' rött' : ' svart') + '! ' +
         (prize ? 'Du får ' + prize + ' TB.' : 'Du förlorade ' + amount + ' TB.'));
@@ -6082,6 +6128,7 @@ const CASINO = (() => {
         return;
       }
       const prize = Math.floor(d.amount * (d.total >= 120 ? 4 : d.total >= 90 ? 2.5 : d.total >= 60 ? 1.5 : 0));
+      if (prize) onWin?.();
       treebux += prize;
       dartRoom(line + (prize ? ' – du får ' + prize + ' TB!' : ' – ingen vinst.'));
     }
@@ -6120,7 +6167,10 @@ const CASINO = (() => {
       show(hand.result ? 'Givens slut' : street, '<div style="display:flex;justify-content:space-evenly">' +
         hand.seats.slice(1).map(seat).join('') + '</div><p>' + cards(hand.board, hand.count) +
         '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' TB') + '</strong></p><nav></nav>');
-      if (hand.result) { pokerButtons(); return; }
+      if (hand.result) {
+        if (hand.prize > hand.seats[0].paid) onWin?.();
+        pokerButtons(); return;
+      }
       button(hand.call ? 'Syna ' + hand.call + ' TB' : 'Passa', () => act('call'));
       button('Höj med 20 TB', () => act('raise'), '', treebux < hand.call + 20);
       button('All-in · ' + treebux + ' TB', () => act('all'));
@@ -14831,24 +14881,14 @@ const FARM = (() => {
 
     function minimap(P, mx, big, W, H, ex, ez, k = 1) {   // k = canvas pixels per screen pixel
       // arrow at the map edge towards the nearest tractor when none is on the map
-      let near = null, nd = Infinity;
-      for (const t of tractors) { const d = Math.hypot(t.x - ex, t.z - ez); if (d < nd) { nd = d; near = t; } }
-      if (near) {
-        const [x, y] = P(near.x, near.z);
-        if (x < 0 || y < 0 || x > W || y > H) {
-          const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx);
-          const m = 14 * k;
-          const e = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
-          const ax = cx + Math.cos(a) * e, ay = cy + Math.sin(a) * e;
-          mx.save(); mx.translate(ax, ay); mx.rotate(a); mx.scale(k, k);
-          mx.fillStyle = '#2f8f3a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.6;
-          mx.beginPath(); mx.moveTo(9, 0); mx.lineTo(-6, -7); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.stroke();
-          mx.restore();
-          mx.font = `700 ${Math.round(10 * k)}px sans-serif`; mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 3 * k;
-          const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
-          const tw = mx.measureText(label).width;
-          const lx = Math.max(3 * k, Math.min(W - tw - 3 * k, ax - tw / 2)), ly = Math.max(14 * k, Math.min(H - 4 * k, ay + (ay > H / 2 ? -14 * k : 22 * k)));
-          mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+      if (!GUIDE.getWaypoint()) {
+        const [near, nd] = nearest(ex, ez);
+        if (near) {
+          const [x, y] = P(near.x, near.z);
+          if (x < 0 || y < 0 || x > W || y > H) {
+            const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
+            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a');
+          }
         }
       }
       for (const t of tractors) {
@@ -15285,7 +15325,9 @@ const BARN = (() => {
       return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f, Math.atan2(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])];
     }
     const homeSpot = k => k === 0 ? P[0] : P[P.length - 1];
-    const ur = { home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
+    const tips = { birds: 'Kom in genom altandörren nere vid sjön så ska jag visa dig fåglarna!',
+      casino: 'Sugen på att kasta pil? Gå in genom södra porten på långladan så hittar du Ladcasinot.' };
+    const ur = { name: 'Urban', home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
     ur.homes0 = P[0];   // where he potters about at house 2 (family.js sends him back here after shopping)
     const tr = { x: 0, z: 0, h: 0, v: 0, steer: 0, aboard: false, armed: true, pitch: 0, roll: 0 };
     const st = { keys: false, doorA: 0, open: false };
@@ -15353,7 +15395,9 @@ const BARN = (() => {
           st.keys = true;
           say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
         } else {
-          say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
+          const tip = GUIDE.chooseTip(ur, tips, opts, Math.random);
+          if (tip) say('Urban: "' + tip + '"', 4600);
+          else say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
         }
       }
       if (ur.wait > 0) {
@@ -15539,7 +15583,7 @@ const BARN = (() => {
         mx.fillText('🔑', bx, by);
       }
     }
-    return { casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz }, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create };
 })();
@@ -15623,7 +15667,7 @@ const FAMILY = (() => {
       { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.72, 0.07, 0.08], [0.2, 0.24, 0.36], [0.75, 0.74, 0.72], { female: true, hairStyle: 'long' }),
         lines: ['"Nämen, en älg i trädgården! Ät inte upp mina pelargoner nu."', '"Har du sett mina pelargoner? De har övervintrat i köksfönstret och blommar som aldrig förr."', '"Urban är väl ute och cyklar igen, tror jag."', '"Vill du ha en kopp kaffe? Nej, just det, älgar dricker ju inte kaffe."'] },
       { name: 'Gösta', home: 'lower', s: 1.02, c: C([0.16, 0.2, 0.35], [0.25, 0.25, 0.28], [0.35, 0.25, 0.18], { beard: [0.35, 0.25, 0.18] }),
-        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."', '"Har du sett Coronet 32:an som ligger vid bojen norr om Ängaberget? Simma ut och ta en tur, vettja!"'] },
+        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."'] },
       { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { female: true, hairStyle: 'long' }),
         lines: ['"Hej! Jag simmar runt ön varje dag. Du borde testa!"', '"Vattnet är inte kallt, bara lite friskt."', '"Gösta! Det står en älg här!"'] },
       { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shoes: [0.95, 0.95, 0.95] }),
@@ -16020,6 +16064,23 @@ const FAMILY = (() => {
     }
 
     // ---------- per-frame ----------
+    const tips = {
+      Gösta: { race: 'Ser du bojen norr om Ängaberget? Simma ut till Cheri så får du köra race!',
+        boat: 'Låna gärna lilla gula ekan! Vada ut till pålen nedanför huset.' },
+      Lisa: { svamp: 'Åsa och jag ska plocka kantareller. Vi ses vid korgen i Haganäs!' },
+      Åsa: { mtb: 'Fråga Oskar om du får följa med till Värnamo och cykla. Han blir så glad för sällskap!',
+        skipbo: 'Kom in på ett parti Skip-Bo! Ta vägen över verandan så hittar du oss.' },
+      Oskar: { mtb: 'Ska vi cykla i Värnamo? Jag kan ta med cykeln på röda Forden!' },
+      Alva: { skipbo: 'Kom upp till Åsa och Oskar! Vi har dukat fram Skip-Bo på köksbordet.',
+        wagon: 'Vill du åka med i höet? Hoppa upp bak på hövagnen när den stannar!' },
+      Jonathan: { skipbo: 'Jag kan visa dig hur man spelar Skip-Bo! Kom in genom verandan hos oss.',
+        wagon: 'Vet du vad som är kul? Att hoppa upp på en hövagn ute vid stora vägen!' },
+      Yvonne: { ferry: 'Ta färjan i nordväst till Sunnaryd någon dag. Det är så fint att stå på däck!' },
+      Elin: { sanctuary: 'Har du busat? Bland stenarna i en grön skeppsättning kan du gömma dig.',
+        casino: 'Har du sett lyktan på södra gaveln av långladan? Där inne kan du kasta pil!' },
+      Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppsättning så tappar polisen spåret.',
+        casino: 'Kan du träffa mitt i prick? Prova pilkastningen innanför södra ladporten!' }
+    };
     let gTalk = 0;
     let elkNow = null;
     function update(dt, elk, started) {
@@ -16032,17 +16093,15 @@ const FAMILY = (() => {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
-        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat' && a.name === 'Oskar' && !a.inCar && opts.canInvite && opts.canInvite()) {
-          a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
-          opts.invite();
-        } else if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
-          a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
-          // Åsa and Gösta point the elk to Oskar, who wants company to Värnamo
-          if ((a.name === 'Åsa' || a.name === 'Gösta') && opts.canInvite && opts.canInvite() && rnd() < 0.5) {
-            say(a.name + ': ' + (a.name === 'Åsa'
-              ? pick(['"Leta upp Oskar! Han vill åka till Värnamo och cykla, och han vill ha sällskap. Han är nog ute och cyklar."', '"Har du sett Oskar? Han pratar om att köra till Värnamo och cykla. Han är säkert ute på fatbiken någonstans."'])
-              : pick(['"Leta upp Oskar, han vill till Värnamo och cykla! Han är nog ute och cyklar."', '"Oskar letar efter någon som vill med till Värnamo och cykla. Han är säkert ute på cykeln."'])), 4200);
-          } else say(a.name + ': ' + pick(a.lines), 3600);
+        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && !a.inCar && !a.away && a.mode !== 'swim' && a.act !== 'boat') {
+          const tip = GUIDE.chooseTip(a, tips[a.name], opts, rnd);
+          if (a.name === 'Oskar' && opts.canInvite?.()) {
+            a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
+            opts.invite(tip);
+          } else {
+            a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
+            say(a.name + ': ' + (tip ? '"' + tip + '"' : pick(a.lines)), tip ? 4600 : 3600);
+          }
         }
         if (a.inCar) continue;
         if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }
@@ -17232,7 +17291,7 @@ const SAVE = (() => {
   const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
   const SEND_MS = 600, URGENT_MS = 550, WELCOME_MS = 5000;
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
-  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry']);
+  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry', 'casino', 'wagon', 'sanctuary']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
   const storageKey = name => (opts.isTest ? 'elkTestSave:' : 'elkSave:') + nameKey(name);
   const testWrites = new Map();
@@ -17525,13 +17584,14 @@ const MPSYNC = (() => {
   const activities = new Map([
     ['race', 'Kör Coronetracet'], ['mtb', 'Cyklar i Värnamo'], ['skipbo', 'Spelar Skip-Bo'],
     ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I ekan'],
-    ['tractor', 'Kör traktorn'], ['ferry', 'På färjan']
+    ['tractor', 'Kör traktorn'], ['ferry', 'På färjan'], ['casino', 'På Ladcasinot']
   ]);
   const messages = new Map([
     ['apple_10', 'har ätit 10 äpplen'], ['apple_25', 'åt alla 25 äpplen och klarade rundan'],
     ['barn_open', 'låste upp Urbans lada uppe på Hjärtstorp'], ['race_win', 'körde i mål i Coronetracet'],
     ['mtb_win', 'klarade cyklingen i Värnamo'], ['skipbo_win', 'vann ett parti Skip-Bo'],
-    ['svamp_win', 'vann kantarellplockningen på Haganäs'], ['birds_win', 'tävlade i fågelskådning med Urban']
+    ['svamp_win', 'vann kantarellplockningen på Haganäs'], ['casino_win', 'vann stort på Ladcasinot'],
+    ['birds_win', 'tävlade i fågelskådning med Urban']
   ]);
   let elk, boat, barn, say, chat, shared = false;
   let remoteBoat, remoteBarn, drivingBoat = false, drivingTractor = false, lastMotion = 0;
@@ -17721,6 +17781,16 @@ const MPSYNC = (() => {
   const panel = document.getElementById('mp-players'), pill = document.getElementById('mp-pill');
   const rows = new Map();
   let nextRefresh = 0, showMap, toggleMute, releaseMouse;
+  function playersByActivity() {
+    const groups = new Map();
+    if (NET.online) for (const [id, o] of NET.others) {
+      const act = o.st?.wagon ? 'wagon' : o.act;
+      if (!act || NET.isPlayerMuted(id)) continue;
+      if (!groups.has(act)) groups.set(act, []);
+      groups.get(act).push(o.name);
+    }
+    return groups;
+  }
   function travel(o) {
     return activities.get(o.st?.boat ? 'boat' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
   }
@@ -17796,7 +17866,298 @@ const MPSYNC = (() => {
     }, true);
   }
   return { init, tick, syncFerry, follow, claimBoat, claimTractor, release, reset, restoreWorld, onPropSmash,
-    separateElk, sparkle, travel, togglePlayers, closePlayers, get playersOpen() { return !panel.hidden; } };
+    separateElk, sparkle, travel, playersByActivity, togglePlayers, closePlayers, get playersOpen() { return !panel.hidden; } };
+})();
+
+
+// === src/guide.js ===
+// One checklist, one destination. Keep the actual world objects for moving targets.
+const GUIDE = (() => {
+  const items = [
+    ['race', 'Coronetracet', 'Simma ut till båten Cheri vid bojen norr om Ängaberget.'],
+    ['mtb', 'Cykla med Oskar i Värnamo', 'Prata med Oskar, möt honom vid ladan och hoppa in i röda Forden.'],
+    ['skipbo', 'Skip-Bo', 'Gå upp på verandan till Åsas och Oskars hus på Hjärtstorp.'],
+    ['svamp', 'Plocka kantareller', 'Hitta svampkorgen i skogen vid Haganäs.'],
+    ['birds', 'Fågelskådning med Urban', 'Gå upp på altanen vid huset nere vid sjön och in genom altandörren.'],
+    ['casino', 'Ladcasinot', 'Gå in genom södra gaveln på Urbans långlada uppe på Hjärtstorp.'],
+    ['boat', 'Lilla gula ekan', 'Vada ut till ekan vid pålen strax utanför stranden nedanför huset.'],
+    ['tractor', 'Urbans grå traktor', 'Leta upp Urban för ladnycklarna och lås upp norra ladporten på Hjärtstorp.'],
+    ['wagon', 'Lifta med hövagn', 'Hoppa upp bak på en bondes hövagn längs stora vägen.'],
+    ['ferry', 'Färjan Bolmsöleden', 'Gå ombord på gula bilfärjan i nordväst för att åka över till Sunnaryd.'],
+    ['apples', 'Ät 25 äpplen', 'Plocka äpplen runt om på Bolmsö — eller råna bybor för +2 extraäpplen och fikaturbo.'],
+    ['sanctuary', 'Skeppsättningar & bus', 'Stånga saker eller böla åt bybor. Göm dig i en grön skeppsättning för att bli av med stjärnorna.']
+  ].map(([id, title, description]) => ({ id, title, description }));
+  const sections = { race: 'Minispel', boat: 'Fordon & Resor', apples: 'Äventyr & Bus' };
+  const prompts = {
+    birds: 'Altandörren — Gå in i Urbans fågelrum',
+    skipbo: 'Åsas och Oskars veranda — Gå in för Skip-Bo',
+    casino: 'Södra ladporten — Gå in i Ladcasinot',
+    boat: 'Lilla gula ekan — Vada ut för att kliva i',
+    svamp: 'Svampkorgen vid Haganäs — Plocka kantareller med Lisa och Åsa',
+    race: 'Coronet 32:an Cheri — Simma ut för Coronetracet',
+    ferry: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Sunnaryd'
+  };
+  const $ = id => document.getElementById('guide-' + id);
+  const panel = $('panel'), btn = $('btn'), wp = $('wp'), prox = $('prox'), card = $('map-tip');
+  const tips = new Map(), rows = new Map(), byId = new Map(items.map(item => [item.id, item]));
+  let arrivalRadius, ctx, points, oskar, meet, waypoint = null, selected = null, mapTip = null, refreshIn = 0;
+  const isOpen = () => panel.open;
+  const distance = p => Math.hypot(p.x - ctx.elk.x, p.z - ctx.elk.z);
+  function bearing(p) {
+    // The map projects east to +x, south to +z.
+    const sector = Math.round(Math.atan2(p.x - ctx.elk.x, ctx.elk.z - p.z) * 4 / Math.PI);
+    return Math.round(distance(p)) + ' m ' + ['N', 'NO', 'O', 'SO', 'S', 'SV', 'V', 'NV'][(sector + 8) % 8];
+  }
+  function nearest(list) {
+    let best, d = Infinity;
+    for (const p of list) {
+      if (p.got) continue;
+      const r = distance(p);
+      if (r < d) { d = r; best = p; }
+    }
+    return best;
+  }
+  function target(id) {
+    if (id === 'mtb') return ctx.family.oskarTripOn() ? meet : oskar;
+    if (id === 'tractor' && ctx.barn.state.open) return ctx.barn.tractor;
+    if (id === 'apples' || id === 'sanctuary' || id === 'wagon') {
+      if (id === waypoint && selected && !selected.got) return selected;
+      return nearest(ctx[id]);
+    }
+    return points[id];
+  }
+  function text(el, str) { if (el.textContent !== str) el.textContent = str; }
+  function visible(el, show) { if (el.hidden === show) el.hidden = !show; }
+  function chooseTip(person, lines, opts, random) {
+    if (!lines || !opts.onTip) return;
+    const done = opts.getDone?.();
+    let ids = Object.keys(lines).filter(id => !done?.has(id));
+    if (!ids.length || random() >= 0.6) return;
+    if (ids.length > 1) ids = ids.filter(id => id !== person.lastTip);
+    const id = ids[Math.floor(random() * ids.length)];
+    person.lastTip = id;
+    opts.onTip(id, person.name);
+    return lines[id];
+  }
+  function noteTip(id, name) {
+    if (ctx.done.has(id)) return;
+    tips.set(id, name);
+    if (!isOpen()) btn.classList.add('news');
+  }
+  function add(parent, tag, label = '') {
+    const el = document.createElement(tag);
+    el.textContent = label;
+    parent.appendChild(el);
+    return el;
+  }
+  function init(options) {
+    ctx = options;
+    const point = ([x, z]) => ({ x, z });
+    oskar = ctx.family.people.find(p => p.name === 'Oskar');
+    meet = point(ctx.family.meetSpot);
+    points = { race: ctx.coronet, skipbo: ctx.porch, svamp: ctx.basket, birds: point(ctx.terrace),
+      boat: ctx.boat.state, casino: ctx.barn.casinoDoor, tractor: ctx.barn.door, ferry: point(ctx.ferry.F.a) };
+    for (const { id, title, description } of items) {
+      if (sections[id]) add(panel, 'h3', sections[id]);
+      const row = add(panel, 'article');
+      row.dataset.id = id;
+      const dist = add(row, 'small');
+      add(row, 'strong', title);
+      add(row, 'p', description);
+      const status = add(row, 'span');
+      const actions = add(row, 'div');
+      const follow = add(actions, 'button', 'Följ'), map = add(actions, 'button', 'Visa på kartan');
+      rows.set(id, { dist, status, follow });
+      follow.onclick = () => {
+        if (waypoint === id) clearWaypoint(); else setWaypoint(id);
+        close();
+      };
+      map.onclick = () => { setWaypoint(id); ctx.showMap(target(id)); close(); };
+    }
+    btn.onclick = $('pause-btn').onclick = toggle;
+    $('close').onclick = close;
+    panel.oncancel = e => { e.preventDefault(); close(); };
+    wp.onclick = clearWaypoint;
+    $('dismiss').onclick = closeMapTip;
+    $('route').onclick = () => {
+      setWaypoint(mapTip.id, mapTip.point);
+      ctx.closeMap();
+    };
+  }
+  function toggle() {
+    if (isOpen()) return close();
+    if (!ctx.available()) return;
+    ctx.enter();
+    btn.classList.remove('news');
+    panel.showModal();
+    btn.setAttribute('aria-expanded', 'true');
+    update(0, true);
+  }
+  function close() {
+    if (!isOpen()) return;
+    panel.close();
+    btn.setAttribute('aria-expanded', 'false');
+    ctx.leave();
+    update(0, true);
+  }
+  function refresh() {
+    const count = items.filter(item => ctx.done.has(item.id)).length + '/' + items.length;
+    text(btn, 'Att göra · ' + count);
+    if (!isOpen()) return;
+    text($('count'), count);
+    const players = MPSYNC.playersByActivity();
+    for (const { id } of items) {
+      const row = rows.get(id), badges = [], names = players.get(id);
+      if (ctx.done.has(id)) badges.push('Klart ✓');
+      else {
+        if (id === 'apples') badges.push(ctx.got() + '/25');
+        if (id === 'tractor' && ctx.barn.state.keys) badges.push('Har nycklar');
+        if (tips.has(id)) badges.push('Tips från ' + tips.get(id));
+      }
+      if (names?.length) badges.push(names.join(', ') + ' är här nu');
+      text(row.status, badges.join(' · '));
+      text(row.dist, bearing(target(id)));
+      text(row.follow, waypoint === id ? 'Sluta följa' : 'Följ');
+    }
+  }
+  function setWaypoint(id, p = target(id)) {
+    if (!byId.has(id) || !p) return;
+    waypoint = id; selected = p;
+    // From the starting yard the terrace is already within 15 m. Still show the way to its door.
+    arrivalRadius = distance(p) < 15 ? 3 : 15;
+    showWaypoint();
+  }
+  function clearWaypoint() {
+    waypoint = selected = null;
+    visible(wp, false);
+  }
+  function showWaypoint() {
+    const show = !!waypoint && ctx.playing() && !isOpen();
+    if (show) text(wp, 'Mål: ' + byId.get(waypoint).title + ' · ' + bearing(target(waypoint)) + '  ✕');
+    visible(wp, show);
+  }
+  function nearby() {
+    let closest = 16, hint = '';
+    for (const id in points) {
+      const d = distance(points[id]);
+      if (d >= closest) continue;
+      if (id === 'tractor' && ctx.barn.state.open) continue;
+      closest = d;
+      hint = id === 'tractor' ? (ctx.barn.state.keys ? 'Norra ladporten — Gå fram för att låsa upp traktorn'
+        : 'Norra ladporten är låst — Leta upp Urban för nycklarna') : prompts[id];
+    }
+    return hint;
+  }
+  function update(dt, force = false) {
+    const playing = ctx.playing() && !isOpen();
+    const canHint = playing && ctx.walking() && !ctx.big();
+    if (!canHint) visible(prox, false);
+    if (!playing) visible(wp, false);
+    refreshIn -= dt;
+    if (!force && refreshIn > 0) return;
+    refreshIn = 0.15;
+    refresh();
+    if (playing && waypoint && !ctx.big() && waypoint !== 'wagon' && waypoint !== 'mtb' &&
+        distance(target(waypoint)) < arrivalRadius) clearWaypoint();
+    showWaypoint();
+    if (canHint) {
+      const hint = nearby();
+      if (hint) text(prox, hint);
+      visible(prox, !!hint);
+    }
+  }
+  function reset() {
+    close(); clearWaypoint(); closeMapTip();
+    tips.clear(); btn.classList.remove('news');
+    visible(prox, false);
+    refreshIn = 0;
+  }
+
+  function closeMapTip() { mapTip = null; visible(card, false); }
+  function hitMapLandmark(x, y, P, radius) {
+    let hit = null;
+    function consider(id, point, icon = point) {
+      const [u, v] = P(icon.x, icon.z), d = Math.hypot(u - x, v - y);
+      if (d < radius) { radius = d; hit = { id, point }; }
+    }
+    for (const { id } of items) {
+      if (Array.isArray(ctx[id])) {
+        for (const p of ctx[id]) if (!p.got) consider(id, p);
+      } else consider(id, target(id));
+    }
+    consider('ferry', points.ferry, ctx.ferry.st);
+    consider('skipbo', points.skipbo, ctx.house);
+    if (!hit) return false;
+    mapTip = hit;
+    const item = byId.get(hit.id);
+    text($('title'), item.title);
+    text($('description'), item.description);
+    text($('status'), (ctx.done.has(hit.id) ? 'Klart ✓ · ' : '') + bearing(hit.point));
+    visible(card, true);
+    return true;
+  }
+  // Both the farm and the guide use the same inset and label bounds.
+  function edgeArrow(mx, W, H, k, x, y, label, color) {
+    const dx = x - W / 2, dy = y - H / 2;
+    const f = Math.min((W / 2 - 11 * k) / Math.abs(dx), (H / 2 - 11 * k) / Math.abs(dy));
+    const u = W / 2 + f * dx, v = H / 2 + f * dy;
+    mx.save();
+    mx.save(); mx.translate(u, v); mx.rotate(Math.atan2(dy, dx)); mx.scale(k, k);
+    mx.beginPath(); mx.moveTo(8, 0); mx.lineTo(-6, -6); mx.lineTo(-6, 6); mx.closePath();
+    mx.lineWidth = 2; mx.strokeStyle = '#063a2b'; mx.stroke(); mx.fillStyle = color; mx.fill(); mx.restore();
+    mx.font = 'bold ' + 10 * k + 'px system-ui'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
+    const margin = mx.measureText(label).width / 2 + 3 * k;
+    const lx = Math.max(margin, Math.min(W - margin, u)), ly = v + (v > H / 2 ? -16 : 16) * k;
+    mx.strokeStyle = '#063a2b'; mx.lineWidth = 3 * k; mx.fillStyle = '#ffefac';
+    mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+    mx.restore();
+  }
+  function drawMapOverlay(P, mx, W, H, big, T) {
+    if (!waypoint && !big) return;
+    mx.save();
+    const k = W / Math.max(40, mx.canvas.clientWidth);
+    function ring(p) {
+      const [x, y] = P(p.x, p.z);
+      mx.beginPath(); mx.arc(x, y, (11 + Math.sin(T * 4) * 2) * k, 0, Math.PI * 2);
+      mx.strokeStyle = '#064934'; mx.lineWidth = 5 * k; mx.stroke();
+      mx.strokeStyle = '#ffdb60'; mx.lineWidth = 2.5 * k; mx.stroke();
+    }
+    if (big) {
+      // In the two crowded yards, give the focused destination first choice of label space.
+      const focus = mapTip?.id || waypoint;
+      const labels = { boat: 'Ekan', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
+        casino: 'Ladcasinot', skipbo: 'Åsa & Oskar', birds: 'Fågelrummet' };
+      const placed = [];
+      mx.font = 'bold ' + 11 * k + 'px system-ui'; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+      for (const id of Object.keys(labels).sort((a, b) => (b === focus) - (a === focus))) {
+        const p = id === 'skipbo' ? ctx.house : target(id), [x, y] = P(p.x, p.z);
+        if (x < 0 || x > W || y < 0 || y > H) continue;
+        if (id !== 'skipbo' && id !== 'casino' && id !== 'birds') {
+          mx.beginPath(); mx.arc(x, y, 4 * k, 0, 7);
+          mx.fillStyle = '#107553'; mx.fill(); mx.lineWidth = 1.5 * k; mx.strokeStyle = '#fff'; mx.stroke();
+        }
+        const label = labels[id], width = mx.measureText(label).width, gap = (id === focus ? 15 : 8) * k;
+        for (const left of [x + gap, x - gap - width]) {
+          const right = left + width;
+          if (left < 0 || right > W || placed.some(r => Math.abs(r.y - y) < 14 * k && left < r.right && right > r.left)) continue;
+          placed.push({ left, right, y });
+          mx.fillStyle = 'white'; mx.strokeStyle = '#153529'; mx.lineWidth = 3 * k;
+          mx.strokeText(label, left, y); mx.fillText(label, left, y);
+          break;
+        }
+      }
+      if (mapTip) ring(mapTip.point);
+    }
+    if (waypoint) {
+      const p = target(waypoint), [x, y] = P(p.x, p.z);
+      if (big || (x >= 0 && y >= 0 && x <= W && y <= H)) ring(p);
+      else edgeArrow(mx, W, H, k, x, y, Math.round(distance(p)) + ' m', '#ffdb60');
+    }
+    mx.restore();
+  }
+  return { items, init, update, reset, toggle, close, isOpen, chooseTip, noteTip, setWaypoint, clearWaypoint,
+    nearest, edgeArrow, hitMapLandmark, closeMapTip, drawMapOverlay, getWaypoint: () => waypoint, getProx: () => prox.hidden ? '' : prox.textContent,
+    getTips: () => Object.fromEntries(tips), getMapTip: () => mapTip?.id || null };
 })();
 
 
@@ -18044,6 +18405,7 @@ const MPSYNC = (() => {
       const was = st.onDeck;
       st.onDeck = playing && onDeck(elk);
       const toB = st.dir > 0;
+      if (st.onDeck && !was) markDone('ferry');
       if (st.onDeck && !was && st.v < 0.5) say(toB ? 'Ombord på Bolmsöleden! Färjan går snart över till fastlandet vid Sunnaryd.' : 'Ombord på Bolmsöleden! Färjan går snart tillbaka till Bolmsö.', 3200);
       const ox = st.x, oz = st.z, waiting = st.wait > 0;
       if (worldSeconds != null) {
@@ -18354,7 +18716,9 @@ const MPSYNC = (() => {
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
   const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
+  const guideTips = { getDone: () => done, onTip: GUIDE.noteTip };
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
+    ...guideTips,
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
@@ -18362,10 +18726,11 @@ const MPSYNC = (() => {
   window.__barn = BARNX;
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
+    ...guideTips,
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
-    canInvite: () => mtbCanInvite(), invite: () => mtbInvite(), drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
+    canInvite: () => mtbCanInvite(), invite: mtbInvite, drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
     barn: Wd.barnTractor ? (() => { const B = Wd.barnTractor, u = B.w / 2; return [B.x + Math.cos(B.r) * B.door * u, B.z + Math.sin(B.r) * B.door * u]; })() : null,
   }) : null;
   window.__fam = FAMX;
@@ -18835,6 +19200,7 @@ const MPSYNC = (() => {
   function resetGame(lockNow = true) {
     CASINOX.reset();
     ended = false;
+    GUIDE.reset(); setMapBig(false);
     done.clear(); mpSaveT = performance.now();
     elk.drivePose = null; elk.wasAirborne = false;
     SAVE.clear(); MPSYNC.reset();
@@ -18949,7 +19315,17 @@ const MPSYNC = (() => {
     if (CASINOX.active) { CASINOX.key(e); return; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (e.code === 'KeyG' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat) { GUIDE.toggle(); return; }
+    if (GUIDE.isOpen()) {
+      if (e.code === 'Escape') { e.preventDefault(); GUIDE.close(); }
+      return;
+    }
     if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
+    if (e.code === 'Escape' && !e.repeat && !paused && !CHOICES.asking && !minigame() && mmBig) {
+      if (GUIDE.getMapTip()) GUIDE.closeMapTip(); else setMapBig(false);
+      return;
+    }
+    if (e.code === 'Escape' && e.repeat) return;
     if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !paused && !ended && !minigame() && !CHOICES.asking && !e.repeat) {
       clearKeys(); MPSYNC.togglePlayers(); return;
     }
@@ -19006,9 +19382,11 @@ const MPSYNC = (() => {
 
   // An overlay may close before the browser delivers its unlock notification.
   // Mark intentional releases now so only a live mouse lock can trigger pause.
+  let ignoreUnlockUntil = 0;
   function releaseMouse() {
     isLocked = false;
     if (document.pointerLockElement === cv && document.exitPointerLock) {
+      ignoreUnlockUntil = performance.now() + 350;
       try { document.exitPointerLock(); } catch (e) {}
     }
   }
@@ -19018,10 +19396,12 @@ const MPSYNC = (() => {
     reticle.classList.toggle('on', isLocked);
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
+      if (GUIDE.isOpen() || MPSYNC.playersOpen || mmBig || MTBX.inviteOpen) { releaseMouse(); return; }
+      ignoreUnlockUntil = 0;
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (MPSYNC.playersOpen) {
+    } else if (GUIDE.isOpen() || mmBig || MPSYNC.playersOpen || performance.now() < ignoreUnlockUntil) {
       clearKeys();
     } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
       // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
@@ -19043,7 +19423,7 @@ const MPSYNC = (() => {
   CHOICES.blocked = () => paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
   function relockMouse() {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
+    if (mmBig || isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
     if (!cv.requestPointerLock) return;
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   }
@@ -19070,6 +19450,7 @@ const MPSYNC = (() => {
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
     if (!started || ended) return;
+    if (mmBig) { setMapBig(false); return; }
     if (MTBX && (MTBX.active || MTBX.starting)) return;
     if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
@@ -19179,7 +19560,17 @@ const MPSYNC = (() => {
   function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
   function setMapBig(b) {
     mmBig = b; mm.classList.toggle('big', b);
-    if (!b) mmCenter = null;
+    GUIDE.closeMapTip();
+    if (b) { releaseMouse(); clearKeys(); }
+    else { mmCenter = null; mmPtrs.clear(); }
+  }
+  function showMap(p) {
+    setMapBig(true); mmZoom = 600; mmCenter = { x: p.x, z: p.z };
+  }
+  function mapProjection() {
+    const width = mmBig ? mmZoom : 900, scale = mm.width / width;
+    const c = mmBig && mmCenter ? mmCenter : elk;
+    return (x, z) => [(x - c.x) * scale + mm.width / 2, (z - c.z) * scale + mm.height / 2];
   }
   mm.addEventListener('pointerdown', e => {
     e.stopPropagation(); e.preventDefault();
@@ -19221,7 +19612,10 @@ const MPSYNC = (() => {
   const mmUp = e => {
     if (!mmPtrs.has(e.pointerId)) return;
     mmPtrs.delete(e.pointerId);
-    if (mmPtrs.size === 0 && !mmMoved && e.type === 'pointerup') setMapBig(false);
+    if (mmBig && !mmPtrs.size && !mmMoved && e.type === 'pointerup') {
+      const k = mmK();
+      if (!GUIDE.hitMapLandmark(e.offsetX * k, e.offsetY * mm.height / mm.clientHeight, mapProjection(), 22 * k)) setMapBig(false);
+    }
     if (mmPtrs.size === 1) mmMoved = true;
   };
   mm.addEventListener('pointerup', mmUp);
@@ -19538,6 +19932,7 @@ const MPSYNC = (() => {
         if (stopPauseBtn) stopPauseBtn.style.display = 'block';
       }
       if (got >= APPLE_GOAL) {
+        markDone('apples');
         AUDIO.victory();
         say(APPLE_GOAL + ' äpplen uppätna, rundan är klar! ' + (typeof window.fmt === 'function' ? window.fmt(runT) : ''), 2600);
         finishAndSave(true);
@@ -19592,7 +19987,7 @@ const MPSYNC = (() => {
     }
 
     // Check Viking Stone Sanctuaries (instant Wanted clear!)
-    POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES);
+    if (POLICE.trySanctuary(elk.x, elk.z, SANCTUARIES)) markDone('sanctuary');
 
     // Update HUD bars
     hpBar.style.width = Math.round(elk.hp) + '%';
@@ -19785,10 +20180,15 @@ const MPSYNC = (() => {
     say((source === 'gl' ? 'Grafiken är tillbaka!' : 'Välkommen tillbaka!') +
       ' Du fortsätter där du var' + (got ? ', med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
   }
-  function completed(id, time) {
+  function markDone(id) {
+    if (GUIDE.getWaypoint() === id) GUIDE.clearWaypoint();
+    if (done.has(id)) return;
     done.add(id);
-    NET.milestone(id + '_win', time);
     SAVE.requestSave('activity');
+  }
+  function completed(id, time) {
+    markDone(id);
+    NET.milestone(id + '_win', time);
   }
   SAVE.init({ appleCount: APPLES.length, appleGoal: APPLE_GOAL, isTest: TEST.on,
     allowLocalInTest: TEST.on && new URLSearchParams(location.search).has('testSave'),
@@ -19817,6 +20217,7 @@ const MPSYNC = (() => {
 
   // Preserve the run across a forced WebGL reload even without local storage or a relay.
   ENG.onContextLost(() => {
+    GUIDE.close();
     if (started && !ended) {
       SAVE.saveGlResume(SAVE.buildState(saveContext()));
       SAVE.requestSave('glloss', true);
@@ -20113,13 +20514,13 @@ const MPSYNC = (() => {
     renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
   }
   MPSYNC.init({ elk, boat: BOATX, barn: BARNX, say, chat: appendChatMsg, toggleMute: toggleMutePlayer, releaseMouse,
-    showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
+    showMap
   });
   function netTick(dt) {
     const game = minigame();
     const away = !started || ended || (!!game && game !== 'svamp' && !BDX?.onTerrace);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, started && !ended, act === 'casino' ? '' : act, away, ridingWagon());
+    MPSYNC.tick(dt, started && !ended, act, away, ridingWagon());
     const nowMs = performance.now();
     if (started && !paused && !ended && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
@@ -20325,7 +20726,8 @@ const MPSYNC = (() => {
     return !!(MTBX && started && !ended && !paused && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
-  function mtbInvite() {
+  function mtbInvite(tip) {
+    releaseMouse();
     MTBX.invite((yes, timeout) => {
       if (yes) {
         if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
@@ -20334,7 +20736,7 @@ const MPSYNC = (() => {
         mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
         say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
       }
-    });
+    }, tip);
   }
   function mtbBoard() {
     const car = FAMX && FAMX.oskarWaiting();
@@ -20381,7 +20783,7 @@ const MPSYNC = (() => {
     elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
     elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
-  });
+  }, () => NET.milestone('casino_win'), () => markDone('casino'));
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -20404,6 +20806,23 @@ const MPSYNC = (() => {
 
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
+  const guideAvailable = () => started && !ended && !ENG.contextLost() && !chatOpen && !minigame() && !CHOICES.asking &&
+    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
+  GUIDE.init({
+    elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
+    wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
+    coronet: COR_AT, terrace: TERRACE_INFO.door, porch: H10_DOOR, house: H10,
+    available: guideAvailable, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
+    playing: () => !paused && !MPSYNC.playersOpen && guideAvailable(),
+    walking: () => !BOATX.aboard && !BARNX.aboard && !ridingWagon() && !FERRYRUN.st.onDeck,
+    enter() {
+      MPSYNC.closePlayers(); setMapBig(false); clearKeys(); releaseMouse();
+      joy = drag = null; jx = jz = 0; jb.style.display = 'none';
+      paused = true; pauseOv.classList.remove('on');
+    },
+    leave() { paused = false; }
+  });
+
   function drawMap(T) {
     const W = mm.width, H = mm.height;
     if (!mapImg.complete) return;
@@ -20417,7 +20836,7 @@ const MPSYNC = (() => {
       mx.fillStyle = '#76aad6';
       mx.fillRect(0, 0, W, H);
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
-      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
+      P = mapProjection();
       if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
@@ -20444,19 +20863,16 @@ const MPSYNC = (() => {
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
       }
       if (BARNX && BARNX.casinoDoor) {
         const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -20477,33 +20893,14 @@ const MPSYNC = (() => {
       mx.stroke();
     }
 
-    // Nearest remaining apple: arrow on the map edge when it's outside the view
-    {
-      let best = null, bd = Infinity;
-      for (const a of APPLES) {
-        if (a.got) continue;
-        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
-        if (d < bd) { bd = d; best = a; }
-      }
-      if (best) {
-        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
-        const m = 14;
-        if (ax < m || ay < m || ax > W - m || ay > H - m) {
-          const dx = ax - ex, dy = ay - ey;
-          const cx = W / 2, cy = H / 2;
-          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
-          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
-          const s = mmBig ? 13 : 11;
-          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
-          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
-          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
-          mx.fill(); mx.stroke(); mx.restore();
-          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
-          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
-          mx.textAlign = 'center'; mx.textBaseline = 'middle';
-          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
-          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
-          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
+    if (!GUIDE.getWaypoint()) {
+      const apple = GUIDE.nearest(APPLES);
+      if (apple) {
+        const [x, y] = P(apple.x, apple.z);
+        if (x < 0 || y < 0 || x > W || y > H) {
+          const d = Math.hypot(apple.x - elk.x, apple.z - elk.z);
+          const label = d > 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m';
+          GUIDE.edgeArrow(mx, W, H, mmK(), x, y, '🍎 ' + label, '#ffd23a');
         }
       }
     }
@@ -20664,6 +21061,8 @@ const MPSYNC = (() => {
       mx.fill(); mx.stroke();
     }
 
+    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T);
+
     // Elk player chevron + subtle camera view cone
     const [ex, ey] = P(elk.x, elk.z);
     mx.save();
@@ -20725,6 +21124,8 @@ const MPSYNC = (() => {
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
+    if (mmBig && !guideAvailable()) setMapBig(false);
+    if (minigame()) GUIDE.update(0);
     if (CASINOX.active) { CASINOX.frame(dt); nextFrame(); return; }
     if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
     if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
@@ -20772,6 +21173,7 @@ const MPSYNC = (() => {
             camYaw += dh;
             elk.y = dk.y;
             dk.tractor.rider = true;
+            markDone('wagon');
             dk.tractor.hold = 0;
             if (!dk.tractor.greeted) {
               dk.tractor.greeted = true;
@@ -20795,14 +21197,14 @@ const MPSYNC = (() => {
     if (BOATX && !paused) {
       BOATX.update(dt);
       if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
-        MPSYNC.claimBoat();
+        markDone('boat'); MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
     if (BARNX && !paused) {
       const { keys, open } = BARNX.state;
       BARNX.update(dt, elk, started && !ended && !BOATX?.aboard);
-      if (started && !ended && BARNX.aboard) MPSYNC.claimTractor();
+      if (started && !ended && BARNX.aboard) { markDone('tractor'); MPSYNC.claimTractor(); }
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
@@ -20913,6 +21315,7 @@ const MPSYNC = (() => {
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
 
+    GUIDE.update(dt);
     if (TEST.noDraw) return;   // test steps run the game without drawing it
 
     const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
@@ -21197,6 +21600,9 @@ const MPSYNC = (() => {
             : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
         };
       },
+      guide: () => ({ open: GUIDE.isOpen(), waypoint: GUIDE.getWaypoint(), prox: GUIDE.getProx(), tips: GUIDE.getTips(),
+        done: [...done], count: GUIDE.items.length, mapTip: GUIDE.getMapTip() }),
+      family: () => FAMX.people.map(({ name, x, z }) => ({ name, x, z })),
       saveState: SAVE.getState,
       mp: () => ({ online: NET.online, count: NET.count, worldTime: NET.worldTime(),
         others: [...NET.others].map(([id, o]) => ({ id, name: o.name, act: o.act, st: o.st })) }),
