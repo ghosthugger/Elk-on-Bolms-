@@ -94,3 +94,34 @@ test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö',
   assert.equal(s.ended, false);
   assert.deepEqual(g.errors, [], 'JavaScript errors');
 });
+
+test("minigame: Skip-Bo starts at the door of Åsa and Oskar's house, not by brushing a wall", async () => {
+  await freshRun();
+  const H = await g.call('skipboHouse');
+  // a point in the house's frame: u along the long wall, v out through the front door's wall
+  const at = (u, v) => ({ x: H.x + u * H.c - v * H.s, z: H.z + u * H.s + v * H.c });
+  const openSoon = async () => { await g.seconds(0.3); await g.page.waitForTimeout(1200); await g.step(2); return (await g.state()).minigame; };
+
+  // Trot along the back wall, 1 m out: nothing happens
+  const a = at(-H.hw - 12, -H.hd - 1), b = at(H.hw + 12, -H.hd - 1);
+  await g.call('teleport', a.x, a.z, heading(a, b));
+  await g.hold(['KeyW'], 5);
+  assert.equal(await openSoon(), null, 'trotting past the back wall starts Skip-Bo');
+
+  // Trot along the front, past the door, 1 m out: still nothing (the elk is not facing the door)
+  const c = at(-H.hw - 12, H.hd + 1), d = at(H.hw + 12, H.hd + 1);
+  await g.call('teleport', c.x, c.z, heading(c, d));
+  await g.hold(['KeyW'], 5);
+  assert.equal(await openSoon(), null, 'trotting past the front door starts Skip-Bo');
+
+  // Walk up the porch steps to the door: Alva and Jonathan ask which game to play
+  const from = at(H.door.u, H.door.v + 8), door = { x: H.door.x, z: H.door.z };
+  await g.call('teleport', from.x, from.z, heading(from, door));
+  await g.hold(['AltLeft', 'KeyW'], 6);
+  assert.equal(await openSoon(), 'skipbo', 'walking up to the door starts Skip-Bo');
+  await g.press('Escape');
+  const s = await g.state();
+  assert.equal(s.minigame, null, 'Esc leaves Skip-Bo');
+  assert.equal(s.ended, false);
+  assert.deepEqual(g.errors, [], 'JavaScript errors');
+});
