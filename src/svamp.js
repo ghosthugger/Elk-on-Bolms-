@@ -205,6 +205,7 @@ const SVAMP = (() => {
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) panel.addEventListener(ev, stop);
     panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); });
     panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; if (o.onClose) o.onClose(); });
+    CHOICES.mark(panel.firstElementChild);   // 1 / Enter: pick again · 2: carry on
 
     function hudUpdate() {
       const rows = [st.elk, ...st.pickers].map(p => `<span style="margin:0 6px;white-space:nowrap">${p.name} <b style="color:#ffd27a">${fmtL(p.ml)}</b></span>`).join('');

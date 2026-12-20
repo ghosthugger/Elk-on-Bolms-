@@ -210,7 +210,7 @@ const SKIPBO = (() => {
         $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">${me ? 'Du vann!' : P.name + ' vann!'}</h2>
           <p style="margin:0 0 10px">${me ? 'Älgen blev av med sin Skip-Bo-hög först. Alva och Jonathan vill ha revansch.' : 'Bättre lycka nästa gång, korten blandas om.'}</p>
           <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Lämna bordet</button>`;
-        $('sb-over').style.display = 'flex';
+        $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
         $('sb-again').onclick = () => { $('sb-over').style.display = 'none'; deal(stockSize); };
         $('sb-leave').onclick = () => exit();
       }, 500);
@@ -285,11 +285,12 @@ const SKIPBO = (() => {
         <p style="margin:0 0 10px">Alva: "Ska vi köra Skip-Bo? Jag blandar!"<br>Jonathan: "Älgen börjar, det är bara rättvist."</p>
         <p style="margin:0 0 4px;font-size:13px">Antal kort i varje Skip-Bo-hög:</p>
         <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button>`;
-      $('sb-over').style.display = 'flex';
+      $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
     function start() {
       active = true; root.style.display = 'block';
+      if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
       chooseLength();

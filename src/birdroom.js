@@ -262,6 +262,7 @@ const BIRDROOM = (() => {
     function cardText(extra) {
       $('br-text').innerHTML = (extra ? extra + '<br>' : '') + `Vald utrustning: ${GEARTXT[st.sel]}`;
       $('br-go').textContent = 'Ta med ut på altanen';
+      CHOICES.mark($('br-card'));
     }
     $('br-go').addEventListener('click', e => { e.stopPropagation(); close(); st.cb && st.cb.onGo && st.cb.onGo(); });
     $('br-leave').addEventListener('click', e => { e.stopPropagation(); close(); st.cb && st.cb.onLeave && st.cb.onLeave(); });
