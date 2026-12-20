@@ -247,7 +247,7 @@ const BIRDROOM = (() => {
         <div id="br-text" style="font:14px system-ui;line-height:1.4;margin-bottom:10px"></div>
         <div style="display:flex;gap:8px">
           <button id="br-go" style="flex:2;font:700 15px system-ui;padding:12px 8px;border-radius:12px;border:0;background:#3f7a4a;color:#fff">Ta med ut på altanen</button>
-          <button id="br-leave" style="flex:1;font:600 14px system-ui;padding:12px 8px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff">Gå ut igen</button></div></div>`;
+          <button id="br-leave" style="flex:1;font:600 14px system-ui;padding:12px 8px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff">Inte nu</button></div></div>`;
     document.body.appendChild(ui);
     // the game's HUD is hidden while you are in the room
     const css = document.createElement('style');

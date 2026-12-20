@@ -103,7 +103,7 @@ The people living around the start, as the owner described them. Their exact act
   - a **red Ford**, owned by Åsa and Oskar;
   - an **ocean-race blue Volvo XC90**, owned by Gösta;
   - a **black Kia EV6**, owned by Urban and Lisa.
-- **No other cars** should be around these houses: the only parked cars near house 2 and Gärdstorp are the family's three.
+- **No other cars** should be around these houses: the only parked cars near house 2 and house 10 are the family's three.
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
 - **Food shopping:** sometimes **Urban** drives away in the Kia to **buy food at ICA To Go in Tannåker**, and then drives back home.
 - **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
@@ -129,7 +129,7 @@ The people living around the start, as the owner described them. Their exact act
   - the name "Cheri".
   - The pattern on the hull in the photo is reflections from the water, not paint.
 - **Gösta** sometimes mentions the Coronet 32 lying north of Ängaberget.
-- **Boarding:** swim out to it or take the other (rowing) boat to it. Climbing aboard **teleports you to the Stockholm archipelago**.
+- **Boarding:** swim out to it or take the other (rowing) boat to it. Climbing aboard asks if you want to race; say yes and you are **teleported to the Stockholm archipelago**.
 - **Driving:** you drive the Coronet around using the **twin engine throttles** and the **steering wheel**.
 - **Leaning in turns:** the boat leans **into** the turn, as a real planing boat does, not outwards.
 - **The traffic separation scheme (trafiksepareringssystem):** out on the open fjärd the course now has to cross the shipping lanes where the **Viking Line ferries** go. A **giant Viking Glory** (and her sister) sails through and can be a bit in the way, so you have to navigate around it. Islands are moved where needed to make room for the lanes.
@@ -144,8 +144,8 @@ The people living around the start, as the owner described them. Their exact act
 
 ### Minigame: mountain biking with Oskar in Värnamo
 - **Åsa and Gösta** sometimes tell the elk to look for Oskar: he wants company to Värnamo and is probably out biking.
-- **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer with **Yes or No** (buttons, or Y/N).
-- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Gärdstorp**. If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
+- **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer **Ja or Nej** on a card like the other minigames' start cards (buttons, or 1 / Enter for Ja and 2 / Esc for Nej).
+- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
 - **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
 - **Real place:** the tracks are based on **Borgen Outdoor** in Alandsryd, Värnamo (marked trails, the very technical black SM track, a pump track, Borgenstugan and the Alandsrydsbacken ski slope).
 - **Two tracks, chosen from a menu:**
@@ -155,8 +155,8 @@ The people living around the start, as the owner described them. Their exact act
 - Afterwards Oskar drives the elk back to Bolmsö.
 
 ### Minigame: Skip-Bo in house 10
-- **House 10** is called **Gärdstorp**. It is the house where **Åsa and Oskar** hang out. In the game it is always called Gärdstorp (on the map, in messages and in what people say), never "house 10".
-- If you **enter house 10**, you get to play **Skip-Bo** with **Alva and Jonathan**.
+- **House 10** is **Åsa and Oskar's house**, the upper house at **Hjärtstorp**. The place is called Hjärtstorp, never "Gärdstorp". In the game the house is called "Åsas och Oskars hus" (on the map, in messages and in what people say), never "house 10".
+- If you **enter Åsa and Oskar's house**, you get to play **Skip-Bo** with **Alva and Jonathan**.
 
 ### Christmas mode
 - A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
@@ -215,7 +215,14 @@ The people living around the start, as the owner described them. Their exact act
 ### Controls
 - **Phone:** touch controls.
 - **Desktop:** keyboard and mouse.
-- **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys (and Enter for the first button) pick it. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap.
+- **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys (and Enter for the first button) pick it. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap. Answers use numbers, never letters such as Y/N, so they work the same in Swedish.
+- **Christmas mode** is switched on the start screen or in the pause menu. There is no key for it during play.
+
+### Minigames work the same way
+All minigames (the Coronet race, mountain biking with Oskar, Skip-Bo, kantarell picking and bird watching) are entered and left in the same way:
+- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
+- **Leaving:** **Esc**, or the **"⟵ Tillbaka till Bolmsö"** button on screen (for phones), always leaves the minigame straight away and puts the elk back where it came in.
+- **End screens:** the first button plays again (worded to fit the game, such as "Spela igen" or "Kör igen"), and the last button is always **"Tillbaka till Bolmsö"**.
 
 ### Gaits
 These came from options the owner was offered for getting around faster without ruining the sense of distance; the owner chose these two:
@@ -274,7 +281,7 @@ These came from options the owner was offered for getting around faster without 
 The intent of Erik's PRs #1–#3, which build on the above. The world size in PR #3 has since been replaced by the owner's 1:1 decision.
 
 ### Controls and camera (PR #1)
-- On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses.
+- On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
 - The camera does not clip through trees or let them vanish.
 

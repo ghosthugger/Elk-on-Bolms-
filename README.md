@@ -1,16 +1,18 @@
 # The Elk of Bolmsö
 
-A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp 2 and its expanded southern meadows on Bolmsö (Lake Bolmen, Småland). Eat every apple across the island—or cause chaos and outrun Ljungby Polis while dodging wild forest wolves. Works with no install: open `index.html` in any WebGL2 browser.
+A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake Bolmen, Småland) at real 1:1 scale, starting at Bollstad Hjärtstorp 2. Eat 25 of the island's 30 apples, play the minigames with the family, or cause chaos and outrun Ljungby Polis while dodging wild forest wolves. Works with no install: open `index.html` in any WebGL2 browser.
 
 **Vill du bidra utan att kunna programmera?** Läs [BIDRA.md](BIDRA.md) (på svenska).
 
 ## Controls
 - **Desktop**: Click **Start** (or the canvas) to lock your cursor for smooth 3D mouse look; press **Esc** anytime to release the cursor and pause.
-  - **WASD / Arrow keys**: Move (`Shift` to gallop, `Space` to jump, `Scroll` to zoom)
+  - **WASD / Arrow keys**: Trot, which never tires (`Shift` to gallop, `Alt` to walk, `Space` to jump, `Scroll` to zoom)
   - **Left Click / `F`**: Antler ram (smash mailboxes, fences, signs, Volvos, or fend off wolves)
   - **Right Click / `Q`**: Elk bellow (spooks villagers into calling 112 & alerts nearby wolves)
   - **`M` / `Tab`**: Enlarge radar minimap
-  - **`1`–`9` / `Enter`** on minigame choice screens (Skip-Bo, the Coronet race, the bird room and bird contest, chanterelle picking): press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
+  - **Minigames** (the Coronet race, mountain biking with Oskar, Skip-Bo, chanterelle picking, bird watching) all work the same way: walking up to one shows a start card (`1` / `Enter` = yes, `2` / `Esc` = not now), `Esc` or the **⟵ Tillbaka till Bolmsö** button always leaves, and on end screens the first button plays again and the last one goes back to Bolmsö.
+  - **`1`–`9` / `Enter`** on minigame choice screens: press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
+  - **Christmas mode**: switch it on the start screen or in the pause menu.
   - **`T` / `Enter`** *(multiplayer only)*: Open text chat (`Esc` closes)
   - **`V`** *(multiplayer only)*: Join / mute experimental proximity voice chat
 - **Phone / Touch**: Drag on the left half to run (push far to gallop), drag on the right half to look, and use the Jump, Ram, Call, and Zoom buttons. Tap the minimap to enlarge it.
@@ -19,13 +21,15 @@ A standalone 3D WebGL2 browser game: you are an elk roaming Bollstad Hjärtstorp
 - Plain zero-dependency WebGL2 engine split into clean modules:
   - `src/engine.js` — WebGL2 renderer, procedural multi-scale biome-splatted terrain shader, Lake Bolmen water shader, skybox with sun & drifting clouds, particle system
   - `src/models.js` — Detailed Norway spruce, Silver birch, and Scots pine trees; 6,000+ instanced foliage meshes; 61 detailed Swedish houses/barns/shop; panoramic Lake Bolmen horizon; natural borders; articulated elk, wolves, police, and helicopter
-  - `src/island.js` — Low-detail 3D map of surrounding Lake Bolmen mainland shores & 15 islets, plus Bolmsöbron (blocked northern bridge), Bolmsöleden (blocked southern ferry pier & docked yellow car ferry), and Bolmsö Kyrka (white island church & wooden belfry)
+  - `src/island.js` — Erik's original low-detail island map (shores, islets, bridge, ferry and church). It is kept for the old stylised map and parked off-map in the current game.
   - `src/audio.js` — Procedural Web Audio API synthesizer (surface-aware hoofsteps, crunches, smashes, elk bellow, Fika chime, car alarms, sirens, helicopter, wolf cues)
   - `src/police.js` — GTA-style 1★–5★ wanted system with Elk Tax villager/crate drops (bonus apples & Fika *Kanelbulle* turbo boosts), car alarm distractions, directional vision cones, forest/lake stealth evasion, Viking *Skeppsättning* sanctuaries, Polis cruisers, officers, off-road rangers, and 4★–5★ helicopter searchlight
   - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat (scared off by car alarms & antler rams)
-  - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens
+  - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens, and the start card every minigame opens with
+  - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)
+  - The family and the rides: `src/family.js`, `src/barn.js` (Urban and his barn tractor), `src/farm.js` (tractors with hay wagons), `src/boat.js` (the rowing boat), `src/ferry.js`, `src/tannaker.js`, `src/traffic.js`
   - `src/game.js` & `src/shell.html` — Pointer Lock + mobile touch controls, spring-arm camera collision, walkable jetty/bridge/ferry decks, 360° Lake Bolmen escape-prevention currents, HUD & GTA radar minimap
-- The playable world covers the **entire Bolmsö Island (900 × 1440 m)** completely surrounded by Lake Bolmen, preserving Bollstad Hjärtstorp 2 in the NW alongside northern Bolmsöbron, eastern Kyrkby, and southern Lanthandel & ferry terminal, with 25 apples and winding forest trails (`skogsstigar`).
+- The playable world is all of Bolmsö at 1:1 scale, plus Tannåker over the bridges and Sunnaryd over the ferry (see "Whole island" below). There are 30 apples, and a full run is 25 of them.
 - `src/net.js`, `src/voice.js` & `server/` add multiplayer: other players' elks with their names above them, multiplayer-only text chat, and experimental server-relayed proximity voice chat (no P2P IP exposure) through a small Rust WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
 - `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island.py`).
@@ -42,8 +46,8 @@ The start screen has a **Graphics** switch:
 Phones automatically get smaller textures and a lighter shadow map. Textures come from `assets/`, which is downloaded by `tools/fetch_assets.py` (see `assets/MANIFEST.md` for sources and licences).
 
 
-## Real map (1:1)
-`src/world.js` is now generated by `tools/build_real.py` from real data for Bollstad / Hjärtstorp on Bolmsö: about 870 × 1650 m of playable area, with real surroundings beyond it.
+## Real map of Bollstad (first version)
+*Replaced by the whole island, see the next section.* `src/world.js` was first generated by `tools/build_real.py` from real data for Bollstad / Hjärtstorp on Bolmsö: about 870 × 1650 m of playable area, with real surroundings beyond it.
 - **Terrain:** Lantmäteriet Markhöjdmodell, the 1 m laser-scanned ground model. The lake bottom shelves down from the real shoreline.
 - **Ground types:** Lantmäteriet Marktäcke (forest, fields, meadows, wetland, lake).
 - **Place names:** Lantmäteriet Ortnamn, shown on the minimap.
@@ -61,7 +65,7 @@ Lantmäteriet data is fetched by `.github/workflows/lantmateriet.yml` using the 
 - **Roads, bridges, ferry route:** OpenStreetMap.
 - **Bollstad core:** keeps the detailed traced roads and buildings.
 - **Landmarks:** the church at Bolmsö kyrka (northwest, by the Sunnaryd ferry), the two real Tannåker bridges, and the village shop next to Båtbaren in Tannåker.
-- **Tractors:** two drive the real roads between Bolmsö kyrka, the Tannåker shop and Bakarebo (`src/farm.js`). The elk can jump onto a hay wagon and ride along.
+- **Tractors:** ten drive the real roads between Bolmsö kyrka, the Tannåker shop and Bakarebo (`src/farm.js`). The elk can jump onto a hay wagon and ride along.
 - **Streaming:** `src/stream.js` builds terrain, forest and ground cover in 128 m tiles around the elk and frees tiles left behind. Buildings and roads are grouped in 512 m tiles, and a low-detail far landscape fills the view beyond.
 - **Houses:** every building on the island, from Lantmäteriet's building outlines.
 - **Loading:** `index.html` reads `version.txt` and only re-downloads the game when it has changed.

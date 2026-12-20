@@ -10,7 +10,7 @@ const SVAMP = (() => {
     const START = { x: -458, z: -1530 };                // basket on a stump at the forest edge: walk up to it to start
     const REACH = 1.5;                                  // how far the elk's mouth reaches (m)
     const VIS = 2.7;                                    // mushrooms are drawn a bit larger than life so they can be seen
-    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, cool: 0, dirty: true, panel: null };
+    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, cool: 0, armed: true, dirty: true, panel: null };
 
     // ---------- meshes: one chanterelle (unit cap diameter 1) copied into a dynamic buffer for every mushroom ----------
     const tmpl = (() => {
@@ -199,13 +199,28 @@ const SVAMP = (() => {
     panel.innerHTML = '<div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:22px 24px;max-width:340px;width:86%;text-align:center;font:15px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)">' +
       '<h2 id="sv-title" style="margin:0 0 8px;font-size:22px">Kantarellerna är slut!</h2><div id="sv-res" style="text-align:left;margin:10px 0 16px;line-height:1.7"></div>' +
       '<button id="sv-again" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#e0901c;color:#fff;margin:4px">Plocka igen</button>' +
-      '<button id="sv-done" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#4a5a3a;color:#fff;margin:4px">Fortsätt</button></div>';
+      '<button id="sv-done" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#4a5a3a;color:#fff;margin:4px">Tillbaka till Bolmsö</button></div>';
     document.body.appendChild(panel);
     const stop = e => e.stopPropagation();
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) panel.addEventListener(ev, stop);
-    panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); });
-    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; if (o.onClose) o.onClose(); });
-    CHOICES.mark(panel.firstElementChild);   // 1 / Enter: pick again · 2: carry on
+    panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); if (o.relock) o.relock(); });
+    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; st.armed = false; if (o.onClose) o.onClose(); if (o.relock) o.relock(); });
+    CHOICES.mark(panel.firstElementChild, { esc: true });   // 1 / Enter: pick again · 2 / Esc: back to Bolmsö
+
+    // the way out while picking, as in the other minigames (Esc does the same on a computer)
+    const back = document.createElement('button');
+    back.id = 'svamp-back'; back.type = 'button'; back.textContent = '⟵ Tillbaka till Bolmsö';
+    back.style.cssText = 'position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:41;display:none;font:600 13px system-ui,sans-serif;' +
+      'padding:8px 12px;border-radius:10px;border:0;background:rgba(30,24,12,0.82);color:#fff;cursor:pointer';
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart']) back.addEventListener(ev, e => e.stopPropagation());
+    back.addEventListener('click', e => { e.stopPropagation(); quit(); });
+    document.body.appendChild(back);
+    function quit(msg) {
+      if (!st.active) return;
+      st.active = false; hud.style.display = 'none'; back.style.display = 'none'; st.cool = 20; st.armed = false;
+      say(msg || 'Du slutade plocka. Lisa och Åsa plockar vidare utan dig.', 3000);
+      if (o.onClose) o.onClose();
+    }
 
     function hudUpdate() {
       const rows = [st.elk, ...st.pickers].map(p => `<span style="margin:0 6px;white-space:nowrap">${p.name} <b style="color:#ffd27a">${fmtL(p.ml)}</b></span>`).join('');
@@ -218,13 +233,13 @@ const SVAMP = (() => {
     function start() {
       grow(); makePickers();
       st.active = true; st.ended = false; st.t = 0;
-      hud.style.display = 'block';
+      hud.style.display = 'block'; back.style.display = 'block';
       if (o.onStart) o.onStart();
       say('Kantarellplockning med Lisa och Åsa! Stå still med mulen vid svamparna för att plocka. Stora kantareller är värda mest: den som plockar flest liter vinner!', 6500);
     }
     function finish() {
       st.active = false; st.ended = true;
-      hud.style.display = 'none';
+      hud.style.display = 'none'; back.style.display = 'none';
       const all = [st.elk, ...st.pickers].sort((a, b) => b.ml - a.ml);
       const win = all[0];
       panel.querySelector('#sv-title').textContent = win === st.elk ? 'Älgen vann kantarelltävlingen!' : win.name + ' vann kantarelltävlingen!';
@@ -237,7 +252,15 @@ const SVAMP = (() => {
     function update(dt, elk, playing) {
       st.cool = Math.max(0, st.cool - dt);
       if (!st.active) {
-        if (playing && !st.ended && st.cool <= 0 && Math.hypot(elk.x - START.x, elk.z - START.z) < 3.2) start();
+        // walk up to the basket and you are asked if you want to pick; walk away a bit before you are asked again
+        const d = Math.hypot(elk.x - START.x, elk.z - START.z);
+        if (d > 8) st.armed = true;
+        if (playing && st.armed && !st.ended && st.cool <= 0 && d < 3.2) {
+          st.armed = false;
+          if (o.ask) o.ask({ title: 'Kantarellplockning', text: 'Lisa och Åsa ska plocka kantareller här i skogen vid Haganäs. Vill du tävla om vem som plockar flest liter?',
+            yes: 'Ja, vi plockar!', no: 'Inte nu', onYes: start });
+          else start();
+        }
         return;
       }
       st.t += dt;
@@ -246,7 +269,7 @@ const SVAMP = (() => {
       // the patch is picked clean (a few hidden stragglers are left for next year), or time has run out
       if (st.M.every(m => m.gone) || remaining() < st.total * 0.015 || st.t > 420) finish();
       // the elk wandered off: give up
-      else if (Math.hypot(elk.x - AREA.x, elk.z - AREA.z) > AREA.r + 90) { st.active = false; hud.style.display = 'none'; st.cool = 20; say('Du lämnade svampskogen. Lisa och Åsa plockar vidare utan dig.', 3000); if (o.onClose) o.onClose(); }
+      else if (Math.hypot(elk.x - AREA.x, elk.z - AREA.z) > AREA.r + 90) quit('Du lämnade svampskogen. Lisa och Åsa plockar vidare utan dig.');
       hudUpdate();
     }
 
@@ -296,7 +319,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, get active() { return st.active; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, get active() { return st.active; }, st, AREA, START };
   }
   return { create };
 })();

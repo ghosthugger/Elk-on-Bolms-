@@ -398,7 +398,7 @@ const FAMILY = (() => {
             car.driver = null; car.errand = null; car.bikeOn = false; car.oskarRun = false;
           }
         } else if (car.state === 'meet') {
-          // Oskar waits by the barn at Gärdstorp; after a good while without the elk he drives home again
+          // Oskar waits by the barn up at Hjärtstorp; after a good while without the elk he drives home again
           car.t -= dt;
           if (car.t <= 0) { car.oskarRun = false; car.state = 'back'; car.dir = -1; car.d = car.cum[car.cum.length - 1]; if (Math.hypot(elk.x - car.x, elk.z - car.z) < 80) say('Oskar: "Älgen kom visst aldrig. Då blir det Värnamo en annan dag."', 3200); }
         } else if (car.state === 'trip') {
@@ -638,7 +638,7 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       const fd = CARS[0];
-      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn at Gärdstorp
+      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn up at Hjärtstorp
         const [x, y] = P2(MEET[0], MEET[1]), r = (big ? 6 : 4.5) * Math.max(1, k * 0.5);
         mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
         mx.beginPath(); mx.arc(x, y, r, 0, 7); mx.fill(); mx.stroke();
@@ -652,7 +652,7 @@ const FAMILY = (() => {
       }
     }
     // ---------- Oskar takes the elk to Värnamo ----------
-    // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn at Gärdstorp,
+    // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn up at Hjärtstorp,
     // where he waits for the elk (the surf route passes the barn; he stops on the road beside it).
     const FORD = CARS[0], SURF = F.carRoutes.surf;
     const MEET_I = (() => { const B = opts.barn; if (!B) return Math.min(SURF.length - 1, 52); let bi = 0, bd = 1e9; for (let i = 0; i < SURF.length / 2; i++) { const d = Math.hypot(SURF[i][0] - B[0], SURF[i][1] - B[1]); if (d < bd) { bd = d; bi = i; } } return bi; })();

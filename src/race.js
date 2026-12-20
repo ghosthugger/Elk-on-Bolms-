@@ -520,10 +520,12 @@ const RACE = (() => {
       cam = null;
     }
     function start(onExit) {
-      st.onExit = onExit;
+      st.onExit = onExit; st.starting = true;   // set before the mouse is let go, so the game doesn't open its pause menu
+      // the race is steered with the keys or the touch wheel; the mouse is let go so the buttons can be clicked
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fade.style.opacity = 1;
       setTimeout(() => {
-        st.active = true; reset();
+        st.active = true; st.starting = false; reset();
         hud.style.display = 'block';
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
@@ -532,9 +534,11 @@ const RACE = (() => {
       }, 650);
     }
     function exit() {
+      if (!st.active || st.leaving) return;
+      st.leaving = true;
       fade.style.opacity = 1;
       setTimeout(() => {
-        st.active = false; hud.style.display = 'none';
+        st.active = false; st.leaving = false; hud.style.display = 'none';
         AUDIO.boat({ on: false }); ENG.setChop(0, true);
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
@@ -854,7 +858,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
+    return { start, exit, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();

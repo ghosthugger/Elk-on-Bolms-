@@ -235,7 +235,7 @@ body.touch #mp-chat-send{height:42px}
 </div>
 
 <div id="keys-bar">
-  <span><b>WASD</b> Gå</span>
+  <span><b>WASD</b> Trava</span>
   <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
   <span><b>Mellanslag</b> Hoppa</span>
   <span><b>Klick / F</b> Stånga</span>
@@ -257,7 +257,7 @@ body.touch #mp-chat-send{height:42px}
 
 <div id="intro" class="overlay on"><div class="card">
   <h1>Älgen på Bolmsö</h1>
-  <p>Ströva runt i Bollstad, byarna söderut, skogsstigarna och Bolmen. Ät upp alla äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
+  <p>Ströva runt på hela Bolmsö, i skogarna och i Bolmen. Ät 25 av öns 30 äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
     <li><b>Styrning:</b> Klicka för att låsa musen (<b>Esc</b> släpper/pausar). WASD travar (blir aldrig trött), <b>Shift</b> galopperar (tar ork, ungefär 25 s), <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>Vänsterklick / F</b> stångar, <b>Q</b> bölar.</li>
     <li><b>Snäll eller laglös:</b> Skogsäpplen lockar aldrig dit polisen, så du kan beta i lugn och ro. Eller råna bybor (gula prickar på kartan) med <b>Q / klick / F</b> för en stor genväg: <b>+2 extraäpplen och 14 s fikaturbo</b> (då kommer POLISEN!).</li>
@@ -265,22 +265,25 @@ body.touch #mp-chat-send{height:42px}
     <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
     <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
     <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
-    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) vid hus 2 eller på Gärdstorp, eller på cykeln mellan dem. Han ger dig nycklarna till långladan vid Gärdstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
+    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) nere vid sjön eller uppe hos Åsa och Oskar, eller på cykeln mellan husen. Han ger dig nycklarna till långladan uppe på Hjärtstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
     <li><b>Färjan Bolmsöleden:</b> den gula bilfärjan går fram och tillbaka mellan Bolmsö och Sunnaryd på fastlandet i nordväst. Gå ut på bildäcket när hon ligger vid färjeläget, så tar hon dig över. Gult fyrkant på kartan.</li>
     <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
-    <li><b>Skip-Bo:</b> gå in på <b>Gärdstorp</b> och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Skip-Bo:</b> gå in i <b>Åsas och Oskars hus</b> på Hjärtstorp och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
+    <li><b>Kantareller:</b> i skogen vid <b>Haganäs</b> står en svampkorg på en stubbe (orange prick på kartan). Gå fram till den och tävla mot Lisa och Åsa om vem som plockar flest liter.</li>
+    <li><b>Fågelskådning:</b> gå upp på altanen på huset vid sjön och in genom altandörren till <b>Urbans fågelrum</b>. Välj kikare, tub eller kamera och tävla mot Urban i att känna igen fåglar.</li>
+    <li><b>Minispelen:</b> varje minispel börjar med en fråga (<b>1</b> / <b>Enter</b> = ja, <b>2</b> = inte nu). <b>Esc</b> eller knappen <b>⟵ Tillbaka till Bolmsö</b> tar dig alltid tillbaka dit du kom ifrån.</li>
     <li><b>Cykla i Värnamo:</b> gå förbi <b>Oskar</b> och säg ja när han frågar. Möt honom vid ladan, hoppa in i röda Forden och försök slå honom på Borgens svarta SM-bana (hoppa i hoppen för backflip) eller på pumptracken.</li>
     <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
   </ul>
   <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
   <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
-  <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (J byter)</em></div>
+  <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (går också att byta i pausmenyn)</em></div>
   <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">Hela Bolmsö i verklig skala 1:1 (18 km). Höjddata, marktäcke och ortnamn © Lantmäteriet; vägar © OpenStreetMaps bidragsgivare. Älgmodell: ”Low Poly: Moose” av Ulrik Langvandsbråten (CC BY 4.0); människor: Quaternius / Mesh2Motion (CC0).</p>
   <h2>Topplista</h2>
   <ol class="hs" id="hs"></ol>
   <p class="where"></p>
-  <p class="src">Hela Bolmsö i sjön Bolmen · Bollstad, Kyrkby, Bolmsöbron och färjan</p>
+  <p class="src">Hela Bolmsö i sjön Bolmen · Hjärtstorp, kyrkan, broarna till Tannåker och färjan</p>
 </div></div>
 
 <div id="pause" class="overlay"><div class="card">
@@ -2906,8 +2909,9 @@ const TANNAKER = (() => {
 // Keyboard shortcuts for the choice screens of the minigames (Skip-Bo, the Coronet race, the bird room and the
 // bird contest, the chanterelle contest). On a computer the mouse is pointer-locked while you play, so the buttons on
 // these screens can't be clicked. A minigame marks a box of buttons with CHOICES.mark(box): each button gets a small
-// number badge, the number keys 1-9 press that button, and Enter presses the first one (the main choice). The badges
-// are hidden on touch devices, where you just tap the buttons.
+// number badge, the number keys 1-9 press that button, and Enter presses the first one (the main choice). Boxes marked
+// with { esc: true } also take Esc for their last button. The badges are hidden on touch devices, where you just tap.
+// CHOICES.ask() shows the start card that every minigame opens with.
 const CHOICES = (() => {
   const css = document.createElement('style');
   css.textContent = '.ck-n{display:inline-block;min-width:1.25em;padding:0 .3em;margin-right:.45em;border-radius:.35em;' +
@@ -2925,6 +2929,7 @@ const CHOICES = (() => {
     if (!box) return;
     boxes.add(box);
     box.dataset.ckEnter = opt.enter === false ? '0' : '1';
+    box.dataset.ckEsc = opt.esc ? '1' : '0';
     let n = 0;
     for (const b of box.querySelectorAll('button')) {
       const old = b.querySelector(':scope > .ck-n');
@@ -2947,7 +2952,41 @@ const CHOICES = (() => {
     return top;
   }
 
-  const api = { mark, current, open: () => !!current(), blocked: null, onPick: null };
+  // The start card every minigame opens with: a question with "1 / Enter = yes" and "2 / Esc = not now".
+  // opt: { title, text (HTML), yes, no, onYes, onNo }. The card lets go of the mouse so it can be clicked; a choice made
+  // with the mouse or the keyboard calls onPick afterwards, so the game can lock the mouse again.
+  const card = document.createElement('div');
+  card.id = 'ck-ask';
+  card.style.cssText = 'position:fixed;inset:0;z-index:62;display:none;align-items:center;justify-content:center;background:rgba(8,10,6,.45)';
+  card.innerHTML = '<div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:20px 22px;max-width:360px;width:86%;text-align:center;' +
+    'font:15px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)"><h2 id="ck-ask-t" style="margin:0 0 8px;font-size:21px"></h2>' +
+    '<p id="ck-ask-p" style="margin:0 0 14px;line-height:1.45"></p><div id="ck-ask-b">' +
+    '<button id="ck-ask-y" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#3f7a4a;color:#fff;margin:4px;cursor:pointer"></button>' +
+    '<button id="ck-ask-n" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#5a5a50;color:#fff;margin:4px;cursor:pointer"></button></div></div>';
+  for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) card.addEventListener(ev, e => e.stopPropagation());
+  let askOpt = null;
+  function answer(yes) {
+    const o = askOpt; if (!o) return;
+    askOpt = null; card.style.display = 'none';
+    const fn = yes ? o.onYes : o.onNo;
+    if (fn) fn();
+    if (api.onPick) api.onPick();
+  }
+  function ask(o) {
+    if (!card.isConnected) document.body.appendChild(card);
+    askOpt = o;
+    card.querySelector('#ck-ask-t').textContent = o.title || '';
+    card.querySelector('#ck-ask-p').innerHTML = o.text || '';
+    card.querySelector('#ck-ask-y').textContent = o.yes || 'Ja';
+    card.querySelector('#ck-ask-n').textContent = o.no || 'Inte nu';
+    card.style.display = 'flex';
+    mark(card.querySelector('#ck-ask-b'), { esc: true });
+    if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+  }
+  card.querySelector('#ck-ask-y').addEventListener('click', () => answer(true));
+  card.querySelector('#ck-ask-n').addEventListener('click', () => answer(false));
+
+  const api = { mark, current, ask, open: () => !!current(), get asking() { return !!askOpt; }, blocked: null, onPick: null };
   // capture phase, so the game's own key handling (Enter opens the chat, number keys in minigames) never sees the key
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2956,17 +2995,21 @@ const CHOICES = (() => {
     if (api.blocked && api.blocked()) return;
     const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
     const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
-    if (!m && !enter) return;
+    const esc = e.code === 'Escape';
+    if (!m && !enter && !esc) return;
     const box = current();
     if (!box) return;
+    if (esc && box.dataset.ckEsc !== '1') return;   // the minigame handles Esc itself
     let b = null;
     if (m) b = box.querySelector(`button[data-ck="${m[1]}"]`);
+    else if (esc) b = [...box.querySelectorAll('button[data-ck]')].filter(ready).pop();   // Esc: the last button, "not now" / back
     else if (box.dataset.ckEnter !== '0') b = [...box.querySelectorAll('button[data-ck]')].find(ready);
     if (!b || !ready(b)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
     b.click();
-    if (api.onPick) api.onPick();   // still inside the key event, so the browser lets it lock the mouse again
+    // still inside the key event, so the browser lets it lock the mouse again (the start card calls it itself)
+    if (api.onPick && !card.contains(b)) api.onPick();
   }, true);
   return api;
 })();
@@ -3495,10 +3538,12 @@ const RACE = (() => {
       cam = null;
     }
     function start(onExit) {
-      st.onExit = onExit;
+      st.onExit = onExit; st.starting = true;   // set before the mouse is let go, so the game doesn't open its pause menu
+      // the race is steered with the keys or the touch wheel; the mouse is let go so the buttons can be clicked
+      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fade.style.opacity = 1;
       setTimeout(() => {
-        st.active = true; reset();
+        st.active = true; st.starting = false; reset();
         hud.style.display = 'block';
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
@@ -3507,9 +3552,11 @@ const RACE = (() => {
       }, 650);
     }
     function exit() {
+      if (!st.active || st.leaving) return;
+      st.leaving = true;
       fade.style.opacity = 1;
       setTimeout(() => {
-        st.active = false; hud.style.display = 'none';
+        st.active = false; st.leaving = false; hud.style.display = 'none';
         AUDIO.boat({ on: false }); ENG.setChop(0, true);
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
@@ -3829,7 +3876,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
+    return { start, exit, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();
@@ -3838,7 +3885,7 @@ const RACE = (() => {
 // === src/mtb.js ===
 // Minigame: mountain biking with Oskar at Borgen Outdoor in Värnamo (Alandsryd).
 // Oskar loves mountain biking, and his favourite place is Borgen Outdoor, about an hour's drive from Bolmsö.
-// He asks the elk along, picks it up by the barn at Gärdstorp in the red Ford with his fat bike on the rack,
+// He asks the elk along, picks it up by the barn up at Hjärtstorp in the red Ford with his fat bike on the rack,
 // and the two of them drive off towards Värnamo (a short ride, seen from the back seat). At Borgen there are two tracks:
 //  - Svarta SM-banan, the black SM track: a technical single track through the spruce forest with roots, a rock garden,
 //    berms, a boardwalk over the bog and kickers. The elk runs it, and jumping on a kicker makes the elk do a backflip.
@@ -4678,9 +4725,7 @@ const MTB = (() => {
 #mtb-ask p{margin:0 0 10px;font-size:15px;line-height:1.35}
 #mtb-ask button{border:0;border-radius:10px;padding:10px 20px;margin:0 6px;font-weight:800;font-size:15px;background:#ffd23a;color:#222}
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
-#mtb-hud kbd,#mtb-ask kbd{display:inline-block;min-width:18px;padding:1px 5px;margin-right:8px;border-radius:5px;background:rgba(0,0,0,.18);border:1px solid rgba(0,0,0,.25);font:800 13px system-ui,sans-serif;text-align:center}
-#mtb-hud .panel button.sec kbd,#mtb-ask button.sec kbd{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3)}
-body.touch #mtb-hud kbd,body.touch #mtb-ask kbd{display:none}
+body.touch #mtb-ask .ck-tip{display:none}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
 body.mtb-on #warn-stack{top:122px}
 body.mtb-on #mp-chat{display:none!important}
@@ -4747,6 +4792,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       fade.textContent = text || ''; fade.style.opacity = 1;
       setTimeout(() => { fn(); setTimeout(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
     }
+    const go = fn => { $('mh-panel').style.display = 'none'; fadeTo(fn); };   // a choice on a panel: hide it, then fade to the next part
     function start(onExit) {
       st.onExit = onExit; st.leaving = false; st.starting = true;   // set before the mouse is released, so the game doesn't open its pause menu
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
@@ -4767,10 +4813,10 @@ body.touch #mtb-hud .meter{bottom:112px}
       P.innerHTML = `<h2>Borgen Outdoor, Värnamo</h2><p>${first ? 'Oskar lyfter ner fatbiken från bilen. "Här är det! Vad vill du köra först? Jag slår dig ändå, haha."' : 'Oskar: "En gång till? Vilken bana?"'}</p>
 <button id="mh-go-trail">Svarta SM-banan<small>Teknisk singeltrack genom granskogen: rötter, stenparti, doseringar, spång och hopp. Hoppa i hoppen för backflip!${b('trail')}</small></button>
 <button id="mh-go-pump">Pumptracken<small>Du står på en stor skateboard med fatbike-hjul. Pumpa fart i vallarna och doseringarna, tre varv mot Oskar.${b('pump')}</small></button>
-<button class="sec" id="mh-go-home">Åk hem till Bolmsö<small>Oskar kör tillbaka till ladan vid Gärdstorp.</small></button>`;
-      P.style.display = 'block'; keyBadges(P);
-      $('mh-go-trail').onclick = () => fadeTo(startTrail);
-      $('mh-go-pump').onclick = () => fadeTo(startPump);
+<button class="sec" id="mh-go-home">Tillbaka till Bolmsö<small>Oskar kör tillbaka till ladan på Hjärtstorp.</small></button>`;
+      P.style.display = 'block'; CHOICES.mark(P);
+      $('mh-go-trail').onclick = () => go(startTrail);
+      $('mh-go-pump').onclick = () => go(startPump);
       $('mh-go-home').onclick = () => exit();
     }
     function exit() {
@@ -4961,9 +5007,9 @@ body.touch #mtb-hud .meter{bottom:112px}
         : oT - E.time > -4 ? 'Oskar: "Så nära! Bromsa lite senare och flippa i alla hopp, så tar du mig nästa gång."' : 'Oskar: "Haha, bra kört för en älg! Men fatbiken är snabbare i kurvorna."';
       setTimeout(() => {
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
-<button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block'; keyBadges(P);
-        $('mh-again').onclick = () => fadeTo(startTrail); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
+<button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
+        P.style.display = 'block'; CHOICES.mark(P);
+        $('mh-again').onclick = () => go(startTrail); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
     function hudTrail(q) {
@@ -5089,9 +5135,9 @@ body.touch #mtb-hud .meter{bottom:112px}
       setTimeout(() => {
         const P = $('mh-panel');
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
-<button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Åk hem till Bolmsö</button>`;
-        P.style.display = 'block'; keyBadges(P);
-        $('mh-again').onclick = () => fadeTo(startPump); $('mh-menu').onclick = () => fadeTo(() => showMenu(false)); $('mh-home2').onclick = () => exit();
+<button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
+        P.style.display = 'block'; CHOICES.mark(P);
+        $('mh-again').onclick = () => go(startPump); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();
       }, 1800);
     }
     const meter = $('mh-meter'), mctx = meter.getContext('2d');
@@ -5189,26 +5235,12 @@ body.touch #mtb-hud .meter{bottom:112px}
     // Oskar's question on Bolmsö: a little card with Ja / Nej
     // ================================================================================================
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
-    function keyBadges(P) { P.querySelectorAll('button').forEach((b, i) => b.insertAdjacentHTML('afterbegin', `<kbd>${i + 1}</kbd>`)); }
-    function key(code) {
-      if (askCb) {
-        if (code === 'KeyY' || code === 'Enter' || code === 'NumpadEnter') { answer(true); return true; }
-        if (code === 'KeyN') { answer(false); return true; }
-        return false;
-      }
-      const P = $('mh-panel');
-      if (!st.active || st.leaving || !P || P.style.display !== 'block') return false;
-      const bs = P.querySelectorAll('button');
-      const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-      const i = m ? +m[1] - 1 : (code === 'Enter' || code === 'NumpadEnter' ? 0 : -1);
-      if (i >= 0 && bs[i]) { bs[i].click(); return true; }
-      return false;
-    }
+    // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
     let askCb = null, askT = null;
     function invite(cb) {
       askCb = cb;
-      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes"><kbd>Y</kbd>Ja, gärna!</button><button class="sec" id="mtb-no"><kbd>N</kbd>Nej tack</button><small>Tryck Y för ja eller N för nej (Enter betyder ja)</small>`;
-      ask.style.display = 'block';
+      ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
+      ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
       clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
     }
@@ -5220,7 +5252,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
 
     return {
-      start, exit, frame, invite, answer, key,
+      start, exit, frame, invite, answer,
       get active() { return st.active; }, get starting() { return !!st.starting; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },
@@ -5289,7 +5321,7 @@ const SKIPBO = (() => {
 #skipbo .over button{margin:6px 4px 0}
 </style>
 <div class="wrap" style="--cw:min(13vw,62px);--cs:min(8.5vw,38px)">
-  <div class="bar"><h1>Skip-Bo i köket<small>Gärdstorp · med Alva och Jonathan</small></h1><button id="sb-exit">Lämna bordet</button></div>
+  <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">⟵ Tillbaka till Bolmsö</button></div>
   <div class="opps" id="sb-opps"></div>
   <div class="mid" id="sb-mid"></div>
   <div class="talk" id="sb-talk"></div>
@@ -5444,7 +5476,7 @@ const SKIPBO = (() => {
         talk(me ? pick(['Alva', 'Jonathan']) : P.name, me ? other.lose : L.win);
         $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">${me ? 'Du vann!' : P.name + ' vann!'}</h2>
           <p style="margin:0 0 10px">${me ? 'Älgen blev av med sin Skip-Bo-hög först. Alva och Jonathan vill ha revansch.' : 'Bättre lycka nästa gång, korten blandas om.'}</p>
-          <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Lämna bordet</button>`;
+          <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Tillbaka till Bolmsö</button>`;
         $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
         $('sb-again').onclick = () => { $('sb-over').style.display = 'none'; deal(stockSize); };
         $('sb-leave').onclick = () => exit();
@@ -5519,8 +5551,9 @@ const SKIPBO = (() => {
       $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">Skip-Bo?</h2>
         <p style="margin:0 0 10px">Alva: "Ska vi köra Skip-Bo? Jag blandar!"<br>Jonathan: "Älgen börjar, det är bara rättvist."</p>
         <p style="margin:0 0 4px;font-size:13px">Antal kort i varje Skip-Bo-hög:</p>
-        <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button>`;
-      $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
+        <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button><button id="sb-not">Inte nu</button>`;
+      $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'), { esc: true });
+      $('sb-not').onclick = () => exit();
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
     function start() {
@@ -5554,7 +5587,7 @@ const SVAMP = (() => {
     const START = { x: -458, z: -1530 };                // basket on a stump at the forest edge: walk up to it to start
     const REACH = 1.5;                                  // how far the elk's mouth reaches (m)
     const VIS = 2.7;                                    // mushrooms are drawn a bit larger than life so they can be seen
-    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, cool: 0, dirty: true, panel: null };
+    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, cool: 0, armed: true, dirty: true, panel: null };
 
     // ---------- meshes: one chanterelle (unit cap diameter 1) copied into a dynamic buffer for every mushroom ----------
     const tmpl = (() => {
@@ -5743,13 +5776,28 @@ const SVAMP = (() => {
     panel.innerHTML = '<div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:22px 24px;max-width:340px;width:86%;text-align:center;font:15px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)">' +
       '<h2 id="sv-title" style="margin:0 0 8px;font-size:22px">Kantarellerna är slut!</h2><div id="sv-res" style="text-align:left;margin:10px 0 16px;line-height:1.7"></div>' +
       '<button id="sv-again" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#e0901c;color:#fff;margin:4px">Plocka igen</button>' +
-      '<button id="sv-done" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#4a5a3a;color:#fff;margin:4px">Fortsätt</button></div>';
+      '<button id="sv-done" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#4a5a3a;color:#fff;margin:4px">Tillbaka till Bolmsö</button></div>';
     document.body.appendChild(panel);
     const stop = e => e.stopPropagation();
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) panel.addEventListener(ev, stop);
-    panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); });
-    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; if (o.onClose) o.onClose(); });
-    CHOICES.mark(panel.firstElementChild);   // 1 / Enter: pick again · 2: carry on
+    panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); if (o.relock) o.relock(); });
+    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; st.armed = false; if (o.onClose) o.onClose(); if (o.relock) o.relock(); });
+    CHOICES.mark(panel.firstElementChild, { esc: true });   // 1 / Enter: pick again · 2 / Esc: back to Bolmsö
+
+    // the way out while picking, as in the other minigames (Esc does the same on a computer)
+    const back = document.createElement('button');
+    back.id = 'svamp-back'; back.type = 'button'; back.textContent = '⟵ Tillbaka till Bolmsö';
+    back.style.cssText = 'position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:41;display:none;font:600 13px system-ui,sans-serif;' +
+      'padding:8px 12px;border-radius:10px;border:0;background:rgba(30,24,12,0.82);color:#fff;cursor:pointer';
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart']) back.addEventListener(ev, e => e.stopPropagation());
+    back.addEventListener('click', e => { e.stopPropagation(); quit(); });
+    document.body.appendChild(back);
+    function quit(msg) {
+      if (!st.active) return;
+      st.active = false; hud.style.display = 'none'; back.style.display = 'none'; st.cool = 20; st.armed = false;
+      say(msg || 'Du slutade plocka. Lisa och Åsa plockar vidare utan dig.', 3000);
+      if (o.onClose) o.onClose();
+    }
 
     function hudUpdate() {
       const rows = [st.elk, ...st.pickers].map(p => `<span style="margin:0 6px;white-space:nowrap">${p.name} <b style="color:#ffd27a">${fmtL(p.ml)}</b></span>`).join('');
@@ -5762,13 +5810,13 @@ const SVAMP = (() => {
     function start() {
       grow(); makePickers();
       st.active = true; st.ended = false; st.t = 0;
-      hud.style.display = 'block';
+      hud.style.display = 'block'; back.style.display = 'block';
       if (o.onStart) o.onStart();
       say('Kantarellplockning med Lisa och Åsa! Stå still med mulen vid svamparna för att plocka. Stora kantareller är värda mest: den som plockar flest liter vinner!', 6500);
     }
     function finish() {
       st.active = false; st.ended = true;
-      hud.style.display = 'none';
+      hud.style.display = 'none'; back.style.display = 'none';
       const all = [st.elk, ...st.pickers].sort((a, b) => b.ml - a.ml);
       const win = all[0];
       panel.querySelector('#sv-title').textContent = win === st.elk ? 'Älgen vann kantarelltävlingen!' : win.name + ' vann kantarelltävlingen!';
@@ -5781,7 +5829,15 @@ const SVAMP = (() => {
     function update(dt, elk, playing) {
       st.cool = Math.max(0, st.cool - dt);
       if (!st.active) {
-        if (playing && !st.ended && st.cool <= 0 && Math.hypot(elk.x - START.x, elk.z - START.z) < 3.2) start();
+        // walk up to the basket and you are asked if you want to pick; walk away a bit before you are asked again
+        const d = Math.hypot(elk.x - START.x, elk.z - START.z);
+        if (d > 8) st.armed = true;
+        if (playing && st.armed && !st.ended && st.cool <= 0 && d < 3.2) {
+          st.armed = false;
+          if (o.ask) o.ask({ title: 'Kantarellplockning', text: 'Lisa och Åsa ska plocka kantareller här i skogen vid Haganäs. Vill du tävla om vem som plockar flest liter?',
+            yes: 'Ja, vi plockar!', no: 'Inte nu', onYes: start });
+          else start();
+        }
         return;
       }
       st.t += dt;
@@ -5790,7 +5846,7 @@ const SVAMP = (() => {
       // the patch is picked clean (a few hidden stragglers are left for next year), or time has run out
       if (st.M.every(m => m.gone) || remaining() < st.total * 0.015 || st.t > 420) finish();
       // the elk wandered off: give up
-      else if (Math.hypot(elk.x - AREA.x, elk.z - AREA.z) > AREA.r + 90) { st.active = false; hud.style.display = 'none'; st.cool = 20; say('Du lämnade svampskogen. Lisa och Åsa plockar vidare utan dig.', 3000); if (o.onClose) o.onClose(); }
+      else if (Math.hypot(elk.x - AREA.x, elk.z - AREA.z) > AREA.r + 90) quit('Du lämnade svampskogen. Lisa och Åsa plockar vidare utan dig.');
       hudUpdate();
     }
 
@@ -5840,7 +5896,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, get active() { return st.active; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, get active() { return st.active; }, st, AREA, START };
   }
   return { create };
 })();
@@ -6096,7 +6152,7 @@ const BIRDROOM = (() => {
         <div id="br-text" style="font:14px system-ui;line-height:1.4;margin-bottom:10px"></div>
         <div style="display:flex;gap:8px">
           <button id="br-go" style="flex:2;font:700 15px system-ui;padding:12px 8px;border-radius:12px;border:0;background:#3f7a4a;color:#fff">Ta med ut på altanen</button>
-          <button id="br-leave" style="flex:1;font:600 14px system-ui;padding:12px 8px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff">Gå ut igen</button></div></div>`;
+          <button id="br-leave" style="flex:1;font:600 14px system-ui;padding:12px 8px;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff">Inte nu</button></div></div>`;
     document.body.appendChild(ui);
     // the game's HUD is hidden while you are in the room
     const css = document.createElement('style');
@@ -6407,7 +6463,7 @@ const BIRDS = (() => {
           <div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;opacity:.8;font-size:12px">${['📷 Gammal Hasselblad', '🔭 Mässingstub från 1950-talet', '📚 Fågelboken (Mullarney)', '🗂️ Lådor med diabilder', '🪶 Fjädersamling'].map(x => `<span style="background:rgba(0,0,0,.25);border-radius:8px;padding:4px 8px">${x}</span>`).join('')}</div>
           <div style="display:flex;gap:10px;margin-top:6px">
             <button id="bd-go" style="flex:2;font:700 16px system-ui;padding:12px;border-radius:12px;border:0;background:#3f7a4a;color:#fff;cursor:pointer">Ta med ut på altanen</button>
-            <button id="bd-leave" style="flex:1;font:600 14px system-ui;padding:12px;border-radius:12px;border:0;background:rgba(0,0,0,.35);color:#fff;cursor:pointer">Gå ut igen</button>
+            <button id="bd-leave" style="flex:1;font:600 14px system-ui;padding:12px;border-radius:12px;border:0;background:rgba(0,0,0,.35);color:#fff;cursor:pointer">Inte nu</button>
           </div>
         </div></div>`;
     }
@@ -6444,8 +6500,8 @@ const BIRDS = (() => {
         <div id="bd-msg" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;max-width:88%;text-align:center;display:none"></div>
         <div id="bd-opts" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;max-width:520px;margin:0 auto"></div>
         <div id="bd-time" style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);max-width:496px;margin:0 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
-        <button id="bd-quit" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ In igen</button>`;
-      root.querySelector('#bd-quit').addEventListener('click', showRoom);
+        <button id="bd-quit" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ Tillbaka till Bolmsö</button>`;
+      root.querySelector('#bd-quit').addEventListener('click', exit);
       drawMask();
       if (o.onTerrace) o.onTerrace();
       say(`Urban: "Ut på altanen med ${st.gear.n.split(' ')[0].toLowerCase()}n! Först att säga rätt art får poängen."`, 3500);
@@ -6521,7 +6577,7 @@ const BIRDS = (() => {
         <h2 style="margin:0 0 8px;font-size:22px">${res}</h2><p style="margin:0 0 16px;line-height:1.45">${line}</p>
         <button id="bd-again" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#3f7a4a;color:#fff;margin:4px">En runda till</button>
         <button id="bd-room" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#8a6a3a;color:#fff;margin:4px">Byt utrustning</button>
-        <button id="bd-out" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#4a5a6a;color:#fff;margin:4px">Avsluta</button></div></div>`;
+        <button id="bd-out" style="font:700 15px system-ui;padding:10px 14px;border-radius:12px;border:0;background:#4a5a6a;color:#fff;margin:4px">Tillbaka till Bolmsö</button></div></div>`;
       root.querySelector('#bd-again').addEventListener('click', startGame);
       root.querySelector('#bd-room').addEventListener('click', showRoom);
       root.querySelector('#bd-out').addEventListener('click', exit);
@@ -14512,7 +14568,7 @@ const BOAT = (() => {
 
 // === src/barn.js ===
 // Urban, the barn keys and the old grey tractor at Hjärtstorp.
-// Urban hangs around house 2 (the start house) and Gärdstorp (house 10), and now and then bikes between them.
+// Urban hangs around house 2 (the start house) and house 10 (Åsa and Oskar's house up at Hjärtstorp), and now and then bikes between them.
 // Now and then he drives the black Kia to ICA To Go in Tannåker to buy food (the trip itself is run by family.js,
 // which sets ur.state to 'tocar' and then 'incar'; while he is in the car he is not drawn here).
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
@@ -14671,7 +14727,7 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan vid Gärdstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan vid Gärdstorp, porten är på norra gaveln.)', 7500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
         } else {
           say(['Urban: "Kör försiktigt med traktorn nu!"', 'Urban: "Fin dag idag, va?"', 'Urban: "Har du sett stenmuren vid vägen? Den är över tvåhundra år gammal!"', 'Urban: "Jag ska nog ta Kian till ICA i Tannåker och handla lite mat sen."'][Math.floor(Math.random() * 4)], 3200);
         }
@@ -14728,7 +14784,7 @@ const BARN = (() => {
         st.open = true;
         say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
       }
-      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara vid hus 2 eller på Gärdstorp.', 4000); }
+      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara nere vid sjön eller uppe hos Åsa och Oskar.', 4000); }
       if (dd > 15) st.lockedMsg = false;
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
@@ -15259,7 +15315,7 @@ const FAMILY = (() => {
             car.driver = null; car.errand = null; car.bikeOn = false; car.oskarRun = false;
           }
         } else if (car.state === 'meet') {
-          // Oskar waits by the barn at Gärdstorp; after a good while without the elk he drives home again
+          // Oskar waits by the barn up at Hjärtstorp; after a good while without the elk he drives home again
           car.t -= dt;
           if (car.t <= 0) { car.oskarRun = false; car.state = 'back'; car.dir = -1; car.d = car.cum[car.cum.length - 1]; if (Math.hypot(elk.x - car.x, elk.z - car.z) < 80) say('Oskar: "Älgen kom visst aldrig. Då blir det Värnamo en annan dag."', 3200); }
         } else if (car.state === 'trip') {
@@ -15499,7 +15555,7 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       const fd = CARS[0];
-      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn at Gärdstorp
+      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn up at Hjärtstorp
         const [x, y] = P2(MEET[0], MEET[1]), r = (big ? 6 : 4.5) * Math.max(1, k * 0.5);
         mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
         mx.beginPath(); mx.arc(x, y, r, 0, 7); mx.fill(); mx.stroke();
@@ -15513,7 +15569,7 @@ const FAMILY = (() => {
       }
     }
     // ---------- Oskar takes the elk to Värnamo ----------
-    // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn at Gärdstorp,
+    // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn up at Hjärtstorp,
     // where he waits for the elk (the surf route passes the barn; he stops on the road beside it).
     const FORD = CARS[0], SURF = F.carRoutes.surf;
     const MEET_I = (() => { const B = opts.barn; if (!B) return Math.min(SURF.length - 1, 52); let bi = 0, bd = 1e9; for (let i = 0; i < SURF.length / 2; i++) { const d = Math.hypot(SURF[i][0] - B[0], SURF[i][1] - B[1]); if (d < bd) { bd = d; bi = i; } } return bi; })();
@@ -17066,7 +17122,8 @@ const VOICE = (() => {
     hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     people: () => FAMX.people.filter(a => a.name === 'Lisa' || a.name === 'Åsa').map(a => ({ name: a.name, look: a.c, s: a.s })),
     onStart: () => { for (const a of FAMX.people) if (a.name === 'Lisa' || a.name === 'Åsa') a.away = true; },
-    onClose: () => { for (const a of FAMX.people) a.away = false; }
+    onClose: () => { for (const a of FAMX.people) a.away = false; },
+    ask: o => askStart(o), relock: () => relockMouse()
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
@@ -17634,16 +17691,17 @@ const VOICE = (() => {
     }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
+    // Esc always leaves a minigame and puts the elk back where it came in
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
+    if (SVX && SVX.active && e.code === 'Escape') { SVX.quit(); return; }
     if (MTBX && MTBX.active) {
-      if (MTBX.key(e.code)) { e.preventDefault(); return; }
       K[e.code] = 1;
       if (e.code === 'Escape') MTBX.exit();
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (MTBX && MTBX.inviteOpen && (e.code === 'KeyY' || e.code === 'KeyN' || e.code === 'Enter')) { e.preventDefault(); MTBX.key(e.code); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();
@@ -17655,7 +17713,6 @@ const VOICE = (() => {
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
-    if (e.code === 'KeyJ' && !e.repeat) { applyXmas(!ENG.xmas, true); say(ENG.xmas ? 'God jul! Julläget är på.' : 'Julläget är av.', 1800); }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
       if (started && !paused && !ended) e.preventDefault();
     }
@@ -17692,7 +17749,10 @@ const VOICE = (() => {
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting))) {
+    } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
+      // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
+      SVX.quit();
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting)) && !(RACEX && (RACEX.active || RACEX.starting))) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -17707,11 +17767,14 @@ const VOICE = (() => {
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
   CHOICES.blocked = () => paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
-  CHOICES.onPick = () => {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active) || (MTBX && (MTBX.active || MTBX.starting))) return;
+  function relockMouse() {
+    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
     if (!cv.requestPointerLock) return;
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
-  };
+  }
+  CHOICES.onPick = relockMouse;
+  // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
+  function askStart(o) { clearKeys(); elk.sp = 0; CHOICES.ask(o); }
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {
@@ -17729,6 +17792,7 @@ const VOICE = (() => {
     if (isTouch) return;
     if (!started || ended) return;
     if (MTBX && (MTBX.active || MTBX.starting)) return;
+    if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
@@ -18982,7 +19046,7 @@ const VOICE = (() => {
 
   // ---------- Mountain biking with Oskar at Borgen Outdoor in Värnamo (src/mtb.js) ----------
   // Pass Oskar and he asks if the elk wants to come along. Say yes and he fetches the red Ford, puts his fat bike on
-  // the rack and drives up to the barn at Gärdstorp; jump in beside the car and you are off to Värnamo.
+  // the rack and drives up to the barn up at Hjärtstorp; jump in beside the car and you are off to Värnamo.
   const MTBX = FAMX && typeof MTB !== 'undefined' ? MTB.create(ENG, {
     skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, fordMesh: FAMX.fordMesh,
   }) : null;
@@ -18996,7 +19060,7 @@ const VOICE = (() => {
   function mtbInvite() {
     MTBX.invite((yes, timeout) => {
       if (yes) {
-        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe vid Gärdstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
+        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe på Hjärtstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
         else say('Oskar: "Äsch, Forden är inte hemma just nu. Vi tar det en annan gång!"', 3000);
       } else {
         mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
@@ -19040,7 +19104,7 @@ const VOICE = (() => {
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
-    say('Ute från Gärdstorp igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
+    say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
@@ -19098,7 +19162,7 @@ const VOICE = (() => {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Gärdstorp', hx + 7 * k, hy + 4 * k); }
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -19438,23 +19502,25 @@ const VOICE = (() => {
       if (sbArmed && d < 1.4) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
-        say('Knack knack… Du kliver in på Gärdstorp, Åsas och Oskars hus. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
+        say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         setTimeout(() => SBX.start(), 900);
       }
     }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
       if (d > 9) corArmed = true;
-      if (corArmed && d < 7.5) {
-        corArmed = false; clearKeys();
-        say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
+      if (corArmed && d < 7.5 && !CHOICES.asking) {
+        corArmed = false;
         const inRow = BOATX && BOATX.aboard;
-        RACEX.start(() => {
-          // swimming beside her on the shore side, just out of reach: swim back to her to go again
-          if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
-          clearKeys();
-          say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
-        });
+        askStart({ title: 'Coronet 32 "Cheri"', text: 'Kliv ombord och kör race med Coronet:en runt öarna i Stockholms skärgård?', yes: 'Ja, kasta loss!', no: 'Inte nu', onYes: () => {
+          say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
+          RACEX.start(() => {
+            // swimming beside her on the shore side, just out of reach: swim back to her to go again
+            if (!inRow) { elk.x = COR_AT.x + 9.5; elk.z = COR_AT.z + 1; elk.h = Math.PI / 2; elk.y = Math.max(elk.y, -0.5); elk.vy = 0; corArmed = false; }
+            clearKeys();
+            say('Tillbaka i viken på Bolmsö. Coronet:en ligger vid sin boj och väntar på nästa race.', 3500);
+          });
+        } });
       }
     }
     if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
