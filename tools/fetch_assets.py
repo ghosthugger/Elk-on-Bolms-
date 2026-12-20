@@ -49,6 +49,63 @@ def save(url, path):
 
 
 
+PH = "https://api.polyhaven.com"
+
+TEXTURE_SLOTS = {
+    "forest_floor": ["forest_ground", "forest_floor", "forrest_ground", "forest_leaves", "pine_needles", "needles", "coast_land"],
+    "moss": ["moss", "mossy_ground", "forest_moss"],
+    "grass": ["grass", "aerial_grass", "meadow", "lawn"],
+    "dry_field": ["dry_ground", "field", "stubble", "hay", "farm"],
+    "gravel_road": ["gravel_road", "gravel", "rocky_trail", "dirt_road", "dirt"],
+    "asphalt": ["asphalt", "road"],
+    "mud_shore": ["mud", "brown_mud", "wet", "shore", "sand"],
+    "rock": ["rock", "boulder", "granite", "cliff"],
+    "wood_siding": ["wood_planks", "planks", "wooden", "plank", "siding"],
+    "roof": ["roof_tiles", "roof", "tiles", "slate"],
+    "bark_pine": ["pine_bark", "bark"],
+}
+
+
+SKIP_WORDS = ("jacaranda", "palm", "island_tree", "namaqualand", "cactus", "tropical", "banana")
+
+
+def ph_assets(kind):
+    return get(f"{PH}/assets", params={"type": kind}).json()
+
+
+def tokens(text):
+    import re
+    return set(t for t in re.split(r"[^a-z0-9]+", text.lower()) if t)
+
+
+def score(aid, a, words):
+    """Whole-word matches only, so 'fir' never matches 'fire' and 'tree' never matches 'street'."""
+    idt = tokens(aid.replace("_", " "))
+    hay = idt | tokens(" ".join([a.get("name", "")] + a.get("tags", []) + a.get("categories", [])))
+    s = 0
+    for i, w in enumerate(words):
+        wt = tokens(w)
+        if wt <= idt:
+            s += 10 - i * 0.5
+        elif wt <= hay:
+            s += 4 - i * 0.2
+    return s
+
+
+def pick(assets, words, n=1, used=()):
+    ranked = sorted(((score(k, a, words), a.get("download_count", 0), k) for k, a in assets.items()
+                     if k not in used and not any(w in k for w in SKIP_WORDS)), reverse=True)
+    return [k for s, d, k in ranked if s > 0][:n]
+
+
+def find_url(node, res, fmt):
+    """Poly Haven file trees: map -> resolution -> format -> {url, include?}."""
+    try:
+        return node[res][fmt]
+    except Exception:
+        return None
+
+
 def fetch_textures():
     assets = ph_assets("textures")
     used = set()
@@ -168,11 +225,17 @@ def write_manifest():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
+    failed = []
     for step in (fetch_textures, fetch_dem, fetch_osm):
         try:
             step()
         except Exception as e:
             note(f"{step.__name__}: FAILED {e}")
             traceback.print_exc()
+            failed.append(step.__name__)
+    if failed:
+        # Don't write a manifest that has lost whole sections: the workflow would commit it
+        print("failed: " + ", ".join(failed), file=sys.stderr)
+        sys.exit(1)
     write_manifest()
     print("done")
