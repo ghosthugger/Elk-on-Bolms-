@@ -564,6 +564,9 @@
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
+    // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
+    canInvite: () => mtbCanInvite(), invite: () => mtbInvite(), drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
+    barn: Wd.barnTractor ? (() => { const B = Wd.barnTractor, u = B.w / 2; return [B.x + Math.cos(B.r) * B.door * u, B.z + Math.sin(B.r) * B.door * u]; })() : null,
   }) : null;
   window.__fam = FAMX;
   // Kantarellplockning at Haganäs: the elk against Lisa and Åsa (who leave home for the forest while it lasts)
@@ -897,7 +900,9 @@
   if (isTouch && document.body && document.body.classList) document.body.classList.add('touch');
 
   let msgTimer = 0;
-  function say(text, ms = 2500) {
+  let sayGate = null; // while a minigame owns the screen, world messages are held back
+  function say(text, ms = 2500, force) {
+    if (!force && sayGate && sayGate()) return;
     msgEl.textContent = text;
     msgEl.classList.add('on');
     clearTimeout(msgTimer);
@@ -1139,6 +1144,14 @@
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
     if (BDX && BDX.active) { if (e.code === 'Escape') BDX.exit(); return; }
+    if (MTBX && MTBX.active) {
+      if (MTBX.key(e.code)) { e.preventDefault(); return; }
+      K[e.code] = 1;
+      if (e.code === 'Escape') MTBX.exit();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      return;
+    }
+    if (MTBX && MTBX.inviteOpen && (e.code === 'KeyY' || e.code === 'KeyN' || e.code === 'Enter')) { e.preventDefault(); MTBX.key(e.code); return; }
     if (RACEX && RACEX.active) {
       K[e.code] = 1;
       if (e.code === 'Escape') RACEX.exit();
@@ -1187,7 +1200,7 @@
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting))) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -1203,7 +1216,7 @@
   CHOICES.blocked = () => paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
   CHOICES.onPick = () => {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active)) return;
+    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && RACEX.active) || (MTBX && (MTBX.active || MTBX.starting))) return;
     if (!cv.requestPointerLock) return;
     try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
   };
@@ -1223,6 +1236,7 @@
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
     if (!started || ended) return;
+    if (MTBX && (MTBX.active || MTBX.starting)) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
@@ -1905,6 +1919,16 @@
       rot(ENECK[0], -0.25); rot(ENECK[1], 0.35 + Math.sin(t * 3) * 0.03);
       return;
     }
+    if (elk.board) {
+      // standing on the pump-track skateboard: legs bend (crouch 1) and stretch (crouch 0) as the elk pumps
+      const c = elk.board.crouch || 0;
+      for (const L of ELEGS) {
+        if (L.front) { rot(L.hip, -0.32 * c); rot(L.knee, 0.72 * c); rot(L.ank, -0.38 * c); }
+        else { rot(L.hip, 0.38 * c); rot(L.knee, -0.78 * c); rot(L.ank, 0.4 * c); }
+      }
+      rot(ENECK[0], -0.12 + c * 0.12); rot(ENECK[1], 0.06);
+      return;
+    }
     const gallop = elk.sp > 7.6, swim = elk.swim;
     const gait = gallop ? 'gallop' : elk.sp > 3.2 ? 'trot' : 'walk';
     const amp = swim ? 0.62 : gallop ? 0.72 : gait === 'trot' ? 0.5 : 0.36 * a;
@@ -1948,7 +1972,7 @@
   let mpRestoreArmed = false, mpHistoryShown = false, mpSaveT = 0;
   function canSaveElk() {
     return started && !ended && !elk.wasAirborne && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) &&
-      !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active);
+      !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active) && !(MTBX && MTBX.active);
   }
   function savedElkState() {
     const a = [];
@@ -2268,7 +2292,7 @@
     if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
   });
   function netTick(dt) {
-    const away = !started || ended || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active);
+    const away = !started || ended || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active) || (MTBX && MTBX.active);
     if (started && !ended) {
       const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
       NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
@@ -2416,6 +2440,13 @@
   }
   window.__drawSnow = drawSnow;
 
+  // The elk drawn by a minigame with its own pose (st like the elk state, plus st.board for the skateboard);
+  // skinNow = false reuses the pose skinned earlier in the same frame (shadow pass first, then the real one)
+  function drawElkPosed(M, st, skinNow) {
+    if (skinNow !== false) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = -1; seatSkinT = -1; }
+    drawElkMesh(M4.ch(M, M4.S(ELK_S, ELK_S, ELK_S)));
+  }
+
   // The elk sitting at a helm (the Coronet's flybridge): M is the seat; wheel -1..1
   let seatSkinT = -1;
   function drawElkSeated(M, wheel) {
@@ -2456,6 +2487,55 @@
     drawElkSeated,
   }) : null;
   window.__race = RACEX;
+
+  // ---------- Mountain biking with Oskar at Borgen Outdoor in Värnamo (src/mtb.js) ----------
+  // Pass Oskar and he asks if the elk wants to come along. Say yes and he fetches the red Ford, puts his fat bike on
+  // the rack and drives up to the barn at Gärdstorp; jump in beside the car and you are off to Värnamo.
+  const MTBX = FAMX && typeof MTB !== 'undefined' ? MTB.create(ENG, {
+    skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, fordMesh: FAMX.fordMesh,
+  }) : null;
+  sayGate = () => MTBX && MTBX.active;
+  window.__mtb = MTBX;
+  let mtbNoUntil = 0, mtbHint = true;
+  function mtbCanInvite() {
+    return !!(MTBX && started && !ended && !paused && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+      !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
+  }
+  function mtbInvite() {
+    MTBX.invite((yes, timeout) => {
+      if (yes) {
+        if (FAMX.startOskarTrip()) { mtbHint = true; say('Oskar: "Toppen! Möt mig vid ladan uppe vid Gärdstorp. Jag hämtar Forden och sätter fatbiken på cykelhållaren." (Den röda pricken på kartan.)', 5600); }
+        else say('Oskar: "Äsch, Forden är inte hemma just nu. Vi tar det en annan gång!"', 3000);
+      } else {
+        mtbNoUntil = performance.now() + (timeout ? 60000 : 150000);
+        say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
+      }
+    });
+  }
+  function mtbBoard() {
+    const car = FAMX && FAMX.oskarWaiting();
+    if (!car) return;
+    const d = Math.hypot(elk.x - car.x, elk.z - car.z);
+    if (d > 14) mtbHint = true;
+    if (mtbHint && d < 9) { mtbHint = false; say('Oskar: "Hoppa in, älgen!" (Hoppa när du står vid bilen.)', 2600); }
+    if (d < 4.8 && elk.wasAirborne) {
+      clearKeys();
+      FAMX.oskarGone();
+      msgEl.classList.remove('on');   // an old world message shouldn't hang over the drive
+      // when you come back you stand beside the car, on whichever side is free
+      let bx = car.x + Math.cos(car.h) * 4.5, bz = car.z - Math.sin(car.h) * 4.5;
+      if (inAnyBuilding(bx, bz)) { bx = car.x - Math.cos(car.h) * 4.5; bz = car.z + Math.sin(car.h) * 4.5; }
+      MTBX.start(() => {
+        elk.x = bx; elk.z = bz; elk.gy = hAt(bx, bz); elk.y = elk.gy; elk.vy = 0; elk.sp = 0; elk.wasAirborne = false;
+        // face along the road, so the camera behind the elk looks past the Ford instead of into its roof
+        elk.h = car.h;
+        camYaw = elk.h + Math.PI;
+        FAMX.oskarHome();
+        clearKeys();
+        say('Hemma på Bolmsö igen. Oskar: "Tack för idag, älgen! Nu kör jag hem Forden."', 3600);
+      });
+    }
+  }
 
   // ---------- Skip-Bo with Alva and Jonathan inside house 10 (Åsa and Oskar's house) ----------
   const H10 = Wd.family && Wd.family.upper ? (() => {
@@ -2795,6 +2875,12 @@
       requestAnimationFrame(frame); return;
     }
     if (BDX && BDX.onTerrace) BDX.frame(dt);
+    if (MTBX && MTBX.active) {
+      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+      MTBX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
+      requestAnimationFrame(frame);
+      return;
+    }
     if (RACEX && RACEX.active) {
       const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
       RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
@@ -2879,6 +2965,7 @@
         });
       }
     }
+    if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
     if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended);
     if (TANNX && !paused && started && !ended) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);

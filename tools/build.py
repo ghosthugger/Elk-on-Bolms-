@@ -14,6 +14,7 @@ MODULES = [
     "src/tannaker.js",
     "src/choices.js",
     "src/race.js",
+    "src/mtb.js",
     "src/skipbo.js",
     "src/svamp.js",
     "src/birdroom.js",
