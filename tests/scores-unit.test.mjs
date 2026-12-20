@@ -65,6 +65,20 @@ test('HTTP and network failures allow retry without duplicate local entries or c
   assert.equal(JSON.parse(store.get('elkHS')).length, 1);
 });
 
+test('eleventh place is not reported as saved, and can still reach the shared board on retry', async () => {
+  const { dom, replies, store, posts } = fixture();
+  const leaders = JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ n: `Elk${i}`, a: 25, t: 30 + i })));
+  store.set('elkHS', leaders);
+  replies.push(() => ({ ok: false }), () => ({ ok: true }));
+  await dom.save.onclick();
+  assert.match(dom.saveBox.firstChild.textContent, /nådde inte den lokala topp 10/);
+  assert.equal(dom.save.disabled, false);
+  await dom.save.onclick();
+  assert.equal(posts.length, 2);
+  assert.equal(dom.saveBox.style.display, 'none');
+  assert.equal(store.get('elkHS'), leaders);
+});
+
 test('storage failure is reported honestly and does not prevent a shared retry', async () => {
   const {dom, replies, localStorage} = fixture();
   localStorage.setItem = () => { throw Error('quota'); };
