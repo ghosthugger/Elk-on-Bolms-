@@ -342,6 +342,8 @@ const MAP_IMG="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBA
 {
 const fmt=t=>{const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};
 // Shared high scores in Supabase. Empty URL = scores stay on this device.
+// Test mode (game.html?test, see tests/README.md) never saves a score, so the shared board stays fair
+const TESTMODE=/[?&]test(=|&|$)/.test(location.search);
 const SB_URL='https://dbakfblsqnhuffpcrgpo.supabase.co',SB_KEY='sb_publishable_vjinkX8sbCxNylaPov28OA_aWorLdI5';
 const SBH={apikey:SB_KEY,'Content-Type':'application/json'};if(SB_KEY.startsWith('eyJ'))SBH.Authorization='Bearer '+SB_KEY;
 // Ranking: most apples first, then fastest time
@@ -361,9 +363,10 @@ renderHS(document.getElementById('hs'));
 function showWin(t,a,all){document.getElementById('wh').textContent=all?'25 äpplen uppätna!':'Rundan är slut';
  document.getElementById('wa').textContent=a;document.getElementById('wt').textContent=fmt(t);
  const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
- renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
+ if(TESTMODE)document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
  const save=async()=>{if(busy)return;busy=true;const n=(nm.value.trim()||'Anonym älg').slice(0,16);const rec={n,a,t:Math.round(t*10)/10,d:dstr(new Date())};
   const L=loadLocal();L.push(rec);L.sort(rank);try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
+  if(TESTMODE)return;
   if(SB_URL){try{await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{...SBH,Prefer:'return=minimal'},body:JSON.stringify({name:n,apples:a,time_s:rec.t})})}catch(e){}}
   document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),rec)};
  document.getElementById('save').onclick=save;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')save()};nm.onkeyup=e=>e.stopPropagation()}

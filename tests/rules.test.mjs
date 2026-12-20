@@ -71,6 +71,7 @@ test('apples: eating one counts up, and the run ends at 25', async () => {
   assert.equal(s.got, 25);
   assert.equal(s.ended, true, 'the run is over');
   assert.ok(await g.page.isVisible('#win'), 'the end screen shows');
+  assert.ok(!(await g.page.isVisible('#saveBox')), 'test mode cannot save a high score');
 });
 
 test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö', async () => {
