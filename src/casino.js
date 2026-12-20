@@ -63,7 +63,7 @@ const CASINO = (() => {
     }
   }
 
-  function create(door, askStart, onExit) {
+  function create(door, askStart, onExit, onWin, onEnter) {
     const root = document.createElement('div');
     root.id = 'casino';
     root.innerHTML = `<style>
@@ -119,7 +119,7 @@ const CASINO = (() => {
           Math.cos(elk.h - door.h) <= 0.5) return;
       armed = false;
       askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela med Treebux?',
-        onYes: () => { root.style.display = 'block'; lobby(); } });
+        onYes: () => { root.style.display = 'block'; lobby(); onEnter?.(); } });
     }
     function exit(message = 'Ute på gården igen. Välkommen tillbaka!') {
       root.style.display = 'none';
@@ -196,6 +196,7 @@ const CASINO = (() => {
       board(face, false, tau * (start + (3 - wheel.indexOf(n) / 37 - start) * (1 - (1 - t) ** 3)), (1 - t) ** 2);
       if (t < 1) return;
       const prize = amount * payout(n, bet, exact);
+      if (prize >= 4 * amount) onWin?.();
       treebux += prize; last = n; spin = null;
       roulette(n + (n === 0 ? ' grönt' : red(n) ? ' rött' : ' svart') + '! ' +
         (prize ? 'Du får ' + prize + ' TB.' : 'Du förlorade ' + amount + ' TB.'));
@@ -255,6 +256,7 @@ const CASINO = (() => {
         return;
       }
       const prize = Math.floor(d.amount * (d.total >= 120 ? 4 : d.total >= 90 ? 2.5 : d.total >= 60 ? 1.5 : 0));
+      if (prize >= 4 * d.amount) onWin?.();
       treebux += prize;
       dartRoom(line + (prize ? ' – du får ' + prize + ' TB!' : ' – ingen vinst.'));
     }
@@ -293,7 +295,11 @@ const CASINO = (() => {
       show(hand.result ? 'Givens slut' : street, '<div style="display:flex;justify-content:space-evenly">' +
         hand.seats.slice(1).map(seat).join('') + '</div><p>' + cards(hand.board, hand.count) +
         '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' TB') + '</strong></p><nav></nav>');
-      if (hand.result) { pokerButtons(); return; }
+      if (hand.result) {
+        // Three-player pot tops out at 3x your own stake; require a full contested pot (60+ TB) to announce.
+        if (hand.seats[0].paid > 0 && hand.prize >= 3 * hand.seats[0].paid && hand.prize >= 60) onWin?.();
+        pokerButtons(); return;
+      }
       button(hand.call ? 'Syna ' + hand.call + ' TB' : 'Passa', () => act('call'));
       button('Höj med 20 TB', () => act('raise'), '', treebux < hand.call + 20);
       button('All-in · ' + treebux + ' TB', () => act('all'));

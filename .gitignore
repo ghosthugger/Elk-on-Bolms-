@@ -3,3 +3,6 @@ __pycache__/
 .map_preview.png
 node_modules/
 server/target/
+# built by tools/build.py (CI and the Deploy workflow build them)
+game.html
+version.txt

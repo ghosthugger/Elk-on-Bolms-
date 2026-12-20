@@ -4,6 +4,7 @@
 // things as you pass. Drive with the twin throttles (one per engine) and the steering wheel.
 const RACE = (() => {
   function create(ENG, o) {
+    const timers = createActivityTimers();
     const { skyMesh, waterMesh, models, say, K, audioIdle, drawElkSeated } = o;
     const B = CORONET.build(ENG);
     const S = 0.7;   // course scale
@@ -373,7 +374,7 @@ const RACE = (() => {
             ENG.particles.burst(m.x, 0.1, m.z, 4, [0.95, 0.97, 1], 2, 0.12, 0.6, 7);
           }
           f.cx = f.members[0].x + f.members[0].fx * 3; f.cz = f.members[0].z + f.members[0].fz * 3;
-          for (let q = 0; q < 3; q++) setTimeout(() => AUDIO.quack(0.14), q * 140);
+          for (let q = 0; q < 3; q++) timers.after(() => AUDIO.quack(0.14), q * 140);
           b.v *= 0.65; st.ducks++;
           if (st.started && !st.finished) st.time += 3;
           const swan = f.members[0].kind === 'swan';
@@ -511,6 +512,7 @@ const RACE = (() => {
 
     const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
     function reset() {
+      timers.clear();
       const g0 = GATES[0], d = gateDir[0];
       b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
       Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
@@ -524,7 +526,7 @@ const RACE = (() => {
       // the race is steered with the keys or the touch wheel; the mouse is let go so the buttons can be clicked
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fade.style.opacity = 1;
-      setTimeout(() => {
+      timers.after(() => {
         st.active = true; st.starting = false; reset();
         hud.style.display = 'block';
         for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
@@ -533,17 +535,26 @@ const RACE = (() => {
         say('Stockholms skärgård! Följ bojarna runt öarna, genom varje port och tillbaka över mållinjen. Styr runt ankfamiljerna!', 6000);
       }, 650);
     }
+    function close() {
+      timers.clear();
+      st.starting = st.leaving = false; st.onExit = null;
+      fade.style.opacity = 0;
+      if (!st.active) return;
+      st.active = false; hud.style.display = 'none';
+      levDrag.clear(); wheelDrag = null;
+      AUDIO.boat({ on: false }); ENG.setChop(0, true);
+      for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
+      document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
+    }
     function exit() {
+      if (st.starting) { close(); return; }
       if (!st.active || st.leaving) return;
       st.leaving = true;
       fade.style.opacity = 1;
-      setTimeout(() => {
-        st.active = false; st.leaving = false; hud.style.display = 'none';
-        AUDIO.boat({ on: false }); ENG.setChop(0, true);
-        for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
-        document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
-        if (st.onExit) st.onExit();
-        fade.style.opacity = 0;
+      timers.after(() => {
+        const onExit = st.onExit;
+        close();
+        onExit?.();
       }, 650);
     }
 
@@ -747,7 +758,7 @@ const RACE = (() => {
         st.count -= dt;
         const n = Math.ceil(st.count);
         $('rh-big').textContent = st.count > 0.2 ? (n > 0 ? n : 'Kör!') : '';
-        if (st.count <= 0) { $('rh-big').textContent = 'Kör!'; setTimeout(() => { if ($('rh-big').textContent === 'Kör!') $('rh-big').textContent = ''; }, 900); }
+        if (st.count <= 0) { $('rh-big').textContent = 'Kör!'; timers.after(() => { if ($('rh-big').textContent === 'Kör!') $('rh-big').textContent = ''; }, 900); }
       }
       if (st.finished) return;
       const g = GATES[st.gate], d = Math.hypot(b.x - g[0], b.z - g[1]);
@@ -859,7 +870,7 @@ const RACE = (() => {
       hudUpdate();
     }
 
-    return { start, exit, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
+    return { start, exit, reset: close, frame, get active() { return st.active; }, get starting() { return !!st.starting; }, state: b, race: st, heightAt, GATES, FLOCKS, FERRIES, TSS };
   }
   return { create };
 })();

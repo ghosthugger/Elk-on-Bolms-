@@ -7,6 +7,8 @@
 const SKIPBO = (() => {
   function create(o) {
     const { say, onExit } = o;
+    const timers = createActivityTimers();
+    let returnSpot;
     const WILD = 0;
     let G = null, active = false, sel = null, busy = false, stockSize = 15;
 
@@ -82,6 +84,7 @@ const SKIPBO = (() => {
     function fillHand(P) { while (P.hand.length < 5) { const c = draw(); if (c === undefined) break; P.hand.push(c); } }
 
     function deal(n) {
+      timers.clear();
       stockSize = n;
       G = { deck: newDeck(), done: [], build: [[], [], [], []], orig: [[], [], [], []], turn: 0, over: false,
         P: [{ name: 'Du (älgen)', me: true }, { name: 'Alva' }, { name: 'Jonathan' }].map(p => Object.assign(p, { stock: [], hand: [], disc: [[], [], [], []] })) };
@@ -112,7 +115,7 @@ const SKIPBO = (() => {
       sel = null;
       busy = !P.me;
       render();
-      if (!P.me) setTimeout(() => aiTurn(P), 900);
+      if (!P.me) timers.after(() => aiTurn(P), 900);
       else {
         const tips = ['Din tur, älgen!', 'Kör, älgen! Vad har du för kort?', 'Din tur! Glöm inte att slänga ett kort sist.'];
         talk(G.P[1 + Math.floor(Math.random() * 2)].name, tips[Math.floor(Math.random() * tips.length)]);
@@ -147,14 +150,14 @@ const SKIPBO = (() => {
         if (r.done) talk(P.name, 'Tolv! Den högen är klar.');
         render();
         if (G.over) return;
-        setTimeout(() => aiTurn(P), 750);
+        timers.after(() => aiTurn(P), 750);
         return;
       }
       // no more useful plays: discard and end the turn
       const [i, d] = aiDiscard(P);
       discard(P, i, d);
       render();
-      setTimeout(endTurn, 650);
+      timers.after(endTurn, 650);
     }
     // what can be played: list of {s, c}
     function sources(P) {
@@ -203,7 +206,7 @@ const SKIPBO = (() => {
     function finish(P) {
       const me = P.me;
       if (me) o.onComplete?.();
-      setTimeout(() => {
+      timers.after(() => {
         const L = me ? null : LINES[P.name];
         const other = me ? LINES[pick(['Alva', 'Jonathan'])] : null;
         talk(me ? pick(['Alva', 'Jonathan']) : P.name, me ? other.lose : L.win);
@@ -271,7 +274,7 @@ const SKIPBO = (() => {
       }
       if (el.dataset.d !== undefined) {
         const d = +el.dataset.d;
-        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; render(); setTimeout(endTurn, 400); return; }
+        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; render(); timers.after(endTurn, 400); return; }
         if (P.disc[d].length) { sel = isSame(sel, { k: 'disc', i: d }) ? null : { k: 'disc', i: d }; render(); }
         return;
       }
@@ -289,19 +292,25 @@ const SKIPBO = (() => {
       $('sb-not').onclick = () => exit();
       $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
-    function start() {
+    function start(back) {
+      returnSpot = back;
       active = true; root.style.display = 'block';
       if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
       chooseLength();
     }
-    function exit() {
+    function reset() {
+      timers.clear(); returnSpot = null;
       active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; G = null;
-      if (onExit) onExit();
+    }
+    function exit() {
+      const back = returnSpot;
+      reset();
+      onExit?.(back);
     }
     $('sb-exit').onclick = () => exit();
-    return { start, exit, get active() { return active; } };
+    return { start, exit, reset, get active() { return active; } };
   }
   return { create };
 })();

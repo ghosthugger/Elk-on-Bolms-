@@ -53,8 +53,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #chase-bar{height:100%;width:0%;background:linear-gradient(90deg,#10b981,#6ee7b7);transition:width .1s linear}
 @keyframes sirenBorder{0%{border-color:#ff3b30;box-shadow:0 0 14px #ff3b3088}100%{border-color:#2b7fff;box-shadow:0 0 14px #2b7fff88}}
 @keyframes evadeBlink{0%{opacity:1}100%{opacity:.28}}
-#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;transition:width .2s,height .2s;cursor:pointer;background:#1a2b20;touch-action:none}
-#mm.big{width:min(86vw,420px);height:min(80vh,calc(min(86vw,420px)*1.6))}
+#mm{width:116px;height:186px;border:2px solid #fff;border-radius:10px;box-shadow:0 4px 16px #0008;cursor:pointer;background:#1a2b20;touch-action:none}
 
 /* Center reticle & alerts */
 #reticle{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ffffffaa;box-shadow:0 0 0 1.5px #00000088;pointer-events:none;opacity:0;transition:opacity .15s;z-index:8}
@@ -202,6 +201,51 @@ body.touch #mp-chat-send{height:42px}
 .src{font-size:12px;color:#666;margin-top:10px}
 #err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:5px 10px;display:none;z-index:50}
 #err:not(:empty){display:block}
+/* Att göra */
+#guide-btn,#guide-wp,#guide-panel button,#guide-map-tip button{cursor:pointer;pointer-events:auto;color:#fff;background:#264d39;border:1px solid #ffffff55;border-radius:10px;font:700 14px system-ui;min-height:44px;padding:7px 13px}
+#guide-btn,#guide-wp{align-self:flex-start;background:#112319ed;box-shadow:0 3px 10px #0004}
+#guide-btn{color:#ffe49b;border-color:#ffc63caa}
+#guide-btn.news{animation:tipGlow 1.1s ease-in-out infinite alternate}
+@keyframes tipGlow{to{box-shadow:0 0 0 3px #ffd65a,0 0 18px #ffbd23}}
+#guide-wp{font-size:13px;max-width:min(330px,62vw);text-align:left;color:#fff1b6}
+#guide-prox{position:fixed;z-index:14;left:50%;bottom:105px;transform:translateX(-50%);pointer-events:none;background:#10291eeb;border:1px solid #ffe39490;border-radius:20px;text-align:center;padding:8px 16px;width:max-content;max-width:90vw;font-weight:600;box-shadow:0 4px 12px #0004}
+#guide-panel,#guide-map-tip{color:#fff;background:#112319fa;box-shadow:0 10px 38px #0008;border:1px solid #ffffff4d;border-radius:18px;padding:0 16px 16px;width:min(410px,94vw);max-width:94vw;max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+#guide-panel{position:fixed;inset:calc(env(safe-area-inset-top) + 12px) auto auto max(3vw,env(safe-area-inset-left));margin:0;scroll-padding-top:75px}
+#guide-panel::backdrop{background:#07150e60}
+#guide-panel header{position:sticky;top:0;background:#112319;display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #ffffff44}
+#guide-panel h2,#guide-map-tip h2{font-size:19px;line-height:1.15;margin:0}
+#guide-count{margin-left:auto;color:#ffdd79;font-weight:700}
+#guide-panel h3{margin:18px 0 0;color:#ffdd79;font-size:16px}
+#guide-panel article{border-bottom:1px solid #ffffff26;padding:12px 0}
+#guide-panel small{float:right;color:#c5ddce;margin:2px 0 3px 8px;font-variant-numeric:tabular-nums}
+#guide-panel p,#guide-map-tip p{font-size:14px;color:#d9e7dd;margin:4px 0 9px}
+#guide-panel article span:not(:empty),#guide-status{display:inline-block;background:#214c38;color:#a6f1c4;border-radius:7px;padding:3px 7px;font-size:13px;font-weight:600;overflow-wrap:anywhere;margin-bottom:9px}
+#guide-panel article div,#guide-map-tip div{display:flex;gap:8px}
+#guide-panel article button,#guide-map-tip button{flex:1}
+#guide-panel article button:first-child,#guide-map-tip button:first-child{color:#142819;background:#ffda76}
+#guide-panel button:hover,#guide-map-tip button:hover{filter:brightness(1.16)}
+#guide-map-tip{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(24px + env(safe-area-inset-right));z-index:24;padding-top:14px;width:min(330px,88vw);max-height:70dvh}
+.hud-right:has(#mm.big){z-index:19}
+#mm.big{height:min(75vh,calc(min(86vw,420px)*1.6));width:min(46.875vh,86vw,420px);height:min(75dvh,calc(min(86vw,420px)*1.6));width:min(46.875dvh,86vw,420px)}
+body.touch #guide-prox{bottom:calc(164px + env(safe-area-inset-bottom));font-size:13px}
+body.touch #mp-chat:not(.open){top:calc(env(safe-area-inset-top) + 370px);width:min(250px,60vw)}
+body.touch #mp-chat:not(.open) #mp-chat-log{max-height:clamp(0px,100dvh - 610px,110px)}
+body:not(.touch):has(#mp-chat.on) #guide-prox{bottom:235px}
+@media(max-width:600px){
+  .hud-left{max-width:calc(100vw - 130px);gap:5px}
+  .hud{font-size:14px}
+  .chaos-pill{padding:5px;font-size:12px}
+  #warn-stack{top:43%;width:92vw}
+  #msg{font-size:13px}
+  body:has(#mm.big) .hud-left,body:has(#mm.big) #mp-chat:not(.open),body:has(#mm.big) #touch-ui{visibility:hidden}
+  body:has(#mm.big) #guide-wp{visibility:visible;position:fixed;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:92vw}
+  #mm.big{position:fixed;top:calc(12px + env(safe-area-inset-top));right:7vw}
+  #guide-map-tip{top:calc(20px + env(safe-area-inset-top));right:10vw;width:80vw}
+}
+@media(max-height:600px){
+  body.touch #mp-chat:not(.open){display:none}
+  body.touch #guide-prox{bottom:12px;max-width:45vw}
+}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="vignette"></div>
@@ -217,6 +261,8 @@ body.touch #mp-chat-send{height:42px}
     <div class="bar-wrap" title="Hälsa"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
+  <button id="guide-btn" aria-controls="guide-panel" aria-expanded="false">Att göra · 0/12</button>
+  <button id="guide-wp" hidden title="Sluta följa"></button>
   <button id="mp-pill" type="button" style="display:none" aria-controls="mp-players" aria-expanded="false" title="Vilka är på Bolmsö? (P)"></button>
   <div class="mp-controls" id="mp-controls">
     <button class="mp-btn" id="mp-chat-btn" type="button" title="Öppna chatt (T eller Enter)">Chatt</button>
@@ -230,7 +276,7 @@ body.touch #mp-chat-send{height:42px}
 <div class="hud-right">
   <div id="stars" aria-label="Efterlysningsnivå"><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>
   <div id="chase-status"><span id="chase-lbl">UPPTÄCKT</span><div id="chase-track"><div id="chase-bar"></div></div></div>
-  <canvas id="mm" width="360" height="576" title="Klicka eller tryck M för stora kartan: dra för att panorera, scrolla eller nyp för att zooma, tryck för att stänga"></canvas>
+  <canvas id="mm" width="360" height="576" title="Klicka eller tryck M för stora kartan: dra för att panorera, scrolla eller nyp för att zooma, tryck på en plats för tips eller på tom yta för att stänga"></canvas>
 </div>
 
 <div id="warn-stack">
@@ -250,6 +296,14 @@ body.touch #mp-chat-send{height:42px}
   </form>
 </div>
 
+<div id="guide-prox" hidden role="status"></div>
+<dialog id="guide-panel" aria-label="Att göra på Bolmsö">
+  <header><h2>Att göra på Bolmsö</h2><span id="guide-count"></span><button id="guide-close" aria-label="Stäng guiden">✕</button></header>
+</dialog>
+<section id="guide-map-tip" hidden aria-labelledby="guide-title">
+  <h2 id="guide-title"></h2><p id="guide-description"></p><span id="guide-status"></span>
+  <div><button id="guide-route">Visa väg</button><button id="guide-dismiss">Stäng</button></div>
+</section>
 <div id="keys-bar">
   <span><b>WASD</b> Trava</span>
   <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
@@ -257,6 +311,7 @@ body.touch #mp-chat-send{height:42px}
   <span><b>Klick / F</b> Stånga</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>
+  <span><b>G</b> Att göra</span>
   <span id="mp-keys" style="display:none"><b>P</b> Spelare · <b>T</b> Chatt · <b>V</b> Röst (beta)</span>
   <span><b>Esc</b> Släpp / Paus</span>
 </div>
@@ -275,21 +330,9 @@ body.touch #mp-chat-send{height:42px}
   <h1>Älgen på Bolmsö</h1>
   <p>Ströva runt på hela Bolmsö, i skogarna och i Bolmen. Ät 25 av öns 30 äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
-    <li><b>Styrning:</b> Klicka för att låsa musen (<b>Esc</b> släpper/pausar). WASD travar (blir aldrig trött), <b>Shift</b> galopperar (tar ork, ungefär 25 s), <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>Vänsterklick / F</b> stångar, <b>Q</b> bölar.</li>
-    <li><b>Snäll eller laglös:</b> Skogsäpplen lockar aldrig dit polisen, så du kan beta i lugn och ro. Eller råna bybor (gula prickar på kartan) med <b>Q / klick / F</b> för en stor genväg: <b>+2 extraäpplen och 14 s fikaturbo</b> (då kommer POLISEN!).</li>
-    <li><b>Fly från POLISEN:</b> Undvik deras synkoner, göm dig i djupa skogen (<b>dubbelt så snabb</b> flykt), simma ut i Bolmen eller smit in i de gröna <b>skeppsättningarna</b> för att bli av med stjärnorna direkt.</li>
-    <li><b>Vilda vargar:</b> Stryker omkring i skogarna, polisen oavsett. Galoppera, simma eller stånga dem!</li>
-    <li><b>Lifta:</b> Bönder kör traktor på de riktiga vägarna mellan <b>Bolmsö kyrka</b>, <b>affären i Tannåker</b> (över bron) och <b>Bakarebo</b>. Hoppa upp bak på hövagnen och åk med. Gröna rutor på kartan.</li>
-    <li><b>Ta båten:</b> den lilla gula ekan är förtöjd vid en påle strax utanför stranden nedanför huset. Vada ut och kliv i, ro med W/S och A/D (eller spaken), håll Shift (eller dra spaken långt) för elmotorn. Hoppa för att kliva ur.</li>
-    <li><b>Urbans traktor:</b> leta upp <b>Urban</b> (blå prick på kartan) nere vid sjön eller uppe hos Åsa och Oskar, eller på cykeln mellan husen. Han ger dig nycklarna till långladan uppe på Hjärtstorp. Bakom porten på norra gaveln står en gammal grå traktor som du kan köra vart du vill.</li>
-    <li><b>Färjan Bolmsöleden:</b> den gula bilfärjan går fram och tillbaka mellan Bolmsö och Sunnaryd på fastlandet i nordväst. Gå ut på bildäcket när hon ligger vid färjeläget, så tar hon dig över. Gult fyrkant på kartan.</li>
-    <li><b>Coronetracet:</b> simma ut till Coronet 32:an <b>Cheri</b> vid bojen norr om Ängaberget, så åker du och kör race i Stockholms skärgård med två gasreglage och ratt.</li>
-    <li><b>Skip-Bo:</b> gå in i <b>Åsas och Oskars hus</b> på Hjärtstorp och spela Skip-Bo med Alva och Jonathan vid köksbordet.</li>
-    <li><b>Kantareller:</b> i skogen vid <b>Haganäs</b> står en svampkorg på en stubbe (orange prick på kartan). Gå fram till den och tävla mot Lisa och Åsa om vem som plockar flest liter.</li>
-    <li><b>Fågelskådning:</b> gå upp på altanen på huset vid sjön och in genom altandörren till <b>Urbans fågelrum</b>. Välj kikare, tub eller kamera och tävla mot Urban i att känna igen fåglar.</li>
-    <li><b>Minispelen:</b> varje minispel börjar med en fråga (<b>1</b> / <b>Enter</b> = ja, <b>2</b> = inte nu). <b>Esc</b> eller knappen <b>⟵ Tillbaka till Bolmsö</b> tar dig alltid tillbaka dit du kom ifrån.</li>
-    <li><b>Cykla i Värnamo:</b> gå förbi <b>Oskar</b> och säg ja när han frågar. Möt honom vid ladan, hoppa in i röda Forden och försök slå honom på Borgens svarta SM-bana (hoppa i hoppen för backflip) eller på pumptracken.</li>
-    <li><b>Familjen:</b> Urban och Lisa nere vid sjön, Åsa, Oskar, Vidar och Jonathan i övre huset, Gösta och Yvonne med Elin, Alva och Erik. Säg hej! (ljusblå prickar på kartan)</li>
+    <li><b>WASD</b> travar, <b>Shift</b> galopperar, <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>klick</b> stångar och <b>Q</b> bölar. <b>M</b> visar kartan och <b>Esc</b> pausar. På mobilen får du pekknappar automatiskt.</li>
+    <li>Plocka skogsäpplen i lugn och ro eller busa och få polisen efter dig. Se upp för vargarna i skogen!</li>
+    <li>Tryck på <b>Att göra</b> (eller <b>G</b>) i spelet för att se alla minispel, fordon och platser — och prata med familjen för tips!</li>
   </ul>
   <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <div class="save-info" id="save-resume-row" hidden><span id="save-resume-text"></span><button id="save-new" type="button">Börja ny runda</button></div>
@@ -317,6 +360,7 @@ body.touch #mp-chat-send{height:42px}
   <div class="row-ctrl"><span>Ljudeffekter och sirener</span><button class="cta sec" id="mute-btn" style="width:auto;padding:0 16px;margin:0">Ljud: PÅ</button></div>
   <div class="row-ctrl" id="mp-voice-pause-row" style="display:none"><span>Röstchatt i närheten (beta)<br><small style="font-weight:400;color:#555">Hörs inom 85 m via servern. Hörlurar rekommenderas.</small></span><button class="cta sec" id="mp-voice-pause-btn" type="button" style="width:auto;padding:0 16px;margin:0">Gå med i röstchatt</button></div>
   <div class="save-info" id="pause-save-row"><span id="pause-save-status" role="status"></span><button id="save-now" type="button">Spara nu</button></div>
+  <button class="cta sec" id="guide-pause-btn">Att göra på Bolmsö</button>
   <button class="cta" id="resume">Fortsätt och lås muspekaren</button>
   <button class="cta sec" id="stop-pause" style="display:none;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17">Avsluta och spara poängen</button>
   <button class="cta sec" id="restart-p">Börja om</button>

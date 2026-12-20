@@ -9,6 +9,7 @@
 // Both are races against Oskar on his fat bike, which is really hard to win, even for an elk.
 const MTB = (() => {
   function create(ENG, o) {
+    const timers = createActivityTimers();
     const { skyMesh, models, say, K } = o;
     const G = 9.81, TAU = Math.PI * 2;
 
@@ -867,7 +868,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       el.addEventListener('pointerup', offF); el.addEventListener('pointercancel', offF);
     }
     $('mh-home').addEventListener('click', () => exit());
-    addEventListener('pointerdown', e => { if (st.active && st.mode === 'drive') { TB.skip = 1; setTimeout(() => { TB.skip = 0; }, 200); } });
+    addEventListener('pointerdown', e => { if (st.active && st.mode === 'drive') { TB.skip = 1; timers.after(() => { TB.skip = 0; }, 200); } });
     let jumpPressed = false, spaceWas = false;
     function showButtons(mode) {
       if (mode !== 'none') $('mh-cap').style.display = 'none';
@@ -897,10 +898,11 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
     function fadeTo(fn, text) {
       fade.textContent = text || ''; fade.style.opacity = 1;
-      setTimeout(() => { fn(); setTimeout(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
+      timers.after(() => { fn(); timers.after(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
     }
     const go = fn => { $('mh-panel').style.display = 'none'; fadeTo(fn); };   // a choice on a panel: hide it, then fade to the next part
     function start(onExit) {
+      timers.clear();
       st.onExit = onExit; st.leaving = false; st.starting = true;   // set before the mouse is released, so the game doesn't open its pause menu
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fadeTo(() => {
@@ -926,14 +928,25 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-go-pump').onclick = () => go(startPump);
       $('mh-go-home').onclick = () => exit();
     }
+    function reset() {
+      timers.clear(); cancelInvite();
+      fade.style.opacity = 0;
+      if (st.active) hideWorldUI(false);
+      st.active = st.starting = st.leaving = false; st.mode = 'none'; st.onExit = null;
+      hud.style.display = 'none'; document.body.classList.remove('mtb-on');
+      $('mh-panel').style.display = 'none'; big('');
+      jumpPressed = spaceWas = false;
+      for (const k in TB) TB[k] = 0;
+    }
     function exit() {
-      if (!st.active || st.leaving) return;
+      if ((!st.active && !st.starting) || st.leaving) return;
+      const onExit = st.onExit;
+      if (st.starting) { reset(); onExit?.(); return; }
+      timers.clear();
       st.leaving = true;
       fadeTo(() => {
-        st.active = false; st.mode = 'none'; st.leaving = false; hud.style.display = 'none'; hideWorldUI(false); document.body.classList.remove('mtb-on');
-        $('mh-panel').style.display = 'none'; big('');
-        for (const k in TB) TB[k] = 0;
-        if (st.onExit) st.onExit();
+        reset(); fade.style.opacity = 1;
+        onExit?.();
       }, 'Tillbaka på Bolmsö');
     }
     function input() {
@@ -1095,7 +1108,7 @@ body.touch #mtb-hud .meter{bottom:112px}
           E.flips++; E.boostT = 2.4; E.v = Math.min(16.5, E.v + 2.4);
           big(E.flips > 1 ? 'BACKFLIP! <small>' + E.flips + ' st · extra fart</small>' : 'BACKFLIP! <small>extra fart</small>', 1300);
           AUDIO.land('grass');
-          if (E.flips === 1) setTimeout(() => say('Oskar: "Vad i... En älg som gör backflip?! Det har jag aldrig sett!"', 2600), 700);
+          if (E.flips === 1) timers.after(() => say('Oskar: "Vad i... En älg som gör backflip?! Det har jag aldrig sett!"', 2600), 700);
         } else {
           E.crashes++; E.v = 1.5; E.stumble = 1.2;
           big('PLUMS!', 1100); say('Älgen landade på rumpan. Hoppa tidigare, på väg upp för hoppet, så hinner den runt.', 3000);
@@ -1113,7 +1126,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       const P = $('mh-panel');
       const line = won ? (E.flips ? 'Oskar: "Slagen av en älg! Och de där backflipsen... helt sjukt."' : 'Oskar: "Va?! Slagen av en älg. Jag måste träna mer."')
         : oT - E.time > -4 ? 'Oskar: "Så nära! Bromsa lite senare och flippa i alla hopp, så tar du mig nästa gång."' : 'Oskar: "Haha, bra kört för en älg! Men fatbiken är snabbare i kurvorna."';
-      setTimeout(() => {
+      timers.after(() => {
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
         P.style.display = 'block'; CHOICES.mark(P);
@@ -1241,7 +1254,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       big(won ? 'DU VANN!' : 'MÅL!', 2200);
       const line = won ? 'Oskar: "Slagen på pumptracken av en älg på skateboard. Det här berättar vi inte för Åsa."'
         : 'Oskar: "' + (oT - PE.time > -3 ? 'Nästan! Tryck lite tidigare i nedförslutet, och pumpa ur doseringarna.' : 'Pumpa i takt med vallarna: ner, upp, ner, upp. Det sitter i kroppen efter ett tag!') + '"';
-      setTimeout(() => {
+      timers.after(() => {
         const P = $('mh-panel');
         P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
@@ -1345,23 +1358,29 @@ body.touch #mtb-hud .meter{bottom:112px}
     // ================================================================================================
     // keyboard shortcuts for the choice panels: on a computer the mouse may be locked to the game
     // the panels and Oskar's question are marked with CHOICES (src/choices.js): number keys and Enter pick their buttons
-    let askCb = null, askT = null;
-    function invite(cb) {
+    const inviteTimers = createActivityTimers();
+    let askCb = null;
+    function invite(cb, tip) {
       askCb = cb;
       ask.innerHTML = `<p><b>Oskar:</b> "Tjena älgen! Vill du hänga med till Värnamo och cykla? På Borgen har de en fantastisk stig jag vill visa dig, och en pumptrack!"</p><button id="mtb-yes">Ja, gärna!</button><button class="sec" id="mtb-no">Nej tack</button><small class="ck-tip">Tryck 1 eller Enter för ja, 2 eller Esc för nej</small>`;
+      if (tip) ask.querySelector('p').textContent = 'Oskar: "' + tip + '"';
       ask.style.display = 'block'; CHOICES.mark(ask, { esc: true });
       $('mtb-yes').onclick = () => answer(true); $('mtb-no').onclick = () => answer(false);
-      clearTimeout(askT); askT = setTimeout(() => answer(false, true), 16000);
+      inviteTimers.after(() => answer(false, true), 16000);
+    }
+    function cancelInvite() {
+      askCb = null; inviteTimers.clear();
+      ask.style.display = 'none';
     }
     function answer(yes, timeout) {
       if (!askCb) return;
-      const cb = askCb; askCb = null; clearTimeout(askT);
-      ask.style.display = 'none';
+      const cb = askCb;
+      cancelInvite();
       cb(!!yes, !!timeout);
     }
 
     return {
-      start, exit, frame, invite, answer,
+      start, exit, reset, frame, invite, answer, cancelInvite,
       get active() { return st.active; }, get starting() { return !!st.starting; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },

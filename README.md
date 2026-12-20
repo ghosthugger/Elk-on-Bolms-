@@ -9,7 +9,8 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **WASD / Arrow keys**: Trot, which never tires (`Shift` to gallop, `Alt` to walk, `Space` to jump, `Scroll` to zoom)
   - **Left Click / `F`**: Antler ram (smash mailboxes, fences, signs, Volvos, or fend off wolves)
   - **Right Click / `Q`**: Elk bellow (spooks villagers into calling 112 & alerts nearby wolves)
-  - **`M` / `Tab`**: Enlarge radar minimap
+  - **`G`** or **Att göra** opens the 12-activity checklist, also available from Pause. Follow one destination with **Följ** or centre it with **Visa på kartan**. Tap the destination chip to stop following.
+  - **`M` / `Tab`** enlarges the map. Tap a landmark for details and **Visa väg**, or an empty spot to close it.
   - **Minigames** (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot at the southern barn door, chanterelle picking, bird watching) all work the same way: walking up to one shows a start card (`1` / `Enter` = yes, `2` / `Esc` = not now), `Esc` or the **⟵ Tillbaka till Bolmsö** button always leaves, and on end screens the first button plays again and the last one goes back to Bolmsö.
   - **`1`–`9` / `Enter`** on minigame choice screens: press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
   - **Christmas mode**: switch it on the start screen or in the pause menu.
@@ -31,14 +32,15 @@ Runs resume automatically from the last safe spot on foot. **Spara nu** in the p
   - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens, and the start card every minigame opens with
   - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/casino.js` (Ladcasinot), `src/cards.js` (shared shuffle and poker rules), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)
   - The family and the rides: `src/family.js`, `src/barn.js` (Urban and his barn tractor), `src/farm.js` (tractors with hay wagons), `src/boat.js` (the rowing boat), `src/ferry.js`, `src/tannaker.js`, `src/traffic.js`
+  - `src/guide.js` — Activity checklist, family tips, nearby prompts and waypoint navigation on both maps
   - `src/game.js` & `src/shell.html` — Pointer Lock + mobile touch controls, spring-arm camera collision, walkable jetty/bridge/ferry decks, 360° Lake Bolmen escape-prevention currents, HUD & GTA radar minimap
 - The playable world is all of Bolmsö at 1:1 scale, plus Tannåker over the bridges and Sunnaryd over the ferry (see "Whole island" below). There are 30 apples, and a full run is 25 of them.
 - `src/save.js` handles local and server saves. `src/mpsync.js` coordinates the ferry and farm timetable, shared boat and barn tractor, visible prop damage, player list and activity messages. Police and loot remain personal.
 - `src/net.js`, `src/voice.js` & `server/` add multiplayer: other players' elks with their names above them, multiplayer-only text chat, and experimental server-relayed proximity voice chat (no P2P IP exposure) through a small Rust WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
 - `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island_world.py`; install its packages with `pip install -r tools/requirements.txt`). Hand-placed apples, villagers and props are in `tools/bollstad_objects.json`.
-- `index.html` is a cache-busting loader that always fetches the latest `game.html`. To rebuild `game.html`, run `python3 tools/build.py`.
-- `tests/` plays the game in headless Chromium on every pull request: it checks that `game.html` is rebuilt, that the game loads on desktop and phone, and a few gameplay rules. See `tests/README.md`.
+- `index.html` is a cache-busting loader that always fetches the latest `game.html`. To build `game.html`, run `python3 tools/build.py`. It isn't committed; the Deploy the game workflow builds it for GitHub Pages.
+- `tests/` plays the game in headless Chromium on every pull request: it checks that `game.html` builds and stays under 15 MB, that the game loads on desktop and phone, and a few gameplay rules. See `tests/README.md`.
 
 Original base imagery derived from a Google Maps satellite screenshot (© Google and its data providers).
 

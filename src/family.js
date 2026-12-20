@@ -88,7 +88,7 @@ const FAMILY = (() => {
       { name: 'Lisa', home: 'lower', s: 0.97, c: C([0.72, 0.07, 0.08], [0.2, 0.24, 0.36], [0.75, 0.74, 0.72], { female: true, hairStyle: 'long' }),
         lines: ['"Nämen, en älg i trädgården! Ät inte upp mina pelargoner nu."', '"Har du sett mina pelargoner? De har övervintrat i köksfönstret och blommar som aldrig förr."', '"Urban är väl ute och cyklar igen, tror jag."', '"Vill du ha en kopp kaffe? Nej, just det, älgar dricker ju inte kaffe."'] },
       { name: 'Gösta', home: 'lower', s: 1.02, c: C([0.16, 0.2, 0.35], [0.25, 0.25, 0.28], [0.35, 0.25, 0.18], { beard: [0.35, 0.25, 0.18] }),
-        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."', '"Har du sett Coronet 32:an som ligger vid bojen norr om Ängaberget? Simma ut och ta en tur, vettja!"'] },
+        lines: ['"Tjena älgen! Jag ska nog ta ut båten en sväng sen."', '"Härligt i sjön idag. Yvonne är ute och simmar igen."', '"Har du sett ungarna? De är säkert med Vidar och Jonathan."'] },
       { name: 'Yvonne', home: 'lower', s: 0.95, c: C([0.15, 0.6, 0.65], [0.2, 0.25, 0.4], [0.55, 0.35, 0.2], { female: true, hairStyle: 'long' }),
         lines: ['"Hej! Jag simmar runt ön varje dag. Du borde testa!"', '"Vattnet är inte kallt, bara lite friskt."', '"Gösta! Det står en älg här!"'] },
       { name: 'Åsa', home: 'upper', s: 0.96, c: C([0.9, 0.35, 0.55], [0.12, 0.12, 0.14], [0.6, 0.42, 0.22], { female: true, hairStyle: 'pony', sleeves: 'short', shoes: [0.95, 0.95, 0.95] }),
@@ -485,6 +485,23 @@ const FAMILY = (() => {
     }
 
     // ---------- per-frame ----------
+    const tips = {
+      Gösta: { race: 'Ser du bojen norr om Ängaberget? Simma ut till Cheri så får du köra race!',
+        boat: 'Låna gärna lilla gula ekan! Vada ut till pålen nedanför huset.' },
+      Lisa: { svamp: 'Åsa och jag ska plocka kantareller. Vi ses vid korgen i Haganäs!' },
+      Åsa: { mtb: 'Fråga Oskar om du får följa med till Värnamo och cykla. Han blir så glad för sällskap!',
+        skipbo: 'Kom in på ett parti Skip-Bo! Ta vägen över verandan så hittar du oss.' },
+      Oskar: { mtb: 'Ska vi cykla i Värnamo? Jag kan ta med cykeln på röda Forden!' },
+      Alva: { skipbo: 'Kom upp till Åsa och Oskar! Vi har dukat fram Skip-Bo på köksbordet.',
+        wagon: 'Vill du åka med i höet? Hoppa upp bak på hövagnen när den stannar!' },
+      Jonathan: { skipbo: 'Jag kan visa dig hur man spelar Skip-Bo! Kom in genom verandan hos oss.',
+        wagon: 'Vet du vad som är kul? Att hoppa upp på en hövagn ute vid stora vägen!' },
+      Yvonne: { ferry: 'Ta färjan i nordväst till Sunnaryd någon dag. Det är så fint att stå på däck!' },
+      Elin: { sanctuary: 'Har du busat? Bland stenarna i en grön skeppsättning kan du gömma dig.',
+        casino: 'Har du sett lyktan på södra gaveln av långladan? Där inne kan du kasta pil!' },
+      Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppsättning så tappar polisen spåret.',
+        casino: 'Kan du träffa mitt i prick? Prova pilkastningen innanför södra ladporten!' }
+    };
     let gTalk = 0;
     let elkNow = null;
     function update(dt, elk, started) {
@@ -497,17 +514,18 @@ const FAMILY = (() => {
         a.talkCd = Math.max(0, a.talkCd - dt);
         // greet the elk
         const ed = Math.hypot(elk.x - a.x, elk.z - a.z);
-        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat' && a.name === 'Oskar' && !a.inCar && opts.canInvite && opts.canInvite()) {
-          a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
-          opts.invite();
-        } else if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
-          a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
-          // Åsa and Gösta point the elk to Oskar, who wants company to Värnamo
-          if ((a.name === 'Åsa' || a.name === 'Gösta') && opts.canInvite && opts.canInvite() && rnd() < 0.5) {
-            say(a.name + ': ' + (a.name === 'Åsa'
-              ? pick(['"Leta upp Oskar! Han vill åka till Värnamo och cykla, och han vill ha sällskap. Han är nog ute och cyklar."', '"Har du sett Oskar? Han pratar om att köra till Värnamo och cykla. Han är säkert ute på fatbiken någonstans."'])
-              : pick(['"Leta upp Oskar, han vill till Värnamo och cykla! Han är nog ute och cyklar."', '"Oskar letar efter någon som vill med till Värnamo och cykla. Han är säkert ute på cykeln."'])), 4200);
-          } else say(a.name + ': ' + pick(a.lines), 3600);
+        if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && !a.inCar && !a.away && a.mode !== 'swim' && a.act !== 'boat') {
+          const all = tips[a.name];
+          const pool = (a.name === 'Åsa' || a.name === 'Oskar') && !opts.canInvite?.() && all
+            ? Object.fromEntries(Object.entries(all).filter(([id]) => id !== 'mtb')) : all;
+          const tip = GUIDE.chooseTip(a, pool, opts, rnd);
+          if (a.name === 'Oskar' && opts.canInvite?.()) {
+            a.talkCd = 40; gTalk = 8; a.waitElk = 6; a.q = [];
+            opts.invite(tip);
+          } else {
+            a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
+            say(a.name + ': ' + (tip ? '"' + tip + '"' : pick(a.lines)), tip ? 4600 : 3600);
+          }
         }
         if (a.inCar) continue;
         if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }

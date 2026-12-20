@@ -215,6 +215,11 @@ const SVAMP = (() => {
     for (const ev of ['pointerdown', 'mousedown', 'touchstart']) back.addEventListener(ev, e => e.stopPropagation());
     back.addEventListener('click', e => { e.stopPropagation(); quit(); });
     document.body.appendChild(back);
+    function reset() {
+      if (st.active || st.ended) o.onClose?.();
+      st.active = st.ended = false; st.cool = 0; st.armed = true;
+      panel.style.display = hud.style.display = back.style.display = 'none';
+    }
     function quit(msg) {
       if (!st.active) return;
       st.active = false; hud.style.display = 'none'; back.style.display = 'none'; st.cool = 20; st.armed = false;
@@ -320,7 +325,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, get active() { return st.active; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();

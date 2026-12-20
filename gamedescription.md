@@ -143,7 +143,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
 ### Minigame: mountain biking with Oskar in Värnamo
-- **Åsa and Gösta** sometimes tell the elk to look for Oskar: he wants company to Värnamo and is probably out biking.
+- **Åsa** sometimes tells the elk to ask Oskar about Värnamo, and Oskar invites it himself.
 - **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer **Ja or Nej** on a card like the other minigames' start cards (buttons, or 1 / Enter for Ja and 2 / Esc for Nej).
 - **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
 - **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
@@ -259,12 +259,20 @@ These came from options the owner was offered for getting around faster without 
 - A minimap in the corner. It can be **enlarged**.
 - Because the world is large, the big map must be **zoomable** (and pannable) so you can see where the apples are.
 
+### Att göra på Bolmsö
+
+Open **Att göra** on the HUD or in Pause, or press **G**. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
+
+**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
+
+The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
+
 ## 7. Scores
 
 - A **high score table, shown at the start** of the game.
 - Scores are **shared between players and sessions**. Storage options were discussed and the owner chose **Supabase**; the security risks were reviewed and the owner judged the setup "secure enough".
 - **A run counts even if you only eat a few apples:** you can stop and save a partial run to get onto the scoreboard.
-- If the shared leaderboard cannot save your score, the game tells you whether it was saved on this device. Choose **Försök igen** to retry without adding a duplicate local entry.
+- If the shared leaderboard does not confirm your score, the game tells you whether it made this device's top ten, fell outside the top ten, or could not be stored on the device. Choose **Försök igen** to retry without adding a duplicate local entry.
 
 ## 7b. Multiplayer
 
@@ -277,8 +285,8 @@ These came from options the owner was offered for getting around faster without 
 - An elk in a separate minigame scene (Coronet, cycling, Skip-Bo, Ladcasinot or the bird room) disappears from the island until it returns. Elks picking mushrooms or watching birds on the terrace stay visible.
 - **Text chat:** only shown when connected to the multiplayer server (hidden in single player or if the server cannot be reached). Players can open chat with **T / Enter** on desktop or the **Chatt** button on phone and send messages up to 140 characters. Messages are filtered by the server to keep the island kind (constitution rule 8), rendered as plain text, and players can locally mute individual players (silencing both their chat and voice).
 - **Continue where you were.** The game saves locally even offline, every five seconds during play and when you make progress, pause or leave. The pause menu shows the save status and has a **Spara nu** button. Starting resumes a saved run automatically. Choose **Börja ny runda** on the start screen to discard a local run. Finishing, being caught, losing to a wolf or restarting clears the run.
-- A save keeps your last safe spot on foot, heading, health, stamina, elapsed time, eaten apples, Urban's keys, barn door and completed activities. Police, wolves and chaos start fresh. The current shared island can also have the barn open.
-- **Playing on another device.** A custom name also saves to the server. There are no accounts, so anyone using that name can continue the run. The game compares the local and server copies on connection, favouring progress when their timestamps are close. The default names “Älg” and “Anonym älg” save only on the device. The server forgets saves after 30 days of inactivity.
+- A save keeps your last safe spot on foot, heading, health, stamina, elapsed time, eaten apples, Urban's keys, barn door and completed activities. Reordering the island’s apple list does not bring eaten apples back. Police, wolves and chaos start fresh. Restarting also cancels open invitations and pending minigame transitions. The current shared island can also have the barn open.
+- **Playing on another device.** A custom name also saves to the server. There are no accounts, so anyone using that name can continue the run. The game compares the local and server copies on connection, favouring progress when their timestamps are close. If the first server reply is slow, progress made while waiting stays separate even across reloads. A fresh run does not replace a better server save just because it has a newer timestamp. An explicit restart still takes precedence. The default names “Älg” and “Anonym älg” save only on the device. The server forgets saves after 30 days of inactivity.
 - **Recent chat:** when you join, the chat shows up to the last 40 messages from the past 24 hours, so you can see what people were talking about.
 - **Experimental proximity voice chat (beta):** opt-in proximity voice chat relayed through the multiplayer server (no peer-to-peer connections and no player IP addresses shared with other players), also only shown when connected to the server. Players join or mute with **V** (or the **Röst (beta)** button in the HUD / Pause menu). Audio is compressed to lightweight 12 kHz IMA-ADPCM frames only while speaking, and the server only forwards voice to opted-in players within 95 m who are not in a minigame (never stored). The outgoing microphone is muted automatically when nobody opted-in is nearby, while in a minigame or end screen, or when game sound is muted. Incoming voices fade smoothly with distance (full volume up to 10 m, fading out by 85 m) with stereo left/right panning, and show a speaker icon next to the talking player's name tag. Headphones are recommended to avoid echo.
 - The multiplayer server is a small relay in `server/`, hosted on **Forsum Cloud**. It passes elk positions and shared vehicle movement along (10 times a second), relays kind-filtered chat messages, keeps saved elks and the last day's chat (in PostgreSQL on Forsum Cloud when the app is linked to a database, otherwise in memory until it restarts), and forwards binary proximity voice frames strictly between nearby opted-in players.

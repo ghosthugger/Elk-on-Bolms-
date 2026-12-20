@@ -42,19 +42,16 @@ function createMinimap({
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
       }
       if (BARNX && BARNX.casinoDoor) {
         const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -75,33 +72,15 @@ function createMinimap({
       mx.stroke();
     }
 
-    // Nearest remaining apple: arrow on the map edge when it's outside the view
-    {
-      let best = null, bd = Infinity;
-      for (const a of APPLES) {
-        if (a.got) continue;
-        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
-        if (d < bd) { bd = d; best = a; }
-      }
-      if (best) {
-        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
-        const m = 14;
-        if (ax < m || ay < m || ax > W - m || ay > H - m) {
-          const dx = ax - ex, dy = ay - ey;
-          const cx = W / 2, cy = H / 2;
-          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
-          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
-          const s = mmBig ? 13 : 11;
-          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
-          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
-          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
-          mx.fill(); mx.stroke(); mx.restore();
-          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
-          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
-          mx.textAlign = 'center'; mx.textBaseline = 'middle';
-          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
-          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
-          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
+    // Nearest remaining apple: arrow on the map edge when it's outside the view (not while a guide route is shown)
+    if (!GUIDE.getWaypoint()) {
+      const apple = GUIDE.nearest(APPLES);
+      if (apple) {
+        const [x, y] = P(apple.x, apple.z);
+        if (x < 0 || y < 0 || x > W || y > H) {
+          const d = Math.hypot(apple.x - elk.x, apple.z - elk.z);
+          const label = d > 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m';
+          GUIDE.edgeArrow(mx, W, H, W / Math.max(40, mm.clientWidth || W), x, y, '🍎 ' + label, '#ffd23a');
         }
       }
     }
@@ -261,6 +240,8 @@ function createMinimap({
       mx.arc(px, py, mmBig ? 7 : 5.5, 0, 7);
       mx.fill(); mx.stroke();
     }
+
+    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T);
 
     // Elk player chevron + subtle camera view cone
     const [ex, ey] = P(elk.x, elk.z);
