@@ -98,6 +98,7 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
   const relay = island();
   const a = await join(relay, 'Alice');
   const b = await join(relay, 'Bob', true);
+  const parked = await a.call('barn');
   try {
     await sendFrame(a);
     await sendFrame(b);
@@ -223,12 +224,18 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     assert.deepEqual(b.errors, []);
   } finally { await a.close(); await b.close(); }
 
+  // A parked tractor just east of the barn is on a slope. A restart restores
+  // its position in one step and must restore its tilt in that same step.
+  Object.assign(relay.world.barn, { x: parked.x + 20, z: parked.z, h: 0, v: 0, driver: null });
   const rejoined = await join(relay, 'Alice');
   try {
     assert.equal((await rejoined.state()).got, 2);
     assert.ok((await rejoined.call('barn')).keys);
     assert.ok((await rejoined.call('propsState')).some(p => p.t === 'mailbox' && p.state === 'settled'));
     assert.equal((await rejoined.state()).police.heat, 0);
+    await rejoined.call('restart');
+    assert.ok(distance(await rejoined.call('barn'), relay.world.barn) < 0.001);
+    assert.ok(await rejoined.page.evaluate(() => Math.hypot(__barn.tractor.pitch, __barn.tractor.roll) > 0.01));
     assert.deepEqual(rejoined.errors, []);
   } finally { await rejoined.close(); }
 });
