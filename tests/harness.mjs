@@ -32,7 +32,7 @@ const LOAD_TIMEOUT = Number(process.env.GAME_LOAD_TIMEOUT) || 240000;
 export const waitForGame = page => page.waitForFunction(() => window.__test && window.__start, null, { timeout: LOAD_TIMEOUT });
 
 let browser, server;
-export async function openGame({ phone = false, seed = 1, manual = true, relay = null, testSave = false } = {}) {
+export async function openGame({ phone = false, seed = 1, manual = true, relay = null, relayPort = null, testSave = false } = {}) {
   if (!server) server = await serve();
   if (!browser) {
     browser = await chromium.launch({
@@ -49,19 +49,20 @@ export async function openGame({ phone = false, seed = 1, manual = true, relay =
   const errors = [];
   page.on('pageerror', e => errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-  // Tests stay offline: no high scores are read or saved, and no multiplayer server is joined
+  // Only the integration test lets a real socket reach the local relay.
   const base = `http://127.0.0.1:${server.address().port}/`;
-  await ctx.route(url => !url.href.startsWith(base), r => r.abort());
-  if (relay || testSave) await page.addInitScript(() => localStorage.setItem('elkGfx', 'low'));
-  if (relay) {
-    await ctx.route('http://127.0.0.1:8080/', r => r.fulfill({ json: { players: relay.count() }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  const mp = relay || relayPort ? `ws://127.0.0.1:${relayPort || 8080}` : 'off';
+  const health = `http://127.0.0.1:${relayPort || 8080}/`;
+  await ctx.route(url => !url.href.startsWith(base) && !(relayPort && url.href === health), r => r.abort());
+  if (mp !== 'off' || testSave) await page.addInitScript(() => localStorage.setItem('elkGfx', 'low'));
+  if (mp !== 'off') {
+    if (relay) await ctx.route(health, r => r.fulfill({ json: { players: relay.count() }, headers: { 'Access-Control-Allow-Origin': '*' } }));
     page.on('console', m => { if (m.type() === 'warning' && m.text().startsWith('[NET]')) errors.push(m.text()); });
   }
-  await ctx.routeWebSocket(/.*/, relay ? relay.connect : ws => ws.close());
+  await ctx.routeWebSocket(url => !relayPort || url.href !== `${mp}/ws`, relay ? relay.connect : ws => ws.close());
   // Take over the clock before the first animation frame for scripted minigame inputs.
   if (manual) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => window.__test.step(0)));
   const t0 = Date.now();
-  const mp = relay ? 'ws://127.0.0.1:8080' : 'off';
   await page.goto(`${base}game.html?test=${seed}&mp=${mp}${testSave ? '&testSave' : ''}`, { waitUntil: 'domcontentloaded' });
   await waitForGame(page);
   console.log(`# game loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s (${phone ? 'phone' : 'desktop'})`);
