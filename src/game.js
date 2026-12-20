@@ -1200,7 +1200,7 @@
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !(MTBX && MTBX.active)) {
+    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !(MTBX && (MTBX.active || MTBX.starting))) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
       paused = true;
       clearKeys();
@@ -1223,7 +1223,7 @@
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
     if (!started || ended) return;
-    if (MTBX && MTBX.active) return;
+    if (MTBX && (MTBX.active || MTBX.starting)) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {

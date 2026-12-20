@@ -489,7 +489,12 @@ const FAMILY = (() => {
           opts.invite();
         } else if (started && ed < 6 && a.talkCd <= 0 && gTalk <= 0 && a.mode !== 'swim' && a.act !== 'boat') {
           a.talkCd = 30; gTalk = 5; a.waitElk = a.mode === 'bike' || a.mode === 'mtb' || a.mode === 'jog' ? 0 : 2.5;
-          say(a.name + ': ' + pick(a.lines), 3600);
+          // Åsa and Gösta point the elk to Oskar, who wants company to Värnamo
+          if ((a.name === 'Åsa' || a.name === 'Gösta') && opts.canInvite && opts.canInvite() && rnd() < 0.5) {
+            say(a.name + ': ' + (a.name === 'Åsa'
+              ? pick(['"Leta upp Oskar! Han vill åka till Värnamo och cykla, och han vill ha sällskap. Han är nog ute och cyklar."', '"Har du sett Oskar? Han pratar om att köra till Värnamo och cykla. Han är säkert ute på fatbiken någonstans."'])
+              : pick(['"Leta upp Oskar, han vill till Värnamo och cykla! Han är nog ute och cyklar."', '"Oskar letar efter någon som vill med till Värnamo och cykla. Han är säkert ute på cykeln."'])), 4200);
+          } else say(a.name + ': ' + pick(a.lines), 3600);
         }
         if (a.inCar) continue;
         if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }

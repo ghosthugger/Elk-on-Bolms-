@@ -910,10 +910,10 @@ body.touch #mtb-hud .meter{bottom:112px}
       setTimeout(() => { fn(); setTimeout(() => { fade.style.opacity = 0; }, text ? 900 : 60); }, 650);
     }
     function start(onExit) {
-      st.onExit = onExit; st.leaving = false;
+      st.onExit = onExit; st.leaving = false; st.starting = true;   // set before the mouse is released, so the game doesn't open its pause menu
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fadeTo(() => {
-        st.active = true; st.mode = 'drive'; drv.t = 0; drv.armed = false; hud.style.display = 'block'; hideWorldUI(true); showButtons('none'); document.body.classList.add('mtb-on');
+        st.active = true; st.starting = false; st.mode = 'drive'; drv.t = 0; drv.armed = false; hud.style.display = 'block'; hideWorldUI(true); showButtons('none'); document.body.classList.add('mtb-on');
         $('mh-panel').style.display = 'none'; $('mh-home').style.display = 'none';
       });
     }
@@ -1383,7 +1383,7 @@ body.touch #mtb-hud .meter{bottom:112px}
 
     return {
       start, exit, frame, invite, answer, key,
-      get active() { return st.active; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
+      get active() { return st.active; }, get starting() { return !!st.starting; }, get inviteOpen() { return !!askCb; }, get mode() { return st.mode; },
       // test hooks
       _go: m => { if (m === 'trail') startTrail(); else if (m === 'pump') startPump(); else if (m === 'menu') showMenu(true); else { st.mode = 'drive'; drv.t = 0; drv.armed = false; } },
       _trailStep: dt => trailStep(dt), _rebuildTrail: () => { TR = null; }, _pumpStep: dt => pumpStepAll(dt), _K: K, _TB: TB, _st: st, _E: E, _OS: OS, _arr: (A, s) => arrAt(PT.p, A, s), _snapCam: () => { cam = null; }, _PE: PE, _PO: PO, _PUMP: PUMP, _OSK_PUMP: OSK_PUMP, _OSK_TRAIL: OSK_TRAIL, _drv: drv, _build: () => { if (!TR) buildTrail(); if (!PT) buildPump(); if (!DRV) buildDrive(); return { TR, PT, DRV }; },
