@@ -123,12 +123,12 @@
    "license": "Copernicus DEM licence, free use with attribution: (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA"
   },
   "osm": {
-   "path": "assets/data/osm_api.json",
-   "format": "OSM API 0.6 JSON (ways reference node ids)",
+   "path": "assets/data/osm.json",
    "counts": {
-    "node": 3594,
-    "way": 56,
-    "relation": 4
+    "other": 7,
+    "highway": 37,
+    "landuse": 5,
+    "natural": 5
    },
    "bbox": {
     "s": 56.939,
