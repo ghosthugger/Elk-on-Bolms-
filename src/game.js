@@ -1412,6 +1412,7 @@
     AUDIO.init();
     started = true;
     startMultiplayer();
+    const resumed = resumeAfterGlLoss();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
@@ -1419,7 +1420,7 @@
     } else if (cv.requestPointerLock) {
       try { cv.requestPointerLock(); } catch (e) {}
     }
-    say(isTouch
+    if (!resumed) say(isTouch
       ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
       : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
@@ -2027,6 +2028,35 @@
     for (const m of list) appendChatMsg(m.name, m.text, 'hist');
   });
   addEventListener('pagehide', saveElkNow);
+
+  // ---- Lost 3D graphics: phones can take the GPU back, which wipes every mesh and texture ----
+  // Rebuilding them all in place isn't worth it, so the world freezes, the run is kept in sessionStorage
+  // (also without multiplayer) and the page reloads, either when the browser gives the GPU back or on a tap.
+  // Starting the next run continues from the kept state.
+  const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
+  const glLostOv = document.getElementById('gl-lost');
+  function reloadAfterGlLoss() { location.reload(); }
+  ENG.onContextLost(() => {
+    if (canSaveElk()) {
+      try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify({ at: Date.now(), st: savedElkState() })); } catch (e) {}
+      saveElkNow();
+    }
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+    clearKeys();
+    if (glLostOv) glLostOv.classList.add('on');
+  });
+  ENG.onContextRestored(reloadAfterGlLoss);
+  const glReloadBtn = document.getElementById('gl-reload');
+  if (glReloadBtn) glReloadBtn.addEventListener('click', reloadAfterGlLoss);
+  function resumeAfterGlLoss() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(GL_RESUME_KEY) || 'null'); sessionStorage.removeItem(GL_RESUME_KEY); } catch (e) {}
+    if (!saved || !saved.st || !(Date.now() - saved.at < GL_RESUME_MAX_MS)) return false;
+    if (!restoreElk(saved.st)) return false;
+    mpRestoreArmed = false;   // this is newer than anything the server kept
+    say('Grafiken är tillbaka. Du fortsätter där du var' + (got ? ', med ' + got + ' / ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
+    return true;
+  }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveElkNow(); });
 
   if (NET.enabled && mpRow) {
@@ -2890,6 +2920,7 @@
 
   function frame(now) {
     if (TEST.manual && !TEST.inStep) return;   // a test has taken over the clock; drop the browser's pending frame
+    if (ENG.contextLost()) { t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
@@ -3307,6 +3338,7 @@
   window.__wolves = WOLVES;
   window.__start = () => {
     started = true;
+    resumeAfterGlLoss();
     introOv.classList.remove('on');
   };
   window.__cam = v => {

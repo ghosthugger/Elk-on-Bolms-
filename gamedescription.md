@@ -276,6 +276,7 @@ These came from options the owner was offered for getting around faster without 
 - **GitHub repo:** `ghosthugger/Elk-on-Bolms-`
 - **GitHub Pages:** https://ghosthugger.github.io/Elk-on-Bolms-/
 - The **plain link, without any version parameter, must always start the newest version** of the game.
+- **Lost 3D graphics:** a phone can take the graphics memory back, for example when the game has been in the background. The world then freezes and a card says so. The page reloads when the browser gives the graphics back, or when you tap the card, and starting again continues the same run on this device (same spot, apples, time and health), with or without multiplayer. Police, wolves and the chaos score start fresh.
 
 ## 9. Gameplay from Erik's pull requests
 
