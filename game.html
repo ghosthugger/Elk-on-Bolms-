@@ -2587,23 +2587,77 @@ const HUMAN = (() => {
   // Matrix offset that seats a person of scale s with the seat of their trousers at (0, y, z) of the parent matrix
   const seatAt = (y, z, s) => M4.T(0, y - SEAT.y * s, z - SEAT.z * s);
 
-  // Riding a bike, on top of the 'sit' clip: lean forward, pedal, and reach the handlebar with both hands.
-  //   o: { bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar, further forward),
-  //        pedal (crank angle, radians), stand (0 seated .. 1 up on the pedals), lean (extra forward lean) }
+  // Riding a bike, on top of the 'sit' clip: lean forward, reach the handlebar and keep the feet on the pedals.
+  //   o: { h: the person (from make), bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar),
+  //        crank: crank angle (radians, growing as the bike goes forward), stand: 0 seated .. 1 up on the pedals,
+  //        lean: extra forward lean, bike: { seat: [y, z] where the seat of the trousers is (as given to seatAt),
+  //        bb: [y, z] the bottom bracket, r: crank length, s: the person's scale } }
   // The arm angles were found by fitting both rigs' hands to the grips with the seat on the saddle (see seatAt).
   const RIDE = { city: { lean: 0.5, arm: 1.5, elbow: -1.3, out: 0.2 }, flat: { lean: 0.9, arm: 1.8, elbow: -1.0, out: 0.6 } };
+  // Where the left pedal is at crank angle a, relative to the bottom bracket (y, z); the right one is opposite.
+  // a = 0 is the left pedal at the bottom; it then goes backwards along the bottom, the way you pedal forwards.
+  const pedalAt = (a, r) => [-Math.cos(a) * r, -Math.sin(a) * r];
+  // The legs in the sit clip, measured once per rig: hip, knee and ball of the foot in the side view (y, z), how far the
+  // ball of the foot is above the sole, and which way a positive local x turn swings the thigh and the shin.
+  function legRig(h) {
+    const R = h.R;
+    if (R.legs) return R.legs;
+    const P = SKIN.pose(R), J = R.ji, W = h.inst.W;
+    const at = j => [W[j * 16 + 13], W[j * 16 + 14]];
+    const ang = v => Math.atan2(v[0], v[1]);
+    const legs = {};
+    SKIN.rest(R, P); SKIN.solve(h.inst, P);
+    const ballH = W[J.ball_l * 16 + 13];   // standing at rest, the soles are at y = 0
+    for (const s of ['l', 'r']) {
+      const j = { t: J['thigh_' + s], c: J['calf_' + s], b: J['ball_' + s] };
+      SKIN.rest(R, P); SKIN.play(P, CL.sit, 0, 1); SKIN.solve(h.inst, P);
+      const H = at(j.t), K = at(j.c), B = at(j.b);
+      rx(P, j.t, 0.1); SKIN.solve(h.inst, P);
+      const K2 = at(j.c);
+      rx(P, j.c, 0.1); SKIN.solve(h.inst, P);
+      const B3 = at(j.b);
+      const d = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+      const HK = [K[0] - H[0], K[1] - H[1]], HK2 = [K2[0] - H[0], K2[1] - H[1]];
+      const KB = [B[0] - K[0], B[1] - K[1]], KB3 = [B3[0] - K2[0], B3[1] - K2[1]];
+      const turnT = d(ang(HK2), ang(HK));                       // how far the thigh swung for the 0.1 turn
+      legs[s] = { H, aK: ang(HK), aB: ang(KB), l1: Math.hypot(...HK), l2: Math.hypot(...KB),
+        sT: Math.sign(turnT), sC: Math.sign(d(ang(KB3), ang(KB)) - turnT) };
+    }
+    legs.ballH = ballH;
+    return (R.legs = legs);
+  }
+  // Two-bone leg: turn the thigh and the shin so that the ball of the foot lands on target T (y, z), knee forward
+  function footTo(P, J, L, s, T) {
+    const D = [T[0] - L.H[0], T[1] - L.H[1]];
+    const d = Math.max(Math.abs(L.l1 - L.l2) + 1e-3, Math.min(L.l1 + L.l2 - 1e-3, Math.hypot(D[0], D[1])));
+    const base = Math.atan2(D[0], D[1]), a = Math.acos((L.l1 * L.l1 + d * d - L.l2 * L.l2) / (2 * L.l1 * d));
+    // of the two ways to bend, take the one with the knee further forward (bigger z)
+    const k1 = base + a, k2 = base - a, aK = Math.cos(k1) > Math.cos(k2) ? k1 : k2;
+    const Kn = [L.H[0] + Math.sin(aK) * L.l1, L.H[1] + Math.cos(aK) * L.l1];        // the knee
+    const Tc = [L.H[0] + Math.sin(base) * d, L.H[1] + Math.cos(base) * d];          // the target, within reach
+    const aB = Math.atan2(Tc[0] - Kn[0], Tc[1] - Kn[1]);
+    const w = x => Math.atan2(Math.sin(x), Math.cos(x));
+    const dT = w(aK - L.aK), dC = w(aB - (L.aB + dT));
+    rx(P, J['thigh_' + s], dT * L.sT); rx(P, J['calf_' + s], dC * L.sC);
+  }
   function ride(P, J, o) {
     const k = RIDE[o.bar] || RIDE.city, stand = o.stand || 0, lean = k.lean + (o.lean || 0);
     rx(P, J.spine_01, lean);
     rx(P, J.neck_01, -lean * 0.45); rx(P, J.head, -lean * 0.25);   // keep looking ahead
-    for (const [s, sg, ph] of [['l', 1, 0], ['r', -1, Math.PI]]) {
-      const c = Math.sin((o.pedal || 0) + ph);
-      rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
+    for (const [s, sg] of [['l', 1], ['r', -1]]) {
       rx(P, J['upperarm_' + s], k.arm - stand * 0.3); rz(P, J['upperarm_' + s], sg * k.out); rx(P, J['lowerarm_' + s], k.elbow + stand * 0.2);
+    }
+    const b = o.bike;
+    if (!b || !o.h) return;
+    const L = legRig(o.h), sc = b.s || 1;
+    for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
+      const p = pedalAt((o.crank || 0) + ph, b.r);
+      // pedal (top of it) in the rider's rest space: from the seat on the saddle, scaled back by the rider's size
+      footTo(P, J, L[s], s, [SEAT.y + (b.bb[0] + p[0] + 0.012 - b.seat[0]) / sc + L.ballH, SEAT.z + (b.bb[1] + p[1] - b.seat[1]) / sc]);
     }
   }
 
-  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride };
+  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride, pedalAt };
 })();
 
 
@@ -4436,17 +4490,16 @@ const MTB = (() => {
     // ---------- people: Oskar ----------
     const OSK = o.oskar || { c: { shirt: [0.95, 0.5, 0.1], trousers: [0.1, 0.1, 0.12], hair: [0.3, 0.22, 0.15], hairStyle: 'short', helmet: [0.95, 0.95, 0.95], sleeves: 'short' }, s: 1.03 };
     const oskBike = HUMAN.make(OSK.c), oskCar = HUMAN.make(Object.assign({}, OSK.c, { helmet: null }));
-    function oskarRidePose(t, lean, pedal, stand) {
-      return (P, J) => HUMAN.ride(P, J, { bar: 'flat', pedal, stand, lean: (lean - 0.45) * 0.5 });
-    }
     function drawOskarOnBike(r, eye, shadow) {
       // r: {x, y, z, h, pitch, roll, wheel, crank, stand, lean}
       const B = M4.ch(M4.T(r.x, r.y, r.z), M4.RY(r.h), M4.RX(-r.pitch), M4.RZ(r.roll || 0));
       drawBike(B, r.wheel, r.crank, eye);
-      if (!shadow) HUMAN.update(oskBike, { dt: r.dt || 0.016, clip: 'sit', fn: oskarRidePose(0, r.lean || 0.45, r.crank, r.stand || 0) });
-      const s = OSK.s, rise = (r.stand || 0) * 0.16;
-      // seated on the saddle (top at 0.94 m, 0.32 m behind the middle), rising off it when standing on the pedals
-      HUMAN.draw(oskBike, M4.ch(B, HUMAN.seatAt(0.94 + rise, -0.32 - (r.stand || 0) * 0.05, s), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
+      const s = OSK.s, stand = r.stand || 0;
+      // seated on the saddle (top at 0.94 m, 0.32 m behind the middle), rising off it when standing on the pedals,
+      // feet on the pedals (bottom bracket and cranks as in crankMs)
+      const bike = { seat: [0.94 + stand * 0.16, -0.32 - stand * 0.05], bb: [0.33, -0.1], r: 0.17, s };
+      if (!shadow) HUMAN.update(oskBike, { dt: r.dt || 0.016, clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { h: oskBike, bar: 'flat', crank: r.crank, stand, lean: ((r.lean || 0.45) - 0.45) * 0.5, bike }) });
+      HUMAN.draw(oskBike, M4.ch(B, HUMAN.seatAt(bike.seat[0], bike.seat[1], s), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
     }
 
     // the elk: the game's own skinned elk, posed for running, flying through a backflip, or standing on the board
@@ -15744,6 +15797,16 @@ const FAMILY = (() => {
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
     const SADDLE = { y: 0.885, z: -0.3 };   // top of the bikes' saddle, where the riders sit
+    const BB = { y: 0.31, z: -0.1, r: 0.16 };  // bottom bracket and crank length: the riders' feet follow the pedals
+    const crankMs = (() => {   // cranks and pedals, turned by HUMAN.pedalAt's angle (left pedal at the bottom at 0)
+      const g = new Geo(), BLK = [0.07, 0.07, 0.08];
+      g.cyl(M4.ch(M4.RZ(Math.PI / 2), M4.T(0, -0.08, 0)), 0.09, 0.09, 0.012, 16, [0.3, 0.3, 0.32]);   // chainring
+      for (const s of [-1, 1]) {
+        g.box(M4.T(s * 0.09, -s * BB.r / 2, 0), 0.02, BB.r, 0.03, BLK);
+        g.box(M4.T(s * 0.14, -s * BB.r, 0), 0.09, 0.02, 0.08, BLK);
+      }
+      return ENG.mesh(g);
+    })();
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -16298,7 +16361,11 @@ const FAMILY = (() => {
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
       if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
-      if (riding) { const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city'; return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { bar, pedal: t * 9 }) }; }
+      if (riding) {
+        const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city';
+        const bike = { seat: [SADDLE.y, SADDLE.z], bb: [BB.y, BB.z], r: BB.r, s: a.s };
+        return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { h: a.hm, bar, crank: t * 7, bike }) };
+      }
       if (a.act === 'toy') return { clip: 'sit', fn: (P, J) => { for (const s of ['l', 'r']) { rx(P, J['thigh_' + s], -0.25); rx(P, J['calf_' + s], -0.6); rx(P, J['upperarm_' + s], 0.6); } } };
       if (a.act === 'boat') return { clip: 'sit' };
       if (a.mode === 'swim' && a.act === 'move') return { clip: 'swim', speed: 0.9 };
@@ -16332,7 +16399,11 @@ const FAMILY = (() => {
         if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
       }
       let y = gy;
-      if (riding) ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
+      if (riding) {
+        const Mb = M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h));
+        ENG.draw(a.ride || a.bike, Mb);
+        ENG.draw(crankMs, M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(now * 7)));   // same angle as the legs (animFor)
+      }
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
       else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
       // on a bike: the seat of the trousers on top of the saddle (bikeGeo: top at 0.885 m, centre 0.3 m behind the middle)

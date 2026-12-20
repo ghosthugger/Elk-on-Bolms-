@@ -155,21 +155,75 @@ const HUMAN = (() => {
   // Matrix offset that seats a person of scale s with the seat of their trousers at (0, y, z) of the parent matrix
   const seatAt = (y, z, s) => M4.T(0, y - SEAT.y * s, z - SEAT.z * s);
 
-  // Riding a bike, on top of the 'sit' clip: lean forward, pedal, and reach the handlebar with both hands.
-  //   o: { bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar, further forward),
-  //        pedal (crank angle, radians), stand (0 seated .. 1 up on the pedals), lean (extra forward lean) }
+  // Riding a bike, on top of the 'sit' clip: lean forward, reach the handlebar and keep the feet on the pedals.
+  //   o: { h: the person (from make), bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar),
+  //        crank: crank angle (radians, growing as the bike goes forward), stand: 0 seated .. 1 up on the pedals,
+  //        lean: extra forward lean, bike: { seat: [y, z] where the seat of the trousers is (as given to seatAt),
+  //        bb: [y, z] the bottom bracket, r: crank length, s: the person's scale } }
   // The arm angles were found by fitting both rigs' hands to the grips with the seat on the saddle (see seatAt).
   const RIDE = { city: { lean: 0.5, arm: 1.5, elbow: -1.3, out: 0.2 }, flat: { lean: 0.9, arm: 1.8, elbow: -1.0, out: 0.6 } };
+  // Where the left pedal is at crank angle a, relative to the bottom bracket (y, z); the right one is opposite.
+  // a = 0 is the left pedal at the bottom; it then goes backwards along the bottom, the way you pedal forwards.
+  const pedalAt = (a, r) => [-Math.cos(a) * r, -Math.sin(a) * r];
+  // The legs in the sit clip, measured once per rig: hip, knee and ball of the foot in the side view (y, z), how far the
+  // ball of the foot is above the sole, and which way a positive local x turn swings the thigh and the shin.
+  function legRig(h) {
+    const R = h.R;
+    if (R.legs) return R.legs;
+    const P = SKIN.pose(R), J = R.ji, W = h.inst.W;
+    const at = j => [W[j * 16 + 13], W[j * 16 + 14]];
+    const ang = v => Math.atan2(v[0], v[1]);
+    const legs = {};
+    SKIN.rest(R, P); SKIN.solve(h.inst, P);
+    const ballH = W[J.ball_l * 16 + 13];   // standing at rest, the soles are at y = 0
+    for (const s of ['l', 'r']) {
+      const j = { t: J['thigh_' + s], c: J['calf_' + s], b: J['ball_' + s] };
+      SKIN.rest(R, P); SKIN.play(P, CL.sit, 0, 1); SKIN.solve(h.inst, P);
+      const H = at(j.t), K = at(j.c), B = at(j.b);
+      rx(P, j.t, 0.1); SKIN.solve(h.inst, P);
+      const K2 = at(j.c);
+      rx(P, j.c, 0.1); SKIN.solve(h.inst, P);
+      const B3 = at(j.b);
+      const d = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+      const HK = [K[0] - H[0], K[1] - H[1]], HK2 = [K2[0] - H[0], K2[1] - H[1]];
+      const KB = [B[0] - K[0], B[1] - K[1]], KB3 = [B3[0] - K2[0], B3[1] - K2[1]];
+      const turnT = d(ang(HK2), ang(HK));                       // how far the thigh swung for the 0.1 turn
+      legs[s] = { H, aK: ang(HK), aB: ang(KB), l1: Math.hypot(...HK), l2: Math.hypot(...KB),
+        sT: Math.sign(turnT), sC: Math.sign(d(ang(KB3), ang(KB)) - turnT) };
+    }
+    legs.ballH = ballH;
+    return (R.legs = legs);
+  }
+  // Two-bone leg: turn the thigh and the shin so that the ball of the foot lands on target T (y, z), knee forward
+  function footTo(P, J, L, s, T) {
+    const D = [T[0] - L.H[0], T[1] - L.H[1]];
+    const d = Math.max(Math.abs(L.l1 - L.l2) + 1e-3, Math.min(L.l1 + L.l2 - 1e-3, Math.hypot(D[0], D[1])));
+    const base = Math.atan2(D[0], D[1]), a = Math.acos((L.l1 * L.l1 + d * d - L.l2 * L.l2) / (2 * L.l1 * d));
+    // of the two ways to bend, take the one with the knee further forward (bigger z)
+    const k1 = base + a, k2 = base - a, aK = Math.cos(k1) > Math.cos(k2) ? k1 : k2;
+    const Kn = [L.H[0] + Math.sin(aK) * L.l1, L.H[1] + Math.cos(aK) * L.l1];        // the knee
+    const Tc = [L.H[0] + Math.sin(base) * d, L.H[1] + Math.cos(base) * d];          // the target, within reach
+    const aB = Math.atan2(Tc[0] - Kn[0], Tc[1] - Kn[1]);
+    const w = x => Math.atan2(Math.sin(x), Math.cos(x));
+    const dT = w(aK - L.aK), dC = w(aB - (L.aB + dT));
+    rx(P, J['thigh_' + s], dT * L.sT); rx(P, J['calf_' + s], dC * L.sC);
+  }
   function ride(P, J, o) {
     const k = RIDE[o.bar] || RIDE.city, stand = o.stand || 0, lean = k.lean + (o.lean || 0);
     rx(P, J.spine_01, lean);
     rx(P, J.neck_01, -lean * 0.45); rx(P, J.head, -lean * 0.25);   // keep looking ahead
-    for (const [s, sg, ph] of [['l', 1, 0], ['r', -1, Math.PI]]) {
-      const c = Math.sin((o.pedal || 0) + ph);
-      rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
+    for (const [s, sg] of [['l', 1], ['r', -1]]) {
       rx(P, J['upperarm_' + s], k.arm - stand * 0.3); rz(P, J['upperarm_' + s], sg * k.out); rx(P, J['lowerarm_' + s], k.elbow + stand * 0.2);
+    }
+    const b = o.bike;
+    if (!b || !o.h) return;
+    const L = legRig(o.h), sc = b.s || 1;
+    for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
+      const p = pedalAt((o.crank || 0) + ph, b.r);
+      // pedal (top of it) in the rider's rest space: from the seat on the saddle, scaled back by the rider's size
+      footTo(P, J, L[s], s, [SEAT.y + (b.bb[0] + p[0] + 0.012 - b.seat[0]) / sc + L.ballH, SEAT.z + (b.bb[1] + p[1] - b.seat[1]) / sc]);
     }
   }
 
-  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride };
+  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride, pedalAt };
 })();

@@ -20,6 +20,16 @@ const FAMILY = (() => {
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
     const SADDLE = { y: 0.885, z: -0.3 };   // top of the bikes' saddle, where the riders sit
+    const BB = { y: 0.31, z: -0.1, r: 0.16 };  // bottom bracket and crank length: the riders' feet follow the pedals
+    const crankMs = (() => {   // cranks and pedals, turned by HUMAN.pedalAt's angle (left pedal at the bottom at 0)
+      const g = new Geo(), BLK = [0.07, 0.07, 0.08];
+      g.cyl(M4.ch(M4.RZ(Math.PI / 2), M4.T(0, -0.08, 0)), 0.09, 0.09, 0.012, 16, [0.3, 0.3, 0.32]);   // chainring
+      for (const s of [-1, 1]) {
+        g.box(M4.T(s * 0.09, -s * BB.r / 2, 0), 0.02, BB.r, 0.03, BLK);
+        g.box(M4.T(s * 0.14, -s * BB.r, 0), 0.09, 0.02, 0.08, BLK);
+      }
+      return ENG.mesh(g);
+    })();
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -574,7 +584,11 @@ const FAMILY = (() => {
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
       if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
-      if (riding) { const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city'; return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { bar, pedal: t * 9 }) }; }
+      if (riding) {
+        const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city';
+        const bike = { seat: [SADDLE.y, SADDLE.z], bb: [BB.y, BB.z], r: BB.r, s: a.s };
+        return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { h: a.hm, bar, crank: t * 7, bike }) };
+      }
       if (a.act === 'toy') return { clip: 'sit', fn: (P, J) => { for (const s of ['l', 'r']) { rx(P, J['thigh_' + s], -0.25); rx(P, J['calf_' + s], -0.6); rx(P, J['upperarm_' + s], 0.6); } } };
       if (a.act === 'boat') return { clip: 'sit' };
       if (a.mode === 'swim' && a.act === 'move') return { clip: 'swim', speed: 0.9 };
@@ -608,7 +622,11 @@ const FAMILY = (() => {
         if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
       }
       let y = gy;
-      if (riding) ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
+      if (riding) {
+        const Mb = M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h));
+        ENG.draw(a.ride || a.bike, Mb);
+        ENG.draw(crankMs, M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(now * 7)));   // same angle as the legs (animFor)
+      }
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
       else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
       // on a bike: the seat of the trousers on top of the saddle (bikeGeo: top at 0.885 m, centre 0.3 m behind the middle)

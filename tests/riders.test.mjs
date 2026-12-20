@@ -1,13 +1,14 @@
-// People on bikes sit on the saddle with their hands on the handlebar: the seat of their trousers in the 'sit' clip is
-// where HUMAN.SEAT says it is, HUMAN.ride puts the hands on the grips, and the family really do get on their bikes and
-// ride (screenshot of a rider in tests/output/).
+// People on bikes sit on the saddle with their hands on the handlebar and their feet on the pedals: the seat of their
+// trousers in the 'sit' clip is where HUMAN.SEAT says it is, HUMAN.ride puts the hands on the grips and the balls of
+// the feet on the pedals all the way round, and the family really do get on their bikes and ride (screenshot of a
+// rider in tests/output/).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, shutdown } from './harness.mjs';
 
 after(shutdown);
 
-test('riders: people sit on the saddle and hold the handlebar', async () => {
+test('riders: people sit on the saddle, hold the handlebar and keep their feet on the pedals', async () => {
   const g = await openGame();
   try {
     const seats = await g.page.evaluate(() => {
@@ -36,7 +37,31 @@ test('riders: people sit on the saddle and hold the handlebar', async () => {
           return Math.hypot(Math.abs(M[12]) - G[0], M[13] - HUMAN.SEAT.y - G[1], M[14] - HUMAN.SEAT.z - G[2]);
         }));
       }
-      return { out, SEAT: HUMAN.SEAT, reach };
+      // feet on the pedals, all the way round: the bikes in src/family.js (city) and src/mtb.js (Oskar's fat bike)
+      const bikes = { city: { seat: [0.885, -0.3], bb: [0.31, -0.1], r: 0.16 }, flat: { seat: [0.94, -0.32], bb: [0.33, -0.1], r: 0.17 } };
+      const feet = {};
+      for (const female of [false, true]) for (const [bar, b] of Object.entries(bikes)) for (const sc of [0.95, 1.03]) {
+        const h = HUMAN.make({ shirt: [1, 0, 0], trousers: [0, 0, 1], hair: [0, 0, 0], hairStyle: 'short', female });
+        const bike = Object.assign({ s: sc }, b);
+        let worst = 0;
+        for (let k = 0; k < 8; k++) {
+          const crank = k / 8 * Math.PI * 2;
+          h.skinT = -1e9;
+          HUMAN.update(h, { dt: 2, clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { h, bar, crank, bike }) });
+          HUMAN.draw(h, M4.id(), 0, false);
+          for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
+            // the lowest point of the shoe near the ball of the foot, in bike space, against the top of the pedal
+            const j = h.R.ji['ball_' + s], W = h.inst.W, bz = W[j * 16 + 14], sp = h.inst.sp, R = h.R;
+            let y = 9;
+            for (let v = 0; v < R.nV; v++) if (R.reg[v] === 4 && (sp[v * 3] > 0) === (s === 'l') && Math.abs(sp[v * 3 + 2] - bz) < 0.04) y = Math.min(y, sp[v * 3 + 1]);
+            const toBike = (yy, zz) => [b.seat[0] + (yy - HUMAN.SEAT.y) * sc, b.seat[1] + (zz - HUMAN.SEAT.z) * sc];
+            const [fy, fz] = toBike(y, bz), p = HUMAN.pedalAt(crank + ph, b.r);
+            worst = Math.max(worst, Math.hypot(fy - (b.bb[0] + p[0] + 0.012), fz - (b.bb[1] + p[1])));
+          }
+        }
+        feet[`${female ? 'woman' : 'man'} ${bar} size ${sc}`] = worst;
+      }
+      return { out, SEAT: HUMAN.SEAT, reach, feet };
     });
     for (const [rig, p] of Object.entries(seats.out)) {
       assert.ok(Math.abs(p.y - seats.SEAT.y) < 0.02, `${rig}: seat at ${p.y.toFixed(3)} m, HUMAN.SEAT.y is ${seats.SEAT.y}`);
@@ -44,6 +69,8 @@ test('riders: people sit on the saddle and hold the handlebar', async () => {
     }
 
     for (const [who, d] of Object.entries(seats.reach)) assert.ok(d < 0.13, `${who}: a hand is ${d.toFixed(2)} m from the grip`);
+    console.log('# feet from the pedals (m):', JSON.stringify(Object.fromEntries(Object.entries(seats.feet).map(([k, v]) => [k, +v.toFixed(3)]))));
+    for (const [who, d] of Object.entries(seats.feet)) assert.ok(d < 0.05, `${who}: a foot is ${d.toFixed(2)} m from its pedal`);
 
     await g.start();
     let rider = null;
