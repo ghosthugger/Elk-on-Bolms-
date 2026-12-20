@@ -37,7 +37,7 @@ const HOLDEM = (() => {
     return high;
   }
 
-  // Equal effective stacks. The two neighbours act first and can open for 10 FB.
+  // Equal effective stacks. The two neighbours act first and can open for 10 TB.
   // After the elk raises they either call or fold, so no side pots are needed.
   function deal(stack) {
     const deck = shuffleDeck(Array.from({ length: 52 }, (_, i) => i));
@@ -65,8 +65,8 @@ const HOLDEM = (() => {
       // Odd chips go to the first winners in seat order.
       winners.forEach((s, i) => s.win = Math.floor(pot / winners.length) + Number(i < pot % winners.length));
       table.prize = hero.win || 0;
-      table.result = winners.length === 1 ? winners[0].name + ' tar potten på ' + pot + ' FB!' :
-        winners.map(s => s.name + ' får ' + s.win + ' FB').join(' · ');
+      table.result = winners.length === 1 ? winners[0].name + ' tar potten på ' + pot + ' TB!' :
+        winners.map(s => s.name + ' får ' + s.win + ' TB').join(' · ');
     }
     function act(action) {
       if (table.result) return;
