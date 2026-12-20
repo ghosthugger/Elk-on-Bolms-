@@ -6,6 +6,7 @@
   "scripts": {
     "pretest": "python3 ../tools/build.py",
     "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit --test-reporter=spec",
+    "pretest:relay": "python3 ../tools/build.py",
     "test:relay": "node --test --test-reporter=spec relay.integration.mjs",
     "benchmark": "node benchmark.mjs"
   },
