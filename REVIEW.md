@@ -6,7 +6,7 @@ These are the instructions for the review bot that comments on pull requests. Ad
 
 1. **Check the change against [CONSTITUTION.md](CONSTITUTION.md).** This is the most important part of the review. For each rule the change touches, say whether it follows it. A change that breaks a rule must be called out clearly at the top of the review as a blocker.
 2. **Check it against [gamedescription.md](gamedescription.md).** Point out where the change contradicts the description of the game, and whether the description was updated when gameplay or the world changed.
-3. **Check that `game.html` was rebuilt** when files in `src/` changed (see [AGENTS.md](AGENTS.md)).
+3. **Check that `game.html` and `version.txt` are not committed.** They are built on deploy (see [AGENTS.md](AGENTS.md)).
 4. **Look for bugs** that would break the game for players, especially on phones.
 
 ## Tone
