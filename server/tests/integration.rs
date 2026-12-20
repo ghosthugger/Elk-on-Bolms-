@@ -16,16 +16,22 @@ use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 type WsClient = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 async fn start_relay(config: Config) -> (u16, oneshot::Sender<()>) {
+    let (port, stop, _) = spawn_relay(config).await;
+    (port, stop)
+}
+
+async fn spawn_relay(config: Config) -> (u16, oneshot::Sender<()>, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
-    tokio::spawn(async move {
-        let _ = elk_server::serve(listener, config, async move {
+    let task = tokio::spawn(async move {
+        elk_server::serve(listener, config, async move {
             let _ = stop_rx.await;
         })
-        .await;
+        .await
+        .unwrap();
     });
-    (port, stop_tx)
+    (port, stop_tx, task)
 }
 
 async fn connect_ws(
@@ -72,6 +78,47 @@ async fn wait_json(ws: &mut WsClient, expected_t: &str) -> Value {
         v.get("t").and_then(Value::as_str) == Some(expected_t)
     })
     .await
+}
+
+#[tokio::test]
+#[ignore = "requires disposable ELK_TEST_DATABASE_URL"]
+async fn postgres_restart_restores_acknowledged_save() {
+    use elk_server::store::{now_ms, Store};
+    let url = std::env::var("ELK_TEST_DATABASE_URL").unwrap();
+    assert!(!url.trim().is_empty());
+    let name = format!("T{}", now_ms());
+    let state = json!({"apples": 17, "x": 23});
+    let mut saved_at = None;
+    for _ in 0..2 {
+        let config = Config {
+            store: Store::connect(&url).await.unwrap().into(),
+            ..Config::default()
+        };
+        let (port, stop, task) = spawn_relay(config).await;
+        let mut ws = connect_ws(port, "/ws", "http://localhost:8080")
+            .await
+            .unwrap();
+        send_json(&mut ws, json!({"t":"hello", "name":name})).await;
+        let welcome = wait_json(&mut ws, "welcome").await;
+        if let Some(at) = saved_at {
+            assert_eq!(welcome["save"], state);
+            assert_eq!(welcome["saveAt"], at);
+        } else {
+            assert!(welcome["save"].is_null());
+            send_json(&mut ws, json!({"t":"save", "st":state})).await;
+            let ack = wait_json(&mut ws, "saved").await;
+            assert_eq!(ack["ok"], true);
+            let at = ack["at"].as_u64().unwrap();
+            assert!(at > 0);
+            saved_at = Some(at);
+        }
+        ws.close(None).await.unwrap();
+        stop.send(()).unwrap();
+        timeout(Duration::from_secs(10), task)
+            .await
+            .unwrap()
+            .unwrap();
+    }
 }
 
 async fn wait_binary(ws: &mut WsClient) -> Vec<u8> {
@@ -497,6 +544,7 @@ async fn saves_state_by_name_and_shows_recent_chat() {
 
     // A finished run clears the save.
     send_json(&mut b, json!({"t": "save", "st": null})).await;
+    assert_eq!(wait_json(&mut b, "saved").await["cleared"], true);
     b.close(None).await.unwrap();
 
     // Another name doesn't see Åsa's elk, and the shared default name is never saved.
@@ -783,6 +831,19 @@ async fn events_reject_free_text_and_only_forward_permitted_fields() {
             wait_json(&mut b, "e").await,
             json!({"t":"e","k":k,"n":wc["you"]})
         );
+    }
+}
+
+#[tokio::test]
+async fn unavailable_store_never_acknowledges_save_or_clear_as_success() {
+    let config = Config::default();
+    let store = config.store.clone();
+    let (port, _stop) = start_relay(config).await;
+    let (mut player, _) = join(port, "Bo").await;
+    store.flush().await;
+    for state in [json!({"x": 1}), Value::Null] {
+        send_json(&mut player, json!({"t":"save", "st":state})).await;
+        assert_eq!(wait_json(&mut player, "saved").await, json!({"t":"saved","ok":false}));
     }
 }
 

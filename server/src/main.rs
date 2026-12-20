@@ -33,7 +33,10 @@ async fn main() {
 
     let origins_display = allowed_origins.join(" ");
     let store = match env::var("DATABASE_URL").ok().filter(|s| !s.trim().is_empty()) {
-        Some(url) => Store::connect(url.trim()).await,
+        Some(url) => Store::connect(url.trim()).await.unwrap_or_else(|e| {
+            eprintln!("elk store: PostgreSQL unavailable: {e}");
+            std::process::exit(1);
+        }),
         None => {
             println!("elk store: no DATABASE_URL, saves and chat history are kept in memory only");
             Store::memory()

@@ -8,7 +8,13 @@ The game itself still has no dependencies. Only the tests need [Playwright](http
 
 The **game.html is rebuilt** job checks that every file in `src/` is valid JavaScript, and that `game.html` and `version.txt` match what `python3 tools/build.py` makes from `src/`.
 
+The build job also tests placeholder counts, module coverage and the UTF-8 size limit. Run `python3 -B -m unittest discover -s tests -p 'test_build.py'` from the repository root.
+
+Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
+
 The **Play-test in Chromium** job opens `game.html` and plays it:
+
+- `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
 - `smoke.test.mjs`: the game loads without errors and starts, on a desktop and on a phone-sized touch screen (constitution rule 10). On the desktop the elk trots with W. On the phone the touch buttons show and Hoppa makes the elk jump.
 - `rules.test.mjs`: short scripted scenes.
@@ -39,7 +45,24 @@ npx playwright install chromium
 npm test
 ```
 
+Run the fast logic tests without a browser from `tests/` with `node --test *unit.test.mjs frame-time.test.mjs session.test.mjs police-services.test.mjs`.
+
+For a separate end-to-end test, install stable Rust and run `npm run test:relay` from `tests/` after the browser setup above. This builds the locked Rust server and starts it on a temporary port with in-memory storage. Two browser clients check movement, shared damage and independent police heat. A fresh browser context checks that the server restores the saved elk. The test shuts down the relay when done.
+
 Run one test with `npm test -- --test-name-pattern="rule 7"`. To use a Chrome that is already installed, set `CHROME_PATH`, for example `CHROME_PATH=/usr/bin/google-chrome npm test`.
+
+## Frame-time baseline
+
+Run `npm run benchmark` from `tests/` with other browser tests stopped. Seed 42 starts in the yard, then holds W. Each scene discards five warm-up frames and measures 30 real animation-frame intervals while rendering one fixed 1/60 s simulation step per frame.
+
+One local run on macOS arm64, headless Chrome 159.0.8154.112 via `CHROME_PATH`, 960 × 600 with SwiftShader, loaded in 12.4 s:
+
+| Scene | Median interval | p95 interval |
+| --- | ---: | ---: |
+| Yard | 1433.3 ms | 1533.3 ms |
+| Trotting | 1516.6 ms | 3283.3 ms |
+
+These are software-renderer measurements, not hardware GPU or phone results. Compare repeated runs on the same setup, not against a universal CI threshold.
 
 ## How the tests control the game
 

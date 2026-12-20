@@ -138,6 +138,7 @@ const BIRDS = (() => {
 
   function create(o) {
     const { say } = o;
+    const timers = createActivityTimers();
     const st = { mode: null, gear: GEAR[0], round: 0, me: 0, urban: 0, bird: null, t: 0, urbanT: 0, answered: false, urbanSaid: false, rounds: 10 };
     const root = document.createElement('div');
     root.id = 'birds';
@@ -220,8 +221,8 @@ const BIRDS = (() => {
       st.bird = null; st.answered = false; st.urbanSaid = false; st.myWrong = false;
       root.querySelector('#bd-opts').innerHTML = '';
       root.querySelector('#bd-view').innerHTML = ''; root.querySelector('#bd-view').dataset.sp = '';
-      if (st.round >= st.rounds) { setTimeout(endGame, 1200); return; }
-      setTimeout(() => {
+      if (st.round >= st.rounds) { timers.after(endGame, 1200); return; }
+      timers.after(() => {
         if (st.mode !== 'game') return;
         st.round++;
         const sp = order[(st.round - 1) % order.length];
@@ -283,9 +284,13 @@ const BIRDS = (() => {
       root.querySelector('#bd-out').addEventListener('click', exit);
       CHOICES.mark(root);
     }
-    function exit() {
+    function reset() {
+      timers.clear(); clearTimeout(msg.tm);
       if (o.room && o.room.active) o.room.close();
-      st.mode = null; root.style.display = 'none'; root.innerHTML = '';
+      st.mode = null; st.bird = null; root.style.display = 'none'; root.innerHTML = '';
+    }
+    function exit() {
+      reset();
       if (o.onExit) o.onExit();
     }
 
@@ -331,7 +336,7 @@ const BIRDS = (() => {
       if (v) v.innerHTML = `<defs><clipPath id="bdc"><circle cx="${st.cx}" cy="${st.cy}" r="${st.viewR * 1.3}"/></clipPath></defs><g clip-path="url(#bdc)"><g transform="translate(${st.cx + b.x + sx} ${st.cy + b.y + sy}) scale(${sc * b.dir} ${sc})">${draw(b.sp, b.t)}</g></g>`;
     }
 
-    return { showRoom, frame, exit, get active() { return !!st.mode; }, get onTerrace() { return st.mode === 'game' || st.mode === 'end'; }, st, SP, draw };
+    return { showRoom, frame, exit, reset, get active() { return !!st.mode; }, get onTerrace() { return st.mode === 'game' || st.mode === 'end'; }, st, SP, draw };
   }
   return { create };
 })();
