@@ -16,6 +16,7 @@ pub async fn serve<F>(listener: TcpListener, config: Config, shutdown: F) -> io:
 where
     F: Future<Output = ()> + Send + 'static,
 {
+    let store = config.store.clone();
     let relay = Relay::new(config);
     let (stop_tx, stop_rx) = watch::channel(false);
     let (tick_task, ping_task) = spawn_background_tasks(relay.clone(), stop_rx);
@@ -29,6 +30,7 @@ where
         })
         .await;
 
+    store.flush().await;
     let _ = tick_task.await;
     let _ = ping_task.await;
     result

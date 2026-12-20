@@ -13,12 +13,12 @@ use axum::Router;
 use bytes::Bytes;
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
 
 use crate::filter::{clean_chat, clean_name, origin_ok};
-use crate::store::Store;
+use crate::store::{now_ms, Store};
 use crate::voice::{
     build_relay_frame, is_valid_voice_frame, F_AWAY, MAX_VOICE_FANOUT, VOICE_RANGE_SQ,
 };
@@ -26,7 +26,7 @@ use crate::voice::{
 pub const TICK_MS: u64 = 100; // snapshot rate: 10 per second
 pub const STALE_MS: u64 = 10_000; // a player silent this long is dropped
 pub const PING_MS: u64 = 25_000; // keeps proxies from closing idle sockets
-pub const MAX_PAYLOAD_BYTES: usize = 2048;
+pub const MAX_PAYLOAD_BYTES: usize = 4096;
 
 const MAX_MSGS_PER_S: f64 = 30.0; // gameplay state/events budget per player
 const MAX_VOICE_PER_S: f64 = 26.0; // binary voice audio frame budget (50 ms = 20/s normal)
@@ -34,7 +34,11 @@ const MAX_RAW_PER_S: f64 = 100.0; // hard abuse cap across all message types
 const MAX_VOICE_TOGGLES: f64 = 4.0; // burst allowance for voice on/off toggles (refills 1/s)
 const CHAT_MIN_MS: u64 = 800; // chat rate limit per player
 const EVENT_MIN_MS: u64 = 300; // event rate limit per player
-const SAVE_MIN_MS: u64 = 1_000; // saved-state rate limit per player
+const MOTION_MIN_MS: u64 = 70;
+const SMASH_MIN_MS: u64 = 150;
+const SMASH_TTL_MS: u64 = 300_000;
+const MAX_SMASHED: usize = 256;
+const SAVE_MIN_MS: u64 = 500; // saved-state rate limit per player
 const SEND_QUEUE_CAP: usize = 64; // bounded outbound queue per player
 const VOICE_MIN_QUEUE_FREE: usize = 16; // drop voice frames if recipient queue is congested
 const SNAPSHOT_MIN_QUEUE_FREE: usize = 8; // keep headroom for reliable control frames
@@ -91,6 +95,10 @@ struct Player {
     raw_budget: f64,
     voice_budget: f64,
     voice_toggle_budget: f64,
+    act: String,
+    boat_at: Option<Instant>,
+    tractor_at: Option<Instant>,
+    smash_at: Option<Instant>,
     ev_at: Option<Instant>,
     chat_at: Option<Instant>,
     save_at: Option<Instant>,
@@ -99,7 +107,37 @@ struct Player {
     cancel: watch::Sender<bool>,
 }
 
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BoatState {
+    x: f64,
+    z: f64,
+    h: f64,
+    v: f64,
+    motor: bool,
+    oar_ph: f64,
+    tied: bool,
+    driver: Option<u32>,
+    updated_ms: u64,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BarnState {
+    open: bool,
+    x: Option<f64>,
+    z: Option<f64>,
+    h: f64,
+    v: f64,
+    wheel: f64,
+    driver: Option<u32>,
+    updated_ms: u64,
+}
+
 struct RelayInner {
+    boat: Option<BoatState>,
+    barn: BarnState,
+    smashed: Vec<(u32, u64)>,
     players: HashMap<u32, Player>,
     next_id: u32,
     shutting_down: bool,
@@ -122,6 +160,9 @@ impl Relay {
         Arc::new(Self {
             config,
             inner: Mutex::new(RelayInner {
+                boat: None,
+                barn: BarnState::default(),
+                smashed: Vec::new(),
                 players: HashMap::with_capacity(cap),
                 next_id: 1,
                 shutting_down: false,
@@ -176,6 +217,10 @@ impl Relay {
                 raw_budget: MAX_RAW_PER_S,
                 voice_budget: MAX_VOICE_PER_S,
                 voice_toggle_budget: MAX_VOICE_TOGGLES,
+                act: String::new(),
+                boat_at: None,
+                tractor_at: None,
+                smash_at: None,
                 ev_at: None,
                 chat_at: None,
                 save_at: None,
@@ -196,7 +241,7 @@ impl Relay {
 
     fn drop_player(&self, id: u32) {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        drop_players_locked(&mut inner.players, vec![id]);
+        drop_players_locked(&mut inner, vec![id]);
     }
 
     /// Handles one incoming binary voice frame. Returns `false` if the player should be dropped.
@@ -290,31 +335,34 @@ impl Relay {
             return true;
         };
 
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let now = Instant::now();
-        {
-            let Some(p) = inner.players.get_mut(&id) else {
-                return false;
-            };
-            p.seen = now;
-        }
-
         let Some(t) = obj.get("t").and_then(Value::as_str) else {
             return true;
         };
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(p) = inner.players.get_mut(&id) else {
+            return false;
+        };
+        if !p.joined && t != "hello" {
+            return true;
+        }
+        let now = Instant::now();
+        p.seen = now;
 
         match t {
             "hello" => {
-                let already_joined = inner.players.get(&id).is_none_or(|p| p.joined);
-                if already_joined {
+                if p.joined {
                     return true;
                 }
                 let name = clean_name(obj.get("name").and_then(Value::as_str));
                 let mut others: Vec<(u32, String)> = Vec::new();
                 let mut voice: Vec<u32> = Vec::new();
+                let mut acts = Vec::new();
                 for (&k, o) in &inner.players {
                     if k != id && o.joined {
                         others.push((k, o.name.clone()));
+                        if !o.act.is_empty() {
+                            acts.push((k, o.act.clone()));
+                        }
                         if o.voice {
                             voice.push(k);
                         }
@@ -322,6 +370,7 @@ impl Relay {
                 }
                 others.sort_by_key(|(k, _)| *k);
                 voice.sort_unstable();
+                acts.sort_unstable_by_key(|(id, _)| *id);
 
                 let tx = {
                     let Some(p) = inner.players.get_mut(&id) else {
@@ -337,12 +386,23 @@ impl Relay {
                     .iter()
                     .map(|c| (c.at_ms, c.name.as_str(), c.text.as_str()))
                     .collect();
-                let welcome = text_msg(&serde_json::json!({
+                let (save, save_at) = store.load_with_ts(&name).unzip();
+                let now = now_ms();
+                inner.prune_smashed(now);
+                let welcome = text_msg(&json!({
                     "t": "welcome",
                     "you": id,
                     "players": others,
                     "voice": voice,
-                    "save": store.load(&name),
+                    "now": now,
+                    "acts": acts,
+                    "world": {
+                        "boat": inner.boat,
+                        "barn": inner.barn,
+                        "smashed": inner.smashed.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                    },
+                    "save": save,
+                    "saveAt": save_at,
                     "history": history,
                 }));
                 if tx.try_send(welcome).is_err() {
@@ -353,15 +413,9 @@ impl Relay {
                     "n": id,
                     "name": name,
                 }));
-                broadcast_reliable_locked(&mut inner.players, join_msg, Some(id));
+                broadcast_reliable_locked(&mut inner, join_msg, Some(id));
             }
             "s" => {
-                let Some(p) = inner.players.get_mut(&id) else {
-                    return false;
-                };
-                if !p.joined {
-                    return true;
-                }
                 let (Some(x), Some(y), Some(z)) = (
                     quantize_num(obj.get("x"), 50_000.0),
                     quantize_num(obj.get("y"), 2_000.0),
@@ -375,41 +429,50 @@ impl Relay {
                 let f = parse_flags(obj.get("f"));
                 p.st = Some(ElkState { id, x, y, z, h, sp, ph, f });
             }
-            "e" => {
-                let Some(k) = obj.get("k").and_then(Value::as_str) else {
+            "sync" => {
+                let c = &val["c"];
+                if c.as_f64().is_some_and(f64::is_finite) {
+                    let msg = text_msg(&json!({"t":"sync", "c":c, "s":now_ms()}));
+                    return p.tx.try_send(msg).is_ok();
+                }
+            }
+            "w" => return inner.handle_world(id, &val, now),
+            "act" => {
+                let Some(act) = val["act"].as_str() else {
                     return true;
                 };
-                if k != "bellow" && k != "ram" {
+                if !matches!(
+                    act,
+                    "" | "race"
+                        | "mtb"
+                        | "skipbo"
+                        | "svamp"
+                        | "birds"
+                        | "boat"
+                        | "tractor"
+                        | "ferry"
+                ) {
                     return true;
                 }
-                {
-                    let Some(p) = inner.players.get_mut(&id) else {
-                        return false;
-                    };
-                    if !p.joined {
-                        return true;
-                    }
-                    if let Some(prev) = p.ev_at {
-                        if now.duration_since(prev) < Duration::from_millis(EVENT_MIN_MS) {
-                            return true;
-                        }
-                    }
-                    p.ev_at = Some(now);
+                if p.act != act {
+                    act.clone_into(&mut p.act);
+                    let msg = text_msg(&json!({"t":"act", "n":id, "act":act}));
+                    broadcast_reliable_locked(&mut inner, msg, Some(id));
                 }
-                let msg = text_msg(&serde_json::json!({ "t": "e", "n": id, "k": k }));
-                broadcast_best_effort_locked(&inner.players, msg, Some(id));
+            }
+            "e" => {
+                let Some(msg) = event_message(id, &val) else {
+                    return true;
+                };
+                if allow_update(&mut p.ev_at, now, EVENT_MIN_MS) {
+                    broadcast_best_effort_locked(&inner.players, msg, Some(id));
+                }
             }
             "chat" => {
                 let Some(raw_text) = obj.get("text").and_then(Value::as_str) else {
                     return true;
                 };
                 let sender_name = {
-                    let Some(p) = inner.players.get_mut(&id) else {
-                        return false;
-                    };
-                    if !p.joined {
-                        return true;
-                    }
                     if let Some(prev) = p.chat_at {
                         if now.duration_since(prev) < Duration::from_millis(CHAT_MIN_MS) {
                             let err = text_msg(&serde_json::json!({ "t": "chat_err", "code": "rate" }));
@@ -436,53 +499,36 @@ impl Relay {
                 broadcast_best_effort_locked(&inner.players, msg, None);
             }
             "save" => {
-                let Some(state) = obj.get("st") else {
-                    return true;
-                };
-                let name = {
-                    let Some(p) = inner.players.get_mut(&id) else {
-                        return false;
-                    };
-                    if !p.joined {
-                        return true;
+                let accepted = obj.get("st").and_then(|state| {
+                    // A finished run can always clear, even immediately after saving.
+                    if !state.is_null()
+                        && p.save_at.is_some_and(|prev| {
+                            now.duration_since(prev) < Duration::from_millis(SAVE_MIN_MS)
+                        })
+                    {
+                        return None;
                     }
-                    // Clearing (a finished run) always goes through; saving is rate limited.
-                    if !state.is_null() {
-                        if let Some(prev) = p.save_at {
-                            if now.duration_since(prev) < Duration::from_millis(SAVE_MIN_MS) {
-                                return true;
-                            }
-                        }
-                    }
+                    let at = self.config.store.save_with_ts(&p.name, state)?;
                     p.save_at = Some(now);
-                    p.name.clone()
-                };
-                self.config.store.save(&name, state);
+                    Some(json!({"t":"saved", "ok":true, "at":at, "cleared":state.is_null()}))
+                });
+                let ack = accepted.unwrap_or_else(|| json!({"t":"saved", "ok":false}));
+                return p.tx.try_send(text_msg(&ack)).is_ok();
             }
             "voice" => {
                 let Some(on) = obj.get("on").and_then(Value::as_bool) else {
                     return true;
                 };
-                let changed = {
-                    let Some(p) = inner.players.get_mut(&id) else {
-                        return false;
-                    };
-                    if !p.joined || p.voice == on {
-                        false
-                    } else {
-                        if on {
-                            if p.voice_toggle_budget < 1.0 {
-                                return true;
-                            }
-                            p.voice_toggle_budget -= 1.0;
+                if p.voice != on {
+                    if on {
+                        if p.voice_toggle_budget < 1.0 {
+                            return true;
                         }
-                        p.voice = on;
-                        true
+                        p.voice_toggle_budget -= 1.0;
                     }
-                };
-                if changed {
+                    p.voice = on;
                     let msg = text_msg(&serde_json::json!({ "t": "voice", "n": id, "on": on }));
-                    broadcast_reliable_locked(&mut inner.players, msg, Some(id));
+                    broadcast_reliable_locked(&mut inner, msg, Some(id));
                 }
             }
             _ => {}
@@ -497,6 +543,8 @@ impl Relay {
         let stale = self.config.stale_timeout;
 
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let ts = now_ms();
+        inner.prune_smashed(ts);
         let mut stale_ids = Vec::new();
         let mut all_states: Vec<ElkState> = Vec::with_capacity(inner.players.len());
 
@@ -518,7 +566,9 @@ impl Relay {
         }
 
         if !stale_ids.is_empty() {
-            drop_players_locked(&mut inner.players, stale_ids);
+            drop_players_locked(&mut inner, stale_ids);
+            // Reliable leave messages can also evict a slow receiver.
+            all_states.retain(|st| inner.players.contains_key(&st.id));
         }
 
         if all_states.is_empty() {
@@ -537,7 +587,7 @@ impl Relay {
                 }
             }
             if !others_buf.is_empty() {
-                let snap = text_msg(&serde_json::json!({ "t": "s", "p": &others_buf }));
+                let snap = text_msg(&json!({ "t": "s", "ts": ts, "p": &others_buf }));
                 let _ = p.tx.try_send(snap);
             }
         }
@@ -558,7 +608,7 @@ impl Relay {
             }
         }
         if !dead_ids.is_empty() {
-            drop_players_locked(&mut inner.players, dead_ids);
+            drop_players_locked(&mut inner, dead_ids);
         }
     }
 }
@@ -567,44 +617,281 @@ fn text_msg(val: &Value) -> Message {
     Message::Text(Utf8Bytes::from(val.to_string()))
 }
 
-/// Sends a best-effort message (`e`, `chat`) without disconnecting slow receivers.
+fn allow_update(last: &mut Option<Instant>, now: Instant, interval_ms: u64) -> bool {
+    if last.is_some_and(|prev| now.duration_since(prev) < Duration::from_millis(interval_ms)) {
+        return false;
+    }
+    *last = Some(now);
+    true
+}
+
+fn event_message(id: u32, val: &Value) -> Option<Message> {
+    let k = val["k"].as_str()?;
+    let mut event = json!({"t":"e", "n":id, "k":k});
+    match k {
+        "bellow" | "ram" | "jump" | "splash" => {}
+        "milestone" => {
+            let m = val["m"].as_str()?;
+            if !matches!(
+                m,
+                "apple_10"
+                    | "apple_25"
+                    | "barn_open"
+                    | "race_win"
+                    | "mtb_win"
+                    | "skipbo_win"
+                    | "svamp_win"
+                    | "birds_win"
+            ) {
+                return None;
+            }
+            event["m"] = json!(m);
+            if let Some(v) = val.get("v") {
+                let score = v.as_u64().or_else(|| v.as_i64().map(|_| 0))?;
+                event["v"] = json!(score.min(1_000_000));
+            }
+        }
+        _ => return None,
+    }
+    Some(text_msg(&event))
+}
+
+fn world_message(kind: &str, state: &impl Serialize) -> Message {
+    let mut msg = json!(state);
+    msg["t"] = json!("w");
+    msg["k"] = json!(kind);
+    text_msg(&msg)
+}
+
+fn motion(val: &Value) -> Option<(f64, f64, f64, f64)> {
+    Some((
+        quantize_num(val.get("x"), 50_000.0)?,
+        quantize_num(val.get("z"), 50_000.0)?,
+        quantize_num(val.get("h"), 1_000.0)?,
+        quantize_num(val.get("v"), 100.0)?,
+    ))
+}
+
+impl BoatState {
+    fn position(&mut self, val: &Value) {
+        self.x = quantize_num(val.get("x"), 50_000.0).unwrap_or(self.x);
+        self.z = quantize_num(val.get("z"), 50_000.0).unwrap_or(self.z);
+        self.h = quantize_num(val.get("h"), 1_000.0).unwrap_or(self.h);
+        self.tied = val["tied"].as_bool().unwrap_or(self.tied);
+    }
+
+    fn release(&mut self) -> Message {
+        self.driver = None;
+        self.v = 0.0;
+        self.motor = false;
+        self.updated_ms = now_ms();
+        world_message("boat", self)
+    }
+}
+
+impl BarnState {
+    fn position(&mut self, val: &Value) {
+        self.x = quantize_num(val.get("x"), 50_000.0).or(self.x);
+        self.z = quantize_num(val.get("z"), 50_000.0).or(self.z);
+        self.h = quantize_num(val.get("h"), 1_000.0).unwrap_or(self.h);
+    }
+
+    fn release(&mut self) -> Message {
+        self.driver = None;
+        self.v = 0.0;
+        self.wheel = 0.0;
+        self.updated_ms = now_ms();
+        world_message("barn", self)
+    }
+}
+
+impl RelayInner {
+    fn prune_smashed(&mut self, now: u64) {
+        self.smashed
+            .retain(|&(_, at)| now.saturating_sub(at) < SMASH_TTL_MS);
+    }
+
+    fn record_smash(&mut self, prop: u32, now: u64) {
+        self.smashed.retain(|&(id, _)| id != prop);
+        if self.smashed.len() == MAX_SMASHED {
+            self.smashed.remove(0);
+        }
+        self.smashed.push((prop, now));
+    }
+
+    fn handle_world(&mut self, id: u32, val: &Value, now: Instant) -> bool {
+        let Some(p) = self.players.get_mut(&id) else {
+            return false;
+        };
+        let Some(kind) = val["k"].as_str() else {
+            return true;
+        };
+        let msg = match kind {
+            "boat_claim" => {
+                let boat = self.boat.get_or_insert_with(|| {
+                    let mut boat = BoatState::default();
+                    boat.position(val);
+                    boat
+                });
+                if let Some(driver) = boat.driver.filter(|&d| d != id) {
+                    let denial = text_msg(&json!({"t":"w", "k":"boat_denied", "driver":driver}));
+                    return p.tx.try_send(denial).is_ok();
+                }
+                boat.driver = Some(id);
+                boat.updated_ms = now_ms();
+                world_message("boat", boat)
+            }
+            "boat" => {
+                let Some(boat) = self.boat.as_mut().filter(|b| b.driver == Some(id)) else {
+                    return true;
+                };
+                let (Some((x, z, h, v)), Some(oar_ph), Some(motor), Some(tied)) = (
+                    motion(val),
+                    quantize_num(val.get("oarPh"), 1_000_000.0),
+                    val["motor"].as_bool(),
+                    val["tied"].as_bool(),
+                ) else {
+                    return true;
+                };
+                if !allow_update(&mut p.boat_at, now, MOTION_MIN_MS) {
+                    return true;
+                }
+                *boat = BoatState {
+                    x,
+                    z,
+                    h,
+                    v,
+                    motor,
+                    oar_ph,
+                    tied,
+                    driver: Some(id),
+                    updated_ms: now_ms(),
+                };
+                world_message("boat", boat)
+            }
+            "boat_leave" => {
+                let Some(boat) = self.boat.as_mut().filter(|b| b.driver == Some(id)) else {
+                    return true;
+                };
+                boat.position(val);
+                boat.release()
+            }
+            "barn_open" if !self.barn.open => {
+                self.barn.open = true;
+                self.barn.updated_ms = now_ms();
+                world_message("barn", &self.barn)
+            }
+            "tractor_claim" => {
+                let barn = &mut self.barn;
+                if let Some(driver) = barn.driver.filter(|&d| d != id) {
+                    let denial = text_msg(&json!({"t":"w", "k":"tractor_denied", "driver":driver}));
+                    return p.tx.try_send(denial).is_ok();
+                }
+                if barn.x.is_none() {
+                    barn.position(val);
+                }
+                barn.open = true;
+                barn.driver = Some(id);
+                barn.updated_ms = now_ms();
+                world_message("barn", barn)
+            }
+            "tractor" if self.barn.driver == Some(id) => {
+                let (Some((x, z, h, v)), Some(wheel)) =
+                    (motion(val), quantize_num(val.get("wheel"), 10.0))
+                else {
+                    return true;
+                };
+                if !allow_update(&mut p.tractor_at, now, MOTION_MIN_MS) {
+                    return true;
+                }
+                self.barn = BarnState {
+                    open: true,
+                    x: Some(x),
+                    z: Some(z),
+                    h,
+                    v,
+                    wheel,
+                    driver: Some(id),
+                    updated_ms: now_ms(),
+                };
+                world_message("barn", &self.barn)
+            }
+            "tractor_leave" if self.barn.driver == Some(id) => {
+                self.barn.position(val);
+                self.barn.release()
+            }
+            "smash" => {
+                let Some(prop) = val["id"].as_u64().filter(|&n| n <= 10_000) else {
+                    return true;
+                };
+                let x = quantize_num(val.get("x"), 50_000.0);
+                let z = quantize_num(val.get("z"), 50_000.0);
+                if (val.get("x").is_some() && x.is_none())
+                    || (val.get("z").is_some() && z.is_none())
+                    || !allow_update(&mut p.smash_at, now, SMASH_MIN_MS)
+                {
+                    return true;
+                }
+                self.record_smash(prop as u32, now_ms());
+                text_msg(&json!({"t":"w", "k":"smash", "n":id, "id":prop, "x":x, "z":z}))
+            }
+            _ => return true,
+        };
+        if matches!(kind, "boat" | "tractor" | "smash") {
+            broadcast_best_effort_locked(&self.players, msg, Some(id));
+        } else {
+            broadcast_reliable_locked(self, msg, None);
+        }
+        true
+    }
+}
+
+/// Reserve space for reliable control messages when dropping best-effort updates.
 fn broadcast_best_effort_locked(players: &HashMap<u32, Player>, msg: Message, except: Option<u32>) {
     for (&id, p) in players {
-        if Some(id) != except && p.joined {
+        if Some(id) != except && p.joined && p.tx.capacity() >= SNAPSHOT_MIN_QUEUE_FREE {
             let _ = p.tx.try_send(msg.clone());
         }
     }
 }
 
-/// Sends a membership/presence control message (`join`, `leave`, `voice`).
-/// If a recipient's queue is full, that recipient is disconnected so it can cleanly resync on reconnect
-/// instead of keeping ghost elks or missing players.
-fn broadcast_reliable_locked(players: &mut HashMap<u32, Player>, msg: Message, except: Option<u32>) {
+/// Disconnect slow recipients if they would otherwise miss a reliable state change.
+fn broadcast_reliable_locked(inner: &mut RelayInner, msg: Message, except: Option<u32>) {
     let mut overloaded = Vec::new();
-    for (&id, p) in players.iter() {
+    enqueue_reliable(&inner.players, msg, except, &mut overloaded);
+    drop_players_locked(inner, overloaded);
+}
+
+fn enqueue_reliable(
+    players: &HashMap<u32, Player>,
+    msg: Message,
+    except: Option<u32>,
+    pending: &mut Vec<u32>,
+) {
+    for (&id, p) in players {
         if Some(id) != except && p.joined && p.tx.try_send(msg.clone()).is_err() {
-            overloaded.push(id);
+            pending.push(id);
         }
-    }
-    if !overloaded.is_empty() {
-        drop_players_locked(players, overloaded);
     }
 }
 
-/// Iteratively removes players, cancels their tasks, and broadcasts `leave` (dropping any overloaded recipients too).
-fn drop_players_locked(players: &mut HashMap<u32, Player>, mut pending: Vec<u32>) {
+/// One work list for disconnects, including further overloads caused by leave or release messages.
+fn drop_players_locked(inner: &mut RelayInner, mut pending: Vec<u32>) {
     while let Some(id) = pending.pop() {
-        let Some(p) = players.remove(&id) else {
+        let Some(p) = inner.players.remove(&id) else {
             continue;
         };
         let _ = p.cancel.send(true);
-        if p.joined {
-            let msg = text_msg(&serde_json::json!({ "t": "leave", "n": id }));
-            for (&other_id, other) in players.iter() {
-                if other.joined && other.tx.try_send(msg.clone()).is_err() {
-                    pending.push(other_id);
-                }
-            }
+        if !p.joined {
+            continue;
+        }
+        let msg = text_msg(&json!({ "t": "leave", "n": id }));
+        enqueue_reliable(&inner.players, msg, None, &mut pending);
+        if let Some(boat) = inner.boat.as_mut().filter(|b| b.driver == Some(id)) {
+            enqueue_reliable(&inner.players, boat.release(), None, &mut pending);
+        }
+        if inner.barn.driver == Some(id) {
+            enqueue_reliable(&inner.players, inner.barn.release(), None, &mut pending);
         }
     }
 }
@@ -820,5 +1107,86 @@ mod tests {
         assert_eq!(quantize_num(Some(&serde_json::json!(-1.125)), 50_000.0), Some(-1.12));
         assert_eq!(quantize_num(Some(&serde_json::json!(-0.005)), 50_000.0), Some(0.0));
         assert_eq!(quantize_num(Some(&serde_json::json!(99_999.0)), 50_000.0), None);
+    }
+
+    #[test]
+    fn smash_refresh_cap_and_tick_expiry() {
+        let relay = Relay::new(Config::default());
+        let now = now_ms();
+        {
+            let mut inner = relay.inner.lock().unwrap();
+            for prop in 0..MAX_SMASHED as u32 {
+                inner.record_smash(prop, now - SMASH_TTL_MS);
+            }
+            inner.record_smash(0, now);
+            inner.record_smash(256, now);
+            assert_eq!(inner.smashed.len(), MAX_SMASHED);
+            assert_eq!(inner.smashed[0].0, 2);
+        }
+        relay.tick();
+        assert_eq!(relay.inner.lock().unwrap().smashed, [(0, now), (256, now)]);
+    }
+
+    #[test]
+    fn overloaded_driver_is_released_during_reliable_broadcast() {
+        let relay = Relay::new(Config::default());
+        let (driver, rx, _cancel) = relay.alloc_player().unwrap();
+        let (observer, mut events, _cancel) = relay.alloc_player().unwrap();
+        assert!(relay.handle_text(driver, r#"{"t":"hello"}"#));
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_claim"}"#));
+        drop(rx);
+        assert!(relay.handle_text(observer, r#"{"t":"hello"}"#));
+        let mut next = || match events.try_recv().unwrap() {
+            Message::Text(msg) => serde_json::from_str::<Value>(&msg).unwrap(),
+            _ => panic!("expected json"),
+        };
+        assert_eq!(next()["world"]["boat"]["driver"], driver);
+        assert_eq!(next(), json!({"t":"leave", "n":driver}));
+        let release = next();
+        assert_eq!(release["k"], "boat");
+        assert!(release["driver"].is_null());
+        assert_eq!(relay.joined_count(), 1);
+    }
+
+    #[test]
+    fn throttled_motion_does_not_change_the_world() {
+        let relay = Relay::new(Config::default());
+        let (id, _rx, _cancel) = relay.alloc_player().unwrap();
+        assert!(relay.handle_text(id, r#"{"t":"hello"}"#));
+        let mut inner = relay.inner.lock().unwrap();
+        let now = Instant::now();
+        for kind in ["boat_claim", "tractor_claim"] {
+            assert!(inner.handle_world(id, &json!({"k":kind}), now));
+        }
+        assert!(inner.barn.open);
+        for (elapsed, x, expected) in [(0, 1, 1.0), (69, 2, 1.0), (70, 3, 3.0)] {
+            let at = now + Duration::from_millis(elapsed);
+            for kind in ["boat", "tractor"] {
+                let motion = json!({"k": kind, "x": x, "z": 0, "h": 0, "v": 1,
+                                    "wheel": 0, "oarPh": 0, "motor": false, "tied": false});
+                assert!(inner.handle_world(id, &motion, at));
+            }
+            assert_eq!(inner.boat.as_ref().unwrap().x, expected);
+            assert_eq!(inner.barn.x, Some(expected));
+        }
+    }
+
+    #[test]
+    fn rate_limits_use_independent_monotonic_intervals() {
+        let now = Instant::now();
+        for delay in [MOTION_MIN_MS, SMASH_MIN_MS, EVENT_MIN_MS] {
+            let mut last = None;
+            assert!(allow_update(&mut last, now, delay));
+            assert!(!allow_update(
+                &mut last,
+                now + Duration::from_millis(delay - 1),
+                delay
+            ));
+            assert!(allow_update(
+                &mut last,
+                now + Duration::from_millis(delay),
+                delay
+            ));
+        }
     }
 }

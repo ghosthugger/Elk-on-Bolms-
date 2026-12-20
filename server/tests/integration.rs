@@ -163,6 +163,12 @@ async fn full_relay_protocol_integration() {
     let id_a = wel_a["you"].as_u64().unwrap() as u32;
     assert_eq!(wel_a["players"], json!([]));
     assert_eq!(wel_a["voice"], json!([]));
+    assert!(wel_a["now"].as_u64().unwrap() > 0);
+    assert_eq!(wel_a.get("saveAt"), Some(&Value::Null));
+    assert_eq!(wel_a["acts"], json!([]));
+    assert_eq!(wel_a["world"].get("boat"), Some(&Value::Null));
+    assert_eq!(wel_a["world"]["barn"]["open"], false);
+    assert_eq!(wel_a["world"]["smashed"], json!([]));
 
     let mut b = connect_ws(port, "/ws", origin).await.unwrap();
     send_json(&mut b, json!({ "t": "hello", "name": "Bertil" })).await;
@@ -182,7 +188,9 @@ async fn full_relay_protocol_integration() {
     )
     .await;
     let snap = wait_json(&mut b, "s").await;
+    assert!(snap["ts"].as_u64().unwrap() >= wel_a["now"].as_u64().unwrap());
     let row = &snap["p"][0];
+    assert_eq!(row.as_array().unwrap().len(), 8);
     assert_eq!(row[0], id_a);
     assert_eq!(row[1], 10.12);
     assert_eq!(row[2], 2.0);
@@ -350,9 +358,9 @@ async fn drops_invalid_json_oversized_and_flood() {
     c1.send(TMsg::Text("not json{".into())).await.unwrap();
     wait_closed(&mut c1).await;
 
-    // Oversized payload (> 2048 bytes) -> dropped
+    // Oversized valid JSON payload (> 4096 bytes) -> dropped
     let mut c2 = connect_ws(port, "/ws", origin).await.unwrap();
-    let big = "a".repeat(3000);
+    let big = json!({"t":"hello", "name":"a".repeat(4096)}).to_string();
     let _ = c2.send(TMsg::Text(big.into())).await;
     wait_closed(&mut c2).await;
 
@@ -393,6 +401,8 @@ async fn drops_stale_player_and_broadcasts_leave() {
     send_json(&mut b, json!({ "t": "hello", "name": "Active" })).await;
     let _ = wait_json(&mut b, "welcome").await;
 
+    send_json(&mut a, json!({"t":"w", "k":"boat_claim"})).await;
+    assert_eq!(wait_json(&mut b, "w").await["driver"], id_a);
     // Keep B alive while A stays silent past stale_timeout.
     for _ in 0..5 {
         tokio::time::sleep(Duration::from_millis(80)).await;
@@ -404,6 +414,9 @@ async fn drops_stale_player_and_broadcasts_leave() {
     })
     .await;
     assert_eq!(left["n"], id_a);
+    let release = wait_json(&mut b, "w").await;
+    assert_eq!(release["k"], "boat");
+    assert_eq!(release.get("driver"), Some(&Value::Null));
     wait_closed(&mut a).await;
 
     let _ = stop.send(());
@@ -500,4 +513,310 @@ async fn saves_state_by_name_and_shows_recent_chat() {
     let mut e = connect_ws(port, "/ws", origin).await.unwrap();
     send_json(&mut e, json!({"t": "hello", "name": "Anonym älg"})).await;
     assert!(wait_json(&mut e, "welcome").await["save"].is_null());
+}
+
+async fn join(port: u16, name: &str) -> (WsClient, Value) {
+    let mut ws = connect_ws(port, "/ws", "http://localhost:8080")
+        .await
+        .unwrap();
+    send_json(&mut ws, json!({"t":"hello", "name":name})).await;
+    let welcome = wait_json(&mut ws, "welcome").await;
+    (ws, welcome)
+}
+
+#[tokio::test]
+async fn clock_echo_preserves_numbers_and_world_requires_hello() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let mut a = connect_ws(port, "/ws", "http://localhost:8080")
+        .await
+        .unwrap();
+    send_json(&mut a, json!({"t":"w","k":"barn_open"})).await;
+    send_json(&mut a, json!({"t":"hello","name":"Bo"})).await;
+    let welcome = wait_json(&mut a, "welcome").await;
+    assert_eq!(welcome["world"]["barn"]["open"], false);
+    send_json(&mut a, json!({"t":"sync","c":"not a number"})).await;
+    for c in [json!(1234.125), json!(u64::MAX)] {
+        send_json(&mut a, json!({"t":"sync","c":c})).await;
+        let reply = wait_json(&mut a, "sync").await;
+        assert_eq!(reply["c"], c);
+        assert!(reply["s"].as_u64().unwrap() >= welcome["now"].as_u64().unwrap());
+    }
+}
+
+#[tokio::test]
+async fn boat_exclusive_driver_motion_leave_and_disconnect() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut a, wa) = join(port, "Anna").await;
+    let (mut b, wb) = join(port, "Bo").await;
+    send_json(
+        &mut a,
+        json!({"t":"w","k":"boat_claim","x":2.123,"z":3,"h":0.2}),
+    )
+    .await;
+    let claimed = wait_json(&mut a, "w").await;
+    assert_eq!(claimed, wait_json(&mut b, "w").await);
+    assert_eq!(claimed["k"], "boat");
+    assert_eq!(claimed["driver"], wa["you"]);
+    assert_eq!(claimed["x"], 2.12);
+    assert_eq!(claimed["tied"], false);
+    assert!(claimed["updatedMs"].is_u64());
+
+    let motion = json!({"t":"w","k":"boat","x":10.133,"z":-1.125,"h":1,"v":4,
+        "oarPh":7.123,"motor":true,"tied":false,"driver":999});
+    send_json(&mut b, motion.clone()).await;
+    send_json(&mut b, json!({"t":"w","k":"boat_leave"})).await;
+    send_json(&mut b, json!({"t":"w","k":"boat_claim"})).await;
+    assert_eq!(
+        wait_json(&mut b, "w").await,
+        json!({"t":"w","k":"boat_denied","driver":wa["you"]})
+    );
+
+    for (field, bad) in [
+        ("x", json!(50001)),
+        ("motor", json!(1)),
+        ("oarPh", json!(-1000001)),
+    ] {
+        let mut invalid = motion.clone();
+        invalid[field] = bad;
+        send_json(&mut a, invalid).await;
+    }
+    send_json(&mut a, motion.clone()).await;
+    let moving = wait_json(&mut b, "w").await;
+    assert_eq!(moving["driver"], wa["you"]);
+    assert_eq!(moving["motor"], true);
+    assert_eq!(moving["x"], 10.13);
+    assert_eq!(moving["z"], -1.12);
+    assert_eq!(moving["oarPh"], 7.12);
+    let (_c, wc) = join(port, "Cia").await;
+    assert_eq!(wc["world"]["boat"]["driver"], wa["you"]);
+    assert_eq!(wc["world"]["boat"]["x"], 10.13);
+
+    send_json(
+        &mut a,
+        json!({"t":"w","k":"boat_leave","x":9.555,"tied":true}),
+    )
+    .await;
+    let left = wait_json(&mut a, "w").await;
+    assert_eq!(left, wait_json(&mut b, "w").await);
+    assert_eq!(left["x"], 9.56);
+    assert_eq!(left["z"], -1.12);
+    assert_eq!(left["motor"], false);
+    assert_eq!(left["tied"], true);
+    assert_eq!(left["v"], 0.0);
+    assert_eq!(left.get("driver"), Some(&Value::Null));
+
+    send_json(&mut b, json!({"t":"w","k":"boat_claim","x":999})).await;
+    assert_eq!(wait_json(&mut b, "w").await["driver"], wb["you"]);
+    assert_eq!(wait_json(&mut a, "w").await["x"], 9.56);
+    send_json(&mut b, motion).await;
+    assert_eq!(wait_json(&mut a, "w").await["motor"], true);
+    b.close(None).await.unwrap();
+    let released = wait_json(&mut a, "w").await;
+    assert_eq!(released["k"], "boat");
+    assert_eq!(released.get("driver"), Some(&Value::Null));
+    assert_eq!(released["motor"], false);
+    assert_eq!(released["v"], 0.0);
+}
+
+#[tokio::test]
+async fn barn_tractor_driver_late_join_and_release() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut a, wa) = join(port, "Anna").await;
+    let (mut b, wb) = join(port, "Bo").await;
+    for _ in 0..2 {
+        send_json(&mut a, json!({"t":"w","k":"barn_open"})).await;
+    }
+    let open = wait_json(&mut a, "w").await;
+    assert_eq!(open, wait_json(&mut b, "w").await);
+    assert_eq!(open["k"], "barn");
+    assert_eq!(open["open"], true);
+    assert_eq!(open.get("x"), Some(&Value::Null));
+
+    send_json(
+        &mut a,
+        json!({"t":"w","k":"tractor_claim","x":4,"z":2,"h":1}),
+    )
+    .await;
+    let claimed = wait_json(&mut a, "w").await;
+    assert_eq!(claimed, wait_json(&mut b, "w").await);
+    assert_eq!(claimed["driver"], wa["you"]);
+    assert_eq!(claimed["x"], 4.0);
+    let motion = json!({"t":"w","k":"tractor","x":9.333,"z":8,"h":1,"wheel":0.123,"v":2});
+    send_json(&mut b, motion.clone()).await;
+    send_json(&mut b, json!({"t":"w","k":"tractor_leave"})).await;
+    send_json(&mut b, json!({"t":"w","k":"tractor_claim"})).await;
+    assert_eq!(
+        wait_json(&mut b, "w").await,
+        json!({"t":"w","k":"tractor_denied","driver":wa["you"]})
+    );
+    for field in ["wheel", "v", "h", "z"] {
+        let mut invalid = motion.clone();
+        invalid[field] = json!(-50001);
+        send_json(&mut a, invalid).await;
+    }
+    send_json(&mut a, motion.clone()).await;
+    let moving = wait_json(&mut b, "w").await;
+    assert_eq!(moving["k"], "barn");
+    assert_eq!(moving["wheel"], 0.12);
+    assert_eq!(moving["x"], 9.33);
+    assert_eq!(moving["driver"], wa["you"]);
+    let (_c, wc) = join(port, "Cia").await;
+    let barn = &wc["world"]["barn"];
+    assert_eq!(barn["open"], true);
+    assert_eq!(barn["driver"], wa["you"]);
+    assert_eq!(barn["wheel"], 0.12);
+    assert_eq!(barn["updatedMs"], moving["updatedMs"]);
+
+    send_json(&mut a, json!({"t":"w","k":"tractor_leave","z":-1})).await;
+    let left = wait_json(&mut a, "w").await;
+    assert_eq!(left, wait_json(&mut b, "w").await);
+    assert_eq!(left["z"], -1.0);
+    assert_eq!(left["wheel"], 0.0);
+    assert_eq!(left["v"], 0.0);
+    assert_eq!(left.get("driver"), Some(&Value::Null));
+    send_json(&mut b, json!({"t":"w","k":"tractor_claim","x":99})).await;
+    assert_eq!(wait_json(&mut b, "w").await["driver"], wb["you"]);
+    assert_eq!(wait_json(&mut a, "w").await["x"], 9.33);
+    send_json(&mut b, motion).await;
+    assert_eq!(wait_json(&mut a, "w").await["v"], 2.0);
+    b.close(None).await.unwrap();
+    let released = wait_json(&mut a, "w").await;
+    assert_eq!(released["k"], "barn");
+    assert_eq!(released.get("driver"), Some(&Value::Null));
+    assert_eq!(released["wheel"], 0.0);
+    assert_eq!(released["v"], 0.0);
+    assert_eq!(released["open"], true);
+}
+
+#[tokio::test]
+async fn smash_validates_rate_limits_and_deduplicates_for_late_joiners() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut a, wa) = join(port, "Anna").await;
+    let (mut b, _) = join(port, "Bo").await;
+    for id in [json!(-1), json!(1.5), json!(10001), json!("prop")] {
+        send_json(&mut a, json!({"t":"w","k":"smash","id":id})).await;
+    }
+    send_json(&mut a, json!({"t":"w","k":"smash","id":1,"z":50001})).await;
+    send_json(
+        &mut a,
+        json!({"t":"w","k":"smash","id":10000,"x":1.234,"z":0,"n":999}),
+    )
+    .await;
+    send_json(&mut a, json!({"t":"w","k":"smash","id":3})).await;
+    send_json(&mut a, json!({"t":"w","k":"barn_open"})).await;
+    assert_eq!(
+        wait_json(&mut b, "w").await,
+        json!({"t":"w","k":"smash","id":10000,"n":wa["you"],"x":1.23,"z":0.0})
+    );
+    assert_eq!(wait_json(&mut b, "w").await["k"], "barn");
+    send_json(&mut b, json!({"t":"w","k":"smash","id":10000})).await;
+    assert_eq!(wait_json(&mut a, "w").await["k"], "barn");
+    assert_eq!(wait_json(&mut a, "w").await["id"], 10000);
+    let (_c, wc) = join(port, "Cia").await;
+    assert_eq!(wc["world"]["smashed"], json!([10000]));
+}
+
+#[tokio::test]
+async fn activities_are_allowlisted_sorted_and_cleared() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut a, wa) = join(port, "Anna").await;
+    let (mut b, wb) = join(port, "Bo").await;
+    for act in ["unfiltered", "race", "race", "skipbo"] {
+        send_json(&mut a, json!({"t":"act","act":act,"n":999})).await;
+    }
+    for act in ["race", "skipbo"] {
+        assert_eq!(
+            wait_json(&mut b, "act").await,
+            json!({"t":"act","act":act,"n":wa["you"]})
+        );
+    }
+    send_json(&mut b, json!({"t":"act","act":"ferry"})).await;
+    assert_eq!(wait_json(&mut a, "act").await["act"], "ferry");
+    let (_c, wc) = join(port, "Cia").await;
+    assert_eq!(
+        wc["acts"],
+        json!([[wa["you"], "skipbo"], [wb["you"], "ferry"]])
+    );
+    send_json(&mut a, json!({"t":"act","act":""})).await;
+    assert_eq!(wait_json(&mut b, "act").await["act"], "");
+    let (_d, wd) = join(port, "Dan").await;
+    assert_eq!(wd["acts"], json!([[wb["you"], "ferry"]]));
+}
+
+#[tokio::test]
+async fn events_reject_free_text_and_only_forward_permitted_fields() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut b, _) = join(port, "Bo").await;
+    for (v, clamped) in [(json!(u64::MAX), json!(1000000)), (json!(-2), json!(0))] {
+        let (mut a, wa) = join(port, "Anna").await;
+        send_json(&mut a, json!({"t":"e","k":"custom"})).await;
+        send_json(&mut a, json!({"t":"e","k":"milestone","m":"unknown"})).await;
+        for bad in [json!("text"), json!(1.25), json!(true)] {
+            send_json(
+                &mut a,
+                json!({"t":"e","k":"milestone","m":"race_win","v":bad}),
+            )
+            .await;
+        }
+        send_json(
+            &mut a,
+            json!({"t":"e","k":"milestone","m":"apple_25","v":v,"text":"extra"}),
+        )
+        .await;
+        assert_eq!(
+            wait_json(&mut b, "e").await,
+            json!({"t":"e","k":"milestone","m":"apple_25","v":clamped,"n":wa["you"]})
+        );
+    }
+    let (mut a, wa) = join(port, "Anna").await;
+    send_json(&mut a, json!({"t":"e","k":"milestone","m":"svamp_win"})).await;
+    assert_eq!(
+        wait_json(&mut b, "e").await,
+        json!({"t":"e","k":"milestone","m":"svamp_win","n":wa["you"]})
+    );
+    for k in ["jump", "splash", "ram"] {
+        let (mut c, wc) = join(port, "Cia").await;
+        send_json(&mut c, json!({"t":"e","k":k,"m":"custom","v":"text"})).await;
+        assert_eq!(
+            wait_json(&mut b, "e").await,
+            json!({"t":"e","k":k,"n":wc["you"]})
+        );
+    }
+}
+
+#[tokio::test]
+async fn save_size_timestamp_rate_rejection_and_immediate_clear_ack() {
+    let (port, _stop) = start_relay(Config::default()).await;
+    let (mut a, _) = join(port, "Åsa").await;
+    let refused = json!({"t":"saved","ok":false});
+    for invalid in [json!({"pad":"x".repeat(2039)}), json!(42)] {
+        send_json(&mut a, json!({"t":"save","st":invalid})).await;
+        assert_eq!(wait_json(&mut a, "saved").await, refused);
+    }
+    let state = json!({"pad":"x".repeat(2038)});
+    assert_eq!(state.to_string().len(), 2048);
+    send_json(&mut a, json!({"t":"save","st":state})).await;
+    let ack = wait_json(&mut a, "saved").await;
+    assert_eq!(ack["ok"], true);
+    assert_eq!(ack["cleared"], false);
+    assert!(ack["at"].as_u64().unwrap() > 0);
+    send_json(&mut a, json!({"t":"save","st":{"x":2}})).await;
+    assert_eq!(wait_json(&mut a, "saved").await, refused);
+    let (_b, welcome) = join(port, "åsa").await;
+    assert_eq!(welcome["save"], state);
+    assert_eq!(welcome["saveAt"], ack["at"]);
+    tokio::time::sleep(Duration::from_millis(510)).await;
+    send_json(&mut a, json!({"t":"save","st":{"x":3}})).await;
+    assert_eq!(wait_json(&mut a, "saved").await["ok"], true);
+    send_json(&mut a, json!({"t":"save","st":null})).await;
+    assert_eq!(
+        wait_json(&mut a, "saved").await,
+        json!({"t":"saved","ok":true,"at":0,"cleared":true})
+    );
+    let (_c, welcome) = join(port, "ÅSA").await;
+    assert_eq!(welcome.get("save"), Some(&Value::Null));
+    assert_eq!(welcome.get("saveAt"), Some(&Value::Null));
+    let (mut d, _) = join(port, "Älg").await;
+    send_json(&mut d, json!({"t":"save","st":state})).await;
+    assert_eq!(wait_json(&mut d, "saved").await, refused);
 }

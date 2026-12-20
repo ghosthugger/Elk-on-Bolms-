@@ -1,6 +1,6 @@
 # Multiplayer server
 
-A small WebSocket relay that lets players see each other's elks, with their names floating above them, exchange text chat messages, and use experimental opt-in proximity voice chat without exposing player IP addresses. Each browser still runs its own world: police, wolves, apples and smashed things stay local. The server passes elk positions (10 times a second), filtered chat messages, and binary IMA-ADPCM voice frames strictly to opted-in players within 95 m (audio is never stored).
+A small WebSocket relay that lets players see each other's elks, with their names floating above them, exchange text chat messages, and use experimental opt-in proximity voice chat without exposing player IP addresses. The relay shares elk positions, the boat, the barn and tractor, and recent prop damage. Each browser still runs its own police, wolves and apples. Binary IMA-ADPCM voice frames go only to opted-in players within 95 m. Audio is never stored.
 
 ## Run it locally
 
@@ -33,9 +33,21 @@ Then open the game with `?mp=ws://localhost:8080` added to the address.
 
 Player names float over the elk for everyone to see, so the server trims them to 16 characters, strips control characters, and replaces names with rude words by "Älg" (constitution rule 8).
 
+## Clock and shared island
+
+After `hello`, `welcome.now` and the 10 Hz snapshots’ `ts` give server time in UTC milliseconds. Snapshot rows in `p` remain `[id,x,y,z,h,sp,ph,f]`. Send `{"t":"sync","c":123.5}` to get the same number back with server time in `s` for estimating latency and clock offset.
+
+`welcome.world` contains `boat` (initially null), `barn` and `smashed` (prop IDs). These live in memory until restart. Send `{"t":"w","k":"boat_claim"}` or `tractor_claim` to take the controls. Everyone receives the resulting `boat` or `barn` fields directly on a `w` message, including `driver` and `updatedMs`. A busy vehicle replies only to the requester with `boat_denied` or `tractor_denied` and the current driver ID.
+
+Only the driver can send `boat` or `tractor` updates with `x,z,h,v` plus `motor,tied,oarPh` or `wheel`, respectively. The relay forwards motion to others at most once per 70 ms. Use `boat_leave` or `tractor_leave` to release a vehicle. Disconnects and timeouts also stop and release it. `barn_open` opens the barn for everyone. `smash` takes a prop `id` from 0 to 10000 and optional `x,z`. The relay keeps up to 256 distinct IDs for five minutes.
+
+`welcome.acts` lists active players as `[id,activity]` pairs. Send `{"t":"act","act":"race"}` to change activity or an empty string to clear it. Activities and `e` events use fixed names. Events include `bellow`, `ram`, `jump`, `splash` and `milestone`. Milestones take an approved achievement code in `m` and an optional integer `v` clamped to 0–1000000. These messages carry no free text.
+
 ## Saved elks and chat history
 
-There are no accounts. When a player says `hello` with a name, the `welcome` reply includes `save` (the elk they left under that name, or `null`) and `history` (up to 40 chat messages from the last 24 hours, as `[unix_ms, name, text]`). The game sends `{"t":"save","st":{...}}` every few seconds (at most once a second is accepted, up to 1 KB of JSON) and `{"t":"save","st":null}` when a run ends. Names are compared case-insensitively; the shared default names "Älg" and "Anonym älg" are never saved. Saves untouched for 30 days are removed.
+There are no accounts. The `welcome` reply includes `save` (the elk left under that name), `saveAt` (UTC milliseconds), and `history` (up to 40 chat messages from the last 24 hours, as `[unix_ms, name, text]`). Both save fields are null when no save exists. Names are compared case-insensitively. The shared default names "Älg" and "Anonym älg" are never saved. Saves untouched for 30 days are removed.
+
+Send `{"t":"save","st":{...}}` at most every 500 ms, with up to 2048 bytes of compact state JSON in a 4096-byte message. A successful response is `{"t":"saved","ok":true,"at":123,"cleared":false}`. A null state clears immediately, even during the cooldown, with `at:0` and `cleared:true`. A refusal returns `{"t":"saved","ok":false}`. Success confirms acceptance in memory and, when connected, queuing for PostgreSQL. Database commits happen asynchronously. Graceful shutdown allows the writer up to five seconds to drain.
 
 With `DATABASE_URL` set, the server creates two tables if they're missing (`elk_saves` and `elk_chat`), loads them on start and writes every change in the background, so saves survive restarts and deploys. The connection is made without TLS, which is fine on Forsum Cloud's private network; a URL with `sslmode=require` falls back to memory only and says so in the log.
 
