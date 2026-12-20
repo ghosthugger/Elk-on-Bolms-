@@ -1,0 +1,67 @@
+name: Tests
+
+# Runs on every pull request (forks too) and on main. The job gets no secrets and only reads the
+# repository, so it is safe to run a pull request's code here. See tests/README.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: game.html is rebuilt
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Every file in src/ is valid JavaScript
+        run: for f in src/*.js; do node --check "$f" || exit 1; done
+      - name: game.html matches src/
+        run: |
+          python3 tools/build.py
+          if ! git diff --quiet -- game.html version.txt; then
+            echo "::error::game.html is out of date. Run 'python3 tools/build.py' and commit game.html and version.txt together with your changes in src/."
+            git diff --stat -- game.html version.txt
+            exit 1
+          fi
+
+  play:
+    name: Play-test in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright
+        working-directory: tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run the tests
+        working-directory: tests
+        run: npm test
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-test-screenshots
+          path: tests/output/
+          if-no-files-found: ignore
+          retention-days: 14

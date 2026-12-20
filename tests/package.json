@@ -1,0 +1,12 @@
+{
+  "name": "elk-on-bolmso-tests",
+  "private": true,
+  "description": "Automated play-tests for game.html. The game itself has no dependencies; only the tests need Playwright.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 --test-reporter=spec"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

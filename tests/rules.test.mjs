@@ -1,0 +1,97 @@
+// Gameplay rules from CONSTITUTION.md and gamedescription.md, checked by playing short scripted scenes
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, shutdown } from './harness.mjs';
+
+let g;
+before(async () => { g = await openGame(); });
+after(async () => { await g.close(); await shutdown(); });
+
+// A fresh run for each test, with the elk at the start
+async function freshRun() {
+  await g.page.evaluate(() => { location.reload(); });
+  await g.page.waitForFunction(() => window.__test && window.__start, null, { timeout: 180000 });
+  await g.start();
+  await g.seconds(0.5);
+}
+
+const heading = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+
+test('rule 7: an elk that only runs past villagers gets no police', async () => {
+  await freshRun();
+  const props = await g.call('props');
+  const clear = (a, b) => props.every(p => distToSegment(p, a, b) > 8);
+  let passed = 0;
+  for (const v of await g.call('villagers')) {
+    // Gallop past 3 m to the side of the villager, on a line with nothing to smash (galloping into things is mischief)
+    const from = { x: v.x - 30, z: v.z + 3 }, to = { x: v.x + 30, z: v.z + 3 };
+    if (!clear(from, to)) continue;
+    await g.call('teleport', from.x, from.z, heading(from, to));
+    await g.hold(['ShiftLeft', 'KeyW'], 6);
+    await g.seconds(15);   // time for anyone who panicked to call 112
+    if (++passed === 5) break;
+  }
+  assert.ok(passed >= 3, `galloped past ${passed} villagers`);
+  const s = await g.state();
+  assert.ok(s.police.spooked >= 1, 'at least one villager was startled, so the test means something');
+  assert.deepEqual(s.why, [], 'reasons for police heat');
+  assert.equal(s.police.stars, 0, 'police stars');
+});
+
+function distToSegment(p, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(p.x - a.x - t * dx, p.z - a.z - t * dz);
+}
+
+test('mischief: ramming a mailbox smashes it and makes the neighbours watch out', async () => {
+  await freshRun();
+  const mb = (await g.call('props', 'mailbox'))[0];
+  await g.call('teleport', mb.x - 2.2, mb.z, Math.PI / 2);   // facing +x, towards the mailbox
+  await g.press('KeyF');
+  await g.seconds(1);
+  const s = await g.state();
+  assert.equal(s.police.smashed, 1, 'smashed things');
+  assert.ok(s.police.heat > 0, 'police heat goes up');
+});
+
+test('apples: eating one counts up, and the run ends at 25', async () => {
+  await freshRun();
+  const apples = await g.call('apples');
+  assert.equal(apples.length, 30, 'apples on the map');
+  await g.call('teleport', apples[0].x, apples[0].z);
+  await g.seconds(0.5);
+  assert.equal((await g.state()).got, 1);
+  assert.equal(await g.page.textContent('#cnt'), '1');
+  for (const a of apples.slice(1, 25)) {
+    await g.call('teleport', a.x, a.z);
+    await g.seconds(0.3);
+  }
+  const s = await g.state();
+  assert.equal(s.got, 25);
+  assert.equal(s.ended, true, 'the run is over');
+  assert.ok(await g.page.isVisible('#win'), 'the end screen shows');
+});
+
+test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö', async () => {
+  await freshRun();
+  const c = await g.call('coronet');
+  // Walk up to the buoy from 20 m away, so the start card is armed
+  await g.call('teleport', c.x + 20, c.z, -Math.PI / 2);
+  await g.seconds(0.5);
+  await g.call('teleport', c.x + 5, c.z, -Math.PI / 2);
+  await g.seconds(0.5);
+  assert.equal((await g.state()).asking, true, 'the start card is up');
+  await g.press('Digit1');
+  await g.page.waitForTimeout(900);   // the race fades in on a real-time timer
+  await g.step(30, 1 / 60, true);
+  assert.equal((await g.state()).minigame, 'race');
+  await g.shot('coronet-race');
+  await g.press('Escape');
+  await g.page.waitForTimeout(900);
+  await g.seconds(1);
+  const s = await g.state();
+  assert.equal(s.minigame, null, 'back on Bolmsö');
+  assert.equal(s.ended, false);
+  assert.deepEqual(g.errors, [], 'JavaScript errors');
+});

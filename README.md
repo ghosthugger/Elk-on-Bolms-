@@ -34,6 +34,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
 - `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island.py`).
 - `index.html` is a cache-busting loader that always fetches the latest `game.html`. To rebuild `game.html`, run `python3 tools/build.py`.
+- `tests/` plays the game in headless Chromium on every pull request: it checks that `game.html` is rebuilt, that the game loads on desktop and phone, and a few gameplay rules. See `tests/README.md`.
 
 Original base imagery derived from a Google Maps satellite screenshot (© Google and its data providers).
 
