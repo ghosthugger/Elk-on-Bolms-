@@ -6,9 +6,30 @@ import { Script } from 'node:vm';
 // Run the browser scripts together, with fresh traffic and seeded randomness per test.
 const modules = ['engine', 'traffic', 'world-services', 'road-routing', 'village', 'police-draw', 'police'];
 const source = modules.map(name => readFileSync(new URL(`../src/${name}.js`, import.meta.url), 'utf8')).join('\n');
-const game = new Script(`${source}\nMath.random = rnd; ({ WORLD_SERVICES, createRoadRouting, POLICE });`);
-const load = () => game.runInNewContext({ window: {} });
+// Use the page's real ?test=SEED bootstrap, not a test-only replacement for Math.random.
+const shell = readFileSync(new URL('../src/shell.html', import.meta.url), 'utf8');
+const bootstrap = [...shell.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .find(([, script]) => script.includes('Math.random'))[1];
+const game = new Script(`${bootstrap}\n${source}\n({ WORLD_SERVICES, createRoadRouting, createVillage, POLICE });`);
+const load = (seed = 1) => game.runInNewContext({ window: {}, location: { search: `?test=${seed}` } });
 const land = () => 1;
+
+test('the page seed reproduces villager timing at startup and across resets', () => {
+  function timings(seed) {
+    const { createVillage, WORLD_SERVICES } = load(seed);
+    const village = createVillage({ npcs: [{ x: 0, z: 0 }] }, WORLD_SERVICES.create({}, land), {});
+    const [villager] = village.villagers;
+    const samples = [villager.ph, villager.waitT];
+    for (let i = 0; i < 10; i++) {
+      village.reset();
+      samples.push(villager.waitT);
+    }
+    return samples;
+  }
+  const first = timings(42);
+  assert.deepEqual(timings(42), first);
+  assert.notDeepEqual(timings(43), first);
+});
 
 test('routing subdivides long roads and merges a wider branch into the shortest path', () => {
   const { createRoadRouting } = load();

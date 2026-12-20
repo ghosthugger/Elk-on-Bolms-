@@ -264,6 +264,7 @@ These came from options the owner was offered for getting around faster without 
 - A **high score table, shown at the start** of the game.
 - Scores are **shared between players and sessions**. Storage options were discussed and the owner chose **Supabase**; the security risks were reviewed and the owner judged the setup "secure enough".
 - **A run counts even if you only eat a few apples:** you can stop and save a partial run to get onto the scoreboard.
+- If the shared leaderboard cannot save your score, the game tells you whether it was saved on this device. Choose **Försök igen** to retry without adding a duplicate local entry.
 
 ## 7b. Multiplayer
 
