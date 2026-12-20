@@ -131,6 +131,7 @@ const BARN = (() => {
       st.keys = false; st.doorA = 0; st.open = false;
       Object.assign(ur, { atCar: false, home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], d: 0, dir: 1, tx: P[0][0], tz: P[0][1], talkCd: 0, wait: 0 });
       parkTractor();
+      tr.remoteDriver = null; tr.wheel = tr.roll = tr.pitch = 0;
     }
     reset();
 
@@ -156,9 +157,24 @@ const BARN = (() => {
       return true;
     }
 
+    function getSyncState() {
+      return { open: st.open, keys: st.keys, x: tr.x, z: tr.z, h: tr.h, v: tr.v, wheel: tr.wheel || 0, aboard: tr.aboard };
+    }
+    function setSaveState(keys, open) {
+      st.keys = !!keys; st.open = !!open; st.doorA = open ? 1 : 0; st.lockedMsg = false;
+    }
+    function applyRemote(remote, dt) {
+      if (remote.open) st.open = true;
+      tr.remoteDriver = remote.driver || null;
+      if (tr.aboard || !Number.isFinite(remote.x) || !Number.isFinite(remote.z)) return;
+      const f = MPSYNC.follow(tr, remote, dt);
+      tr.wheel += (remote.wheel - tr.wheel) * f;
+      if (tr.v || Math.hypot(tr.x - remote.x, tr.z - remote.z) > 0.001) followGround();
+    }
     let elkNow = null;
     function update(dt, elk, started) {
       elkNow = elk;
+      updateBarn(dt, elk, started);
       if (ur.state === 'incar') return;   // off shopping in the Kia: family.js moves the car
       ur.talkCd = Math.max(0, ur.talkCd - dt);
       const ed = Math.hypot(elk.x - ur.x, elk.z - ur.z);
@@ -218,14 +234,16 @@ const BARN = (() => {
           const hs = homeSpot(ur.home); ur.tx = hs[0]; ur.tz = hs[1];
         }
       }
+    }
 
+    function updateBarn(dt, elk, started) {
       // the door opens when the elk brings the keys
       const dd = Math.hypot(elk.x - dcx, elk.z - dcz);
       if (st.keys && !st.open && dd < 9 && started) {
         st.open = true;
         say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
       }
-      if (!st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara nere vid sjön eller uppe hos Åsa och Oskar.', 4000); }
+      if (!st.open && !st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara nere vid sjön eller uppe hos Åsa och Oskar.', 4000); }
       if (dd > 15) st.lockedMsg = false;
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
@@ -235,7 +253,9 @@ const BARN = (() => {
         if (td > 6) tr.armed = true;
         const reachable = !insideBarn(tr.x, tr.z, 0) || st.open;
         if (tr.armed && reachable && (td < 2.6 || (insideBarn(tr.x, tr.z, 0) && dd < 3.2))) {
-          tr.aboard = true; tr.armed = false;
+          tr.armed = false;
+          if (tr.remoteDriver) { say('En annan älg kör traktorn just nu!', 2400); return; }
+          tr.aboard = true;
           say('Du sitter på traktorn! W/S kör, A/D styr, håll Shift för full gas. Hoppa för att kliva av.', 4500);
         }
       }
@@ -261,14 +281,16 @@ const BARN = (() => {
         if (Math.abs(tr.v) > 4) say('Bonk!', 700);
         tr.v = -tr.v * 0.2;
       }
-      // follow the ground
+      followGround();
+      return { dx: tr.x - ox, dz: tr.z - oz, dh };
+    }
+    function followGround() {
       tr.y = groundY();
       const hf = surfY(tr.x + Math.sin(tr.h) * 1.3, tr.z + Math.cos(tr.h) * 1.3);
       const hb = surfY(tr.x - Math.sin(tr.h) * 0.9, tr.z - Math.cos(tr.h) * 0.9);
       tr.pitch = -Math.atan2(hf - hb, 2.2);
       const hr = surfY(tr.x + Math.cos(tr.h) * 0.8, tr.z - Math.sin(tr.h) * 0.8), hl = surfY(tr.x - Math.cos(tr.h) * 0.8, tr.z + Math.sin(tr.h) * 0.8);
       tr.roll = Math.atan2(hr - hl, 1.6) * 0.8;
-      return { dx: tr.x - ox, dz: tr.z - oz, dh };
     }
     function surfY(x, z) {
       const g = Math.max(0.15, hAt(x, z)), d = deckY(x, z, (tr.y || g) + 2.5);
@@ -350,7 +372,7 @@ const BARN = (() => {
         mx.fillText('🔑', bx, by);
       }
     }
-    return { casinoDoor, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create };
 })();

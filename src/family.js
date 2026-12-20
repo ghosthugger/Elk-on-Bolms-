@@ -545,6 +545,10 @@ const FAMILY = (() => {
             s.pts = [R[k0], R[(k0 + Math.floor(R.length / 3)) % R.length], R[(k0 + Math.floor(R.length * 2 / 3)) % R.length]].map(p => [p[0] + (rnd() - 0.5) * 20, p[1] + (rnd() - 0.5) * 20]);
             const hm = boat.npcHome(); s.pts.push([hm.x, hm.z]);
           }
+          if (!boat.npc) {   // a player took the shared boat
+            a.x = S.fish[0]; a.z = S.fish[1]; a.y = 0; a.act = 'stand';
+            a.q.shift(); continue;
+          }
           a.act = 'boat'; s.t0 += dt;
           const p = s.pts[s.wp];
           const d = boat.npcDrive(dt, p[0], p[1]);

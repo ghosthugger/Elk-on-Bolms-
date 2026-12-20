@@ -237,18 +237,16 @@
       const rx = e.x - st.x, rz = e.z - st.z, along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
       return Math.abs(along) < HALF && Math.abs(lat) < 5.1 && e.y > F.deckY - 0.6;
     };
-    function update(dt, elk, playing) {
+    function update(dt, elk, playing, worldSeconds) {
       const was = st.onDeck;
       st.onDeck = playing && onDeck(elk);
       const toB = st.dir > 0;
       if (st.onDeck && !was && st.v < 0.5) say(toB ? 'Ombord på Bolmsöleden! Färjan går snart över till fastlandet vid Sunnaryd.' : 'Ombord på Bolmsöleden! Färjan går snart tillbaka till Bolmsö.', 3200);
-      const ox = st.x, oz = st.z;
-      if (st.wait > 0) {
+      const ox = st.x, oz = st.z, waiting = st.wait > 0;
+      if (worldSeconds != null) {
+        MPSYNC.syncFerry(FERRYRUN, worldSeconds);
+      } else if (waiting) {
         st.wait -= dt;
-        if (st.wait <= 0) {
-          if (Math.hypot(elk.x - st.x, elk.z - st.z) < 160) AUDIO.horn && AUDIO.horn(0.35, 1.6);
-          if (st.onDeck) say(toB ? 'Bolmsöleden lägger ut mot Sunnaryd på fastlandet. Stå kvar på bildäcket!' : 'Bolmsöleden lägger ut mot Bolmsö.', 3200);
-        }
       } else {
         // speed up, cruise, slow down into the other landing
         const left = toB ? LEN - st.s : st.s;
@@ -257,8 +255,13 @@
         st.s += st.dir * st.v * dt;
         if ((toB && st.s >= LEN) || (!toB && st.s <= 0)) {
           st.s = toB ? LEN : 0; st.v = 0; st.dir = -st.dir; st.wait = 20;
-          if (st.onDeck) say(toB ? 'Framme vid Sunnaryd på fastlandet! Gå i land och utforska. Färjan går tillbaka om en stund.' : 'Tillbaka på Bolmsö!', 3600);
         }
+      }
+      if (waiting && st.wait <= 0) {
+        if (Math.hypot(elk.x - st.x, elk.z - st.z) < 160) AUDIO.horn?.(0.35, 1.6);
+        if (st.onDeck) say(st.dir > 0 ? 'Bolmsöleden lägger ut mot Sunnaryd på fastlandet. Stå kvar på bildäcket!' : 'Bolmsöleden lägger ut mot Bolmsö.', 3200);
+      } else if (!waiting && st.wait > 0 && st.onDeck) {
+        say(st.dir < 0 ? 'Framme vid Sunnaryd på fastlandet! Gå i land och utforska. Färjan går tillbaka om en stund.' : 'Tillbaka på Bolmsö!', 3600);
       }
       place();
       // carry the elk standing on the deck
@@ -268,7 +271,7 @@
       const bob = st.v > 0.5 ? Math.sin(performance.now() / 900) * 0.04 : 0;
       ENG.draw(F.mesh, M4.ch(M4.T(st.x, bob, st.z), M4.RY(F.ry)), 0);
     }
-    return { update, draw, st, F };
+    return { update, draw, st, F, LEN, VMAX };
   })() : null;
   window.__ferryRun = FERRYRUN;
   // the jetties and piers (bryggor): walkable wooden decks
@@ -565,6 +568,7 @@
   window.__fam = FAMX;
   // Kantarellplockning at Haganäs: the elk against Lisa and Åsa (who leave home for the forest while it lasts)
   const SVX = FAMX && typeof SVAMP !== 'undefined' ? SVAMP.create(ENG, {
+    onComplete: () => completed('svamp'),
     hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     people: () => FAMX.people.filter(a => a.name === 'Lisa' || a.name === 'Åsa').map(a => ({ name: a.name, look: a.c, s: a.s })),
     onStart: () => { for (const a of FAMX.people) if (a.name === 'Lisa' || a.name === 'Åsa') a.away = true; },
@@ -577,6 +581,7 @@
   const ROOMX = typeof BIRDROOM !== 'undefined' ? BIRDROOM.create(ENG) : null;
   window.__room = ROOMX;
   const BDX = typeof BIRDS !== 'undefined' ? BIRDS.create({
+    onComplete: () => completed('birds'),
     say: (m, ms) => say(m, ms), room: ROOMX,
     onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
     onExit: () => { bdArmed = false; if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
@@ -617,7 +622,7 @@
     elk.gait = motor ? 'motor' : 'row';
     elk.stam = Math.min(100, elk.stam + dt * 6);
     stamBar.style.width = Math.round(elk.stam) + '%';
-    const gl = motor ? 'Motor' : 'Ror';
+    const gl = BOATX.state.passenger ? 'Passagerare' : motor ? 'Motor' : 'Ror';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
@@ -947,7 +952,7 @@
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
     ended = true;
-    clearSavedElk();
+    SAVE.clear(); MPSYNC.reset();
     if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
       document.exitPointerLock();
@@ -971,7 +976,7 @@
   function finishAndSave(allDone) {
     if (ended || !got) return;
     ended = true;
-    clearSavedElk();
+    SAVE.clear(); MPSYNC.reset();
     paused = false;
     if (chatOpen) closeChat(false);
     if (document.pointerLockElement === cv && document.exitPointerLock) {
@@ -993,6 +998,7 @@
   POLICE.init(Wd, models, hAt, BLD, collideTrees, ENG, AUDIO, {
     onSay: say,
     onStars: updateStarsUI,
+    onPropSmash: MPSYNC.onPropSmash,
     onChaos: (score, reason) => {
       if (TEST.on && reason) TEST.why.push(reason);
       chaosVal.textContent = score;
@@ -1030,8 +1036,9 @@
   function resetGame(lockNow = true) {
     CASINOX.reset();
     ended = false;
-    mpRestoreArmed = false;
-    clearSavedElk();
+    done.clear(); mpSaveT = performance.now();
+    elk.drivePose = null; elk.wasAirborne = false;
+    SAVE.clear(); MPSYNC.reset();
     paused = false;
     if (chatOpen) closeChat(false);
     got = 0;
@@ -1061,6 +1068,7 @@
     if (chaseStatus) chaseStatus.className = '';
     camYaw = elk.h + Math.PI; camPitch = 0.28; camDist = 10.5; actualCamDist = 10.5;
     POLICE.reset(); famCarsRammed = 0;
+    MPSYNC.restoreWorld();
     WOLVES.reset();
     updateStarsUI(0, false);
     arrestBox.classList.remove('on');
@@ -1079,19 +1087,21 @@
   function doJump() {
     if (!started || paused || ended) return;
     if (BARNX && BARNX.aboard) {
-      BARNX.leave(elk);
+      BARNX.leave(elk); elk.drivePose = null;
+      MPSYNC.release(); SAVE.requestSave('activity');
       say('Du hoppade av traktorn.', 1600);
       return;
     }
     if (BOATX && BOATX.aboard) {
       BOATX.leave(elk);
+      MPSYNC.release(); SAVE.requestSave('activity');
       say(BOATX.state.tieBack ? 'Båten är förtöjd vid sin påle igen.' : 'Du klev ur båten.', 1800);
       return;
     }
     if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
       elk.vy = 6.6;
       elk.stam = Math.max(0, elk.stam - 8);
-      AUDIO.jump();
+      AUDIO.jump(); NET.event('jump');
     }
   }
 
@@ -1140,6 +1150,10 @@
     if (CASINOX.active) { CASINOX.key(e); return; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
+    if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
+    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !paused && !ended && !minigame() && !CHOICES.asking && !e.repeat) {
+      clearKeys(); MPSYNC.togglePlayers(); return;
+    }
     if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
     // Esc always leaves a minigame and puts the elk back where it came in
     if (SBX && SBX.active) { if (e.code === 'Escape') SBX.exit(); return; }
@@ -1184,7 +1198,7 @@
       if (!isLocked) {
         paused = !paused;
         pauseOv.classList.toggle('on', paused);
-        if (paused) clearKeys();
+        if (paused) { clearKeys(); SAVE.requestSave('pause', true); }
       }
     }
   });
@@ -1198,6 +1212,8 @@
       if (chatOpen) closeChat(false);
       paused = false;
       pauseOv.classList.remove('on');
+    } else if (MPSYNC.playersOpen) {
+      clearKeys();
     } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
       // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
       SVX.quit();
@@ -1206,6 +1222,7 @@
       paused = true;
       clearKeys();
       pauseOv.classList.add('on');
+      SAVE.requestSave('pause', true);
     }
   });
 
@@ -1333,6 +1350,7 @@
       e.stopPropagation(); e.preventDefault();
       if (!started || ended) return;
       paused = !paused;
+      if (paused) SAVE.requestSave('pause', true);
       joy = null; jx = jz = 0; drag = null; jb.style.display = 'none';
       pauseOv.classList.toggle('on', paused);
     });
@@ -1405,8 +1423,7 @@
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
     started = true;
-    startMultiplayer();
-    const resumed = resumeAfterGlLoss();
+    const resumed = startMultiplayer();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
@@ -1546,6 +1563,7 @@
       elk.h += d * Math.min(1, dt * (elk.sp > 7 ? 6.5 : 10.0));
     }
 
+    if (NET.online && !elk.wasAirborne) MPSYNC.separateElk(elk, dt);
     let nx = elk.x + Math.sin(elk.h) * elk.sp * dt;
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
@@ -1641,7 +1659,9 @@
     const deck2 = deckInfoAt(nx, nz, elk.y);
     const h2 = hAt(nx, nz);
     elk.gy = deck2 ? Math.max(h2, deck2.y) : h2;
+    const wasSwimming = elk.swim;
     elk.swim = !deck2 && -h2 > 1.3;
+    if (elk.swim && !wasSwimming) NET.event('splash');
     const base = elk.swim ? -1.3 : elk.gy;
 
     elk.vy -= 17.5 * dt;
@@ -1692,6 +1712,8 @@
       elk.hp = Math.min(100, elk.hp + 35);
       elk.stam = Math.min(100, elk.stam + 65);
       AUDIO.apple();
+      if (got === 10 || got === APPLE_GOAL) NET.milestone('apple_' + got);
+      SAVE.requestSave('apple');
       ENG.particles.burst(ax, hAt(ax, az) + 1.5, az, 14, [0.92, 0.18, 0.12], 4.5, 0.16, 0.55, 11);
       ENG.particles.burst(ax, hAt(ax, az) + 1.6, az, 6, [0.35, 0.72, 0.22], 3.8, 0.14, 0.5, 9);
       const witnessed = isYard && POLICE.hasNearbyVillager && POLICE.hasNearbyVillager(ax, az, 36);
@@ -1914,103 +1936,123 @@
   const mpVoicePauseBtn = document.getElementById('mp-voice-pause-btn');
   let mpChatFadeT = null, mpWelcomeShown = false, mpPillTxt = '';
 
-  // ---- Saved elk: the server keeps your run under your name, so you continue where you were next time ----
-  let mpRestoreArmed = false, mpHistoryShown = false, mpSaveT = 0;
-  function canSaveElk() {
-    return started && !ended && !elk.wasAirborne && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) &&
-      !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active) && !(MTBX && MTBX.active);
+  // Resume from the last safe position, including when a ride or minigame was interrupted.
+  const done = new Set();
+  let mpHistoryShown = false, mpSaveT = 0, freshName = null;
+  function minigame() {
+    return CASINOX.active ? 'casino' : SBX?.active ? 'skipbo' : BDX?.active ? 'birds' :
+      RACEX?.active ? 'race' : MTBX?.active ? 'mtb' : SVX?.active ? 'svamp' : '';
   }
-  function savedElkState() {
-    const a = [];
-    for (let i = 0; i < APPLES.length; i++) if (APPLES[i].got) a.push(i);
-    return { v: 1, x: +elk.x.toFixed(2), z: +elk.z.toFixed(2), h: +elk.h.toFixed(3), hp: Math.round(elk.hp), sta: Math.round(elk.stam), got, t: Math.round(runT), a };
+  function ridingWagon() { return FARMX?.tractors.some(t => t.rider); }
+  function onFoot() {
+    return !BOATX?.aboard && !BARNX?.aboard && !minigame() && !FERRYRUN?.st.onDeck &&
+      !ridingWagon() && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
   }
-  function saveElkNow() { if (!mpRestoreArmed && canSaveElk()) NET.save(savedElkState()); }
-  function clearSavedElk() { if (NET.online) NET.save(null); }
-  function restoreElk(st) {
-    const num = (v, lo, hi) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null);
-    const x = num(st.x, -20000, 20000), z = num(st.z, -20000, 20000);
-    if (x === null || z === null) return false;
-    elk.x = x; elk.z = z;
-    elk.gy = hAt(x, z); elk.y = elk.gy; elk.vy = 0; elk.sp = 0;
-    elk.h = num(st.h, -100, 100) ?? elk.h;
-    elk.hp = num(st.hp, 1, 100) ?? 100;
-    elk.stam = num(st.sta, 0, 100) ?? 100;
-    if (Array.isArray(st.a)) for (const i of st.a) if (Number.isInteger(i) && APPLES[i]) APPLES[i].got = true;
-    got = Math.round(num(st.got, 0, APPLE_GOAL - 1) ?? 0);
-    runT = num(st.t, 0, 1e6) ?? 0;
-    lastSec = -1;
+  function saveContext() {
+    return { elk, apples: APPLES, got, runT, started, ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
+      inTractor: BARNX?.aboard, inMinigame: !!minigame(), airborne: elk.wasAirborne,
+      barnKeys: BARNX?.state.keys, barnOpen: BARNX?.state.open, done };
+  }
+  function applyState(st, source) {
+    elk.x = st.x; elk.z = st.z; elk.h = st.h;
+    elk.gy = elk.y = hAt(st.x, st.z); elk.vy = elk.sp = 0;
+    elk.hp = st.hp; elk.stam = st.sta;
+    elk.wasAirborne = elk.swim = false;
+    for (const a of APPLES) a.got = false;
+    for (const i of st.a) APPLES[i].got = true;
+    got = st.got; runT = st.t; lastSec = -1;
     cntEl.textContent = got;
-    if (got > 0) {
-      if (stopBtn) stopBtn.classList.add('on');
-      if (stopPauseBtn) stopPauseBtn.style.display = 'block';
-    }
+    hpBar.style.width = elk.hp + '%'; stamBar.style.width = elk.stam + '%';
+    stopBtn?.classList.toggle('on', got > 0);
+    if (stopPauseBtn) stopPauseBtn.style.display = got ? 'block' : 'none';
+    BARNX?.setSaveState(st.keys, st.barn);
+    done.clear();
+    for (const id of st.done) done.add(id);
     camYaw = elk.h + Math.PI; actualCamDist = camDist;
-    return true;
+    say((source === 'gl' ? 'Grafiken är tillbaka!' : 'Välkommen tillbaka!') +
+      ' Du fortsätter där du var' + (got ? ', med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
   }
-  NET.on('restore', st => {
-    if (!mpRestoreArmed) return;
-    mpRestoreArmed = false;
-    if (!started || ended || got > 0 || runT > 60) return;   // already well into a new run: keep it
-    if (restoreElk(st)) say('Välkommen tillbaka! Du fortsätter där du var' + (got ? ', med ' + got + ' / ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
+  function completed(id, time) {
+    done.add(id);
+    NET.milestone(id + '_win', time);
+    SAVE.requestSave('activity');
+  }
+  SAVE.init({ appleCount: APPLES.length, appleGoal: APPLE_GOAL, isTest: TEST.on,
+    allowLocalInTest: TEST.on && new URLSearchParams(location.search).has('testSave'),
+    getContext: saveContext, applyState, sendToServer: NET.save,
+    onStatus(info) { document.getElementById('pause-save-status').textContent = info.text; }
   });
+  NET.on('welcome', (st, at) => SAVE.onServerWelcome(st, at));
+  NET.on('saved', SAVE.onServerAck);
   NET.on('history', list => {
-    mpRestoreArmed = false;
     if (mpHistoryShown || !list.length) return;
     mpHistoryShown = true;
     appendChatMsg(null, 'Senaste i chatten:', 'sys');
     for (const m of list) appendChatMsg(m.name, m.text, 'hist');
   });
-  addEventListener('pagehide', saveElkNow);
+  document.getElementById('save-now').onclick = () => {
+    SAVE.requestSave('manual', true);
+    say(SAVE.statusText(), 2000);
+  };
+  function saveOnLeave() {
+    // A restart followed by an immediate reload must not recreate the discarded save.
+    if (started && !ended && (runT >= 5 || got || done.size || BARNX?.state.keys || Math.hypot(elk.x + 5, elk.z - 9.5) > 0.1))
+      SAVE.requestSave('leave', true);
+  }
+  addEventListener('pagehide', saveOnLeave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnLeave(); });
 
-  // ---- Lost 3D graphics: phones can take the GPU back, which wipes every mesh and texture ----
-  // Rebuilding them all in place isn't worth it, so the world freezes, the run is kept in sessionStorage
-  // (also without multiplayer) and the page reloads, either when the browser gives the GPU back or on a tap.
-  // Starting the next run continues from the kept state.
-  const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
-  const glLostOv = document.getElementById('gl-lost');
-  function reloadAfterGlLoss() { location.reload(); }
+  // Preserve the run across a forced WebGL reload even without local storage or a relay.
   ENG.onContextLost(() => {
-    if (canSaveElk()) {
-      try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify({ at: Date.now(), st: savedElkState() })); } catch (e) {}
-      saveElkNow();
+    if (started && !ended) {
+      SAVE.saveGlResume(SAVE.buildState(saveContext()));
+      SAVE.requestSave('glloss', true);
     }
     try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
     clearKeys();
-    if (glLostOv) glLostOv.classList.add('on');
+    document.getElementById('gl-lost').classList.add('on');
   });
+  const reloadAfterGlLoss = () => location.reload();
   ENG.onContextRestored(reloadAfterGlLoss);
-  const glReloadBtn = document.getElementById('gl-reload');
-  if (glReloadBtn) glReloadBtn.addEventListener('click', reloadAfterGlLoss);
-  function resumeAfterGlLoss() {
-    let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(GL_RESUME_KEY) || 'null'); sessionStorage.removeItem(GL_RESUME_KEY); } catch (e) {}
-    if (!saved || !saved.st || !(Date.now() - saved.at < GL_RESUME_MAX_MS)) return false;
-    if (!restoreElk(saved.st)) return false;
-    mpRestoreArmed = false;   // this is newer than anything the server kept
-    say('Grafiken är tillbaka. Du fortsätter där du var' + (got ? ', med ' + got + ' / ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
-    return true;
-  }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveElkNow(); });
+  document.getElementById('gl-reload').onclick = reloadAfterGlLoss;
 
+  try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
+  const currentName = () => mpName.value.trim().slice(0, 16) || 'Anonym älg';
+  function showResume() {
+    const st = SAVE.peekLocal(currentName());
+    document.getElementById('save-resume-row').hidden = !st;
+    if (st) document.getElementById('save-resume-text').textContent =
+      'Du fortsätter automatiskt din sparade runda med ' + st.got + ' av ' + APPLE_GOAL + ' äpplen.';
+  }
+  document.getElementById('save-new').onclick = () => {
+    freshName = currentName().toLowerCase();
+    SAVE.clearLocal(currentName());
+    showResume();
+  };
+  mpName.addEventListener('input', showResume);
+  showResume();
   if (NET.enabled && mpRow) {
-    try { mpName.value = localStorage.getItem('elkName') || ''; } catch (e) {}
     mpName.addEventListener('keydown', e => e.stopPropagation());
     mpName.addEventListener('keyup', e => e.stopPropagation());
     mpName.addEventListener('click', e => e.stopPropagation());
     NET.peek().then(n => {
-      if (n === null) return;   // server not reachable: single player, nothing to show
+      if (n === null) return;
       mpRow.style.display = '';
       mpNote.textContent = n === 0 ? 'Ingen annan älg är ute just nu.' : n === 1 ? '1 älg till är ute på Bolmsö just nu.' : n + ' älgar till är ute på Bolmsö just nu.';
     });
   }
-  function startMultiplayer() {
-    if (!NET.enabled) return;
-    let n = mpName ? mpName.value.trim().slice(0, 16) : '';
-    if (!n) { try { n = localStorage.getItem('elkName') || ''; } catch (e) {} }
-    if (mpName && mpName.value.trim()) { try { localStorage.setItem('elkName', n); } catch (e) {} }
-    mpRestoreArmed = true;
-    NET.start(n || 'Anonym älg');
+  function startMultiplayer(connect = NET.enabled) {
+    const name = currentName();
+    if (mpRow.style.display !== 'none') {
+      try { localStorage.setItem('elkName', mpName.value.trim()); } catch (e) {}
+    }
+    SAVE.setName(name, connect && mpRow.style.display !== 'none');
+    mpSaveT = performance.now();
+    if (connect) NET.start(name);
+    if (freshName === name.toLowerCase()) { SAVE.clear(); return false; }
+    const resume = SAVE.consumeGlResume();
+    if (resume) { applyState(resume, 'gl'); return true; }
+    return SAVE.tryRestoreLocal();
   }
 
   function bumpChatFade() {
@@ -2259,23 +2301,16 @@
     VOICE.onNotice(msg => say(msg, 3200));
     renderVoiceUi({ supported: VOICE.supported, active: VOICE.active, joining: VOICE.joining, muted: VOICE.muted, speaking: VOICE.speaking, peerCount: VOICE.peerCount, connectedCount: VOICE.connectedCount });
   }
-  NET.on('event', (k, o) => {
-    const s = o.st;
-    if (!s || s.away || k !== 'bellow') return;
-    const d = Math.hypot(s.x - elk.x, s.z - elk.z);
-    if (d < 90) AUDIO.bellow();
-    if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
+  MPSYNC.init({ elk, boat: BOATX, barn: BARNX, say, chat: appendChatMsg, toggleMute: toggleMutePlayer,
+    showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
   });
   function netTick(dt) {
-    const away = !started || ended || CASINOX.active || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active) || (MTBX && MTBX.active);
-    if (started && !ended) {
-      const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
-      NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
-      if (away) NET.placeTags(null, null, 0, 0, true);
-    }
-    NET.update(dt);
-    const nowMs = performance.now();   // wall clock, so slow frames still save every 5 s
-    if (nowMs - mpSaveT >= 5000 && NET.online && !mpRestoreArmed) { mpSaveT = nowMs; saveElkNow(); }
+    const game = minigame();
+    const away = !started || ended || (!!game && game !== 'svamp' && !BDX?.onTerrace);
+    const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
+    MPSYNC.tick(dt, started && !ended, act === 'casino' ? '' : act, away, ridingWagon());
+    const nowMs = performance.now();
+    if (started && !paused && !ended && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
       const c = NET.count;
@@ -2298,6 +2333,7 @@
     const now = performance.now();
     for (let i = 0; i < Math.min(MP_MAX_DRAWN, list.length); i++) {
       const [d, o] = list[i], s = o.st;
+      if (d < 120) MPSYNC.sparkle(o, now);
       if (!o.inst) o.inst = SKIN.instance(ELKR, null);
       // Far elks are re-posed less often; it doesn't show at a distance
       if (now - o.skinT > (d < 60 ? 30 : 90)) { poseElk(s); SKIN.skin(o.inst, ELKP); o.skinT = now; }
@@ -2457,6 +2493,7 @@
     ENG.draw(corRope, M4.ch(M4.T(...bow), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, Math.hypot(dx, dz))), M4.S(1, 1, L)));
   }
   const RACEX = corB && typeof RACE !== 'undefined' ? RACE.create(ENG, {
+    onComplete: ms => completed('race', ms),
     skyMesh, waterMesh, models, say, K,
     audioIdle: dt => AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false }),
     drawElkSeated,
@@ -2467,6 +2504,7 @@
   // Pass Oskar and he asks if the elk wants to come along. Say yes and he fetches the red Ford, puts his fat bike on
   // the rack and drives up to the barn up at Hjärtstorp; jump in beside the car and you are off to Värnamo.
   const MTBX = FAMX && typeof MTB !== 'undefined' ? MTB.create(ENG, {
+    onComplete: () => completed('mtb'),
     skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, fordMesh: FAMX.fordMesh,
   }) : null;
   sayGate = () => MTBX && MTBX.active;
@@ -2520,7 +2558,8 @@
     return bd < 25 ? best : null;
   })() : null;
   let sbArmed = true, sbBack = null;
-  const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({ say, onExit: () => {
+  const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({
+    onComplete: () => completed('skipbo'), say, onExit: () => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
     clearKeys();
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
@@ -2530,7 +2569,7 @@
     elk.x = door.x - 3 * door.ux; elk.z = door.z - 3 * door.uz;
     elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
     elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
-    clearKeys(); relockMouse(); say(message, 3200);
+    clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
   });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
@@ -2718,6 +2757,8 @@
       if (mmBig) {
         mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
         mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
+        const travel = MPSYNC.travel(o);
+        if (travel) { mx.strokeText(travel, ox2 + 7, oy2 + 18); mx.fillText(travel, ox2 + 7, oy2 + 18); }
       }
     }
 
@@ -2887,9 +2928,11 @@
       return;
     }
 
+    const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !paused) {
       if (!paused) { TRAFFIC.tick(dt); if (started && !ended) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk'); }
+      if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
       const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
       const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;
@@ -2935,10 +2978,17 @@
     if (BOATX && !paused) {
       BOATX.update(dt);
       if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
-        say('I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
+        MPSYNC.claimBoat();
+        say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
-    if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (BARNX && !paused) {
+      const { keys, open } = BARNX.state;
+      BARNX.update(dt, elk, started && !ended && !BOATX?.aboard);
+      if (started && !ended && BARNX.aboard) MPSYNC.claimTractor();
+      if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
+      if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
+    }
     if (started && !ended && !paused && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
         !elk.swim && !chatOpen && !CHOICES.asking && !(SVX && SVX.active) && !FAMX.oskarTripOn()) CASINOX.approach(elk, dt);
     if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
@@ -2970,7 +3020,7 @@
       }
     }
     if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
-    if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended);
+    if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended, worldSeconds);
     if (TANNX && !paused && started && !ended) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
     if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
@@ -2995,6 +3045,7 @@
     if (started && !paused && !ended) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
+      if (!ended && onFoot()) SAVE.recordSafeSpot(elk);
       runT += dt;
       const sc = Math.floor(runT);
       if (sc !== lastSec) {
@@ -3281,7 +3332,7 @@
   window.__wolves = WOLVES;
   window.__start = () => {
     started = true;
-    resumeAfterGlLoss();
+    startMultiplayer(false);
     introOv.classList.remove('on');
   };
   window.__cam = v => {
@@ -3329,6 +3380,14 @@
             : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
         };
       },
+      saveState: SAVE.getState,
+      mp: () => ({ online: NET.online, count: NET.count, worldTime: NET.worldTime(),
+        others: [...NET.others].map(([id, o]) => ({ id, name: o.name, act: o.act, st: o.st })) }),
+      worldClock(seconds) { TEST.worldSeconds = seconds; },
+      ferry: () => FERRYRUN && ({ ...FERRYRUN.st }),
+      boat: () => BOATX && ({ ...BOATX.getSyncState(), aboard: BOATX.aboard, passenger: BOATX.state.passenger }),
+      barn: () => BARNX?.getSyncState(),
+      propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
       apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
       props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),

@@ -1,11 +1,8 @@
 // Multiplayer: other players' elks on the same island, with their names floating above them,
 // plus live text chat and server-relayed binary frames for experimental proximity voice chat.
 //
-// Each browser runs its own world (police, wolves, apples, smashed things all stay local) and only shares
-// its own elk: position, heading, speed, stride phase and a few flags, 10 times a second, through the small
-// relay in server/. Other elks are drawn 150 ms in the past and blended between updates, so they move
-// smoothly even when packets arrive unevenly. If the server can't be reached, the game is single player.
-//
+// The relay shares movement and selected island objects. Police, wolves and apples stay local.
+// Interpolate stamped snapshots a little behind real time, falling back to arrival time on older relays.
 // Saved elks: the server remembers each player's elk by name (no accounts, so anyone typing the same name gets
 // the same elk) and sends it back with the welcome, together with the last day's chat. See server/src/store.rs.
 //
@@ -13,11 +10,11 @@
 const NET = (() => {
   const MP_URL = 'wss://elk.gosta.cloud.forsum.se';
   const SEND_MS = 100;           // own state, 10 per second
-  const DELAY = 0.15;            // draw others this far in the past (s)
-  const MAX_EXTRA = 0.5;         // keep guessing ahead at most this long when updates stop
+  const DELAY = 0.14;            // draw others this far in the past (s)
+  const MAX_EXTRA = 0.35;         // keep guessing ahead at most this long when updates stop
   const TAG_RANGE = 260;         // name tags fade out beyond this (m)
   // flags
-  const F_SWIM = 1, F_AIR = 2, F_DRIVE = 4, F_SEAT = 8, F_AWAY = 16;
+  const F_SWIM = 1, F_AIR = 2, F_DRIVE = 4, F_SEAT = 8, F_AWAY = 16, F_BOAT = 32, F_FIKA = 64, F_WAGON = 128;
 
   let url = MP_URL;
   try {
@@ -75,6 +72,30 @@ const NET = (() => {
     emit('voice_data', from, bytes);
   }
 
+  let serverOffsetMs = 0, bestRtt = Infinity, syncTimer, syncAgain, stamped = false;
+  let activity = '', sentActivity = null;
+  function worldTime() { return (Date.now() + (me ? serverOffsetMs : 0)) / 1000; }
+  function transmit(msg) {
+    if (!me || ws?.readyState !== 1) return false;
+    ws.send(JSON.stringify(msg));
+    return true;
+  }
+  function sync() { transmit({ t: 'sync', c: performance.now() }); }
+  function syncReply({ c, s }) {
+    if (!Number.isFinite(c) || !Number.isFinite(s)) return;
+    const rtt = performance.now() - c;
+    if (rtt < 0 || rtt > 2000) return;
+    const weight = bestRtt === Infinity ? 1 : 0.45 * Math.min(1, (bestRtt + 1) / (rtt + 1));
+    bestRtt = Math.min(bestRtt, rtt);
+    serverOffsetMs += (s + rtt / 2 - Date.now() - serverOffsetMs) * weight;
+  }
+  function world(k, fields) { return transmit({ t: 'w', k, ...fields }); }
+  function setActivity(act) {
+    activity = act;
+    if (act !== sentActivity && transmit({ t: 'act', act })) sentActivity = act;
+  }
+  function milestone(m, v) { transmit({ t: 'e', k: 'milestone', m, v }); }
+
   function connect() {
     if (!url || ws) return;
     try { ws = new WebSocket(wsUrl()); } catch (e) { ws = null; retry(); return; }
@@ -95,25 +116,46 @@ const NET = (() => {
       }
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 's') {
-        const t = clock();
+        const age = Number.isFinite(m.ts) ? worldTime() - m.ts / 1000 : 0;
+        const t = clock() - Math.max(-0.05, Math.min(1, age));
         for (const s of m.p) {
           const o = others.get(s[0]);
           if (!o) continue;
+          const prev = o.buf[o.buf.length - 1];
+          if (prev && Math.hypot(s[1] - prev.x, s[3] - prev.z) > 45) o.buf.length = 0;
+          else if (prev && t <= prev.t) continue;
           o.buf.push({ t, x: s[1], y: s[2], z: s[3], h: s[4], sp: s[5], ph: s[6], f: s[7] });
           if (o.buf.length > 12) o.buf.shift();
         }
       } else if (m.t === 'welcome') {
         me = m.you;
+        stamped = Number.isFinite(m.now);
+        serverOffsetMs = stamped ? m.now - Date.now() : 0;
+        bestRtt = Infinity;
+        sync();
+        syncAgain = setTimeout(sync, 1000);
+        syncTimer = setInterval(sync, 15000);
+        sentActivity = lastSent = null;
+        setActivity(activity);
         hasChatVoice = Array.isArray(m.voice);
         const vSet = new Set(hasChatVoice ? m.voice : []);
         for (const [n, name] of m.players) addOther(n, name, vSet.has(n));
+        for (const [id, act] of m.acts || []) if (others.has(id)) others.get(id).act = act;
         emit('status', true);
-        if (m.save && typeof m.save === 'object') emit('restore', m.save);
+        emit('welcome', m.save || null, m.saveAt || 0);
+        if (m.world) emit('world_init', m.world);
+        if (m.save && typeof m.save === 'object') emit('restore', m.save, m.saveAt);
         {   // always emitted (empty from servers without history) so the game knows the welcome is done
           emit('history', (Array.isArray(m.history) ? m.history : [])
             .filter(h => Array.isArray(h) && typeof h[2] === 'string' && h[2])
             .map(h => ({ at: Number(h[0]) || 0, name: String(h[1] || 'Älg'), text: h[2] })));
         }
+      } else if (m.t === 'sync') syncReply(m);
+      else if (m.t === 'saved') emit('saved', m);
+      else if (m.t === 'w') emit('world', m);
+      else if (m.t === 'act') {
+        const o = others.get(m.n);
+        if (o) { o.act = m.act; emit('act', m.n, m.act, o); }
       } else if (m.t === 'join') {
         const o = addOther(m.n, m.name, false);
         if (o) emit('join', m.n, o);
@@ -126,7 +168,7 @@ const NET = (() => {
         const o = others.get(m.n);
         if (!o) return;
         if (m.k === 'ram') o.ramT = 0.36;
-        emit('event', m.k, o);
+        emit('event', m.k, o, m);
       } else if (m.t === 'chat') {
         if (typeof m.text !== 'string' || !m.text) return;
         if (m.n !== me && mutedPlayers.has(m.n)) return;
@@ -144,6 +186,7 @@ const NET = (() => {
     ws.onclose = () => {
       const wasOnline = me !== 0;
       ws = null; open = false; me = 0; hasChatVoice = false;
+      clearInterval(syncTimer); clearTimeout(syncAgain);
       mutedPlayers.clear();
       for (const n of [...others.keys()]) removeOther(n);
       if (wasOnline) emit('status', false);
@@ -213,9 +256,10 @@ const NET = (() => {
   function save(st) {
     if (!open || !ws || ws.readyState !== 1 || me === 0) return false;
     const msg = JSON.stringify({ t: 'save', st: st || null });
-    if (msg.length > 1100) return false;
+    if (msg.length > 3800) return false;
     ws.send(msg);
-    return true;
+    // Older relays accept saves but have no acknowledgements. Only promise local storage.
+    return stamped;
   }
   function setVoice(on) {
     if (open && ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'voice', on: !!on }));
@@ -247,23 +291,20 @@ const NET = (() => {
       const B = o.buf;
       if (!B.length) { o.st = null; continue; }
       while (B.length > 2 && B[1].t <= rt) B.shift();
-      let a = B[0], b = B[1], s;
-      if (!b || rt <= a.t) {
-        const last = B[B.length - 1];
-        if (B.length >= 2 && rt > last.t) {
-          // no fresh update: keep going the way it was heading, for a little while
-          const p = B[B.length - 2], span = Math.max(0.02, last.t - p.t), ex = Math.min(MAX_EXTRA, rt - last.t) / span;
-          s = { x: last.x + (last.x - p.x) * ex, y: last.y + (last.y - p.y) * ex, z: last.z + (last.z - p.z) * ex, h: last.h, sp: last.sp, ph: last.ph + (last.ph - p.ph) * ex, f: last.f };
-        } else s = { ...a };
-      } else {
-        if (rt > b.t) { a = B[B.length - 2]; b = B[B.length - 1]; }
-        const u = Math.max(0, Math.min(1 + MAX_EXTRA, (rt - a.t) / Math.max(0.001, b.t - a.t)));
-        s = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u), h: lerpAng(a.h, b.h, Math.min(1, u)), sp: lerp(a.sp, b.sp, Math.min(1, u)), ph: lerp(a.ph, b.ph, u), f: b.f };
+      const a = B[0], b = B[1];
+      let s = a;
+      if (b && rt > a.t) {
+        const span = Math.max(0.02, b.t - a.t);
+        const u = Math.min(1 + MAX_EXTRA / span, (rt - a.t) / span);
+        const pose = Math.min(1, u);
+        s = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u),
+          h: lerpAng(a.h, b.h, pose), sp: lerp(a.sp, b.sp, pose), ph: lerp(a.ph, b.ph, u), f: b.f };
       }
       // the shape poseElk() and the elk drawing read
       o.st = {
         x: s.x, y: s.y, z: s.z, h: s.h, sp: s.sp, ph: s.ph,
         swim: !!(s.f & F_SWIM), wasAirborne: !!(s.f & F_AIR), drivePose: (s.f & F_DRIVE) ? { wheel: 0 } : null,
+        boat: !!(s.f & F_BOAT), fika: !!(s.f & F_FIKA), wagon: !!(s.f & F_WAGON),
         seat: !!(s.f & F_SEAT), away: !!(s.f & F_AWAY), idle: s.sp < 0.05 ? 5 : 0, ramT: o.ramT,
       };
     }
@@ -298,7 +339,8 @@ const NET = (() => {
     get me() { return me; },
     get count() { return open && me !== 0 ? others.size + 1 : 0; },
     others,
-    F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY,
+    F_SWIM, F_AIR, F_DRIVE, F_SEAT, F_AWAY, F_BOAT, F_FIKA, F_WAGON,
+    worldTime, world, setActivity, milestone,
     start, peek, send, event, save, sendChat, setVoice, sendVoiceFrame, mutePlayer, isPlayerMuted, update, placeTags,
     on(k, fn) { (listeners[k] = listeners[k] || []).push(fn); },
   };

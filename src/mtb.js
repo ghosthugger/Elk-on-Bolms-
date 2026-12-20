@@ -1114,6 +1114,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     }
     function finishTrail() {
       E.finished = true; st.phase = 'done';
+      o.onComplete?.();
       const oT = TR.oskarT, won = E.time < oT, rec = saveBest('trail', E.time);
       AUDIO.victory();
       big(won ? 'DU VANN!' : 'MÅL!', 2200);
@@ -1238,6 +1239,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     const OSK_PUMP = { eff: 0.93 };
     function finishPump() {
       PE.finished = true; st.phase = 'done';
+      o.onComplete?.();
       // if Oskar is still riding, he finishes his laps at the speed he has
       let oT = PO.time;
       if (!PO.finished) { const r = Object.assign({}, PO); let t = PO.time; while (r.lap < LAPS && t < PO.time + 200) { const sl = arrAt(PT.p, PT.slope, r.s + r.v * 0.05), kk = Math.abs(arrAt(PT.p, PT.p.K, r.s)); pumpStep(r, sl < -0.02 || kk > 0.1 ? 1 : 0, OSK_PUMP.eff, 1 / 120); t += 1 / 120; if (r.s >= PT.L) { r.s -= PT.L; r.lap++; } } oT = t; }

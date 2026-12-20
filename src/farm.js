@@ -164,6 +164,51 @@ const FARM = (() => {
       t.wx = wx - Math.cos(t.wh) * L; t.wz = wz + Math.sin(t.wh) * L;
     }
 
+    // Express stops in seconds along one round trip. Endpoints occur only once.
+    const stops = [];
+    for (const { d, name } of stopD) {
+      stops.push({ u: d, name });
+      if (d > 0 && d < total) stops.push({ u: 2 * total - d, name });
+    }
+    stops.sort((a, b) => a.u - b.u);
+    const period = 2 * total / speed + WAIT * stops.length;
+    let scheduled = false;
+    function syncToClock(seconds, dt) {
+      scheduled = true;
+      tractors.forEach((t, i) => {
+        const target = (seconds + i * period / tractors.length) % period;
+        // Hold the timetable while the farmer waits for the elk. Catch up along the
+        // road (including waits), never by cutting straight across a bend.
+        if (t.phase == null) t.phase = target;
+        else if (t.hold <= 0) {
+          const lag = (target - t.phase + period * 1.5) % period - period / 2;
+          if (Math.abs(lag) > 30 && !t.rider) t.phase = target;
+          else t.phase = (t.phase + Math.max(0, Math.min(1.35 * dt, lag))) % period;
+        }
+      });
+    }
+    function followSchedule(t, say) {
+      let seconds = t.phase;
+      const waiting = t.wait > 0;
+      t.wait = 0;
+      for (const stop of stops) {
+        const elapsed = seconds - stop.u / speed;
+        if (elapsed < 0) break;
+        if (elapsed < WAIT) {
+          t.wait = WAIT - elapsed;
+          seconds = stop.u / speed;
+          if (!waiting && say && t.rider) announceStop(t, stop, say);
+          break;
+        }
+        seconds -= WAIT;
+      }
+      const u = seconds * speed;
+      t.dir = u < total ? 1 : -1;
+      t.d = t.dir > 0 ? u : 2 * total - u;
+    }
+    function announceStop(t, s, say) {
+      say(`${t.name}: "Då är vi framme vid ${s.name === 'Tannåker shop' ? 'ICA To Go i Tannåker' : s.name}!"`, 2600);
+    }
     function update(dt, say, elk) {
       const moves = [];
       for (const t of tractors) {
@@ -179,7 +224,10 @@ const FARM = (() => {
         const stopping = t.wait > 0 || t.hold > 0;
         t.lane = TRAFFIC.ease(t.lane || 0, adv.off + (stopping ? 0.8 : 0), dt, 1.2);
         TRAFFIC.report('tr' + t.name, t.cx, t.cz, t.h, stopping ? 0 : speed * adv.slow, 'tractor');
-        if (t.wait > 0) {
+        if (scheduled) {
+          if (t.hold <= 0) followSchedule(t, say);
+        } else if (t.wait > 0) {
+          t.phase = null;
           t.wait -= dt;
         } else if (t.hold > 0) {
           // stopped for the elk
@@ -189,7 +237,7 @@ const FARM = (() => {
           for (const s of stopD) {
             if ((prevD - s.d) * (t.d - s.d) <= 0 && t.lastStop !== s.name) {
               t.d = s.d; t.wait = WAIT; t.lastStop = s.name;
-              if (say && t.rider) say(`${t.name}: "Då är vi framme vid ${s.name === 'Tannåker shop' ? 'ICA To Go i Tannåker' : s.name}!"`, 2600);
+              if (say && t.rider) announceStop(t, s, say);
             }
           }
           if (t.d >= total) { t.d = total; t.dir = -1; }
@@ -198,6 +246,7 @@ const FARM = (() => {
         place(t);
         moves.push({ t, dx: t.wx - before.x, dz: t.wz - before.z, dh: t.wh - before.h, ox: before.x, oz: before.z });
       }
+      scheduled = false;
       return moves;
     }
 
@@ -309,7 +358,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, deckAt, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
+    return { decks, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
   }
 
   return { create };

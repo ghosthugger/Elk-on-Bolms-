@@ -1,0 +1,204 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, shutdown } from './harness.mjs';
+
+after(shutdown);
+
+// In-process relay. No real players, database or external sockets in CI.
+function island() {
+  let seq = 0;
+  const peers = new Map(), saves = new Map();
+  const world = { boat: null, barn: { open: false, driver: null, x: null, z: null, v: 0, wheel: 0, h: 0 }, smashed: [] };
+  const time = () => Date.now() + 120000;
+  function broadcast(msg, except) {
+    for (const [id, peer] of peers) if (id !== except) peer.ws.send(JSON.stringify(msg));
+  }
+  function connect(ws) {
+    const n = ++seq, peer = { ws, name: '', act: '' };
+    const send = msg => ws.send(JSON.stringify(msg));
+    ws.onClose(() => { peers.delete(n); broadcast({ t: 'leave', n }); });
+    ws.onMessage(data => {
+      const m = JSON.parse(data);
+      if (m.t === 'hello') {
+        peer.name = m.name;
+        const saved = saves.get(m.name.toLowerCase());
+        send({ t: 'welcome', you: n, now: time(), voice: [], history: [], world,
+          players: [...peers].map(([id, p]) => [id, p.name]),
+          acts: [...peers].filter(([, p]) => p.act).map(([id, p]) => [id, p.act]),
+          save: saved?.st ?? null, saveAt: saved?.at ?? null });
+        broadcast({ t: 'join', n, name: m.name });
+        peers.set(n, peer);
+      } else if (m.t === 'sync') send({ t: 'sync', c: m.c, s: time() });
+      else if (m.t === 's') {
+        peer.row = [n, m.x, m.y, m.z, m.h, m.sp, m.ph, m.f];
+        for (const [id, p] of peers) {
+          const rows = [...peers].filter(([i, q]) => i !== id && q.row).map(([, q]) => q.row);
+          if (rows.length) p.ws.send(JSON.stringify({ t: 's', ts: time(), p: rows }));
+        }
+      } else if (m.t === 'save') {
+        const at = m.st ? time() : 0;
+        if (m.st) saves.set(peer.name.toLowerCase(), { st: m.st, at });
+        else saves.delete(peer.name.toLowerCase());
+        send({ t: 'saved', ok: true, at, cleared: !m.st });
+      } else if (m.t === 'act' || m.t === 'e') {
+        if (m.t === 'act') peer.act = m.act;
+        broadcast({ ...m, n }, n);
+      } else if (m.t === 'w') {
+        if (m.k === 'smash') {
+          world.smashed.push(m.id);
+          broadcast({ ...m, n }, n);
+          return;
+        }
+        const boat = m.k.startsWith('boat'), k = boat ? 'boat' : 'barn';
+        const vehicle = world[k] ??= { v: 0, oarPh: 0, motor: false, tied: false, driver: null };
+        const position = { x: m.x, z: m.z, h: m.h };
+        const motion = m.k === 'tractor' || m.k === 'boat';
+        if (m.k === 'barn_open') vehicle.open = true;
+        else if (m.k.endsWith('_claim')) {
+          if (vehicle.driver && vehicle.driver !== n) {
+            send({ t: 'w', k: boat ? 'boat_denied' : 'tractor_denied', driver: vehicle.driver });
+            return;
+          }
+          if (vehicle.x == null) Object.assign(vehicle, position);
+          vehicle.driver = n;
+        } else if (vehicle.driver !== n) return;
+        else if (motion) Object.assign(vehicle, position, { v: m.v },
+          boat ? { oarPh: m.oarPh, motor: m.motor, tied: m.tied } : { wheel: m.wheel });
+        else if (m.k.endsWith('_leave')) Object.assign(vehicle, position, { v: 0, driver: null },
+          boat ? { motor: false, tied: m.tied } : { wheel: 0 });
+        broadcast({ t: 'w', k, ...vehicle, updatedMs: time() }, motion ? n : null);
+      }
+    });
+  }
+  return { connect, count: () => peers.size, saves, world, time, broadcast };
+}
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const wait = (g, condition) => g.page.waitForFunction(condition, null, { timeout: 15000 });
+async function join(relay, name, phone = false) {
+  const g = await openGame({ relay, phone, manual: true });
+  await g.page.fill('#mp-name', name);
+  await g.page.click('#go');
+  await wait(g, () => __test.mp().online);
+  await g.step(3);
+  return g;
+}
+async function sendFrame(g) {
+  // The protocol sends at most ten motion updates per second of real time.
+  await g.page.waitForTimeout(125);
+  await g.step(1);
+}
+
+test('two elks share Bolmsö, but each owns their police chase and saved run', async () => {
+  const relay = island();
+  const a = await join(relay, 'Alice');
+  const b = await join(relay, 'Bob', true);
+  try {
+    await sendFrame(a);
+    await sendFrame(b);
+    await a.step(3);
+    for (const [game, other] of [[a, 'Bob'], [b, 'Alice']]) {
+      const mp = await game.call('mp');
+      assert.ok(Math.abs(mp.worldTime - relay.time() / 1000) < 1, 'uses server UTC, two minutes ahead');
+      assert.ok(mp.others[0]?.st);
+      await game.step(1, 1 / 60, true);
+      assert.equal(await game.page.textContent('.mp-tag'), other);
+      assert.ok(await game.page.isVisible('.mp-tag'));
+      assert.equal(await game.page.textContent('#mp-pill'), '2 älgar online');
+    }
+    await b.page.tap('#mp-pill');
+    const panel = b.page.locator('#mp-players');
+    assert.match(await panel.textContent(), /Bob.*Alice.*På Bolmsö/);
+    await panel.getByText('Tysta', { exact: true }).tap();
+    await panel.getByText('Avtysta', { exact: true }).tap();
+    await panel.getByText('Visa på kartan').tap();
+    assert.ok(await b.page.isVisible('#mm.big'));
+    await b.page.keyboard.press('KeyM');
+
+    // Pin one common server instant for manual stepping. Ordinary seeded games
+    // retain the offline simulation. Starting at different local ticks must not matter.
+    await a.step(90);
+    for (const game of [a, b]) { await game.call('worldClock', 55); await game.step(1); }
+    const ferry = await a.call('ferry');
+    assert.equal(ferry.v, 12);
+    assert.equal(ferry.s, 300, '20 seconds waiting, 20 accelerating, then 15 cruising');
+    assert.deepEqual(await b.call('ferry'), ferry);
+    const tractors = g => g.page.evaluate(() => __farm.tractors.map(t => [t.d, t.dir, t.wait]));
+    assert.deepEqual(await tractors(a), await tractors(b));
+
+    const urban = await a.page.evaluate(() => ({ x: __barn.urban.x, z: __barn.urban.z }));
+    await a.call('teleport', urban.x + 1, urban.z);
+    await a.step(5);
+    assert.ok((await a.call('barn')).keys);
+    const tr = await a.call('barn');
+    await a.call('teleport', tr.x, tr.z);
+    await a.step(4);
+    assert.ok((await a.call('barn')).aboard);
+    await wait(b, () => __test.barn().open && __test.mp().others[0].act === 'tractor');
+    assert.equal((await b.call('barn')).keys, false);
+    await sendFrame(a);
+    await b.step(2);
+    const remote = (await b.call('mp')).others[0].st;
+    assert.ok(distance(remote, tr) < 1, 'a teleport clears old snapshots');
+    await b.page.tap('#mp-pill');
+    assert.match(await panel.textContent(), /Alice.*Kör traktorn/);
+    await b.page.tap('#mp-players-close');
+    await b.call('teleport', tr.x, tr.z);
+    await b.step(2);
+    assert.equal((await b.call('barn')).aboard, false, 'a second elk cannot steal the tractor');
+    await a.hold(['KeyW'], 1.5);
+    await sendFrame(a);
+    await b.step(60);
+    assert.ok(distance(tr, await b.call('barn')) > 2);
+    assert.ok(distance(await a.call('barn'), await b.call('barn')) < 0.3);
+    await a.press('Space');
+
+    const boat = await a.call('boat');
+    await a.call('teleport', boat.x, boat.z);
+    await a.step(5);
+    assert.ok((await a.call('boat')).aboard);
+    await wait(b, () => __test.mp().others[0].act === 'boat');
+    await b.call('teleport', boat.x, boat.z);
+    await b.step(4);
+    assert.ok((await b.call('boat')).passenger);
+    await a.hold(['KeyS', 'ShiftLeft'], 2.5);
+    await sendFrame(a);
+    await b.step(60);
+    assert.ok(distance(boat, await b.call('boat')) > 0.5);
+    assert.ok(distance(await a.call('boat'), await b.call('boat')) < 0.15);
+    assert.ok(Math.abs(distance((await b.state()).elk, await b.call('boat')) - 0.85) < 0.01);
+    await b.press('Space');
+    assert.equal((await b.call('boat')).aboard, false);
+    assert.ok(relay.world.boat.driver, 'passenger exit does not release the helm');
+    await a.press('Space');
+
+    const mb = (await a.call('props', 'mailbox'))[0];
+    await a.call('teleport', mb.x - 2.2, mb.z, Math.PI / 2);
+    await a.press('KeyF');
+    await wait(b, () => __test.propsState().some(p => p.t === 'mailbox' && p.state === 'flying'));
+    await b.step(10);
+    const stats = (await b.state()).police;
+    assert.deepEqual([stats.heat, stats.stars, stats.smashed, stats.chaos], [0, 0, 0, 0]);
+    assert.ok((await a.state()).police.heat > 0);
+    assert.match(await b.page.textContent('#mp-chat-log'), /Alice låste upp Urbans lada/);
+    relay.broadcast({ t: 'e', n: 1, k: 'milestone', m: '<img src=x>' });
+    for (const item of (await a.call('apples')).slice(0, 2)) {
+      await a.call('teleport', item.x, item.z);
+      await a.step(5);
+    }
+    await wait(a, () => __test.saveState().status === 'synced');
+    assert.equal(relay.saves.get('alice').st.got, 2);
+    assert.doesNotMatch(await b.page.textContent('#mp-chat-log'), /<img/);
+    assert.deepEqual(a.errors, []);
+    assert.deepEqual(b.errors, []);
+  } finally { await a.close(); await b.close(); }
+
+  const rejoined = await join(relay, 'Alice');
+  try {
+    assert.equal((await rejoined.state()).got, 2);
+    assert.ok((await rejoined.call('barn')).keys);
+    assert.ok((await rejoined.call('propsState')).some(p => p.t === 'mailbox' && p.state === 'settled'));
+    assert.equal((await rejoined.state()).police.heat, 0);
+    assert.deepEqual(rejoined.errors, []);
+  } finally { await rejoined.close(); }
+});
