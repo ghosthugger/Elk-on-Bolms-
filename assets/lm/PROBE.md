@@ -23,13 +23,13 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - `regionjsosjv` Jordbruksstatistisk region: 0 items in area · no items here
 - `statistisktatortscb` Statistisk tätort: 0 items in area · no items here
 - `produktionsomrade18sjv` Jordbruksstatistiskt produktionsområde 18: 0 items in area · no items here
-- `statistisktverksamhetsomradescb` Statistiskt verksamhetsområde: 0 items in area · no items here
 - `marktacke` Marktäcke: 4 items in area · ACCESS OK · asset `data` application/zip · item `1315`
-- `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
+- `statistisktverksamhetsomradescb` Statistiskt verksamhetsområde: 0 items in area · no items here
 - `byggnader` Byggnader: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
+- `ortnamn` Ortnamn: 1 items in area · ACCESS OK · asset `data` application/zip · item `ortnamn_se`
 - `statistiskthandelsomradescb` Statistiskt handelsområde: 0 items in area · no items here
-- `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
 - `statistisktfritidshusomradescb` Statistiskt fritidshusområde: 0 items in area · no items here
+- `kommun-lan-rike` Kommun, län och rike: 9 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `aktuell`
 - `fastighetsindelning` Fastighetsindelning: 4 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `1315`
 - `belagenhetsadresser` Belägenhetsadresser: 2 items in area · NO ACCESS (HTTP 403) · asset `data` application/zip · item `0781`
 
@@ -808,8 +808,8 @@ Area (WGS84 lon/lat): [13.685, 56.935, 13.75, 56.975]
 - OK  stac-hojd/dsm-skoglig-copc (Laserdata Skog)
 - OK  stac-hojd/dtm-cog (Markhöjdmodell)
 - OK  stac-vektor/marktacke (Marktäcke)
-- OK  stac-vektor/ortnamn (Ortnamn)
 - NO  stac-vektor/byggnader (Byggnader) HTTP 403
+- OK  stac-vektor/ortnamn (Ortnamn)
 - NO  stac-vektor/kommun-lan-rike (Kommun, län och rike) HTTP 403
 - NO  stac-vektor/fastighetsindelning (Fastighetsindelning) HTTP 403
 - NO  stac-vektor/belagenhetsadresser (Belägenhetsadresser) HTTP 403
