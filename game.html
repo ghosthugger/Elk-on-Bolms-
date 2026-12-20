@@ -364,38 +364,129 @@ const MAP_IMG="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBA
 </script>
 <script>
 {
-const fmt=t=>{const m=Math.floor(t/60),x=t-m*60;return m+':'+(x<10?'0':'')+x.toFixed(1)};
+function fmt(t) {
+  const tenths = Math.round(t * 10);
+  const seconds = Math.floor(tenths / 10) % 60;
+  return Math.floor(tenths / 600) + ':' + String(seconds).padStart(2, '0') + '.' + tenths % 10;
+}
 // Shared high scores in Supabase. Empty URL = scores stay on this device.
-// Test mode (game.html?test, see tests/README.md) never saves a score, so the shared board stays fair
-const TESTMODE=/[?&]test(=|&|$)/.test(location.search);
+const TESTMODE = /[?&]test(=|&|$)/.test(location.search);
 const SB_URL='https://dbakfblsqnhuffpcrgpo.supabase.co',SB_KEY='sb_publishable_vjinkX8sbCxNylaPov28OA_aWorLdI5';
 const SBH={apikey:SB_KEY,'Content-Type':'application/json'};if(SB_KEY.startsWith('eyJ'))SBH.Authorization='Bearer '+SB_KEY;
-// Ranking: most apples first, then fastest time
-const rank=(a,b)=>(b.a-a.a)||(a.t-b.t);
-function loadLocal(){try{return JSON.parse(localStorage.getItem('elkHS')||'[]').map(r=>({...r,a:r.a||25})).sort(rank)}catch(e){return[]}}
-const dstr=d=>d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear();
-let online=false;
-async function getScores(){if(SB_URL){try{const r=await fetch(SB_URL+'/rest/v1/scores?select=name,apples,time_s,created_at&order=apples.desc,time_s.asc&limit=10',{headers:SBH});
-  if(r.ok){online=true;return(await r.json()).map(x=>({n:x.name,a:x.apples,t:x.time_s,d:dstr(new Date(x.created_at))}))}}catch(e){}}
- online=false;return loadLocal()}
-async function renderHS(el,me){el.textContent='';const w=document.createElement('li');w.className='empty';w.textContent='Laddar topplistan…';el.append(w);
- const L=await getScores();el.textContent='';document.querySelectorAll('.where').forEach(n=>n.textContent=online?'Gemensam topplista för alla. Flest äpplen vinner, sedan snabbast tid.':'Resultaten sparas på den här enheten. Flest äpplen vinner, sedan snabbast tid.');
- if(!L.length){const li=document.createElement('li');li.className='empty';li.textContent='Inga rundor än. Ät några äpplen och bli först på listan.';el.append(li);return}
- let marked=false;L.slice(0,10).forEach((r,i)=>{const li=document.createElement('li');if(me&&!marked&&r.n===me.n&&r.a===me.a&&Math.abs(r.t-me.t)<.05){li.className='me';marked=true}
-  [['r',i+1],['n',r.n],['a',r.a],['t',fmt(r.t)],['d',r.d]].forEach(([c,v])=>{const sp=document.createElement('span');sp.className=c;sp.textContent=v;li.append(sp)});el.append(li)})}
+const scoresUrl = SB_URL && SB_URL + '/rest/v1/scores';
+const rank = (a,b) => (b.a-a.a) || (a.t-b.t);
+const dstr = d => d.getDate()+'/'+(d.getMonth()+1)+' '+d.getFullYear();
+function loadLocal() {
+  try { return JSON.parse(localStorage.getItem('elkHS') || '[]').map(r => ({...r, a:r.a || 25})).sort(rank); }
+  catch (e) { return []; }
+}
+function saveLocal(rec) {
+  const list = [...loadLocal(), rec].sort(rank).slice(0, 10);
+  try { localStorage.setItem('elkHS', JSON.stringify(list)); }
+  catch (e) { return false; }
+  return true;
+}
+async function getScores() {
+  if (TESTMODE || !scoresUrl) return null;
+  try {
+    const r = await fetch(scoresUrl + '?select=name,apples,time_s,created_at&order=apples.desc,time_s.asc&limit=10', {headers:SBH});
+    if (r.ok) return (await r.json()).map(x => ({n:x.name, a:x.apples, t:x.time_s, d:dstr(new Date(x.created_at))}));
+  } catch (e) {}
+  return null;
+}
+async function renderHS(el, me, localOnly = false) {
+  el.textContent = '';
+  const loading = document.createElement('li');
+  loading.className = 'empty';
+  loading.textContent = 'Laddar topplistan…';
+  el.append(loading);
+  const shared = localOnly ? null : await getScores();
+  if (el.firstChild !== loading) return; // A submission already refreshed this list.
+  const list = shared || (TESTMODE ? [] : loadLocal());
+  el.textContent = '';
+  el.parentElement.querySelector('.where').textContent = (shared ? 'Gemensam topplista för alla.' : 'Lokal topplista.') +
+    ' Flest äpplen vinner, sedan snabbast tid.';
+  if (!list.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = 'Inga rundor än. Ät några äpplen och bli först på listan.';
+    el.append(li);
+    return;
+  }
+  let marked = false;
+  list.slice(0,10).forEach((r,i) => {
+    const li = document.createElement('li');
+    if (me && !marked && r.n === me.n && r.a === me.a && Math.abs(r.t-me.t) < .05) {
+      li.className = 'me';
+      marked = true;
+    }
+    for (const [c,v] of [['r',i+1],['n',r.n],['a',r.a],['t',fmt(r.t)],['d',r.d]]) {
+      const sp = document.createElement('span');
+      sp.className = c;
+      sp.textContent = v;
+      li.append(sp);
+    }
+    el.append(li);
+  });
+}
 renderHS(document.getElementById('hs'));
-function showWin(t,a,all){document.getElementById('wh').textContent=all?'25 äpplen uppätna!':'Rundan är slut';
- document.getElementById('wa').textContent=a;document.getElementById('wt').textContent=fmt(t);
- const nm=document.getElementById('nm');try{nm.value=localStorage.getItem('elkName')||''}catch(e){}
- if(TESTMODE)document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'));document.getElementById('win').classList.add('on');let busy=false;
- const save=async()=>{if(busy)return;busy=true;const n=(nm.value.trim()||'Anonym älg').slice(0,16);const rec={n,a,t:Math.round(t*10)/10,d:dstr(new Date())};
-  const L=loadLocal();L.push(rec);L.sort(rank);try{localStorage.setItem('elkHS',JSON.stringify(L.slice(0,10)));localStorage.setItem('elkName',n)}catch(e){}
-  if(TESTMODE)return;
-  if(SB_URL){try{await fetch(SB_URL+'/rest/v1/scores',{method:'POST',headers:{...SBH,Prefer:'return=minimal'},body:JSON.stringify({name:n,apples:a,time_s:rec.t})})}catch(e){}}
-  document.getElementById('saveBox').style.display='none';renderHS(document.getElementById('hs2'),rec)};
- document.getElementById('save').onclick=save;nm.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')save()};nm.onkeyup=e=>e.stopPropagation()}
-document.getElementById('again').addEventListener('click',()=>location.reload());
-window.showWin=showWin;window.fmt=fmt;
+const saveBox = document.getElementById('saveBox');
+const feedback = document.createElement('p');
+feedback.setAttribute('role', 'status');
+saveBox.append(feedback);
+function showWin(t, a, all) {
+  document.getElementById('wh').textContent = all ? '25 äpplen uppätna!' : 'Rundan är slut';
+  document.getElementById('wa').textContent = a;
+  document.getElementById('wt').textContent = fmt(t);
+  const nm = document.getElementById('nm'), button = document.getElementById('save');
+  const board = document.getElementById('hs2');
+  saveBox.style.display = TESTMODE ? 'none' : '';
+  feedback.textContent = '';
+  button.textContent = 'Spara';
+  nm.disabled = button.disabled = false;
+  if (!TESTMODE) try { nm.value = localStorage.getItem('elkName') || ''; } catch (e) {}
+  renderHS(board);
+  document.getElementById('win').classList.add('on');
+  let rec, localSaved = false, busy = false;
+  const save = async () => {
+    if (TESTMODE || busy) return;
+    busy = true;
+    nm.disabled = button.disabled = true;
+    button.textContent = 'Sparar…';
+    feedback.textContent = '';
+    if (!rec) {
+      const n = (nm.value.trim() || 'Anonym älg').slice(0,16);
+      rec = {n, a, t:Math.round(t*10)/10, d:dstr(new Date())};
+      try { localStorage.setItem('elkName', n); } catch (e) {}
+    }
+    if (!localSaved) localSaved = saveLocal(rec);
+    let submitted = false;
+    if (scoresUrl) {
+      try {
+        const response = await fetch(scoresUrl, {
+          method:'POST', headers:{...SBH, Prefer:'return=minimal'},
+          body:JSON.stringify({name:rec.n, apples:a, time_s:rec.t}),
+        });
+        submitted = response.ok;
+      } catch (e) {}
+    }
+    if (button.onclick !== save) return; // A different round is now on screen.
+    if (submitted || (!scoresUrl && localSaved)) {
+      saveBox.style.display = 'none';
+    } else {
+      feedback.textContent = localSaved ? 'Sparad lokalt, men inte på den gemensamma topplistan.' : 'Kunde inte spara poängen.';
+      button.textContent = 'Försök igen';
+      button.disabled = busy = false;
+    }
+    await renderHS(board, rec, !submitted);
+  };
+  button.onclick = save;
+  nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(); };
+  nm.onkeyup = e => e.stopPropagation();
+}
+document.getElementById('again').addEventListener('click', () => location.reload());
+window.showWin = showWin;
+window.fmt = fmt;
 }
 
 </script>
@@ -11721,28 +11812,280 @@ const WOLVES = (() => {
 })();
 
 
-// === src/police.js ===
-// ============================================================================
-//  The Elk of Bolmsö — Police, Wanted System, Destructible Props & Villagers
-//  Defines global: POLICE
-// ============================================================================
-
-const POLICE = (() => {
+// === src/world-services.js ===
+// Spatial queries bound to one world's terrain, trees and building colliders.
+const WORLD_SERVICES = (() => {
   'use strict';
 
-  const I = () => M4.id();
-  const WHITE = [1, 1, 1];
-  const STAR_THRESH = [0, 22, 52, 100, 165, 245];
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const dist2 = (ax, az, bx, bz) => {
+    const dx = ax - bx, dz = az - bz;
+    return dx * dx + dz * dz;
+  };
 
-  // Escalation table indexed by wanted star level (0..5)
-  const ESCALATION = [
-    { cars: 0, officers: 0, rangers: 0, heli: false },
-    { cars: 1, officers: 2, rangers: 0, heli: false },
-    { cars: 2, officers: 3, rangers: 0, heli: false },
-    { cars: 2, officers: 2, rangers: 2, heli: false },
-    { cars: 3, officers: 3, rangers: 3, heli: true },
-    { cars: 4, officers: 4, rangers: 4, heli: true },
-  ];
+  return { clamp, wrapAngle, dist2, create };
+
+  function create(world = {}, heightAt, buildings, collideTrees) {
+    const hAt = typeof heightAt === 'function' ? heightAt : () => 0;
+    const blds = Array.isArray(buildings) ? buildings : [];
+    const treeCollide = typeof collideTrees === 'function' ? collideTrees : null;
+    const ox = Number.isFinite(world.ox) ? world.ox : -130;
+    const oz = Number.isFinite(world.oz) ? world.oz : -168;
+    const WM = Number.isFinite(world.W) ? world.W : 384;
+    const HM = Number.isFinite(world.H) ? world.H : 622;
+
+    // Spatial tree density grid (16m cells) for forest stealth detection
+    const TREE_CELL = 16;
+    const treeGrid = new Map();
+
+    const safeH = (x, z) => {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+      const y = hAt(x, z);
+      return Number.isFinite(y) ? y : 0;
+    };
+    const clampX = (x) => clamp(Number.isFinite(x) ? x : 0, ox + 3, ox + WM - 4);
+    const clampZ = (z) => clamp(Number.isFinite(z) ? z : 0, oz + 3, oz + HM - 4);
+
+    const isInBuilding = (x, z, pad = 0) => SOLID.inside(blds, x, z, pad);
+    const pushOutBuildings = (x, z, pad = 0) => SOLID.pushOut(blds, x, z, pad);
+
+    function hasClearLOS(ax, az, bx, bz) {
+      const steps = 5;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const x = ax + (bx - ax) * t;
+        const z = az + (bz - az) * t;
+        if (isInBuilding(x, z, -0.35)) return false;
+      }
+      return true;
+    }
+
+    function buildTreeGrid(trees) {
+      if (!Array.isArray(trees)) return;
+      for (let i = 0; i < trees.length; i++) {
+        const t = trees[i];
+        const tx = Array.isArray(t) ? t[0] : t.x;
+        const tz = Array.isArray(t) ? t[1] : t.z;
+        if (!Number.isFinite(tx) || !Number.isFinite(tz)) continue;
+        const k = Math.floor(tx / TREE_CELL) + ',' + Math.floor(tz / TREE_CELL);
+        let arr = treeGrid.get(k);
+        if (!arr) {
+          arr = [];
+          treeGrid.set(k, arr);
+        }
+        arr.push(tx, tz);
+      }
+    }
+
+    function isInThickForest(x, z) {
+      if (treeGrid.size === 0) return false;
+      const cx = Math.floor(x / TREE_CELL);
+      const cz = Math.floor(z / TREE_CELL);
+      let count = 0;
+      const r2 = 14 * 14;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const arr = treeGrid.get((cx + dx) + ',' + (cz + dz));
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i += 2) {
+            if (dist2(x, z, arr[i], arr[i + 1]) < r2) {
+              count++;
+              if (count >= 3) return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    buildTreeGrid(world.trees);
+    return { safeH, clampX, clampZ, isInBuilding, pushOutBuildings, treeCollide,
+      hasClearLOS, isInThickForest, buildings: blds };
+  }
+})();
+
+
+// === src/road-routing.js ===
+// One waypoint graph and cached destination per router. Node indices are stable
+// for its lifetime; the destination points to itself and unreachable hops are -1.
+function createRoadRouting(roads, safeH) {
+  'use strict';
+  const { dist2 } = WORLD_SERVICES;
+  const roadNodes = [];
+  let roadTargetNode = -1;
+  let roadTargetX = 1e9, roadTargetZ = 1e9;
+
+  function buildRoadGraph() {
+    if (!Array.isArray(roads)) return;
+
+    const MERGE_DIST = 3.5;
+    const LINK_DIST = 10.0;
+    const MAX_SEG = 14.0;
+
+    function addOrMergeNode(x, z, w) {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return -1;
+      for (let i = 0; i < roadNodes.length; i++) {
+        const n = roadNodes[i];
+        if (dist2(n.x, n.z, x, z) <= MERGE_DIST * MERGE_DIST) {
+          if (w > n.w) n.w = w;
+          return i;
+        }
+      }
+      const idx = roadNodes.length;
+      roadNodes.push({ x, z, w: w || 4.5, edges: [] });
+      return idx;
+    }
+
+    function addEdge(a, b) {
+      if (a < 0 || b < 0 || a === b) return;
+      const na = roadNodes[a];
+      const nb = roadNodes[b];
+      const d = Math.hypot(nb.x - na.x, nb.z - na.z);
+      if (d < 0.01) return;
+      if (!na.edges.some((e) => e.to === b)) na.edges.push({ to: b, dist: d });
+      if (!nb.edges.some((e) => e.to === a)) nb.edges.push({ to: a, dist: d });
+    }
+
+    for (let r = 0; r < roads.length; r++) {
+      const road = roads[r];
+      if (!road || !Array.isArray(road.p) || road.p.length < 2) continue;
+      const w = road.w || 4.5;
+      let prevIdx = -1;
+
+      for (let i = 0; i < road.p.length - 1; i++) {
+        const p0 = road.p[i];
+        const p1 = road.p[i + 1];
+        if (!p0 || !p1) continue;
+        const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const steps = Math.max(1, Math.ceil(segLen / MAX_SEG));
+
+        for (let s = 0; s <= steps; s++) {
+          if (i > 0 && s === 0) continue;
+          const t = s / steps;
+          const px = p0[0] + (p1[0] - p0[0]) * t;
+          const pz = p0[1] + (p1[1] - p0[1]) * t;
+          const idx = addOrMergeNode(px, pz, w);
+          if (prevIdx >= 0 && idx >= 0 && idx !== prevIdx) {
+            addEdge(prevIdx, idx);
+          }
+          prevIdx = idx;
+        }
+      }
+    }
+
+    // Link nearby intersections within 10m across different roads or branches
+    const link2 = LINK_DIST * LINK_DIST;
+    for (let i = 0; i < roadNodes.length; i++) {
+      const a = roadNodes[i];
+      for (let j = i + 1; j < roadNodes.length; j++) {
+        const b = roadNodes[j];
+        if (dist2(a.x, a.z, b.x, b.z) <= link2) {
+          const mx = (a.x + b.x) * 0.5;
+          const mz = (a.z + b.z) * 0.5;
+          if (safeH(mx, mz) > 0.15) {
+            addEdge(i, j);
+          }
+        }
+      }
+    }
+
+  }
+
+  buildRoadGraph();
+  const roadNextHop = new Int32Array(roadNodes.length);
+  const roadDistToTarget = new Float32Array(roadNodes.length);
+  function reset() {
+    roadTargetNode = -1;
+    roadTargetX = roadTargetZ = 1e9;
+    roadNextHop.fill(-1);
+    roadDistToTarget.fill(1e9);
+  }
+  reset();
+
+  function nearestRoadNode(x, z, requireDry = true) {
+    let best = -1;
+    let bestD2 = Infinity;
+    for (let i = 0; i < roadNodes.length; i++) {
+      const n = roadNodes[i];
+      if (requireDry && safeH(n.x, n.z) < 0.2) continue;
+      const d2 = dist2(x, z, n.x, n.z);
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function updateRoadRouting(tx, tz) {
+    const N = roadNodes.length;
+    if (N === 0) return;
+    if (dist2(tx, tz, roadTargetX, roadTargetZ) < 64 && roadTargetNode >= 0) return;
+
+    const target = nearestRoadNode(tx, tz, true);
+    if (target < 0) return;
+
+    roadTargetX = tx;
+    roadTargetZ = tz;
+    if (target === roadTargetNode) return;
+    roadTargetNode = target;
+
+    // Reverse Dijkstra from target so roadNextHop[u] gives the optimal next step toward target
+    const dist = roadDistToTarget;
+    const nextHop = roadNextHop;
+    const visited = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      dist[i] = 1e9;
+      nextHop[i] = -1;
+    }
+    dist[target] = 0;
+    nextHop[target] = target;
+
+    for (let iter = 0; iter < N; iter++) {
+      let u = -1;
+      let best = 1e9;
+      for (let i = 0; i < N; i++) {
+        if (!visited[i] && dist[i] < best) {
+          best = dist[i];
+          u = i;
+        }
+      }
+      if (u < 0) break;
+      visited[u] = 1;
+
+      const edges = roadNodes[u].edges;
+      for (let k = 0; k < edges.length; k++) {
+        const v = edges[k].to;
+        if (visited[v]) continue;
+        const nd = best + edges[k].dist;
+        if (nd < dist[v]) {
+          dist[v] = nd;
+          nextHop[v] = u;
+        }
+      }
+    }
+  }
+
+  return {
+    nodes: roadNodes, nearest: nearestRoadNode, routeTo: updateRoadRouting, reset,
+    get target() { return roadTargetNode; },
+    nextHop: i => roadNextHop[i],
+    distance: i => roadDistToTarget[i],
+  };
+}
+
+
+// === src/village.js ===
+// Destructible props, parked cars and villagers. Police owns the consequences
+// of local interactions; remote smashes only affect the simulation and effects.
+function createVillage(world, spatial, events) {
+  'use strict';
+  const { dist2, wrapAngle } = WORLD_SERVICES;
+  const { safeH, clampX, clampZ, isInBuilding, pushOutBuildings, treeCollide } = spatial;
+  const { burst, playAudio } = events;
+  const props = [];
+  const villagers = [];
 
   const PROP_SPECS = {
     mailbox: {
@@ -11844,380 +12187,8 @@ const POLICE = (() => {
     [0.78, 0.76, 0.68],
   ];
 
-  // Wheel local offsets for police cruisers (matches MODELS.police.carBody & wheel)
-  const WHEEL_OFFSETS = [
-    [-0.94, 0.36, 1.42, true],
-    [0.94, 0.36, 1.42, true],
-    [-0.94, 0.36, -1.42, false],
-    [0.94, 0.36, -1.42, false],
-  ];
-
-  // Dependencies initialized by init()
-  let world = null;
-  let models = null;
-  let hAt = () => 0;
-  let blds = [];
-  let bldRamCd = [];
-  let treeCollide = null;
-  let eng = null;
-  let audio = null;
-  let cb = {};
-
-  // World bounds
-  let ox = -130, oz = -168, WM = 384, HM = 622;
-
-  // Spatial tree density grid (16m cells) for forest stealth detection
-  const TREE_CELL = 16;
-  let treeGrid = new Map();
-
-  // Road waypoint graph
-  let roadNodes = []; // [{ x, z, w, edges: [{ to, dist }] }]
-  let roadTargetNode = -1;
-  let roadTargetX = 1e9, roadTargetZ = 1e9;
-  let roadNextHop = new Int32Array(0);
-  let roadDistToTarget = new Float32Array(0);
-
-  // Entities
-  let props = [];
-  let villagers = [];
-  let cruisers = [];
-  let officers = []; // both police officers (ranger: false) and forest rangers (ranger: true)
-  let darts = [];
-  let heli = null;
-
-  // Game / wanted state
-  let heat = 0;
-  let stars = 0;
-  let maxStars = 0;
-  let chaos = 0;
-  let smashed = 0;
-  let carsRammed = 0;
-  let villagersSpooked = 0;
-  let evading = false;
-  let evadeTimer = 0;
-  let sightTimer = 0;
-  let seenByUnit = false;
-  let carAlarmPos = null;
-  let carAlarmTimer = 0;
-  let warnMsgCd = 0;
-  let arrestPct = 0;
-  let busted = false;
-  let tranqTimer = 0;
-  let lastKnownPos = { x: 0, z: 0 };
-
-  let spawnCarCd = 0;
-  let spawnRangerCd = 0;
-  let nextEntityId = 1;
-  let simTime = 0;
-  let camEye = [0, 12, 0];
-
-  // Callback change tracking
-  let lastCbStars = 0;
-  let lastCbEvading = false;
-  let lastCbArrest = -1;
-
-  // ---------- helpers ----------
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const dist2 = (ax, az, bx, bz) => {
-    const dx = ax - bx, dz = az - bz;
-    return dx * dx + dz * dz;
-  };
-  const safeH = (x, z) => {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
-    const y = hAt(x, z);
-    return Number.isFinite(y) ? y : 0;
-  };
-  const clampX = (x) => clamp(Number.isFinite(x) ? x : 0, ox + 3, ox + WM - 4);
-  const clampZ = (z) => clamp(Number.isFinite(z) ? z : 0, oz + 3, oz + HM - 4);
-
-  function say(text, ms = 2500) {
-    if (cb && typeof cb.onSay === 'function' && text) cb.onSay(text, ms);
-  }
-
-  function notifyStars(s, ev) {
-    if (s !== lastCbStars || ev !== lastCbEvading) {
-      lastCbStars = s;
-      lastCbEvading = ev;
-      if (cb && typeof cb.onStars === 'function') cb.onStars(s, ev);
-    }
-  }
-
-  function notifyArrest(pct) {
-    if (Math.abs(pct - lastCbArrest) > 0.004 || (pct === 0 && lastCbArrest !== 0) || (pct >= 1 && lastCbArrest < 1)) {
-      lastCbArrest = pct;
-      if (cb && typeof cb.onArrestProgress === 'function') cb.onArrestProgress(pct);
-    }
-  }
-
-  function burst(x, y, z, count, col, speed, size, life, grav) {
-    const e = eng || (typeof ENG !== 'undefined' ? ENG : null);
-    if (e && e.particles && typeof e.particles.burst === 'function') {
-      e.particles.burst(x, y, z, count, col, speed, size, life, grav);
-    }
-  }
-
-  function playAudio(fnName, arg) {
-    const a = audio || (typeof AUDIO !== 'undefined' ? AUDIO : null);
-    if (a && typeof a[fnName] === 'function') {
-      a[fnName](arg);
-    }
-  }
-
-  function starsForHeat(h) {
-    let s = 0;
-    for (let i = 1; i < STAR_THRESH.length; i++) {
-      if (h >= STAR_THRESH[i]) s = i;
-    }
-    return s;
-  }
-
-  const isInBuilding = (x, z, pad = 0) => SOLID.inside(blds, x, z, pad);
-  const pushOutBuildings = (x, z, pad = 0) => SOLID.pushOut(blds, x, z, pad);
-
-  function hasClearLOS(ax, az, bx, bz) {
-    const steps = 5;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const x = ax + (bx - ax) * t;
-      const z = az + (bz - az) * t;
-      if (isInBuilding(x, z, -0.35)) return false;
-    }
-    return true;
-  }
-
-  function buildTreeGrid(trees) {
-    treeGrid = new Map();
-    if (!Array.isArray(trees)) return;
-    for (let i = 0; i < trees.length; i++) {
-      const t = trees[i];
-      const tx = Array.isArray(t) ? t[0] : t.x;
-      const tz = Array.isArray(t) ? t[1] : t.z;
-      if (!Number.isFinite(tx) || !Number.isFinite(tz)) continue;
-      const k = Math.floor(tx / TREE_CELL) + ',' + Math.floor(tz / TREE_CELL);
-      let arr = treeGrid.get(k);
-      if (!arr) {
-        arr = [];
-        treeGrid.set(k, arr);
-      }
-      arr.push(tx, tz);
-    }
-  }
-
-  function isInThickForest(x, z) {
-    if (treeGrid.size === 0) return false;
-    const cx = Math.floor(x / TREE_CELL);
-    const cz = Math.floor(z / TREE_CELL);
-    let count = 0;
-    const r2 = 14 * 14;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        const arr = treeGrid.get((cx + dx) + ',' + (cz + dz));
-        if (!arr) continue;
-        for (let i = 0; i < arr.length; i += 2) {
-          if (dist2(x, z, arr[i], arr[i + 1]) < r2) {
-            count++;
-            if (count >= 3) return true;
-          }
-        }
-      }
-    }
-    return false;
-  }
-
-  // ---------- Road Waypoint Graph ----------
-  function buildRoadGraph(roads) {
-    roadNodes = [];
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
-
-    if (!Array.isArray(roads) || roads.length === 0) {
-      roadNextHop = new Int32Array(0);
-      roadDistToTarget = new Float32Array(0);
-      return;
-    }
-
-    const MERGE_DIST = 3.5;
-    const LINK_DIST = 10.0;
-    const MAX_SEG = 14.0;
-
-    function addOrMergeNode(x, z, w) {
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return -1;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
-        if (dist2(n.x, n.z, x, z) <= MERGE_DIST * MERGE_DIST) {
-          if (w > n.w) n.w = w;
-          return i;
-        }
-      }
-      const idx = roadNodes.length;
-      roadNodes.push({ x, z, w: w || 4.5, edges: [] });
-      return idx;
-    }
-
-    function addEdge(a, b) {
-      if (a < 0 || b < 0 || a === b) return;
-      const na = roadNodes[a];
-      const nb = roadNodes[b];
-      const d = Math.hypot(nb.x - na.x, nb.z - na.z);
-      if (d < 0.01) return;
-      if (!na.edges.some((e) => e.to === b)) na.edges.push({ to: b, dist: d });
-      if (!nb.edges.some((e) => e.to === a)) nb.edges.push({ to: a, dist: d });
-    }
-
-    for (let r = 0; r < roads.length; r++) {
-      const road = roads[r];
-      if (!road || !Array.isArray(road.p) || road.p.length < 2) continue;
-      const w = road.w || 4.5;
-      let prevIdx = -1;
-
-      for (let i = 0; i < road.p.length - 1; i++) {
-        const p0 = road.p[i];
-        const p1 = road.p[i + 1];
-        if (!p0 || !p1) continue;
-        const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-        const steps = Math.max(1, Math.ceil(segLen / MAX_SEG));
-
-        for (let s = 0; s <= steps; s++) {
-          if (i > 0 && s === 0) continue;
-          const t = s / steps;
-          const px = p0[0] + (p1[0] - p0[0]) * t;
-          const pz = p0[1] + (p1[1] - p0[1]) * t;
-          const idx = addOrMergeNode(px, pz, w);
-          if (prevIdx >= 0 && idx >= 0 && idx !== prevIdx) {
-            addEdge(prevIdx, idx);
-          }
-          prevIdx = idx;
-        }
-      }
-    }
-
-    // Link nearby intersections within 10m across different roads or branches
-    const link2 = LINK_DIST * LINK_DIST;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const a = roadNodes[i];
-      for (let j = i + 1; j < roadNodes.length; j++) {
-        const b = roadNodes[j];
-        if (dist2(a.x, a.z, b.x, b.z) <= link2) {
-          const mx = (a.x + b.x) * 0.5;
-          const mz = (a.z + b.z) * 0.5;
-          if (safeH(mx, mz) > 0.15) {
-            addEdge(i, j);
-          }
-        }
-      }
-    }
-
-    roadNextHop = new Int32Array(roadNodes.length);
-    roadDistToTarget = new Float32Array(roadNodes.length);
-    roadNextHop.fill(-1);
-    roadDistToTarget.fill(1e9);
-  }
-
-  function nearestRoadNode(x, z, requireDry = true) {
-    let best = -1;
-    let bestD2 = Infinity;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const n = roadNodes[i];
-      if (requireDry && safeH(n.x, n.z) < 0.2) continue;
-      const d2 = dist2(x, z, n.x, n.z);
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        best = i;
-      }
-    }
-    return best;
-  }
-
-  function updateRoadRouting(tx, tz) {
-    const N = roadNodes.length;
-    if (N === 0) return;
-    if (dist2(tx, tz, roadTargetX, roadTargetZ) < 64 && roadTargetNode >= 0) return;
-
-    const target = nearestRoadNode(tx, tz, true);
-    if (target < 0) return;
-
-    roadTargetX = tx;
-    roadTargetZ = tz;
-    if (target === roadTargetNode) return;
-    roadTargetNode = target;
-
-    // Reverse Dijkstra from target so roadNextHop[u] gives the optimal next step toward target
-    const dist = roadDistToTarget;
-    const nextHop = roadNextHop;
-    const visited = new Uint8Array(N);
-    for (let i = 0; i < N; i++) {
-      dist[i] = 1e9;
-      nextHop[i] = -1;
-    }
-    dist[target] = 0;
-    nextHop[target] = target;
-
-    for (let iter = 0; iter < N; iter++) {
-      let u = -1;
-      let best = 1e9;
-      for (let i = 0; i < N; i++) {
-        if (!visited[i] && dist[i] < best) {
-          best = dist[i];
-          u = i;
-        }
-      }
-      if (u < 0) break;
-      visited[u] = 1;
-
-      const edges = roadNodes[u].edges;
-      for (let k = 0; k < edges.length; k++) {
-        const v = edges[k].to;
-        if (visited[v]) continue;
-        const nd = best + edges[k].dist;
-        if (nd < dist[v]) {
-          dist[v] = nd;
-          nextHop[v] = u;
-        }
-      }
-    }
-  }
-
-  function pickCruiserSpawnNode(elkX, elkZ) {
-    if (roadNodes.length === 0) return -1;
-
-    const tryRange = (minD, maxD) => {
-      const candidates = [];
-      const min2 = minD * minD;
-      const max2 = maxD * maxD;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
-        if (n.edges.length === 0) continue;
-        if (safeH(n.x, n.z) < 0.25) continue;
-        const d2 = dist2(n.x, n.z, elkX, elkZ);
-        if (d2 < min2 || d2 > max2) continue;
-
-        let crowded = false;
-        for (let c = 0; c < cruisers.length; c++) {
-          if (dist2(n.x, n.z, cruisers[c].x, cruisers[c].z) < 14 * 14) {
-            crowded = true;
-            break;
-          }
-        }
-        if (!crowded) candidates.push(i);
-      }
-      if (candidates.length === 0) return -1;
-      // Prefer nodes that have a valid route to targetNode
-      const routed = candidates.filter((idx) => roadDistToTarget[idx] < 1e8);
-      const pool = routed.length > 0 ? routed : candidates;
-      return pool[Math.floor(Math.random() * pool.length)];
-    };
-
-    let idx = tryRange(85, 130);
-    if (idx < 0) idx = tryRange(65, 175);
-    if (idx < 0) idx = tryRange(40, 260);
-    return idx;
-  }
-
   // ---------- Entity Initialization ----------
   function initProps() {
-    props = [];
     const src = world && Array.isArray(world.props) ? world.props : [];
     for (let i = 0; i < src.length; i++) {
       const p = src[i];
@@ -12254,7 +12225,6 @@ const POLICE = (() => {
   }
 
   function initVillagers() {
-    villagers = [];
     const src = world && Array.isArray(world.npcs) ? world.npcs : [];
     for (let i = 0; i < src.length; i++) {
       const n = src[i];
@@ -12289,42 +12259,6 @@ const POLICE = (() => {
     }
   }
 
-  // ---------- Wanted / Heat API ----------
-  function addHeat(amount, reason, x, z, chaosBonus) {
-    if (busted) return;
-    const amt = Number.isFinite(amount) ? Math.max(0, amount) : 0;
-    heat += amt;
-
-    const addChaos = chaosBonus !== undefined ? chaosBonus : Math.round(amt * 10);
-    if (addChaos > 0) chaos += addChaos;
-
-    if (Number.isFinite(x) && Number.isFinite(z)) {
-      lastKnownPos.x = x;
-      lastKnownPos.z = z;
-    }
-
-    evadeTimer = 0;
-    evading = false;
-    sightTimer = Math.max(sightTimer, 8);
-
-    const nextStars = starsForHeat(heat);
-    if (nextStars > stars) {
-      stars = nextStars;
-      if (stars > maxStars) maxStars = stars;
-      playAudio('starUp', stars);
-      notifyStars(stars, false);
-    } else if (stars > 0) {
-      notifyStars(stars, false);
-    } else if (heat >= 8 && warnMsgCd <= 0) {
-      warnMsgCd = 3.0;
-      say('Grannarna håller utkik… fortsätt bråka så kommer POLISEN!', 2200);
-    }
-
-    if (cb && typeof cb.onChaos === 'function' && (addChaos > 0 || reason)) {
-      cb.onChaos(chaos, reason || '');
-    }
-  }
-
   function hasNearbyVillager(x, z, radius = 36) {
     const r2 = radius * radius;
     for (let i = 0; i < villagers.length; i++) {
@@ -12333,20 +12267,6 @@ const POLICE = (() => {
     return false;
   }
 
-  function taxVillager(v) {
-    if (!v || v.taxed) return null;
-    v.taxed = true;
-    burst(v.x, v.y + 1.1, v.z, 16, [0.98, 0.78, 0.25], 5.2, 0.18, 0.6, 11);
-    if (cb && typeof cb.onDropLoot === 'function') {
-      // Big outlaw reward: 2 bonus apples + 1 Fika Kanelbulle turbo boost!
-      cb.onDropLoot('apple', v.x + 0.7, v.z + 0.5);
-      cb.onDropLoot('apple', v.x - 0.7, v.z - 0.5);
-      cb.onDropLoot('fika', v.x, v.z + 0.9);
-    }
-    return 'bundle';
-  }
-
-  // ---------- Prop Launching & Ramming ----------
   // Purely visual launch. Only a local ram can award loot, chaos or police heat.
   function launchProp(p, dirX, dirZ, elkSpeed, debris) {
     p.state = 'flying';
@@ -12373,201 +12293,10 @@ const POLICE = (() => {
     launchProp(p, len ? dx / len : Math.sin(p.ry), len ? dz / len : Math.cos(p.ry), 8, dist < 160);
     if (dist < 90) playAudio('smash', p.spec.sound);
   }
-  function smashProp(p, dirX, dirZ, elkSpeed) {
-    const spec = p.spec;
-    launchProp(p, dirX, dirZ, elkSpeed, true);
-    if (cb && cb.onPropSmash) cb.onPropSmash(p.idx, p.x, p.z);
-    let outMsg = spec.msg;
-    let heatAmt = spec.heat;
-    if (p.t === 'crate') {
-      burst(p.x, p.y + 0.6, p.z, 10, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
-      if (cb && typeof cb.onDropLoot === 'function') {
-        cb.onDropLoot('apple', p.x + dirX * 1.1, p.z + dirZ * 1.1);
-        cb.onDropLoot(Math.random() < 0.35 ? 'fika' : 'apple', p.x - dirZ * 1.0, p.z + dirX * 1.0);
-      }
-      heatAmt = 22;
-      outMsg = 'Plundrade en äpplelåda! Extraäpplen rullade ut! +Efterlyst';
-    }
-    playAudio('smash', spec.sound);
-    smashed++;
-    addHeat(heatAmt, outMsg, p.x, p.z, spec.chaos);
-    return outMsg;
-  }
-
-  function ram(elkX, elkZ, elkHeading, elkSpeed) {
-    if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) {
-      return { hit: false, hitCount: 0 };
-    }
-    const h = Number.isFinite(elkHeading) ? elkHeading : 0;
-    const sp = Number.isFinite(elkSpeed) ? elkSpeed : 0;
-    const fx = Math.sin(h);
-    const fz = Math.cos(h);
-    const ix = elkX + fx * 2.6;
-    const iz = elkZ + fz * 2.6;
-    const nx = elkX + fx * 1.1;
-    const nz = elkZ + fz * 1.1;
-
-    let hitCount = 0;
-    let bestMsg = null;
-    let bestPrio = -1;
-    const recordMsg = (msg, prio) => {
-      if (prio > bestPrio) {
-        bestPrio = prio;
-        bestMsg = msg;
-      }
-    };
-
-    const getDir = (tx, tz) => {
-      let dx = tx - elkX;
-      let dz = tz - elkZ;
-      const l = Math.hypot(dx, dz);
-      if (l > 0.01) {
-        dx = dx / l * 0.55 + fx * 0.45;
-        dz = dz / l * 0.55 + fz * 0.45;
-      } else {
-        dx = fx;
-        dz = fz;
-      }
-      const nl = Math.hypot(dx, dz) || 1;
-      return [dx / nl, dz / nl];
-    };
-
-    // 1. Destructible props & parked cars
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (!p.spec.isCar) {
-        if (p.state !== 'intact') continue;
-        const r = 2.3 + p.spec.radius * 0.65;
-        const rNear = 1.85 + p.spec.radius * 0.65;
-        if (dist2(p.x, p.z, ix, iz) <= r * r || dist2(p.x, p.z, nx, nz) <= rNear * rNear) {
-          const [dx, dz] = getDir(p.x, p.z);
-          const msg = smashProp(p, dx, dz, sp);
-          hitCount++;
-          recordMsg(msg, 2);
-        }
-      } else {
-        if (p.ramCd > 0) continue;
-        const r = 2.3 + 1.85;
-        if (dist2(p.x, p.z, ix, iz) <= r * r || dist2(p.x, p.z, nx, nz) <= (r - 0.3) * (r - 0.3)) {
-          const [dx, dz] = getDir(p.x, p.z);
-          const wasIntact = p.state === 'intact';
-          p.state = 'damaged';
-          p.ramCd = 1.5;
-          p.dmgTilt = (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.04);
-          p.vx += dx * 5.8;
-          p.vz += dz * 5.8;
-          burst(p.x - dx * 1.1, p.y + 0.9, p.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7.0, 0.18, 0.55, 14);
-          burst(p.x - dx * 1.0, p.y + 1.0, p.z - dz * 1.0, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
-          playAudio('smash', 'car');
-          playAudio('carAlarm');
-          carAlarmPos = { x: p.x, z: p.z };
-          carAlarmTimer = 11.0;
-          if (cb && typeof cb.onCarAlarm === 'function') cb.onCarAlarm(p.x, p.z);
-          if (wasIntact) carsRammed++;
-          addHeat(30, 'Stångade en parkerad Volvo!', p.x, p.z, 350);
-          hitCount++;
-          recordMsg('Billarmet tjuter! Vargarna skräms och polisen blir distraherad!', 4);
-        }
-      }
-    }
-
-    // 2. Police cruisers
-    for (let i = 0; i < cruisers.length; i++) {
-      const c = cruisers[i];
-      if (c.ramCd > 0) continue;
-      const r = 2.3 + 2.05;
-      if (dist2(c.x, c.z, ix, iz) <= r * r || dist2(c.x, c.z, nx, nz) <= (r - 0.25) * (r - 0.25)) {
-        const [dx, dz] = getDir(c.x, c.z);
-        c.ramCd = 1.4;
-        c.stunT = 1.0;
-        c.sp *= 0.25;
-        c.shoveVx += dx * 9.5;
-        c.shoveVz += dz * 9.5;
-        c.roll = (Math.random() < 0.5 ? -1 : 1) * 0.22;
-        burst(c.x - dx * 1.2, c.y + 0.95, c.z - dz * 1.2, 16, [1.0, 0.86, 0.28], 7.5, 0.2, 0.55, 14);
-        burst(c.x, c.y + 1.4, c.z, 8, [0.25, 0.55, 1.0], 5.5, 0.18, 0.55, 13);
-        playAudio('smash', 'car');
-        carsRammed++;
-        addHeat(35, 'Stångade en polisbil med hornen!', c.x, c.z, 400);
-        hitCount++;
-        recordMsg('Stångade en polisbil med hornen!', 6);
-      }
-    }
-
-    // 3. Police officers & Forest rangers
-    for (let i = 0; i < officers.length; i++) {
-      const o = officers[i];
-      if (o.ramCd > 0) continue;
-      const r = 2.3 + 0.9;
-      if (dist2(o.x, o.z, ix, iz) <= r * r || dist2(o.x, o.z, nx, nz) <= (r - 0.2) * (r - 0.2)) {
-        const [dx, dz] = getDir(o.x, o.z);
-        o.ramCd = 1.1;
-        o.stunT = 2.2;
-        o.kvx = dx * 10.5;
-        o.kvy = 3.4;
-        o.kvz = dz * 10.5;
-        burst(o.x, o.y + 1.1, o.z, 10, [0.95, 0.92, 0.72], 5.0, 0.18, 0.5, 12);
-        playAudio('hit');
-        addHeat(30, 'Puffade en polis med hornen!', o.x, o.z, 300);
-        hitCount++;
-        recordMsg(
-          o.ranger
-            ? 'Puffade en skogvaktare med hornen! +Efterlyst'
-            : 'Puffade en polis med hornen! +Efterlyst',
-          5
-        );
-      }
-    }
-
-    // 4. Villagers
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      if (v.ramCd > 0) continue;
-      const r = 2.3 + 0.85;
-      if (dist2(v.x, v.z, ix, iz) <= r * r || dist2(v.x, v.z, nx, nz) <= (r - 0.2) * (r - 0.2)) {
-        const [dx, dz] = getDir(v.x, v.z);
-        v.ramCd = 2.0;
-        if (v.state !== 'panic') villagersSpooked++;
-        v.state = 'panic';
-        v.panicT = 14;
-        v.called = true;
-        v.h = Math.atan2(dx, dz);
-        burst(v.x, v.y + 1.0, v.z, 8, [0.95, 0.9, 0.7], 4.2, 0.16, 0.45, 11);
-        playAudio('hit');
-        const lootKind = taxVillager(v);
-        addHeat(24, 'Älgskatt på en bybo!', v.x, v.z, 220);
-        hitCount++;
-        recordMsg(
-          lootKind
-            ? 'Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!'
-            : 'Rusade mot en bybo! Hen ringde 112!',
-          4
-        );
-      }
-    }
-
-    // 5. Buildings (rattling walls with 2.5s cooldown per building)
-    {
-      const i = SOLID.hit(blds, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
-      if (i >= 0) {
-        bldRamCd[i] = 2.5;
-        const gy = safeH(ix, iz);
-        burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
-        burst(ix, gy + 1.3, iz, 8, [0.84, 0.80, 0.72], 4.0, 0.26, 0.6, 8);
-        playAudio('smash', 'wood');
-        addHeat(12, 'Skallade en stuga!', ix, iz, 120);
-        hitCount++;
-        recordMsg('Skallade en stuga! Den arga ägaren ringde 112!', 1);
-      }
-    }
-
-    if (bestMsg) say(bestMsg, 2600);
-    return { hit: hitCount > 0, hitCount };
-  }
 
   // Auto-smash light props when galloping at full speed right into them
-  function checkGallopSmash(elk) {
-    if (!elk || busted || elk.swim || (elk.sp || 0) <= 10.5) return;
+  function checkGallopSmash(elk, smashProp, say) {
+    if (!elk || elk.swim || (elk.sp || 0) <= 10.5) return;
     const fx = Math.sin(elk.h || 0);
     const fz = Math.cos(elk.h || 0);
     const nx = elk.x + fx * 1.25;
@@ -12592,184 +12321,28 @@ const POLICE = (() => {
     if (firstMsg) say(firstMsg, 2200);
   }
 
-  // ---------- Bellow ----------
-  function bellow(elkX, elkZ) {
-    if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) return;
-    let scaredAny = false;
-    let taxedLoot = null;
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      const d2 = dist2(v.x, v.z, elkX, elkZ);
-      if (d2 <= 28 * 28) {
-        if (v.state !== 'panic') {
-          v.state = 'panic';
-          v.panicT = 10 + Math.random() * 5;
-          v.callT = 1.4 + Math.random() * 2.2;
-          v.called = false;
-          villagersSpooked++;
-          scaredAny = true;
-        } else {
-          v.panicT = Math.max(v.panicT, 10);
-        }
-        if (d2 <= 18 * 18 && !v.taxed) {
-          taxedLoot = taxVillager(v);
-          v.called = true;
-          addHeat(24, 'Vrålade fram älgskatt från en bybo!', v.x, v.z, 220);
-        }
+  function collide(nx, nz) {
+    let x = Number.isFinite(nx) ? nx : 0;
+    let z = Number.isFinite(nz) ? nz : 0;
+    const P = [x, z];
+
+    // Parked cars & intact props
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (!p.spec.collidable) continue;
+
+      if (p.spec.isCar) {
+        // Oriented bounding box push-out for parked Volvos
+        if (SOLID.pushYawBox(p.x, p.z, (p.spec.hw || 1.08) + 0.6, (p.spec.hd || 2.35) + 0.6, p.ry, x, z, P)) { x = P[0]; z = P[1]; }
+      } else if (p.state === 'intact') {
+        // Light circle collision for intact props (tables/fences/crates/etc.)
+        if (SOLID.pushCircle(p.x, p.z, p.spec.radius + 0.45, x, z, P)) { x = P[0]; z = P[1]; }
       }
     }
 
-    // Alert nearby police units to elk's exact position
-    if (stars > 0) {
-      let alerted = false;
-      for (let i = 0; i < cruisers.length; i++) {
-        if (!cruisers[i].leaving && dist2(cruisers[i].x, cruisers[i].z, elkX, elkZ) < 110 * 110) {
-          alerted = true;
-          break;
-        }
-      }
-      if (!alerted) {
-        for (let i = 0; i < officers.length; i++) {
-          if (!officers[i].leaving && dist2(officers[i].x, officers[i].z, elkX, elkZ) < 95 * 95) {
-            alerted = true;
-            break;
-          }
-        }
-      }
-      if (!alerted && heli && !heli.leaving) alerted = true;
-
-      if (alerted) {
-        lastKnownPos.x = elkX;
-        lastKnownPos.z = elkZ;
-        evading = false;
-        evadeTimer = 0;
-        sightTimer = Math.max(sightTimer, 6);
-        notifyStars(stars, false);
-      }
-    }
-    if (taxedLoot) {
-      say('Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!', 2800);
-    } else if (scaredAny && stars === 0) {
-      say('Ditt mäktiga älgvrål skrämde byborna!', 2000);
-    }
+    return P;
   }
 
-  // ---------- Spawning ----------
-  function spawnCruiser(refPos) {
-    const nodeIdx = pickCruiserSpawnNode(refPos.x, refPos.z);
-    if (nodeIdx < 0) return false;
-    const node = roadNodes[nodeIdx];
-    let nextIdx = roadNextHop[nodeIdx];
-    if (nextIdx < 0 || nextIdx === nodeIdx) {
-      nextIdx = node.edges.length > 0 ? node.edges[0].to : nodeIdx;
-    }
-    const nextN = roadNodes[nextIdx];
-    const h = nextN && nextIdx !== nodeIdx
-      ? Math.atan2(nextN.x - node.x, nextN.z - node.z)
-      : Math.atan2(lastKnownPos.x - node.x, lastKnownPos.z - node.z);
-
-    cruisers.push({
-      id: nextEntityId++,
-      x: node.x,
-      y: safeH(node.x, node.z),
-      z: node.z,
-      h,
-      sp: 10,
-      steer: 0,
-      wheelPh: 0,
-      roll: 0,
-      curNode: nodeIdx,
-      nextNode: nextIdx,
-      passengers: 2,
-      deployCd: 0.5,
-      ramCd: 0,
-      stunT: 0,
-      shoveVx: 0,
-      shoveVz: 0,
-      leaving: false,
-      leaveT: 0,
-    });
-    return true;
-  }
-
-  function spawnOfficerAt(x, z, heading, isRanger) {
-    const px = clampX(x);
-    const pz = clampZ(z);
-    officers.push({
-      id: nextEntityId++,
-      ranger: !!isRanger,
-      x: px,
-      y: safeH(px, pz),
-      z: pz,
-      h: Number.isFinite(heading) ? heading : 0,
-      sp: 0,
-      ph: Math.random() * 6.28,
-      stunT: 0,
-      ramCd: 0,
-      kvx: 0,
-      kvy: 0,
-      kvz: 0,
-      shootCd: isRanger ? (1.4 + Math.random() * 1.4) : 0,
-      aimT: 0,
-      flankAngle: (Math.random() - 0.5) * 2.2,
-      leaving: false,
-      leaveT: 0,
-    });
-  }
-
-  function spawnRanger(refPos) {
-    for (let attempt = 0; attempt < 22; attempt++) {
-      const ang = Math.random() * Math.PI * 2;
-      const d = 60 + Math.random() * 32;
-      const sx = clampX(refPos.x + Math.cos(ang) * d);
-      const sz = clampZ(refPos.z + Math.sin(ang) * d);
-      if (dist2(sx, sz, refPos.x, refPos.z) < 52 * 52) continue;
-      if (safeH(sx, sz) < 0.35) continue;
-      if (isInBuilding(sx, sz, 1.5)) continue;
-      spawnOfficerAt(sx, sz, Math.atan2(refPos.x - sx, refPos.z - sz), true);
-      return true;
-    }
-    return false;
-  }
-
-  function spawnHeli(elk) {
-    const ang = Math.random() * Math.PI * 2;
-    const hx = elk.x + Math.cos(ang) * 145;
-    const hz = elk.z + Math.sin(ang) * 145;
-    const hy = Math.max(0, safeH(hx, hz)) + 28;
-    heli = {
-      x: hx,
-      y: hy,
-      z: hz,
-      vx: 0,
-      vz: 0,
-      yaw: Math.atan2(elk.x - hx, elk.z - hz),
-      pitch: 0,
-      roll: 0,
-      rotor: 0,
-      tailRotor: 0,
-      orbitAng: ang,
-      spotX: lastKnownPos.x,
-      spotZ: lastKnownPos.z,
-      spotY: Math.max(0, safeH(lastKnownPos.x, lastKnownPos.z)),
-      leaving: false,
-    };
-  }
-
-  function disengageAllPolice() {
-    for (let i = 0; i < cruisers.length; i++) {
-      cruisers[i].leaving = true;
-      cruisers[i].leaveT = 0;
-    }
-    for (let i = 0; i < officers.length; i++) {
-      officers[i].leaving = true;
-      officers[i].leaveT = 0;
-    }
-    if (heli) heli.leaving = true;
-    darts = [];
-  }
-
-  // ---------- Per-frame Updates ----------
   function updateProps(dt) {
     for (let i = 0; i < props.length; i++) {
       const p = props[i];
@@ -12842,13 +12415,13 @@ const POLICE = (() => {
       // elk has been up to mischief (it is wanted, or there is still heat from something it just did): an elk that
       // only trots or gallops past, doing no harm, makes them jump aside but never brings the police (rule 7).
       if (v.state === 'stroll') {
-        const spookR = stars >= 2 ? 12 : (elk.sp > 7.5 ? 8.5 : 4.5);
-        if (d2Elk < spookR * spookR && (elk.sp > 3.5 || stars >= 2)) {
+        const spookR = events.stars >= 2 ? 12 : (elk.sp > 7.5 ? 8.5 : 4.5);
+        if (d2Elk < spookR * spookR && (elk.sp > 3.5 || events.stars >= 2)) {
           v.state = 'panic';
           v.panicT = 10 + Math.random() * 4;
           v.callT = 1.6 + Math.random() * 2.0;
-          v.called = !(stars > 0 || heat > 0);
-          villagersSpooked++;
+          v.called = !(events.stars > 0 || events.heat > 0);
+          events.onSpook();
         }
       }
 
@@ -12858,8 +12431,7 @@ const POLICE = (() => {
           v.callT -= dt;
           if (v.callT <= 0) {
             v.called = true;
-            addHeat(15, '112 Call', elk.x, elk.z, 120);
-            say('En panikslagen bybo ringde 112!', 2400);
+            events.onCall(elk);
           }
         }
 
@@ -12956,745 +12528,65 @@ const POLICE = (() => {
     }
   }
 
-  function updateCruisers(dt, elk, maxOfficers) {
-    const activeOfficerCount = () => {
-      let n = 0;
-      for (let i = 0; i < officers.length; i++) {
-        if (!officers[i].ranger && !officers[i].leaving) n++;
-      }
-      return n;
-    };
+  function reset() {
+    // Restore props & parked cars to intact state
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      p.x = p.origX;
+      p.y = p.origY;
+      p.z = p.origZ;
+      p.rx = 0;
+      p.ry = p.origR;
+      p.rz = 0;
+      p.vx = p.vy = p.vz = 0;
+      p.vrx = p.vry = p.vrz = 0;
+      p.state = 'intact';
+      p.ramCd = 0;
+      p.dmgTilt = 0;
+    }
 
-    for (let i = cruisers.length - 1; i >= 0; i--) {
-      const c = cruisers[i];
-      if (c.ramCd > 0) c.ramCd = Math.max(0, c.ramCd - dt);
-      if (c.deployCd > 0) c.deployCd = Math.max(0, c.deployCd - dt);
-      if (c.stunT > 0) c.stunT = Math.max(0, c.stunT - dt);
-      c.roll *= Math.exp(-5 * dt);
-
-      const dElk = Math.hypot(elk.x - c.x, elk.z - c.z);
-
-      if (c.leaving) {
-        c.leaveT += dt;
-        if (dElk > 125 || c.leaveT > 11) {
-          cruisers.splice(i, 1);
-          continue;
-        }
-      } else if (stars > 0 && dElk > 220) {
-        // Recycle very distant cruiser so reinforcements can spawn closer
-        cruisers.splice(i, 1);
-        continue;
-      }
-
-      // Advance along road waypoint graph
-      let wpX = lastKnownPos.x;
-      let wpZ = lastKnownPos.z;
-      let atFinalRoadNode = false;
-
-      if (roadNodes.length > 0) {
-        if (c.curNode < 0 || c.curNode >= roadNodes.length) {
-          c.curNode = nearestRoadNode(c.x, c.z, true);
-        }
-        if (c.nextNode < 0 || c.nextNode >= roadNodes.length) {
-          c.nextNode = c.curNode;
-        }
-
-        const nextN = roadNodes[c.nextNode];
-        if (nextN) {
-          const distToNext = Math.hypot(nextN.x - c.x, nextN.z - c.z);
-          if (distToNext < 6.0) {
-            c.curNode = c.nextNode;
-            if (c.leaving) {
-              // Pick neighbor farthest from elk
-              const edges = roadNodes[c.curNode].edges;
-              let bestTo = c.curNode;
-              let bestD = -1;
-              for (let e = 0; e < edges.length; e++) {
-                const cand = roadNodes[edges[e].to];
-                const d = dist2(cand.x, cand.z, elk.x, elk.z);
-                if (d > bestD) {
-                  bestD = d;
-                  bestTo = edges[e].to;
-                }
-              }
-              c.nextNode = bestTo;
-            } else {
-              const hop = roadNextHop[c.curNode];
-              if (hop >= 0 && hop !== c.curNode) {
-                c.nextNode = hop;
-              } else {
-                atFinalRoadNode = true;
-              }
-            }
-          } else if (!c.leaving && c.curNode === roadTargetNode && c.nextNode === roadTargetNode) {
-            atFinalRoadNode = true;
-          }
-
-          const destN = roadNodes[c.nextNode];
-          if (destN) {
-            wpX = destN.x;
-            wpZ = destN.z;
-            // keep right: aim for the right-hand lane of the road towards the next node
-            const lx = destN.x - c.x, lz = destN.z - c.z, ll = Math.hypot(lx, lz);
-            if (ll > 6) {
-              const adv = TRAFFIC.advise('pol' + i, c.x, c.z, Math.atan2(lx, lz), 'police', true);
-              wpX += -lz / ll * adv.off; wpZ += lx / ll * adv.off;
-            }
-          }
-        }
-      }
-
-      // Compute desired speed & steering
-      const dx = wpX - c.x;
-      const dz = wpZ - c.z;
-      const dWp = Math.hypot(dx, dz);
-      let wantH = dWp > 0.5 ? Math.atan2(dx, dz) : c.h;
-
-      // Avoid colliding into other cruisers
-      let blockedAhead = false;
-      for (let j = 0; j < cruisers.length; j++) {
-        if (i === j) continue;
-        const o = cruisers[j];
-        const ox2 = o.x - c.x;
-        const oz2 = o.z - c.z;
-        const od = Math.hypot(ox2, oz2);
-        if (od < 7.5 && od > 0.01) {
-          const fwdDot = (ox2 * Math.sin(c.h) + oz2 * Math.cos(c.h)) / od;
-          if (fwdDot > 0.55) blockedAhead = true;
-          if (od < 4.5) {
-            c.x -= (ox2 / od) * (4.5 - od) * 0.25;
-            c.z -= (oz2 / od) * (4.5 - od) * 0.25;
-          }
-        }
-      }
-
-      const dTarget = Math.hypot(lastKnownPos.x - c.x, lastKnownPos.z - c.z);
-      const maxSpd = c.leaving ? 12 : (13 + stars * 1.0);
-      let targetSpd = maxSpd;
-
-      if (c.stunT > 0 || blockedAhead) {
-        targetSpd = 0;
-      } else if (!c.leaving) {
-        if (dElk < 18 || (atFinalRoadNode && dTarget < 24) || (atFinalRoadNode && dWp < 6)) {
-          targetSpd = 0;
-        } else if (dElk < 26) {
-          targetSpd = maxSpd * 0.45;
-        }
-      }
-
-      // Slow down on tight corners
-      const angDiff = wrapAngle(wantH - c.h);
-      if (Math.abs(angDiff) > 0.55 && targetSpd > 0) {
-        targetSpd *= Math.max(0.45, 1 - Math.abs(angDiff) * 0.32);
-      }
-
-      // Water probe ahead: cruisers NEVER enter water
-      const p1x = c.x + Math.sin(c.h) * 4.0;
-      const p1z = c.z + Math.cos(c.h) * 4.0;
-      const p2x = c.x + Math.sin(c.h) * 7.5;
-      const p2z = c.z + Math.cos(c.h) * 7.5;
-      if (safeH(p1x, p1z) < 0.22 || safeH(p2x, p2z) < 0.22) {
-        targetSpd = 0;
-      }
-
-      // Apply acceleration / braking
-      const accel = targetSpd > c.sp ? 7.5 : 13.0;
-      c.sp += clamp(targetSpd - c.sp, -accel * dt, accel * dt);
-      if (c.sp < 0.05 && targetSpd === 0) c.sp = 0;
-
-      // Smooth steering
-      if (c.sp > 0.3 && c.stunT <= 0) {
-        const turnRate = 2.6 * Math.min(1, c.sp / 5);
-        const turnStep = clamp(angDiff, -turnRate * dt, turnRate * dt);
-        c.h = wrapAngle(c.h + turnStep);
-        c.steer += (clamp(angDiff * 0.7, -0.45, 0.45) - c.steer) * Math.min(1, dt * 8);
-      } else {
-        c.steer *= Math.exp(-6 * dt);
-      }
-
-      // Move cruiser (forward + shove)
-      const moveX = (Math.sin(c.h) * c.sp + c.shoveVx) * dt;
-      const moveZ = (Math.cos(c.h) * c.sp + c.shoveVz) * dt;
-      let nx = clampX(c.x + moveX);
-      let nz = clampZ(c.z + moveZ);
-
-      [nx, nz] = pushOutBuildings(nx, nz, 1.35);
-
-      if (safeH(nx, nz) >= 0.18) {
-        c.x = nx;
-        c.z = nz;
-        c.y = safeH(c.x, c.z);
-        TRAFFIC.report('pol' + i, c.x, c.z, c.h, c.sp, 'police');
-      } else {
-        c.sp = 0;
-        c.shoveVx *= -0.2;
-        c.shoveVz *= -0.2;
-      }
-
-      const shDamp = Math.exp(-6.5 * dt);
-      c.shoveVx *= shDamp;
-      c.shoveVz *= shDamp;
-      if (Math.hypot(c.shoveVx, c.shoveVz) < 0.05) {
-        c.shoveVx = c.shoveVz = 0;
-      }
-
-      c.wheelPh += (c.sp * dt) / 0.36;
-
-      // Deploy police officers on foot when near target or stopped close by
-      if (
-        !c.leaving &&
-        c.passengers > 0 &&
-        c.deployCd <= 0 &&
-        stars > 0 &&
-        activeOfficerCount() < maxOfficers &&
-        (dElk < 30 || dTarget < 28 || (atFinalRoadNode && c.sp < 3.5))
-      ) {
-        const side = c.passengers % 2 === 0 ? 1 : -1;
-        const rx = Math.cos(c.h) * 1.75 * side;
-        const rz = -Math.sin(c.h) * 1.75 * side;
-        let oxs = c.x + rx;
-        let ozs = c.z + rz;
-        if (safeH(oxs, ozs) < 0.1 || isInBuilding(oxs, ozs, 0.6)) {
-          oxs = c.x - rx;
-          ozs = c.z - rz;
-        }
-        if (safeH(oxs, ozs) >= -0.2) {
-          spawnOfficerAt(oxs, ozs, Math.atan2(elk.x - oxs, elk.z - ozs), false);
-          c.passengers--;
-          c.deployCd = 0.85;
-        }
-      }
+    // Restore villagers
+    for (let i = 0; i < villagers.length; i++) {
+      const v = villagers[i];
+      v.x = v.origX;
+      v.y = safeH(v.origX, v.origZ);
+      v.z = v.origZ;
+      v.h = v.origR;
+      v.sp = 0;
+      v.state = 'stroll';
+      v.waitT = 1 + Math.random() * 3;
+      v.targetX = v.homeX;
+      v.targetZ = v.homeZ;
+      v.panicT = 0;
+      v.callT = 0;
+      v.called = false;
+      v.taxed = false;
+      v.ramCd = 0;
     }
   }
 
-  function updateOfficers(dt, elk) {
-    for (let i = officers.length - 1; i >= 0; i--) {
-      const o = officers[i];
-      if (o.ramCd > 0) o.ramCd = Math.max(0, o.ramCd - dt);
-      if (o.shootCd > 0) o.shootCd = Math.max(0, o.shootCd - dt);
-      if (o.aimT > 0) o.aimT = Math.max(0, o.aimT - dt);
+  initProps();
+  initVillagers();
+  return { props, villagers, reset, hasNearbyVillager, launchProp, applyRemoteSmash,
+    checkGallopSmash, collide, updateProps, updateVillagers };
+}
 
-      const dElk = Math.hypot(elk.x - o.x, elk.z - o.z);
 
-      if (o.leaving) {
-        o.leaveT += dt;
-        if (dElk > 95 || o.leaveT > 9) {
-          officers.splice(i, 1);
-          continue;
-        }
-      } else if (stars > 0 && dElk > 190) {
-        officers.splice(i, 1);
-        continue;
-      }
+// === src/police-draw.js ===
+// Opaque and transparent passes share the same camera and simulation snapshot.
+const drawPolice = (() => {
+  'use strict';
+  const { clamp, dist2 } = WORLD_SERVICES;
+  const I = () => M4.id();
+  const WHITE = [1, 1, 1];
+  // Wheel local offsets for police cruisers (matches MODELS.police.carBody & wheel)
+  const WHEEL_OFFSETS = [
+    [-0.94, 0.36, 1.42, true],
+    [0.94, 0.36, 1.42, true],
+    [-0.94, 0.36, -1.42, false],
+    [0.94, 0.36, -1.42, false],
+  ];
 
-      // Stunned / knocked back by antler ram
-      if (o.stunT > 0) {
-        o.stunT = Math.max(0, o.stunT - dt);
-        o.kvy -= 16 * dt;
-        let nx = clampX(o.x + o.kvx * dt);
-        let nz = clampZ(o.z + o.kvz * dt);
-        [nx, nz] = pushOutBuildings(nx, nz, 0.55);
-        if (safeH(nx, nz) > -0.95) {
-          o.x = nx;
-          o.z = nz;
-        }
-        o.y += o.kvy * dt;
-        const gy = safeH(o.x, o.z);
-        if (o.y <= gy) {
-          o.y = gy;
-          o.kvy = 0;
-          o.kvx *= Math.exp(-8 * dt);
-          o.kvz *= Math.exp(-8 * dt);
-        }
-        o.sp = 0;
-        continue;
-      }
-
-      // Determine chase / investigate / disengage target
-      let tx, tz;
-      if (o.leaving) {
-        // Jog away from elk
-        const dx = o.x - elk.x;
-        const dz = o.z - elk.z;
-        const l = Math.hypot(dx, dz) || 1;
-        tx = o.x + (dx / l) * 30;
-        tz = o.z + (dz / l) * 30;
-      } else if (seenByUnit) {
-        // Slight flanking offset so multiple officers surround the elk
-        const fDist = dElk > 5 ? 1.8 : 0.4;
-        tx = elk.x + Math.cos(o.flankAngle + simTime * 0.25) * fDist;
-        tz = elk.z + Math.sin(o.flankAngle + simTime * 0.25) * fDist;
-      } else if (carAlarmTimer > 0 && carAlarmPos && dist2(o.x, o.z, carAlarmPos.x, carAlarmPos.z) < 42 * 42) {
-        tx = carAlarmPos.x + Math.cos(o.flankAngle) * 3.5;
-        tz = carAlarmPos.z + Math.sin(o.flankAngle) * 3.5;
-      } else {
-        tx = lastKnownPos.x + Math.cos(o.flankAngle) * 3.0;
-        tz = lastKnownPos.z + Math.sin(o.flankAngle) * 3.0;
-      }
-
-      let dx = tx - o.x;
-      let dz = tz - o.z;
-      const distT = Math.hypot(dx, dz);
-
-      // Ranger tranquilizer dart firing
-      if (
-        o.ranger &&
-        !o.leaving &&
-        seenByUnit &&
-        !busted &&
-        dElk < 28 &&
-        dElk > 4.2 &&
-        o.shootCd <= 0 &&
-        hasClearLOS(o.x, o.z, elk.x, elk.z)
-      ) {
-        const leadT = Math.min(0.55, dElk / 28) * 0.55;
-        const aimX = elk.x + Math.sin(elk.h || 0) * (elk.sp || 0) * leadT;
-        const aimZ = elk.z + Math.cos(elk.h || 0) * (elk.sp || 0) * leadT;
-        const aimY = elk.y + 1.45;
-        const sx = o.x;
-        const sy = o.y + 1.38;
-        const sz = o.z;
-        const ddx = aimX - sx;
-        const ddy = aimY - sy + 0.22 * (dElk / 28); // subtle arc compensation
-        const ddz = aimZ - sz;
-        const dl = Math.hypot(ddx, ddy, ddz) || 1;
-        const dartSpd = 28;
-        darts.push({
-          x: sx,
-          y: sy,
-          z: sz,
-          vx: (ddx / dl) * dartSpd,
-          vy: (ddy / dl) * dartSpd,
-          vz: (ddz / dl) * dartSpd,
-          life: 1.9,
-        });
-        o.h = Math.atan2(ddx, ddz);
-        o.shootCd = 3.0 + Math.random() * 0.5;
-        o.aimT = 0.55;
-        playAudio('dart');
-      }
-
-      // Base speed
-      let maxSpd = o.leaving ? 4.2 : (o.ranger ? 8.6 : 7.5);
-      const curH = safeH(o.x, o.z);
-      if (curH < 0) {
-        // Slowed in shallow water
-        maxSpd *= clamp(1 + curH * 0.6, 0.45, 1.0);
-      }
-
-      // Slow down slightly while aiming a shot or when at destination
-      if (o.aimT > 0.2) maxSpd *= 0.45;
-      if (distT < 1.2 && !o.leaving) maxSpd = 0;
-
-      // Separation from other officers
-      let sepX = 0, sepZ = 0;
-      for (let j = 0; j < officers.length; j++) {
-        if (i === j) continue;
-        const other = officers[j];
-        const sx = o.x - other.x;
-        const sz = o.z - other.z;
-        const sd = Math.hypot(sx, sz);
-        if (sd < 1.3 && sd > 0.001) {
-          sepX += (sx / sd) * (1.3 - sd) * 2.5;
-          sepZ += (sz / sd) * (1.3 - sd) * 2.5;
-        }
-      }
-
-      if (distT > 0.1) {
-        dx = dx / distT + sepX * 0.35;
-        dz = dz / distT + sepZ * 0.35;
-        const wantH = Math.atan2(dx, dz);
-        o.h += wrapAngle(wantH - o.h) * Math.min(1, dt * 8.5);
-      }
-
-      o.sp += (maxSpd - o.sp) * Math.min(1, dt * 7);
-
-      let nx = clampX(o.x + Math.sin(o.h) * o.sp * dt);
-      let nz = clampZ(o.z + Math.cos(o.h) * o.sp * dt);
-
-      // Push out of buildings, trees, and cars
-      const prevX = o.x, prevZ = o.z;
-      [nx, nz] = pushOutBuildings(nx, nz, 0.55);
-      if (treeCollide) [nx, nz] = treeCollide(nx, nz);
-
-      // Push out of cruisers
-      for (let c = 0; c < cruisers.length; c++) {
-        const car = cruisers[c];
-        const cdx = nx - car.x;
-        const cdz = nz - car.z;
-        const cd = Math.hypot(cdx, cdz);
-        if (cd < 2.2 && cd > 0.01) {
-          nx = car.x + (cdx / cd) * 2.2;
-          nz = car.z + (cdz / cd) * 2.2;
-        }
-      }
-
-      // Stop at deep water (hAt < -0.9)
-      const nextH = safeH(nx, nz);
-      if (nextH < -0.9) {
-        // Try sliding along shoreline
-        const tx = -Math.cos(o.h), tz = Math.sin(o.h);
-        const s1x = clampX(o.x + tx * o.sp * dt * 0.55);
-        const s1z = clampZ(o.z + tz * o.sp * dt * 0.55);
-        const s2x = clampX(o.x - tx * o.sp * dt * 0.55);
-        const s2z = clampZ(o.z - tz * o.sp * dt * 0.55);
-        const h1 = safeH(s1x, s1z);
-        const h2 = safeH(s2x, s2z);
-        if (h1 >= -0.9 && (h2 < -0.9 || dist2(s1x, s1z, tx, tz) < dist2(s2x, s2z, tx, tz))) {
-          o.x = s1x; o.z = s1z; o.y = h1;
-        } else if (h2 >= -0.9) {
-          o.x = s2x; o.z = s2z; o.y = h2;
-        } else {
-          o.sp *= 0.5;
-        }
-      } else {
-        o.x = nx;
-        o.z = nz;
-        o.y = nextH;
-      }
-
-      // If blocked by a cottage corner, nudge flank angle to sidestep smoothly
-      if (o.sp > 2 && Math.hypot(o.x - prevX, o.z - prevZ) < o.sp * dt * 0.25) {
-        o.flankAngle += 1.2 * dt;
-      }
-
-      o.ph += o.sp * dt * 2.15;
-    }
-  }
-
-  function updateDarts(dt, elk) {
-    for (let i = darts.length - 1; i >= 0; i--) {
-      const d = darts[i];
-      d.life -= dt;
-      if (d.life <= 0) {
-        darts.splice(i, 1);
-        continue;
-      }
-      d.vy -= 2.0 * dt;
-      d.x += d.vx * dt;
-      d.y += d.vy * dt;
-      d.z += d.vz * dt;
-
-      // Hit ground or building
-      if (d.y < safeH(d.x, d.z) || isInBuilding(d.x, d.z, -0.1)) {
-        darts.splice(i, 1);
-        continue;
-      }
-
-      // Hit elk within 1.4m
-      const hDist = Math.hypot(d.x - elk.x, d.z - elk.z);
-      const vDist = Math.abs(d.y - (elk.y + 1.45));
-      if (hDist < 1.4 && vDist < 1.65) {
-        darts.splice(i, 1);
-        tranqTimer = 2.5;
-        playAudio('hit');
-        burst(elk.x, elk.y + 1.5, elk.z, 16, [0.28, 0.95, 0.72], 4.8, 0.2, 0.6, 8);
-        say('Träffad av en bedövningspil! Sicksacka för att undvika dem!', 2100);
-      }
-    }
-  }
-
-  function updateHeli(dt, elk) {
-    if (!heli) return;
-    heli.rotor += dt * 28;
-    heli.tailRotor += dt * 44;
-
-    if (heli.leaving) {
-      const dx = heli.x - elk.x;
-      const dz = heli.z - elk.z;
-      const l = Math.hypot(dx, dz) || 1;
-      const vx = (dx / l) * 28;
-      const vz = (dz / l) * 28;
-      heli.x += vx * dt;
-      heli.z += vz * dt;
-      heli.y += 6 * dt;
-      heli.yaw += wrapAngle(Math.atan2(vx, vz) - heli.yaw) * Math.min(1, dt * 3);
-      heli.pitch += (0.14 - heli.pitch) * Math.min(1, dt * 3);
-      heli.roll *= Math.exp(-3 * dt);
-      if (l > 230) heli = null;
-      return;
-    }
-
-    const focusX = seenByUnit ? elk.x : lastKnownPos.x;
-    const focusZ = seenByUnit ? elk.z : lastKnownPos.z;
-    const orbitR = stars >= 5 ? 17 : 23;
-    const angSpeed = stars >= 5 ? 0.52 : 0.42;
-    heli.orbitAng += angSpeed * dt;
-
-    const wantX = focusX + Math.cos(heli.orbitAng) * orbitR;
-    const wantZ = focusZ + Math.sin(heli.orbitAng) * orbitR;
-    const wantY = Math.max(0, safeH(heli.x, heli.z)) + 26;
-
-    const ax = (wantX - heli.x) * 1.4;
-    const az = (wantZ - heli.z) * 1.4;
-    heli.vx += (clamp(ax, -22, 22) - heli.vx) * Math.min(1, dt * 2.5);
-    heli.vz += (clamp(az, -22, 22) - heli.vz) * Math.min(1, dt * 2.5);
-    heli.x += heli.vx * dt;
-    heli.z += heli.vz * dt;
-    heli.y += (wantY - heli.y) * Math.min(1, dt * 2.2);
-
-    const spd = Math.hypot(heli.vx, heli.vz);
-    if (spd > 1) {
-      const wantYaw = Math.atan2(heli.vx, heli.vz);
-      const yd = wrapAngle(wantYaw - heli.yaw);
-      heli.yaw = wrapAngle(heli.yaw + yd * Math.min(1, dt * 3.0));
-      heli.roll += (clamp(-yd * 0.55, -0.35, 0.35) - heli.roll) * Math.min(1, dt * 4);
-      heli.pitch += (clamp(spd * 0.012, 0, 0.22) - heli.pitch) * Math.min(1, dt * 4);
-    }
-
-    // Searchlight tracking / sweeping
-    let targetSpotX, targetSpotZ;
-    if (seenByUnit) {
-      targetSpotX = elk.x;
-      targetSpotZ = elk.z;
-    } else {
-      // Sweeping search pattern around lastKnownPos
-      targetSpotX = lastKnownPos.x + Math.sin(simTime * 0.75) * 18;
-      targetSpotZ = lastKnownPos.z + Math.cos(simTime * 0.52) * 18;
-    }
-    const trackRate = stars >= 5 ? 2.8 : 1.9;
-    heli.spotX += (targetSpotX - heli.spotX) * Math.min(1, dt * trackRate);
-    heli.spotZ += (targetSpotZ - heli.spotZ) * Math.min(1, dt * trackRate);
-    heli.spotY = Math.max(0, safeH(heli.spotX, heli.spotZ));
-  }
-
-  // ---------- Main Update ----------
-  function update(dtRaw, elk, eye) {
-    const dt = clamp(Number.isFinite(dtRaw) ? dtRaw : 0, 0, 0.1);
-    simTime += dt;
-    if (Array.isArray(eye) && eye.length >= 3) {
-      camEye = [eye[0], eye[1], eye[2]];
-    }
-
-    for (let i = 0; i < bldRamCd.length; i++) {
-      if (bldRamCd[i] > 0) bldRamCd[i] = Math.max(0, bldRamCd[i] - dt);
-    }
-
-    if (tranqTimer > 0) tranqTimer = Math.max(0, tranqTimer - dt);
-    if (sightTimer > 0) sightTimer = Math.max(0, sightTimer - dt);
-    if (spawnCarCd > 0) spawnCarCd = Math.max(0, spawnCarCd - dt);
-    if (spawnRangerCd > 0) spawnRangerCd = Math.max(0, spawnRangerCd - dt);
-    if (carAlarmTimer > 0) carAlarmTimer = Math.max(0, carAlarmTimer - dt);
-    if (warnMsgCd > 0) warnMsgCd = Math.max(0, warnMsgCd - dt);
-    // Slowly cool down low warning heat when below 1 star so accidental single bumps never trap you
-    if (stars === 0 && heat > 0) heat = Math.max(0, heat - dt * 1.8);
-
-    const safeElk = elk && Number.isFinite(elk.x) && Number.isFinite(elk.z)
-      ? elk
-      : { x: 0, y: 0, z: 0, gy: 0, h: 0, sp: 0, swim: false };
-
-    updateProps(dt);
-    checkGallopSmash(safeElk);
-    updateVillagers(dt, safeElk);
-
-    // Police escalation & spawning when wanted
-    const esc = ESCALATION[clamp(stars, 0, 5)];
-    if (stars > 0 && !busted) {
-      const spawnRef = seenByUnit ? safeElk : lastKnownPos;
-      updateRoadRouting(lastKnownPos.x, lastKnownPos.z);
-
-      let activeCars = 0;
-      for (let i = 0; i < cruisers.length; i++) {
-        if (!cruisers[i].leaving) activeCars++;
-      }
-      if (activeCars < esc.cars && spawnCarCd <= 0) {
-        if (spawnCruiser(spawnRef)) {
-          spawnCarCd = 2.6;
-        } else {
-          spawnCarCd = 1.5;
-        }
-      }
-
-      let activeRangers = 0;
-      for (let i = 0; i < officers.length; i++) {
-        if (officers[i].ranger && !officers[i].leaving) activeRangers++;
-      }
-      if (activeRangers < esc.rangers && spawnRangerCd <= 0) {
-        if (spawnRanger(spawnRef)) {
-          spawnRangerCd = 3.0;
-        } else {
-          spawnRangerCd = 1.5;
-        }
-      }
-
-      if (esc.heli && (!heli || heli.leaving)) {
-        spawnHeli(spawnRef);
-      }
-    }
-
-    updateCruisers(dt, safeElk, esc.officers);
-    updateOfficers(dt, safeElk);
-    updateDarts(dt, safeElk);
-    updateHeli(dt, safeElk);
-
-    // Directional GTA Spotting & Clear Evasion (Woods 2×, Lake 1.8×)
-    seenByUnit = false;
-    const inWoods = isInThickForest(safeElk.x, safeElk.z);
-    const inLake = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5);
-    const escapeTime = 12 + stars * 2.5;
-    let escapeRate = 1.0;
-
-    function canUnitSee(ux, uz, uh, fwdRange, rearRange) {
-      const dx = safeElk.x - ux, dz = safeElk.z - uz;
-      const d = Math.hypot(dx, dz);
-      if (d <= rearRange) return true;
-      if (d > fwdRange) return false;
-      const fx = Math.sin(uh), fz = Math.cos(uh);
-      const dot = (dx * fx + dz * fz) / (d || 1);
-      return dot > 0.34; // ~±70 deg forward vision cone
-    }
-
-    if (stars > 0 && !busted) {
-      const concealed = inWoods || inLake;
-      const offFwd = concealed ? 21 : 36;
-      const offRear = concealed ? 9 : 14;
-      const carFwd = concealed ? 24 : 44;
-      const carRear = concealed ? 10 : 15;
-
-      for (let i = 0; i < officers.length; i++) {
-        const o = officers[i];
-        if (o.leaving || o.stunT > 0) continue;
-        if (canUnitSee(o.x, o.z, o.h, offFwd, offRear)) {
-          seenByUnit = true;
-          break;
-        }
-      }
-      if (!seenByUnit) {
-        for (let i = 0; i < cruisers.length; i++) {
-          const c = cruisers[i];
-          if (c.leaving) continue;
-          if (canUnitSee(c.x, c.z, c.h, carFwd, carRear)) {
-            seenByUnit = true;
-            break;
-          }
-        }
-      }
-      if (!seenByUnit && heli && !heli.leaving) {
-        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 10.5 * 10.5) {
-          seenByUnit = true;
-        }
-      }
-
-      if (seenByUnit) {
-        evading = false;
-        evadeTimer = 0;
-        lastKnownPos.x = safeElk.x;
-        lastKnownPos.z = safeElk.z;
-        notifyStars(stars, false);
-      } else if (sightTimer > 0) {
-        evading = false;
-        evadeTimer = 0;
-        notifyStars(stars, false);
-      } else {
-        evading = true;
-        escapeRate = inWoods ? 2.0 : (inLake ? 1.8 : 1.0);
-        evadeTimer += dt * escapeRate;
-        notifyStars(stars, true);
-
-        if (evadeTimer >= escapeTime) {
-          stars = 0;
-          heat = 0;
-          evading = false;
-          evadeTimer = 0;
-          arrestPct = 0;
-          disengageAllPolice();
-          playAudio('escaped');
-          say('UNDKOMMEN! Polisen har tappat spåret.', 3200);
-          notifyStars(0, false);
-          notifyArrest(0);
-        }
-      }
-    }
-
-    // Arrest ("BUSTED") meter
-    if (stars > 0 && !busted) {
-      let closeOfficers = 0;
-      for (let i = 0; i < officers.length; i++) {
-        const o = officers[i];
-        if (o.leaving || o.stunT > 0) continue;
-        if (dist2(o.x, o.z, safeElk.x, safeElk.z) <= 2.8 * 2.8) {
-          closeOfficers++;
-        }
-      }
-
-      if (closeOfficers > 0 && ((safeElk.sp || 0) < 8.5 || tranqTimer > 0)) {
-        const mult = 1 + (closeOfficers - 1) * 0.45;
-        arrestPct = Math.min(1, arrestPct + (dt / 1.45) * mult);
-      } else {
-        arrestPct = Math.max(0, arrestPct - dt * 0.7);
-      }
-      notifyArrest(arrestPct);
-
-      if (arrestPct >= 1) {
-        busted = true;
-        playAudio('busted');
-        if (cb && typeof cb.onBusted === 'function') {
-          cb.onBusted(getStats());
-        }
-      }
-    } else if (!busted && arrestPct > 0) {
-      arrestPct = Math.max(0, arrestPct - dt * 1.2);
-      notifyArrest(arrestPct);
-    }
-
-    // Compute audio & shader spotlight return info
-    let nearestSirenDist = 9999;
-    let activeCruiserCount = 0;
-    for (let i = 0; i < cruisers.length; i++) {
-      const c = cruisers[i];
-      if (c.leaving) continue;
-      activeCruiserCount++;
-      const d = Math.hypot(c.x - safeElk.x, c.z - safeElk.z);
-      if (d < nearestSirenDist) nearestSirenDist = d;
-    }
-
-    let spotPos = [0, 100, 0];
-    let spotDir = [0, -1, 0];
-    let spotOn = 0;
-    let heliDist = 9999;
-    let heliActive = false;
-
-    if (heli) {
-      heliDist = Math.hypot(heli.x - safeElk.x, heli.z - safeElk.z);
-      heliActive = !heli.leaving;
-      if (!heli.leaving) {
-        // Under-nose searchlight gimbal pod at local (0, -0.66, 1.76)
-        const sx = heli.x + Math.sin(heli.yaw) * 1.76;
-        const sy = heli.y - 0.66;
-        const sz = heli.z + Math.cos(heli.yaw) * 1.76;
-        const dx = heli.spotX - sx;
-        const dy = heli.spotY - sy;
-        const dz = heli.spotZ - sz;
-        const dl = Math.hypot(dx, dy, dz) || 1;
-        spotPos = [sx, sy, sz];
-        spotDir = [dx / dl, dy / dl, dz / dl];
-        spotOn = 1;
-      }
-    }
-
-    return {
-      tranqSlow: tranqTimer > 0 ? 0.45 : 1,
-      spotPos,
-      spotDir,
-      spotOn,
-      arrestPct,
-      nearestSirenDist,
-      sirenActive: stars > 0 && activeCruiserCount > 0,
-      heliDist,
-      heliActive,
-      stars,
-      heat,
-      evading,
-      seen: seenByUnit,
-      sightTimer,
-      escapePct: stars > 0 && evading ? clamp(evadeTimer / escapeTime, 0, 1) : 0,
-      escapeRemaining: stars > 0 && evading ? Math.max(0, (escapeTime - evadeTimer) / escapeRate) : 0,
-      escapeMode: inWoods ? 'woods' : (inLake ? 'lake' : 'open'),
-      inWoods,
-    };
-  }
-
-  // ---------- Rendering ----------
   function drawHumanoid(E, bodyM, headM, limbM, u, T, bodyTint, isPanicking) {
     const bob = Math.abs(Math.sin(u.ph)) * (u.sp > 0.5 ? 0.065 : 0);
     const stunTilt = u.stunT > 0 ? Math.min(1, u.stunT * 2.4) * 1.35 : 0;
@@ -13731,14 +12623,10 @@ const POLICE = (() => {
     }
   }
 
-  function draw(E, T) {
-    const renderer = E || eng || (typeof ENG !== 'undefined' ? ENG : null);
-    const M = models || (typeof MODELS !== 'undefined' ? MODELS : null);
-    if (!renderer || !M) return;
-
+  return function draw(renderer, M, tNow, camEye, safeH, entities) {
+    const { props, villagers, cruisers, officers, darts, heli } = entities;
     const ex = camEye[0];
     const ez = camEye[2];
-    const tNow = Number.isFinite(T) ? T : simTime;
     const PM = M.props || {};
     const PL = M.police || {};
     const VL = M.villager || {};
@@ -13931,27 +12819,1333 @@ const POLICE = (() => {
       if (renderer.setCull) renderer.setCull(true);
       renderer.setBlend(false, false, true);
     }
+  };
+})();
+
+
+// === src/police.js ===
+// ============================================================================
+//  The Elk of Bolmsö — Police, Wanted System, Destructible Props & Villagers
+//  Defines global: POLICE
+// ============================================================================
+
+const POLICE = (() => {
+  'use strict';
+
+  const { clamp, wrapAngle, dist2 } = WORLD_SERVICES;
+  const STAR_THRESH = [0, 22, 52, 100, 165, 245];
+
+  // Escalation table indexed by wanted star level (0..5)
+  const ESCALATION = [
+    { cars: 0, officers: 0, rangers: 0, heli: false },
+    { cars: 1, officers: 2, rangers: 0, heli: false },
+    { cars: 2, officers: 3, rangers: 0, heli: false },
+    { cars: 2, officers: 2, rangers: 2, heli: false },
+    { cars: 3, officers: 3, rangers: 3, heli: true },
+    { cars: 4, officers: 4, rangers: 4, heli: true },
+  ];
+
+  // Dependencies initialized by init()
+  let models = null;
+  let bldRamCd = [];
+  let eng = null;
+  let audio = null;
+  let cb = {};
+
+  let spatial = WORLD_SERVICES.create();
+  let routing = createRoadRouting([], spatial.safeH);
+  let village = createVillage({}, spatial, { burst, playAudio });
+
+  // Entities
+  let cruisers = [];
+  let officers = []; // both police officers (ranger: false) and forest rangers (ranger: true)
+  let darts = [];
+  let heli = null;
+
+  // Game / wanted state
+  let heat = 0;
+  let stars = 0;
+  let maxStars = 0;
+  let chaos = 0;
+  let smashed = 0;
+  let carsRammed = 0;
+  let villagersSpooked = 0;
+  let evading = false;
+  let evadeTimer = 0;
+  let sightTimer = 0;
+  let seenByUnit = false;
+  let carAlarmPos = null;
+  let carAlarmTimer = 0;
+  let warnMsgCd = 0;
+  let arrestPct = 0;
+  let busted = false;
+  let tranqTimer = 0;
+  let lastKnownPos = { x: 0, z: 0 };
+
+  let spawnCarCd = 0;
+  let spawnRangerCd = 0;
+  let nextEntityId = 1;
+  let simTime = 0;
+  let camEye = [0, 12, 0];
+
+  // Callback change tracking
+  let lastCbStars = 0;
+  let lastCbEvading = false;
+  let lastCbArrest = -1;
+
+  // ---------- helpers ----------
+  function say(text, ms = 2500) {
+    if (cb && typeof cb.onSay === 'function' && text) cb.onSay(text, ms);
+  }
+
+  function notifyStars(s, ev) {
+    if (s !== lastCbStars || ev !== lastCbEvading) {
+      lastCbStars = s;
+      lastCbEvading = ev;
+      if (cb && typeof cb.onStars === 'function') cb.onStars(s, ev);
+    }
+  }
+
+  function notifyArrest(pct) {
+    if (Math.abs(pct - lastCbArrest) > 0.004 || (pct === 0 && lastCbArrest !== 0) || (pct >= 1 && lastCbArrest < 1)) {
+      lastCbArrest = pct;
+      if (cb && typeof cb.onArrestProgress === 'function') cb.onArrestProgress(pct);
+    }
+  }
+
+  function burst(x, y, z, count, col, speed, size, life, grav) {
+    const e = eng || (typeof ENG !== 'undefined' ? ENG : null);
+    if (e && e.particles && typeof e.particles.burst === 'function') {
+      e.particles.burst(x, y, z, count, col, speed, size, life, grav);
+    }
+  }
+
+  function playAudio(fnName, arg) {
+    const a = audio || (typeof AUDIO !== 'undefined' ? AUDIO : null);
+    if (a && typeof a[fnName] === 'function') {
+      a[fnName](arg);
+    }
+  }
+
+  function starsForHeat(h) {
+    let s = 0;
+    for (let i = 1; i < STAR_THRESH.length; i++) {
+      if (h >= STAR_THRESH[i]) s = i;
+    }
+    return s;
+  }
+
+  function pickCruiserSpawnNode(elkX, elkZ) {
+    if (routing.nodes.length === 0) return -1;
+
+    const tryRange = (minD, maxD) => {
+      const candidates = [];
+      const min2 = minD * minD;
+      const max2 = maxD * maxD;
+      for (let i = 0; i < routing.nodes.length; i++) {
+        const n = routing.nodes[i];
+        if (n.edges.length === 0) continue;
+        if (spatial.safeH(n.x, n.z) < 0.25) continue;
+        const d2 = dist2(n.x, n.z, elkX, elkZ);
+        if (d2 < min2 || d2 > max2) continue;
+
+        let crowded = false;
+        for (let c = 0; c < cruisers.length; c++) {
+          if (dist2(n.x, n.z, cruisers[c].x, cruisers[c].z) < 14 * 14) {
+            crowded = true;
+            break;
+          }
+        }
+        if (!crowded) candidates.push(i);
+      }
+      if (candidates.length === 0) return -1;
+      // Prefer nodes that have a valid route to targetNode
+      const routed = candidates.filter((idx) => routing.distance(idx) < 1e8);
+      const pool = routed.length > 0 ? routed : candidates;
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+
+    let idx = tryRange(85, 130);
+    if (idx < 0) idx = tryRange(65, 175);
+    if (idx < 0) idx = tryRange(40, 260);
+    return idx;
+  }
+
+  // ---------- Wanted / Heat API ----------
+  function addHeat(amount, reason, x, z, chaosBonus) {
+    if (busted) return;
+    const amt = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+    heat += amt;
+
+    const addChaos = chaosBonus !== undefined ? chaosBonus : Math.round(amt * 10);
+    if (addChaos > 0) chaos += addChaos;
+
+    if (Number.isFinite(x) && Number.isFinite(z)) {
+      lastKnownPos.x = x;
+      lastKnownPos.z = z;
+    }
+
+    evadeTimer = 0;
+    evading = false;
+    sightTimer = Math.max(sightTimer, 8);
+
+    const nextStars = starsForHeat(heat);
+    if (nextStars > stars) {
+      stars = nextStars;
+      if (stars > maxStars) maxStars = stars;
+      playAudio('starUp', stars);
+      notifyStars(stars, false);
+    } else if (stars > 0) {
+      notifyStars(stars, false);
+    } else if (heat >= 8 && warnMsgCd <= 0) {
+      warnMsgCd = 3.0;
+      say('Grannarna håller utkik… fortsätt bråka så kommer POLISEN!', 2200);
+    }
+
+    if (cb && typeof cb.onChaos === 'function' && (addChaos > 0 || reason)) {
+      cb.onChaos(chaos, reason || '');
+    }
+  }
+
+  function taxVillager(v) {
+    if (!v || v.taxed) return null;
+    v.taxed = true;
+    burst(v.x, v.y + 1.1, v.z, 16, [0.98, 0.78, 0.25], 5.2, 0.18, 0.6, 11);
+    if (cb && typeof cb.onDropLoot === 'function') {
+      // Big outlaw reward: 2 bonus apples + 1 Fika Kanelbulle turbo boost!
+      cb.onDropLoot('apple', v.x + 0.7, v.z + 0.5);
+      cb.onDropLoot('apple', v.x - 0.7, v.z - 0.5);
+      cb.onDropLoot('fika', v.x, v.z + 0.9);
+    }
+    return 'bundle';
+  }
+
+  // ---------- Prop Launching & Ramming ----------
+  function smashProp(p, dirX, dirZ, elkSpeed) {
+    const spec = p.spec;
+    village.launchProp(p, dirX, dirZ, elkSpeed, true);
+    if (cb && cb.onPropSmash) cb.onPropSmash(p.idx, p.x, p.z);
+    let outMsg = spec.msg;
+    let heatAmt = spec.heat;
+    if (p.t === 'crate') {
+      burst(p.x, p.y + 0.6, p.z, 10, [0.88, 0.14, 0.10], 5.6, 0.24, 0.8, 13);
+      if (cb && typeof cb.onDropLoot === 'function') {
+        cb.onDropLoot('apple', p.x + dirX * 1.1, p.z + dirZ * 1.1);
+        cb.onDropLoot(Math.random() < 0.35 ? 'fika' : 'apple', p.x - dirZ * 1.0, p.z + dirX * 1.0);
+      }
+      heatAmt = 22;
+      outMsg = 'Plundrade en äpplelåda! Extraäpplen rullade ut! +Efterlyst';
+    }
+    playAudio('smash', spec.sound);
+    smashed++;
+    addHeat(heatAmt, outMsg, p.x, p.z, spec.chaos);
+    return outMsg;
+  }
+
+  function ram(elkX, elkZ, elkHeading, elkSpeed) {
+    if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) {
+      return { hit: false, hitCount: 0 };
+    }
+    const h = Number.isFinite(elkHeading) ? elkHeading : 0;
+    const sp = Number.isFinite(elkSpeed) ? elkSpeed : 0;
+    const fx = Math.sin(h);
+    const fz = Math.cos(h);
+    const ix = elkX + fx * 2.6;
+    const iz = elkZ + fz * 2.6;
+    const nx = elkX + fx * 1.1;
+    const nz = elkZ + fz * 1.1;
+
+    let hitCount = 0;
+    let bestMsg = null;
+    let bestPrio = -1;
+    const recordMsg = (msg, prio) => {
+      if (prio > bestPrio) {
+        bestPrio = prio;
+        bestMsg = msg;
+      }
+    };
+
+    const getDir = (tx, tz) => {
+      let dx = tx - elkX;
+      let dz = tz - elkZ;
+      const l = Math.hypot(dx, dz);
+      if (l > 0.01) {
+        dx = dx / l * 0.55 + fx * 0.45;
+        dz = dz / l * 0.55 + fz * 0.45;
+      } else {
+        dx = fx;
+        dz = fz;
+      }
+      const nl = Math.hypot(dx, dz) || 1;
+      return [dx / nl, dz / nl];
+    };
+
+    // 1. Destructible props & parked cars
+    for (let i = 0; i < village.props.length; i++) {
+      const p = village.props[i];
+      if (!p.spec.isCar) {
+        if (p.state !== 'intact') continue;
+        const r = 2.3 + p.spec.radius * 0.65;
+        const rNear = 1.85 + p.spec.radius * 0.65;
+        if (dist2(p.x, p.z, ix, iz) <= r * r || dist2(p.x, p.z, nx, nz) <= rNear * rNear) {
+          const [dx, dz] = getDir(p.x, p.z);
+          const msg = smashProp(p, dx, dz, sp);
+          hitCount++;
+          recordMsg(msg, 2);
+        }
+      } else {
+        if (p.ramCd > 0) continue;
+        const r = 2.3 + 1.85;
+        if (dist2(p.x, p.z, ix, iz) <= r * r || dist2(p.x, p.z, nx, nz) <= (r - 0.3) * (r - 0.3)) {
+          const [dx, dz] = getDir(p.x, p.z);
+          const wasIntact = p.state === 'intact';
+          p.state = 'damaged';
+          p.ramCd = 1.5;
+          p.dmgTilt = (Math.random() < 0.5 ? -1 : 1) * (0.05 + Math.random() * 0.04);
+          p.vx += dx * 5.8;
+          p.vz += dz * 5.8;
+          burst(p.x - dx * 1.1, p.y + 0.9, p.z - dz * 1.1, 14, [1.0, 0.85, 0.28], 7.0, 0.18, 0.55, 14);
+          burst(p.x - dx * 1.0, p.y + 1.0, p.z - dz * 1.0, 8, [0.7, 0.74, 0.78], 5.2, 0.22, 0.65, 15);
+          playAudio('smash', 'car');
+          playAudio('carAlarm');
+          carAlarmPos = { x: p.x, z: p.z };
+          carAlarmTimer = 11.0;
+          if (cb && typeof cb.onCarAlarm === 'function') cb.onCarAlarm(p.x, p.z);
+          if (wasIntact) carsRammed++;
+          addHeat(30, 'Stångade en parkerad Volvo!', p.x, p.z, 350);
+          hitCount++;
+          recordMsg('Billarmet tjuter! Vargarna skräms och polisen blir distraherad!', 4);
+        }
+      }
+    }
+
+    // 2. Police cruisers
+    for (let i = 0; i < cruisers.length; i++) {
+      const c = cruisers[i];
+      if (c.ramCd > 0) continue;
+      const r = 2.3 + 2.05;
+      if (dist2(c.x, c.z, ix, iz) <= r * r || dist2(c.x, c.z, nx, nz) <= (r - 0.25) * (r - 0.25)) {
+        const [dx, dz] = getDir(c.x, c.z);
+        c.ramCd = 1.4;
+        c.stunT = 1.0;
+        c.sp *= 0.25;
+        c.shoveVx += dx * 9.5;
+        c.shoveVz += dz * 9.5;
+        c.roll = (Math.random() < 0.5 ? -1 : 1) * 0.22;
+        burst(c.x - dx * 1.2, c.y + 0.95, c.z - dz * 1.2, 16, [1.0, 0.86, 0.28], 7.5, 0.2, 0.55, 14);
+        burst(c.x, c.y + 1.4, c.z, 8, [0.25, 0.55, 1.0], 5.5, 0.18, 0.55, 13);
+        playAudio('smash', 'car');
+        carsRammed++;
+        addHeat(35, 'Stångade en polisbil med hornen!', c.x, c.z, 400);
+        hitCount++;
+        recordMsg('Stångade en polisbil med hornen!', 6);
+      }
+    }
+
+    // 3. Police officers & Forest rangers
+    for (let i = 0; i < officers.length; i++) {
+      const o = officers[i];
+      if (o.ramCd > 0) continue;
+      const r = 2.3 + 0.9;
+      if (dist2(o.x, o.z, ix, iz) <= r * r || dist2(o.x, o.z, nx, nz) <= (r - 0.2) * (r - 0.2)) {
+        const [dx, dz] = getDir(o.x, o.z);
+        o.ramCd = 1.1;
+        o.stunT = 2.2;
+        o.kvx = dx * 10.5;
+        o.kvy = 3.4;
+        o.kvz = dz * 10.5;
+        burst(o.x, o.y + 1.1, o.z, 10, [0.95, 0.92, 0.72], 5.0, 0.18, 0.5, 12);
+        playAudio('hit');
+        addHeat(30, 'Puffade en polis med hornen!', o.x, o.z, 300);
+        hitCount++;
+        recordMsg(
+          o.ranger
+            ? 'Puffade en skogvaktare med hornen! +Efterlyst'
+            : 'Puffade en polis med hornen! +Efterlyst',
+          5
+        );
+      }
+    }
+
+    // 4. Villagers
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
+      if (v.ramCd > 0) continue;
+      const r = 2.3 + 0.85;
+      if (dist2(v.x, v.z, ix, iz) <= r * r || dist2(v.x, v.z, nx, nz) <= (r - 0.2) * (r - 0.2)) {
+        const [dx, dz] = getDir(v.x, v.z);
+        v.ramCd = 2.0;
+        if (v.state !== 'panic') villagersSpooked++;
+        v.state = 'panic';
+        v.panicT = 14;
+        v.called = true;
+        v.h = Math.atan2(dx, dz);
+        burst(v.x, v.y + 1.0, v.z, 8, [0.95, 0.9, 0.7], 4.2, 0.16, 0.45, 11);
+        playAudio('hit');
+        const lootKind = taxVillager(v);
+        addHeat(24, 'Älgskatt på en bybo!', v.x, v.z, 220);
+        hitCount++;
+        recordMsg(
+          lootKind
+            ? 'Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!'
+            : 'Rusade mot en bybo! Hen ringde 112!',
+          4
+        );
+      }
+    }
+
+    // 5. Buildings (rattling walls with 2.5s cooldown per building)
+    {
+      const i = SOLID.hit(spatial.buildings, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
+      if (i >= 0) {
+        bldRamCd[i] = 2.5;
+        const gy = spatial.safeH(ix, iz);
+        burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
+        burst(ix, gy + 1.3, iz, 8, [0.84, 0.80, 0.72], 4.0, 0.26, 0.6, 8);
+        playAudio('smash', 'wood');
+        addHeat(12, 'Skallade en stuga!', ix, iz, 120);
+        hitCount++;
+        recordMsg('Skallade en stuga! Den arga ägaren ringde 112!', 1);
+      }
+    }
+
+    if (bestMsg) say(bestMsg, 2600);
+    return { hit: hitCount > 0, hitCount };
+  }
+
+  function checkGallopSmash(elk) {
+    if (!busted) village.checkGallopSmash(elk, smashProp, say);
+  }
+
+  // ---------- Bellow ----------
+  function bellow(elkX, elkZ) {
+    if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) return;
+    let scaredAny = false;
+    let taxedLoot = null;
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
+      const d2 = dist2(v.x, v.z, elkX, elkZ);
+      if (d2 <= 28 * 28) {
+        if (v.state !== 'panic') {
+          v.state = 'panic';
+          v.panicT = 10 + Math.random() * 5;
+          v.callT = 1.4 + Math.random() * 2.2;
+          v.called = false;
+          villagersSpooked++;
+          scaredAny = true;
+        } else {
+          v.panicT = Math.max(v.panicT, 10);
+        }
+        if (d2 <= 18 * 18 && !v.taxed) {
+          taxedLoot = taxVillager(v);
+          v.called = true;
+          addHeat(24, 'Vrålade fram älgskatt från en bybo!', v.x, v.z, 220);
+        }
+      }
+    }
+
+    // Alert nearby police units to elk's exact position
+    if (stars > 0) {
+      let alerted = false;
+      for (let i = 0; i < cruisers.length; i++) {
+        if (!cruisers[i].leaving && dist2(cruisers[i].x, cruisers[i].z, elkX, elkZ) < 110 * 110) {
+          alerted = true;
+          break;
+        }
+      }
+      if (!alerted) {
+        for (let i = 0; i < officers.length; i++) {
+          if (!officers[i].leaving && dist2(officers[i].x, officers[i].z, elkX, elkZ) < 95 * 95) {
+            alerted = true;
+            break;
+          }
+        }
+      }
+      if (!alerted && heli && !heli.leaving) alerted = true;
+
+      if (alerted) {
+        lastKnownPos.x = elkX;
+        lastKnownPos.z = elkZ;
+        evading = false;
+        evadeTimer = 0;
+        sightTimer = Math.max(sightTimer, 6);
+        notifyStars(stars, false);
+      }
+    }
+    if (taxedLoot) {
+      say('Rånade en bybo! +2 extraäpplen och fikaturbo, men polisen är larmad!', 2800);
+    } else if (scaredAny && stars === 0) {
+      say('Ditt mäktiga älgvrål skrämde byborna!', 2000);
+    }
+  }
+
+  // ---------- Spawning ----------
+  function spawnCruiser(refPos) {
+    const nodeIdx = pickCruiserSpawnNode(refPos.x, refPos.z);
+    if (nodeIdx < 0) return false;
+    const node = routing.nodes[nodeIdx];
+    let nextIdx = routing.nextHop(nodeIdx);
+    if (nextIdx < 0 || nextIdx === nodeIdx) {
+      nextIdx = node.edges.length > 0 ? node.edges[0].to : nodeIdx;
+    }
+    const nextN = routing.nodes[nextIdx];
+    const h = nextN && nextIdx !== nodeIdx
+      ? Math.atan2(nextN.x - node.x, nextN.z - node.z)
+      : Math.atan2(lastKnownPos.x - node.x, lastKnownPos.z - node.z);
+
+    cruisers.push({
+      id: nextEntityId++,
+      x: node.x,
+      y: spatial.safeH(node.x, node.z),
+      z: node.z,
+      h,
+      sp: 10,
+      steer: 0,
+      wheelPh: 0,
+      roll: 0,
+      curNode: nodeIdx,
+      nextNode: nextIdx,
+      passengers: 2,
+      deployCd: 0.5,
+      ramCd: 0,
+      stunT: 0,
+      shoveVx: 0,
+      shoveVz: 0,
+      leaving: false,
+      leaveT: 0,
+    });
+    return true;
+  }
+
+  function spawnOfficerAt(x, z, heading, isRanger) {
+    const px = spatial.clampX(x);
+    const pz = spatial.clampZ(z);
+    officers.push({
+      id: nextEntityId++,
+      ranger: !!isRanger,
+      x: px,
+      y: spatial.safeH(px, pz),
+      z: pz,
+      h: Number.isFinite(heading) ? heading : 0,
+      sp: 0,
+      ph: Math.random() * 6.28,
+      stunT: 0,
+      ramCd: 0,
+      kvx: 0,
+      kvy: 0,
+      kvz: 0,
+      shootCd: isRanger ? (1.4 + Math.random() * 1.4) : 0,
+      aimT: 0,
+      flankAngle: (Math.random() - 0.5) * 2.2,
+      leaving: false,
+      leaveT: 0,
+    });
+  }
+
+  function spawnRanger(refPos) {
+    for (let attempt = 0; attempt < 22; attempt++) {
+      const ang = Math.random() * Math.PI * 2;
+      const d = 60 + Math.random() * 32;
+      const sx = spatial.clampX(refPos.x + Math.cos(ang) * d);
+      const sz = spatial.clampZ(refPos.z + Math.sin(ang) * d);
+      if (dist2(sx, sz, refPos.x, refPos.z) < 52 * 52) continue;
+      if (spatial.safeH(sx, sz) < 0.35) continue;
+      if (spatial.isInBuilding(sx, sz, 1.5)) continue;
+      spawnOfficerAt(sx, sz, Math.atan2(refPos.x - sx, refPos.z - sz), true);
+      return true;
+    }
+    return false;
+  }
+
+  function spawnHeli(elk) {
+    const ang = Math.random() * Math.PI * 2;
+    const hx = elk.x + Math.cos(ang) * 145;
+    const hz = elk.z + Math.sin(ang) * 145;
+    const hy = Math.max(0, spatial.safeH(hx, hz)) + 28;
+    heli = {
+      x: hx,
+      y: hy,
+      z: hz,
+      vx: 0,
+      vz: 0,
+      yaw: Math.atan2(elk.x - hx, elk.z - hz),
+      pitch: 0,
+      roll: 0,
+      rotor: 0,
+      tailRotor: 0,
+      orbitAng: ang,
+      spotX: lastKnownPos.x,
+      spotZ: lastKnownPos.z,
+      spotY: Math.max(0, spatial.safeH(lastKnownPos.x, lastKnownPos.z)),
+      leaving: false,
+    };
+  }
+
+  function disengageAllPolice() {
+    for (let i = 0; i < cruisers.length; i++) {
+      cruisers[i].leaving = true;
+      cruisers[i].leaveT = 0;
+    }
+    for (let i = 0; i < officers.length; i++) {
+      officers[i].leaving = true;
+      officers[i].leaveT = 0;
+    }
+    if (heli) heli.leaving = true;
+    darts = [];
+  }
+
+  // ---------- Per-frame Updates ----------
+  function updateCruisers(dt, elk, maxOfficers) {
+    const activeOfficerCount = () => {
+      let n = 0;
+      for (let i = 0; i < officers.length; i++) {
+        if (!officers[i].ranger && !officers[i].leaving) n++;
+      }
+      return n;
+    };
+
+    for (let i = cruisers.length - 1; i >= 0; i--) {
+      const c = cruisers[i];
+      if (c.ramCd > 0) c.ramCd = Math.max(0, c.ramCd - dt);
+      if (c.deployCd > 0) c.deployCd = Math.max(0, c.deployCd - dt);
+      if (c.stunT > 0) c.stunT = Math.max(0, c.stunT - dt);
+      c.roll *= Math.exp(-5 * dt);
+
+      const dElk = Math.hypot(elk.x - c.x, elk.z - c.z);
+
+      if (c.leaving) {
+        c.leaveT += dt;
+        if (dElk > 125 || c.leaveT > 11) {
+          cruisers.splice(i, 1);
+          continue;
+        }
+      } else if (stars > 0 && dElk > 220) {
+        // Recycle very distant cruiser so reinforcements can spawn closer
+        cruisers.splice(i, 1);
+        continue;
+      }
+
+      // Advance along road waypoint graph
+      let wpX = lastKnownPos.x;
+      let wpZ = lastKnownPos.z;
+      let atFinalRoadNode = false;
+
+      if (routing.nodes.length > 0) {
+        if (c.curNode < 0 || c.curNode >= routing.nodes.length) {
+          c.curNode = routing.nearest(c.x, c.z, true);
+        }
+        if (c.nextNode < 0 || c.nextNode >= routing.nodes.length) {
+          c.nextNode = c.curNode;
+        }
+
+        const nextN = routing.nodes[c.nextNode];
+        if (nextN) {
+          const distToNext = Math.hypot(nextN.x - c.x, nextN.z - c.z);
+          if (distToNext < 6.0) {
+            c.curNode = c.nextNode;
+            if (c.leaving) {
+              // Pick neighbor farthest from elk
+              const edges = routing.nodes[c.curNode].edges;
+              let bestTo = c.curNode;
+              let bestD = -1;
+              for (let e = 0; e < edges.length; e++) {
+                const cand = routing.nodes[edges[e].to];
+                const d = dist2(cand.x, cand.z, elk.x, elk.z);
+                if (d > bestD) {
+                  bestD = d;
+                  bestTo = edges[e].to;
+                }
+              }
+              c.nextNode = bestTo;
+            } else {
+              const hop = routing.nextHop(c.curNode);
+              if (hop >= 0 && hop !== c.curNode) {
+                c.nextNode = hop;
+              } else {
+                atFinalRoadNode = true;
+              }
+            }
+          } else if (!c.leaving && c.curNode === routing.target && c.nextNode === routing.target) {
+            atFinalRoadNode = true;
+          }
+
+          const destN = routing.nodes[c.nextNode];
+          if (destN) {
+            wpX = destN.x;
+            wpZ = destN.z;
+            // keep right: aim for the right-hand lane of the road towards the next node
+            const lx = destN.x - c.x, lz = destN.z - c.z, ll = Math.hypot(lx, lz);
+            if (ll > 6) {
+              const adv = TRAFFIC.advise('pol' + i, c.x, c.z, Math.atan2(lx, lz), 'police', true);
+              wpX += -lz / ll * adv.off; wpZ += lx / ll * adv.off;
+            }
+          }
+        }
+      }
+
+      // Compute desired speed & steering
+      const dx = wpX - c.x;
+      const dz = wpZ - c.z;
+      const dWp = Math.hypot(dx, dz);
+      let wantH = dWp > 0.5 ? Math.atan2(dx, dz) : c.h;
+
+      // Avoid colliding into other cruisers
+      let blockedAhead = false;
+      for (let j = 0; j < cruisers.length; j++) {
+        if (i === j) continue;
+        const o = cruisers[j];
+        const ox2 = o.x - c.x;
+        const oz2 = o.z - c.z;
+        const od = Math.hypot(ox2, oz2);
+        if (od < 7.5 && od > 0.01) {
+          const fwdDot = (ox2 * Math.sin(c.h) + oz2 * Math.cos(c.h)) / od;
+          if (fwdDot > 0.55) blockedAhead = true;
+          if (od < 4.5) {
+            c.x -= (ox2 / od) * (4.5 - od) * 0.25;
+            c.z -= (oz2 / od) * (4.5 - od) * 0.25;
+          }
+        }
+      }
+
+      const dTarget = Math.hypot(lastKnownPos.x - c.x, lastKnownPos.z - c.z);
+      const maxSpd = c.leaving ? 12 : (13 + stars * 1.0);
+      let targetSpd = maxSpd;
+
+      if (c.stunT > 0 || blockedAhead) {
+        targetSpd = 0;
+      } else if (!c.leaving) {
+        if (dElk < 18 || (atFinalRoadNode && dTarget < 24) || (atFinalRoadNode && dWp < 6)) {
+          targetSpd = 0;
+        } else if (dElk < 26) {
+          targetSpd = maxSpd * 0.45;
+        }
+      }
+
+      // Slow down on tight corners
+      const angDiff = wrapAngle(wantH - c.h);
+      if (Math.abs(angDiff) > 0.55 && targetSpd > 0) {
+        targetSpd *= Math.max(0.45, 1 - Math.abs(angDiff) * 0.32);
+      }
+
+      // Water probe ahead: cruisers NEVER enter water
+      const p1x = c.x + Math.sin(c.h) * 4.0;
+      const p1z = c.z + Math.cos(c.h) * 4.0;
+      const p2x = c.x + Math.sin(c.h) * 7.5;
+      const p2z = c.z + Math.cos(c.h) * 7.5;
+      if (spatial.safeH(p1x, p1z) < 0.22 || spatial.safeH(p2x, p2z) < 0.22) {
+        targetSpd = 0;
+      }
+
+      // Apply acceleration / braking
+      const accel = targetSpd > c.sp ? 7.5 : 13.0;
+      c.sp += clamp(targetSpd - c.sp, -accel * dt, accel * dt);
+      if (c.sp < 0.05 && targetSpd === 0) c.sp = 0;
+
+      // Smooth steering
+      if (c.sp > 0.3 && c.stunT <= 0) {
+        const turnRate = 2.6 * Math.min(1, c.sp / 5);
+        const turnStep = clamp(angDiff, -turnRate * dt, turnRate * dt);
+        c.h = wrapAngle(c.h + turnStep);
+        c.steer += (clamp(angDiff * 0.7, -0.45, 0.45) - c.steer) * Math.min(1, dt * 8);
+      } else {
+        c.steer *= Math.exp(-6 * dt);
+      }
+
+      // Move cruiser (forward + shove)
+      const moveX = (Math.sin(c.h) * c.sp + c.shoveVx) * dt;
+      const moveZ = (Math.cos(c.h) * c.sp + c.shoveVz) * dt;
+      let nx = spatial.clampX(c.x + moveX);
+      let nz = spatial.clampZ(c.z + moveZ);
+
+      [nx, nz] = spatial.pushOutBuildings(nx, nz, 1.35);
+
+      if (spatial.safeH(nx, nz) >= 0.18) {
+        c.x = nx;
+        c.z = nz;
+        c.y = spatial.safeH(c.x, c.z);
+        TRAFFIC.report('pol' + i, c.x, c.z, c.h, c.sp, 'police');
+      } else {
+        c.sp = 0;
+        c.shoveVx *= -0.2;
+        c.shoveVz *= -0.2;
+      }
+
+      const shDamp = Math.exp(-6.5 * dt);
+      c.shoveVx *= shDamp;
+      c.shoveVz *= shDamp;
+      if (Math.hypot(c.shoveVx, c.shoveVz) < 0.05) {
+        c.shoveVx = c.shoveVz = 0;
+      }
+
+      c.wheelPh += (c.sp * dt) / 0.36;
+
+      // Deploy police officers on foot when near target or stopped close by
+      if (
+        !c.leaving &&
+        c.passengers > 0 &&
+        c.deployCd <= 0 &&
+        stars > 0 &&
+        activeOfficerCount() < maxOfficers &&
+        (dElk < 30 || dTarget < 28 || (atFinalRoadNode && c.sp < 3.5))
+      ) {
+        const side = c.passengers % 2 === 0 ? 1 : -1;
+        const rx = Math.cos(c.h) * 1.75 * side;
+        const rz = -Math.sin(c.h) * 1.75 * side;
+        let oxs = c.x + rx;
+        let ozs = c.z + rz;
+        if (spatial.safeH(oxs, ozs) < 0.1 || spatial.isInBuilding(oxs, ozs, 0.6)) {
+          oxs = c.x - rx;
+          ozs = c.z - rz;
+        }
+        if (spatial.safeH(oxs, ozs) >= -0.2) {
+          spawnOfficerAt(oxs, ozs, Math.atan2(elk.x - oxs, elk.z - ozs), false);
+          c.passengers--;
+          c.deployCd = 0.85;
+        }
+      }
+    }
+  }
+
+  function updateOfficers(dt, elk) {
+    for (let i = officers.length - 1; i >= 0; i--) {
+      const o = officers[i];
+      if (o.ramCd > 0) o.ramCd = Math.max(0, o.ramCd - dt);
+      if (o.shootCd > 0) o.shootCd = Math.max(0, o.shootCd - dt);
+      if (o.aimT > 0) o.aimT = Math.max(0, o.aimT - dt);
+
+      const dElk = Math.hypot(elk.x - o.x, elk.z - o.z);
+
+      if (o.leaving) {
+        o.leaveT += dt;
+        if (dElk > 95 || o.leaveT > 9) {
+          officers.splice(i, 1);
+          continue;
+        }
+      } else if (stars > 0 && dElk > 190) {
+        officers.splice(i, 1);
+        continue;
+      }
+
+      // Stunned / knocked back by antler ram
+      if (o.stunT > 0) {
+        o.stunT = Math.max(0, o.stunT - dt);
+        o.kvy -= 16 * dt;
+        let nx = spatial.clampX(o.x + o.kvx * dt);
+        let nz = spatial.clampZ(o.z + o.kvz * dt);
+        [nx, nz] = spatial.pushOutBuildings(nx, nz, 0.55);
+        if (spatial.safeH(nx, nz) > -0.95) {
+          o.x = nx;
+          o.z = nz;
+        }
+        o.y += o.kvy * dt;
+        const gy = spatial.safeH(o.x, o.z);
+        if (o.y <= gy) {
+          o.y = gy;
+          o.kvy = 0;
+          o.kvx *= Math.exp(-8 * dt);
+          o.kvz *= Math.exp(-8 * dt);
+        }
+        o.sp = 0;
+        continue;
+      }
+
+      // Determine chase / investigate / disengage target
+      let tx, tz;
+      if (o.leaving) {
+        // Jog away from elk
+        const dx = o.x - elk.x;
+        const dz = o.z - elk.z;
+        const l = Math.hypot(dx, dz) || 1;
+        tx = o.x + (dx / l) * 30;
+        tz = o.z + (dz / l) * 30;
+      } else if (seenByUnit) {
+        // Slight flanking offset so multiple officers surround the elk
+        const fDist = dElk > 5 ? 1.8 : 0.4;
+        tx = elk.x + Math.cos(o.flankAngle + simTime * 0.25) * fDist;
+        tz = elk.z + Math.sin(o.flankAngle + simTime * 0.25) * fDist;
+      } else if (carAlarmTimer > 0 && carAlarmPos && dist2(o.x, o.z, carAlarmPos.x, carAlarmPos.z) < 42 * 42) {
+        tx = carAlarmPos.x + Math.cos(o.flankAngle) * 3.5;
+        tz = carAlarmPos.z + Math.sin(o.flankAngle) * 3.5;
+      } else {
+        tx = lastKnownPos.x + Math.cos(o.flankAngle) * 3.0;
+        tz = lastKnownPos.z + Math.sin(o.flankAngle) * 3.0;
+      }
+
+      let dx = tx - o.x;
+      let dz = tz - o.z;
+      const distT = Math.hypot(dx, dz);
+
+      // Ranger tranquilizer dart firing
+      if (
+        o.ranger &&
+        !o.leaving &&
+        seenByUnit &&
+        !busted &&
+        dElk < 28 &&
+        dElk > 4.2 &&
+        o.shootCd <= 0 &&
+        spatial.hasClearLOS(o.x, o.z, elk.x, elk.z)
+      ) {
+        const leadT = Math.min(0.55, dElk / 28) * 0.55;
+        const aimX = elk.x + Math.sin(elk.h || 0) * (elk.sp || 0) * leadT;
+        const aimZ = elk.z + Math.cos(elk.h || 0) * (elk.sp || 0) * leadT;
+        const aimY = elk.y + 1.45;
+        const sx = o.x;
+        const sy = o.y + 1.38;
+        const sz = o.z;
+        const ddx = aimX - sx;
+        const ddy = aimY - sy + 0.22 * (dElk / 28); // subtle arc compensation
+        const ddz = aimZ - sz;
+        const dl = Math.hypot(ddx, ddy, ddz) || 1;
+        const dartSpd = 28;
+        darts.push({
+          x: sx,
+          y: sy,
+          z: sz,
+          vx: (ddx / dl) * dartSpd,
+          vy: (ddy / dl) * dartSpd,
+          vz: (ddz / dl) * dartSpd,
+          life: 1.9,
+        });
+        o.h = Math.atan2(ddx, ddz);
+        o.shootCd = 3.0 + Math.random() * 0.5;
+        o.aimT = 0.55;
+        playAudio('dart');
+      }
+
+      // Base speed
+      let maxSpd = o.leaving ? 4.2 : (o.ranger ? 8.6 : 7.5);
+      const curH = spatial.safeH(o.x, o.z);
+      if (curH < 0) {
+        // Slowed in shallow water
+        maxSpd *= clamp(1 + curH * 0.6, 0.45, 1.0);
+      }
+
+      // Slow down slightly while aiming a shot or when at destination
+      if (o.aimT > 0.2) maxSpd *= 0.45;
+      if (distT < 1.2 && !o.leaving) maxSpd = 0;
+
+      // Separation from other officers
+      let sepX = 0, sepZ = 0;
+      for (let j = 0; j < officers.length; j++) {
+        if (i === j) continue;
+        const other = officers[j];
+        const sx = o.x - other.x;
+        const sz = o.z - other.z;
+        const sd = Math.hypot(sx, sz);
+        if (sd < 1.3 && sd > 0.001) {
+          sepX += (sx / sd) * (1.3 - sd) * 2.5;
+          sepZ += (sz / sd) * (1.3 - sd) * 2.5;
+        }
+      }
+
+      if (distT > 0.1) {
+        dx = dx / distT + sepX * 0.35;
+        dz = dz / distT + sepZ * 0.35;
+        const wantH = Math.atan2(dx, dz);
+        o.h += wrapAngle(wantH - o.h) * Math.min(1, dt * 8.5);
+      }
+
+      o.sp += (maxSpd - o.sp) * Math.min(1, dt * 7);
+
+      let nx = spatial.clampX(o.x + Math.sin(o.h) * o.sp * dt);
+      let nz = spatial.clampZ(o.z + Math.cos(o.h) * o.sp * dt);
+
+      // Push out of buildings, trees, and cars
+      const prevX = o.x, prevZ = o.z;
+      [nx, nz] = spatial.pushOutBuildings(nx, nz, 0.55);
+      if (spatial.treeCollide) [nx, nz] = spatial.treeCollide(nx, nz);
+
+      // Push out of cruisers
+      for (let c = 0; c < cruisers.length; c++) {
+        const car = cruisers[c];
+        const cdx = nx - car.x;
+        const cdz = nz - car.z;
+        const cd = Math.hypot(cdx, cdz);
+        if (cd < 2.2 && cd > 0.01) {
+          nx = car.x + (cdx / cd) * 2.2;
+          nz = car.z + (cdz / cd) * 2.2;
+        }
+      }
+
+      // Stop at deep water (hAt < -0.9)
+      const nextH = spatial.safeH(nx, nz);
+      if (nextH < -0.9) {
+        // Try sliding along shoreline
+        const tx = -Math.cos(o.h), tz = Math.sin(o.h);
+        const s1x = spatial.clampX(o.x + tx * o.sp * dt * 0.55);
+        const s1z = spatial.clampZ(o.z + tz * o.sp * dt * 0.55);
+        const s2x = spatial.clampX(o.x - tx * o.sp * dt * 0.55);
+        const s2z = spatial.clampZ(o.z - tz * o.sp * dt * 0.55);
+        const h1 = spatial.safeH(s1x, s1z);
+        const h2 = spatial.safeH(s2x, s2z);
+        if (h1 >= -0.9 && (h2 < -0.9 || dist2(s1x, s1z, tx, tz) < dist2(s2x, s2z, tx, tz))) {
+          o.x = s1x; o.z = s1z; o.y = h1;
+        } else if (h2 >= -0.9) {
+          o.x = s2x; o.z = s2z; o.y = h2;
+        } else {
+          o.sp *= 0.5;
+        }
+      } else {
+        o.x = nx;
+        o.z = nz;
+        o.y = nextH;
+      }
+
+      // If blocked by a cottage corner, nudge flank angle to sidestep smoothly
+      if (o.sp > 2 && Math.hypot(o.x - prevX, o.z - prevZ) < o.sp * dt * 0.25) {
+        o.flankAngle += 1.2 * dt;
+      }
+
+      o.ph += o.sp * dt * 2.15;
+    }
+  }
+
+  function updateDarts(dt, elk) {
+    for (let i = darts.length - 1; i >= 0; i--) {
+      const d = darts[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        darts.splice(i, 1);
+        continue;
+      }
+      d.vy -= 2.0 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+
+      // Hit ground or building
+      if (d.y < spatial.safeH(d.x, d.z) || spatial.isInBuilding(d.x, d.z, -0.1)) {
+        darts.splice(i, 1);
+        continue;
+      }
+
+      // Hit elk within 1.4m
+      const hDist = Math.hypot(d.x - elk.x, d.z - elk.z);
+      const vDist = Math.abs(d.y - (elk.y + 1.45));
+      if (hDist < 1.4 && vDist < 1.65) {
+        darts.splice(i, 1);
+        tranqTimer = 2.5;
+        playAudio('hit');
+        burst(elk.x, elk.y + 1.5, elk.z, 16, [0.28, 0.95, 0.72], 4.8, 0.2, 0.6, 8);
+        say('Träffad av en bedövningspil! Sicksacka för att undvika dem!', 2100);
+      }
+    }
+  }
+
+  function updateHeli(dt, elk) {
+    if (!heli) return;
+    heli.rotor += dt * 28;
+    heli.tailRotor += dt * 44;
+
+    if (heli.leaving) {
+      const dx = heli.x - elk.x;
+      const dz = heli.z - elk.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const vx = (dx / l) * 28;
+      const vz = (dz / l) * 28;
+      heli.x += vx * dt;
+      heli.z += vz * dt;
+      heli.y += 6 * dt;
+      heli.yaw += wrapAngle(Math.atan2(vx, vz) - heli.yaw) * Math.min(1, dt * 3);
+      heli.pitch += (0.14 - heli.pitch) * Math.min(1, dt * 3);
+      heli.roll *= Math.exp(-3 * dt);
+      if (l > 230) heli = null;
+      return;
+    }
+
+    const focusX = seenByUnit ? elk.x : lastKnownPos.x;
+    const focusZ = seenByUnit ? elk.z : lastKnownPos.z;
+    const orbitR = stars >= 5 ? 17 : 23;
+    const angSpeed = stars >= 5 ? 0.52 : 0.42;
+    heli.orbitAng += angSpeed * dt;
+
+    const wantX = focusX + Math.cos(heli.orbitAng) * orbitR;
+    const wantZ = focusZ + Math.sin(heli.orbitAng) * orbitR;
+    const wantY = Math.max(0, spatial.safeH(heli.x, heli.z)) + 26;
+
+    const ax = (wantX - heli.x) * 1.4;
+    const az = (wantZ - heli.z) * 1.4;
+    heli.vx += (clamp(ax, -22, 22) - heli.vx) * Math.min(1, dt * 2.5);
+    heli.vz += (clamp(az, -22, 22) - heli.vz) * Math.min(1, dt * 2.5);
+    heli.x += heli.vx * dt;
+    heli.z += heli.vz * dt;
+    heli.y += (wantY - heli.y) * Math.min(1, dt * 2.2);
+
+    const spd = Math.hypot(heli.vx, heli.vz);
+    if (spd > 1) {
+      const wantYaw = Math.atan2(heli.vx, heli.vz);
+      const yd = wrapAngle(wantYaw - heli.yaw);
+      heli.yaw = wrapAngle(heli.yaw + yd * Math.min(1, dt * 3.0));
+      heli.roll += (clamp(-yd * 0.55, -0.35, 0.35) - heli.roll) * Math.min(1, dt * 4);
+      heli.pitch += (clamp(spd * 0.012, 0, 0.22) - heli.pitch) * Math.min(1, dt * 4);
+    }
+
+    // Searchlight tracking / sweeping
+    let targetSpotX, targetSpotZ;
+    if (seenByUnit) {
+      targetSpotX = elk.x;
+      targetSpotZ = elk.z;
+    } else {
+      // Sweeping search pattern around lastKnownPos
+      targetSpotX = lastKnownPos.x + Math.sin(simTime * 0.75) * 18;
+      targetSpotZ = lastKnownPos.z + Math.cos(simTime * 0.52) * 18;
+    }
+    const trackRate = stars >= 5 ? 2.8 : 1.9;
+    heli.spotX += (targetSpotX - heli.spotX) * Math.min(1, dt * trackRate);
+    heli.spotZ += (targetSpotZ - heli.spotZ) * Math.min(1, dt * trackRate);
+    heli.spotY = Math.max(0, spatial.safeH(heli.spotX, heli.spotZ));
+  }
+
+  // ---------- Main Update ----------
+  function update(dtRaw, elk, eye) {
+    const dt = clamp(Number.isFinite(dtRaw) ? dtRaw : 0, 0, 0.1);
+    simTime += dt;
+    if (Array.isArray(eye) && eye.length >= 3) {
+      camEye = [eye[0], eye[1], eye[2]];
+    }
+
+    for (let i = 0; i < bldRamCd.length; i++) {
+      if (bldRamCd[i] > 0) bldRamCd[i] = Math.max(0, bldRamCd[i] - dt);
+    }
+
+    if (tranqTimer > 0) tranqTimer = Math.max(0, tranqTimer - dt);
+    if (sightTimer > 0) sightTimer = Math.max(0, sightTimer - dt);
+    if (spawnCarCd > 0) spawnCarCd = Math.max(0, spawnCarCd - dt);
+    if (spawnRangerCd > 0) spawnRangerCd = Math.max(0, spawnRangerCd - dt);
+    if (carAlarmTimer > 0) carAlarmTimer = Math.max(0, carAlarmTimer - dt);
+    if (warnMsgCd > 0) warnMsgCd = Math.max(0, warnMsgCd - dt);
+    // Slowly cool down low warning heat when below 1 star so accidental single bumps never trap you
+    if (stars === 0 && heat > 0) heat = Math.max(0, heat - dt * 1.8);
+
+    const safeElk = elk && Number.isFinite(elk.x) && Number.isFinite(elk.z)
+      ? elk
+      : { x: 0, y: 0, z: 0, gy: 0, h: 0, sp: 0, swim: false };
+
+    village.updateProps(dt);
+    checkGallopSmash(safeElk);
+    village.updateVillagers(dt, safeElk);
+
+    // Police escalation & spawning when wanted
+    const esc = ESCALATION[clamp(stars, 0, 5)];
+    if (stars > 0 && !busted) {
+      const spawnRef = seenByUnit ? safeElk : lastKnownPos;
+      routing.routeTo(lastKnownPos.x, lastKnownPos.z);
+
+      let activeCars = 0;
+      for (let i = 0; i < cruisers.length; i++) {
+        if (!cruisers[i].leaving) activeCars++;
+      }
+      if (activeCars < esc.cars && spawnCarCd <= 0) {
+        if (spawnCruiser(spawnRef)) {
+          spawnCarCd = 2.6;
+        } else {
+          spawnCarCd = 1.5;
+        }
+      }
+
+      let activeRangers = 0;
+      for (let i = 0; i < officers.length; i++) {
+        if (officers[i].ranger && !officers[i].leaving) activeRangers++;
+      }
+      if (activeRangers < esc.rangers && spawnRangerCd <= 0) {
+        if (spawnRanger(spawnRef)) {
+          spawnRangerCd = 3.0;
+        } else {
+          spawnRangerCd = 1.5;
+        }
+      }
+
+      if (esc.heli && (!heli || heli.leaving)) {
+        spawnHeli(spawnRef);
+      }
+    }
+
+    updateCruisers(dt, safeElk, esc.officers);
+    updateOfficers(dt, safeElk);
+    updateDarts(dt, safeElk);
+    updateHeli(dt, safeElk);
+
+    // Directional GTA Spotting & Clear Evasion (Woods 2×, Lake 1.8×)
+    seenByUnit = false;
+    const inWoods = spatial.isInThickForest(safeElk.x, safeElk.z);
+    const inLake = !!(safeElk.swim || spatial.safeH(safeElk.x, safeElk.z) < -0.5);
+    const escapeTime = 12 + stars * 2.5;
+    let escapeRate = 1.0;
+
+    function canUnitSee(ux, uz, uh, fwdRange, rearRange) {
+      const dx = safeElk.x - ux, dz = safeElk.z - uz;
+      const d = Math.hypot(dx, dz);
+      if (d <= rearRange) return true;
+      if (d > fwdRange) return false;
+      const fx = Math.sin(uh), fz = Math.cos(uh);
+      const dot = (dx * fx + dz * fz) / (d || 1);
+      return dot > 0.34; // ~±70 deg forward vision cone
+    }
+
+    if (stars > 0 && !busted) {
+      const concealed = inWoods || inLake;
+      const offFwd = concealed ? 21 : 36;
+      const offRear = concealed ? 9 : 14;
+      const carFwd = concealed ? 24 : 44;
+      const carRear = concealed ? 10 : 15;
+
+      for (let i = 0; i < officers.length; i++) {
+        const o = officers[i];
+        if (o.leaving || o.stunT > 0) continue;
+        if (canUnitSee(o.x, o.z, o.h, offFwd, offRear)) {
+          seenByUnit = true;
+          break;
+        }
+      }
+      if (!seenByUnit) {
+        for (let i = 0; i < cruisers.length; i++) {
+          const c = cruisers[i];
+          if (c.leaving) continue;
+          if (canUnitSee(c.x, c.z, c.h, carFwd, carRear)) {
+            seenByUnit = true;
+            break;
+          }
+        }
+      }
+      if (!seenByUnit && heli && !heli.leaving) {
+        if (dist2(heli.spotX, heli.spotZ, safeElk.x, safeElk.z) <= 10.5 * 10.5) {
+          seenByUnit = true;
+        }
+      }
+
+      if (seenByUnit) {
+        evading = false;
+        evadeTimer = 0;
+        lastKnownPos.x = safeElk.x;
+        lastKnownPos.z = safeElk.z;
+        notifyStars(stars, false);
+      } else if (sightTimer > 0) {
+        evading = false;
+        evadeTimer = 0;
+        notifyStars(stars, false);
+      } else {
+        evading = true;
+        escapeRate = inWoods ? 2.0 : (inLake ? 1.8 : 1.0);
+        evadeTimer += dt * escapeRate;
+        notifyStars(stars, true);
+
+        if (evadeTimer >= escapeTime) {
+          stars = 0;
+          heat = 0;
+          evading = false;
+          evadeTimer = 0;
+          arrestPct = 0;
+          disengageAllPolice();
+          playAudio('escaped');
+          say('UNDKOMMEN! Polisen har tappat spåret.', 3200);
+          notifyStars(0, false);
+          notifyArrest(0);
+        }
+      }
+    }
+
+    // Arrest ("BUSTED") meter
+    if (stars > 0 && !busted) {
+      let closeOfficers = 0;
+      for (let i = 0; i < officers.length; i++) {
+        const o = officers[i];
+        if (o.leaving || o.stunT > 0) continue;
+        if (dist2(o.x, o.z, safeElk.x, safeElk.z) <= 2.8 * 2.8) {
+          closeOfficers++;
+        }
+      }
+
+      if (closeOfficers > 0 && ((safeElk.sp || 0) < 8.5 || tranqTimer > 0)) {
+        const mult = 1 + (closeOfficers - 1) * 0.45;
+        arrestPct = Math.min(1, arrestPct + (dt / 1.45) * mult);
+      } else {
+        arrestPct = Math.max(0, arrestPct - dt * 0.7);
+      }
+      notifyArrest(arrestPct);
+
+      if (arrestPct >= 1) {
+        busted = true;
+        playAudio('busted');
+        if (cb && typeof cb.onBusted === 'function') {
+          cb.onBusted(getStats());
+        }
+      }
+    } else if (!busted && arrestPct > 0) {
+      arrestPct = Math.max(0, arrestPct - dt * 1.2);
+      notifyArrest(arrestPct);
+    }
+
+    // Compute audio & shader spotlight return info
+    let nearestSirenDist = 9999;
+    let activeCruiserCount = 0;
+    for (let i = 0; i < cruisers.length; i++) {
+      const c = cruisers[i];
+      if (c.leaving) continue;
+      activeCruiserCount++;
+      const d = Math.hypot(c.x - safeElk.x, c.z - safeElk.z);
+      if (d < nearestSirenDist) nearestSirenDist = d;
+    }
+
+    let spotPos = [0, 100, 0];
+    let spotDir = [0, -1, 0];
+    let spotOn = 0;
+    let heliDist = 9999;
+    let heliActive = false;
+
+    if (heli) {
+      heliDist = Math.hypot(heli.x - safeElk.x, heli.z - safeElk.z);
+      heliActive = !heli.leaving;
+      if (!heli.leaving) {
+        // Under-nose searchlight gimbal pod at local (0, -0.66, 1.76)
+        const sx = heli.x + Math.sin(heli.yaw) * 1.76;
+        const sy = heli.y - 0.66;
+        const sz = heli.z + Math.cos(heli.yaw) * 1.76;
+        const dx = heli.spotX - sx;
+        const dy = heli.spotY - sy;
+        const dz = heli.spotZ - sz;
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        spotPos = [sx, sy, sz];
+        spotDir = [dx / dl, dy / dl, dz / dl];
+        spotOn = 1;
+      }
+    }
+
+    return {
+      tranqSlow: tranqTimer > 0 ? 0.45 : 1,
+      spotPos,
+      spotDir,
+      spotOn,
+      arrestPct,
+      nearestSirenDist,
+      sirenActive: stars > 0 && activeCruiserCount > 0,
+      heliDist,
+      heliActive,
+      stars,
+      heat,
+      evading,
+      seen: seenByUnit,
+      sightTimer,
+      escapePct: stars > 0 && evading ? clamp(evadeTimer / escapeTime, 0, 1) : 0,
+      escapeRemaining: stars > 0 && evading ? Math.max(0, (escapeTime - evadeTimer) / escapeRate) : 0,
+      escapeMode: inWoods ? 'woods' : (inLake ? 'lake' : 'open'),
+      inWoods,
+    };
+  }
+
+  function draw(E, T) {
+    const renderer = E || eng || (typeof ENG !== 'undefined' ? ENG : null);
+    const M = models || (typeof MODELS !== 'undefined' ? MODELS : null);
+    if (!renderer || !M) return;
+    drawPolice(renderer, M, Number.isFinite(T) ? T : simTime, camEye, spatial.safeH, {
+      props: village.props, villagers: village.villagers, cruisers, officers, darts, heli,
+    });
   }
 
   // ---------- Elk Collision Against Cars & Intact Props ----------
   function collide(nx, nz) {
-    let x = Number.isFinite(nx) ? nx : 0;
-    let z = Number.isFinite(nz) ? nz : 0;
-    const P = [x, z];
-
-    // Parked cars & intact props
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (!p.spec.collidable) continue;
-
-      if (p.spec.isCar) {
-        // Oriented bounding box push-out for parked Volvos
-        if (SOLID.pushYawBox(p.x, p.z, (p.spec.hw || 1.08) + 0.6, (p.spec.hd || 2.35) + 0.6, p.ry, x, z, P)) { x = P[0]; z = P[1]; }
-      } else if (p.state === 'intact') {
-        // Light circle collision for intact props (tables/fences/crates/etc.)
-        if (SOLID.pushCircle(p.x, p.z, p.spec.radius + 0.45, x, z, P)) { x = P[0]; z = P[1]; }
-      }
-    }
+    const P = village.collide(nx, nz);
+    let [x, z] = P;
 
     // Active police cruisers (OBB push-out)
     for (let i = 0; i < cruisers.length; i++) {
@@ -13959,7 +14153,7 @@ const POLICE = (() => {
       if (SOLID.pushYawBox(car.x, car.z, 1.65, 2.85, car.h, x, z, P)) { x = P[0]; z = P[1]; }
     }
 
-    return [x, z];
+    return P;
   }
 
   // ---------- Viking Sanctuary Instant Escape ----------
@@ -13986,7 +14180,7 @@ const POLICE = (() => {
         arrestPct = 0;
         disengageAllPolice();
         playAudio('sanctuary');
-        burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
+        burst(elkX, spatial.safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
         say('FRISTAD! Skeppsättningens urgamla stenar dolde dina spår. Inte längre efterlyst!', 3400);
         notifyStars(0, false);
         notifyArrest(0);
@@ -14009,8 +14203,8 @@ const POLICE = (() => {
       if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
     const vils = [];
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
       if (!v.taxed) vils.push({ x: v.x, z: v.z });
     }
     return {
@@ -14054,9 +14248,7 @@ const POLICE = (() => {
     spawnCarCd = 0;
     spawnRangerCd = 0;
     lastKnownPos = { x: 0, z: 0 };
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
+    routing.reset();
 
     cruisers = [];
     officers = [];
@@ -14065,40 +14257,7 @@ const POLICE = (() => {
 
     for (let i = 0; i < bldRamCd.length; i++) bldRamCd[i] = 0;
 
-    // Restore props & parked cars to intact state
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      p.x = p.origX;
-      p.y = p.origY;
-      p.z = p.origZ;
-      p.rx = 0;
-      p.ry = p.origR;
-      p.rz = 0;
-      p.vx = p.vy = p.vz = 0;
-      p.vrx = p.vry = p.vrz = 0;
-      p.state = 'intact';
-      p.ramCd = 0;
-      p.dmgTilt = 0;
-    }
-
-    // Restore villagers
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      v.x = v.origX;
-      v.y = safeH(v.origX, v.origZ);
-      v.z = v.origZ;
-      v.h = v.origR;
-      v.sp = 0;
-      v.state = 'stroll';
-      v.waitT = 1 + Math.random() * 3;
-      v.targetX = v.homeX;
-      v.targetZ = v.homeZ;
-      v.panicT = 0;
-      v.callT = 0;
-      v.called = false;
-      v.taxed = false;
-      v.ramCd = 0;
-    }
+    village.reset();
     carAlarmPos = null;
     carAlarmTimer = 0;
     warnMsgCd = 0;
@@ -14111,25 +14270,26 @@ const POLICE = (() => {
   }
 
   function init(worldObj, modelsObj, hAtFn, bldColliders, treeCollideFn, engObj, audioObj, callbacks) {
-    world = worldObj || {};
+    const world = worldObj || {};
     models = modelsObj || null;
-    hAt = typeof hAtFn === 'function' ? hAtFn : () => 0;
-    blds = Array.isArray(bldColliders) ? bldColliders : [];
-    bldRamCd = new Float32Array(blds.length);
-    treeCollide = typeof treeCollideFn === 'function' ? treeCollideFn : null;
     eng = engObj || null;
     audio = audioObj || null;
     cb = callbacks || {};
 
-    ox = Number.isFinite(world.ox) ? world.ox : -130;
-    oz = Number.isFinite(world.oz) ? world.oz : -168;
-    WM = Number.isFinite(world.W) ? world.W : 384;
-    HM = Number.isFinite(world.H) ? world.H : 622;
-
-    buildTreeGrid(world.trees);
-    buildRoadGraph(world.roads);
-    initProps();
-    initVillagers();
+    spatial = WORLD_SERVICES.create(world, hAtFn, bldColliders, treeCollideFn);
+    bldRamCd = new Float32Array(spatial.buildings.length);
+    routing = createRoadRouting(world.roads, spatial.safeH);
+    village = createVillage(world, spatial, {
+      burst, playAudio,
+      // A call can change the wanted level before the next villager reacts.
+      get stars() { return stars; },
+      get heat() { return heat; },
+      onSpook() { villagersSpooked++; },
+      onCall(elk) {
+        addHeat(15, '112 Call', elk.x, elk.z, 120);
+        say('En panikslagen bybo ringde 112!', 2400);
+      },
+    });
     reset();
   }
 
@@ -14144,10 +14304,11 @@ const POLICE = (() => {
     draw,
     collide,
     trySanctuary,
-    hasNearbyVillager,
+    hasNearbyVillager: (...args) => village.hasNearbyVillager(...args),
     getMinimapEntities,
-    getStats, applyRemoteSmash,
-    propsState: () => props.map(({ idx, t, state }) => ({ idx, t, state })),
+    getStats,
+    applyRemoteSmash: (...args) => village.applyRemoteSmash(...args),
+    propsState: () => village.props.map(({ idx, t, state }) => ({ idx, t, state })),
   };
 })();
 
@@ -17237,7 +17398,7 @@ const SAVE = (() => {
   const storageKey = name => (opts.isTest ? 'elkTestSave:' : 'elkSave:') + nameKey(name);
   const testWrites = new Map();
   let opts = {}, name = '', safeSpot = null, restoredLocal = null, glRestored = false;
-  let activeState = null;   // keep the current snapshot even when the browser denies storage
+  let activeState = null, provisionalState = null; // also keep snapshots when storage is denied
   let restorePending = false, welcomeTimer = null, deferred = false, cleared = false, clearPending = false;
   let pendingTimer = null, pendingState = null, awaitingAck = 0;
   let lastSavedJson = '', lastServerSendMs = null, serverConfirmedAt = 0, localSavedAt = 0, status = 'idle';
@@ -17291,60 +17452,81 @@ const SAVE = (() => {
     };
   }
 
-  function peekLocal(n, appleCount, appleGoal) {
+  const candidateKey = n => 'pending:' + storageKey(n);
+  function readLocal(key, appleCount, appleGoal) {
     try {
-      const key = storageKey(n), json = localStorage.getItem(key);
+      const json = localStorage.getItem(key);
       if (!json || (opts.isTest && !opts.allowLocalInTest && testWrites.get(key) !== json)) return null;
       return normalizeState(JSON.parse(json), appleCount, appleGoal);
     } catch (e) { return null; }
+  }
+  function peekLocal(n, appleCount, appleGoal) {
+    const saved = readLocal(storageKey(n), appleCount, appleGoal);
+    const candidate = readLocal(candidateKey(n), appleCount, appleGoal);
+    if (!candidate || (saved && (saved.at > candidate.at || saved.got > candidate.got))) return saved;
+    return candidate;
   }
   // The game reads booleans. Keep the compact 0/1 format for both local and server copies.
   function compact(st) {
     return { ...st, keys: st.keys ? 1 : 0, barn: st.barn ? 1 : 0 };
   }
-  function writeLocal(st) {
+  function writeLocal(st, provisional = false) {
     activeState = normalizeState(st);
-    const key = storageKey(name), json = JSON.stringify(st);
+    provisionalState = provisional ? activeState : null;
+    const key = provisional ? candidateKey(name) : storageKey(name), json = JSON.stringify(st);
     try {
       localStorage.setItem(key, json);
       if (opts.isTest) testWrites.set(key, json);
       lastSavedJson = json;
       localSavedAt = st.at;
+      if (!provisional) removeLocal(candidateKey(name));
     } catch (e) { lastSavedJson = ''; }
   }
   function clearLocal(n) {
-    const key = storageKey(n);
+    removeLocal(storageKey(n));
+    removeLocal(candidateKey(n));
+  }
+  function removeLocal(key) {
     testWrites.delete(key);
     try { localStorage.removeItem(key); } catch (e) {}
   }
   function saveGlResume(st) {
-    try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify({ at: Date.now(), st })); } catch (e) {}
+    const saved = { owner: storageKey(name), at: Date.now(), provisional: restorePending, st };
+    try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify(saved)); } catch (e) {}
+  }
+  function takeGlResume() {
+    const saved = JSON.parse(sessionStorage.getItem(GL_RESUME_KEY));
+    if (saved?.owner !== storageKey(name)) return null;
+    sessionStorage.removeItem(GL_RESUME_KEY);
+    return saved;
   }
   function consumeGlResume() {
     try {
-      const json = sessionStorage.getItem(GL_RESUME_KEY);
-      sessionStorage.removeItem(GL_RESUME_KEY);
-      const saved = JSON.parse(json);
+      const saved = takeGlResume();
       if (!saved || !Number.isFinite(saved.at) || Date.now() - saved.at >= GL_RESUME_MAX_MS) return null;
       const st = normalizeState(saved.st);
       if (st) {
-        glRestored = true;
-        finishWaiting();
+        if (saved.provisional) restoredLocal = activeState = provisionalState = st;
+        else {
+          glRestored = true;
+          finishWaiting();
+        }
         recordSafeSpot(st);
       }
       return st;
     } catch (e) { return null; }
   }
 
+  function compareProgress(a, b) {
+    return (a.got || 0) - (b.got || 0) || (a.t || 0) - (b.t || 0);
+  }
   // Within three seconds the clocks may disagree. Prefer progress, then elapsed time.
   function pickNewer(localSt, serverSt, serverAt) {
     if (!localSt && !serverSt) return { winner: null, state: null, shouldPushToServer: false };
     let local = !!localSt;
     if (localSt && serverSt) {
       const diff = timestamp(localSt.at) - Math.max(timestamp(serverSt.at), timestamp(serverAt));
-      if (Math.abs(diff) > 3000) local = diff > 0;
-      else if ((localSt.got || 0) !== (serverSt.got || 0)) local = (localSt.got || 0) > (serverSt.got || 0);
-      else local = (localSt.t || 0) > (serverSt.t || 0);
+      local = Math.abs(diff) > 3000 ? diff > 0 : compareProgress(localSt, serverSt) > 0;
     }
     return { winner: local ? 'local' : 'server', state: local ? localSt : serverSt, shouldPushToServer: local };
   }
@@ -17376,7 +17558,7 @@ const SAVE = (() => {
     cancelSend();
     finishWaiting();
     name = String(n || '').trim().slice(0, 16);
-    safeSpot = restoredLocal = activeState = lastServerSendMs = null;
+    safeSpot = restoredLocal = activeState = provisionalState = lastServerSendMs = null;
     glRestored = cleared = clearPending = false;
     awaitingAck = serverConfirmedAt = localSavedAt = 0;
     lastSavedJson = '';
@@ -17435,11 +17617,21 @@ const SAVE = (() => {
   }
   function saveCurrent(ctx, urgent) {
     if (!ctx || !ctx.elk || ctx.started === false || ctx.ended || ctx.got >= opts.appleGoal) return false;
-    persist(buildState(ctx), urgent);
+    const st = buildState(ctx);
+    if (restorePending) {
+      // The page may disappear before welcome. Keep a local copy, never send it yet.
+      writeLocal(st, true);
+      setStatus(lastSavedJson ? 'local' : 'error');
+      return !!lastSavedJson;
+    }
+    persist(st, urgent);
     return true;
   }
   function requestSave(reason, urgent = false) {
-    if (restorePending) { deferred = true; return false; }
+    if (restorePending) {
+      deferred = true;
+      if (reason !== 'leave' && reason !== 'glloss') return false;
+    }
     return saveCurrent(opts.getContext?.(), urgent);
   }
   function onServerAck(msg) {
@@ -17467,7 +17659,8 @@ const SAVE = (() => {
     return true;
   }
   function onServerWelcome(serverSave, serverAt, currentRun = opts.getContext?.()) {
-    const retry = deferred || awaitingAck > 0 || pendingState !== null, previous = restoredLocal;
+    const previous = restoredLocal;
+    const retry = deferred || awaitingAck > 0 || pendingState !== null;
     finishWaiting();
     cancelSend();
     awaitingAck = 0;
@@ -17485,8 +17678,18 @@ const SAVE = (() => {
       return;
     }
     const server = normalizeState(serverSave);
-    const local = activeState && !lastSavedJson ? activeState : peekLocal(name) || activeState;
+    // Compare confirmed snapshots first. A pre-welcome exit's timestamp says nothing
+    // about which run is newer, even after a reload. Keep it if it adds progress.
+    const candidate = provisionalState || readLocal(candidateKey(name));
+    let local = readLocal(storageKey(name));
+    if (!candidate && (!local || !lastSavedJson) && activeState) local = activeState;
     const { winner, state, shouldPushToServer } = pickNewer(local, server, serverAt);
+    const progress = candidate && state ? compareProgress(candidate, state) : 0;
+    if (candidate && (!state || progress > 0 || (progress === 0 && shouldPushToServer))) {
+      if (retry && saveCurrent(live, true)) return;
+      persist(compact(candidate), true);
+      return;
+    }
     if (!state) {
       if (retry) saveCurrent(live, true);
       return;
@@ -17506,7 +17709,7 @@ const SAVE = (() => {
     setName(name, false);
     cleared = clearPending = true;
     clearLocal(name);
-    try { sessionStorage.removeItem(GL_RESUME_KEY); } catch (e) {}
+    try { takeGlResume(); } catch (e) {}
     send(null);
   }
 
@@ -17798,6 +18001,384 @@ const MPSYNC = (() => {
   return { init, tick, syncFerry, follow, claimBoat, claimTractor, release, reset, restoreWorld, onPropSmash,
     separateElk, sparkle, travel, togglePlayers, closePlayers, get playersOpen() { return !panel.hidden; } };
 })();
+
+
+// === src/session.js ===
+// Keep overlays and activities independent of the run. A delayed pointer-lock
+// notification may resume a paused run, but must never resurrect a finished one.
+function createGameSession() {
+  let mode = 'intro';
+  return {
+    get mode() { return mode; },
+    get started() { return mode !== 'intro'; },
+    get live() { return mode === 'playing' || mode === 'paused'; },
+    get playing() { return mode === 'playing'; },
+    get paused() { return mode === 'paused'; },
+    get ended() { return mode === 'finished'; },
+    start() { mode = 'playing'; },
+    pause() { if (mode === 'playing') mode = 'paused'; },
+    resume() { if (mode === 'paused') mode = 'playing'; },
+    togglePause() { if (this.paused) this.resume(); else this.pause(); },
+    finish() { if (this.live) mode = 'finished'; },
+  };
+}
+
+
+// === src/activities.js ===
+// An activity exposes its existing active state, whether it replaces the world,
+// and an optional frame callback. DOM-only games do not need a render loop.
+function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms }) {
+  function scene(id, game) {
+    return {
+      id, game,
+      frame(dt, width, height, time) { game.frame(dt, width, height, time); },
+    };
+  }
+  const entries = [
+    { id: 'casino', game: casino, frame: dt => casino.frame(dt) },
+    { id: 'skipbo', game: skipbo },
+    {
+      id: 'birds', game: birds,
+      get inWorld() { return birds.onTerrace; },
+      frame(dt, width, height, time) {
+        if (birds.onTerrace) birds.frame(dt);
+        else if (room?.active) room.frame(dt, width, height, time);
+      },
+    },
+    scene('mtb', mtb),
+    scene('race', race),
+    { id: 'svamp', game: mushrooms, inWorld: true },
+  ].filter(entry => entry.game);
+
+  function current() { return entries.find(entry => entry.game.active); }
+  return {
+    current,
+    blocksMouseLook() {
+      return room?.active || entries.some(({ game, id }) => id !== 'svamp' && (game.active || game.starting));
+    },
+    frame(dt, canvas, scale, time) {
+      const entry = current();
+      if (!entry) return false;
+      const exclusive = !entry.inWorld;
+      entry.frame?.(dt, Math.max(1, Math.round(canvas.clientWidth * scale)),
+        Math.max(1, Math.round(canvas.clientHeight * scale)), time);
+      return exclusive;
+    },
+  };
+}
+
+
+// === src/minimap.js ===
+function createMinimap({
+    mm, mx, mapImg, mmButtons, Wd, ox, oz, WM, HM, elk, APPLES, SANCTUARIES, lootDrops,
+    FARMX, FAMX, SVX, BARNX, corB, COR_AT, TANNX, FERRYRUN, BDX, TERRACE_INFO, SBX, H10,
+}) {
+  return function drawMap(T, camYaw, mmBig, mmZoom, mmCenter) {
+    const W = mm.width, H = mm.height;
+    if (!mapImg.complete) return;
+    let P;
+    if (Wd.stream) {
+      // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
+      const viewW = mmBig ? mmZoom : 900, viewH = viewW * H / W;
+      const cen = mmBig && mmCenter ? mmCenter : { x: elk.x, z: elk.z };
+      const vx0 = cen.x - viewW / 2, vz0 = cen.z - viewH / 2;
+      const iw = mapImg.naturalWidth, ih = mapImg.naturalHeight;
+      mx.fillStyle = '#76aad6';
+      mx.fillRect(0, 0, W, H);
+      mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
+      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
+      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
+      if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
+      if (corB) {
+        const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
+      }
+      if (TANNX) {
+        const [tx2, ty2] = P(TANNX.at[0], TANNX.at[1]), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', tx2 + 7 * k, ty2 + 4 * k); }
+      }
+      if (FERRYRUN) {
+        const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
+        mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', fx2 + 7 * k, fy2 + 4 * k); }
+      }
+      if (BDX && TERRACE_INFO) {
+        const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
+      }
+      if (SBX && H10) {
+        const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
+        mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
+      }
+      if (BARNX && BARNX.casinoDoor) {
+        const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
+      }
+    } else {
+      mx.drawImage(mapImg, 0, 0, W, H);
+      P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
+    }
+
+    // Remaining apples (golden dots; orange ring for yard/orchard apples)
+    for (let i = 0; i < APPLES.length; i++) {
+      const a = APPLES[i];
+      if (a.got) continue;
+      const [x, y] = P(a.x, a.z);
+      mx.fillStyle = a.yard ? '#ff6a3a' : '#ffd23a';
+      mx.strokeStyle = '#4a1200';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(x, y, mmBig ? 4.2 : 3.2, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Nearest remaining apple: arrow on the map edge when it's outside the view
+    {
+      let best = null, bd = Infinity;
+      for (const a of APPLES) {
+        if (a.got) continue;
+        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
+        if (d < bd) { bd = d; best = a; }
+      }
+      if (best) {
+        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
+        const m = 14;
+        if (ax < m || ay < m || ax > W - m || ay > H - m) {
+          const dx = ax - ex, dy = ay - ey;
+          const cx = W / 2, cy = H / 2;
+          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
+          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
+          const s = mmBig ? 13 : 11;
+          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
+          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
+          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
+          mx.fill(); mx.stroke(); mx.restore();
+          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
+          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
+          mx.textAlign = 'center'; mx.textBaseline = 'middle';
+          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
+          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
+          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
+        }
+      }
+    }
+
+    // Home pin
+    const [hx, hy] = P(0, 0);
+    mx.fillStyle = '#e0332a';
+    mx.strokeStyle = '#fff';
+    mx.lineWidth = 1.5;
+    mx.beginPath();
+    mx.arc(hx, hy, mmBig ? 5.2 : 4.0, 0, 7);
+    mx.fill();
+    mx.stroke();
+
+    // Nearby/chasing wolves (orange-red diamond)
+    const wList = WOLVES.getMinimapWolves(elk.x, elk.z);
+    for (let i = 0; i < wList.length; i++) {
+      const [wx, wy] = P(wList[i].x, wList[i].z);
+      mx.fillStyle = wList[i].chasing ? '#ff3b30' : '#ff9f43';
+      mx.strokeStyle = '#111';
+      mx.lineWidth = 1.2;
+      const r = mmBig ? 5.5 : 4.5;
+      mx.beginPath();
+      mx.moveTo(wx, wy - r); mx.lineTo(wx + r, wy); mx.lineTo(wx, wy + r); mx.lineTo(wx - r, wy);
+      mx.closePath();
+      mx.fill(); mx.stroke();
+    }
+
+    // Viking Stone Sanctuaries (emerald diamond-ring icons on radar!)
+    for (let i = 0; i < SANCTUARIES.length; i++) {
+      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
+      mx.fillStyle = '#10b981';
+      mx.strokeStyle = '#ffffff';
+      mx.lineWidth = 1.6;
+      const r = mmBig ? 6.2 : 4.8;
+      mx.beginPath();
+      mx.arc(sx, sy, r, 0, 7);
+      mx.fill();
+      mx.stroke();
+      if (mmBig) { const k = W / Math.max(40, mm.clientWidth || W); mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', sx + 7 * k, sy + 4 * k); }
+    }
+
+    // Dynamic loot drops (bright pulsing gold/cyan blips!)
+    for (let i = 0; i < lootDrops.length; i++) {
+      const d = lootDrops[i];
+      const [lx, ly] = P(d.x, d.z);
+      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.4;
+      mx.beginPath();
+      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+
+    // Other players' elks (white dots with a dark ring; names on the big map)
+    for (const o of NET.others.values()) {
+      const s = o.st;
+      if (!s || s.away) continue;
+      const [ox2, oy2] = P(s.x, s.z);
+      mx.fillStyle = '#ffffff';
+      mx.strokeStyle = '#3a1d5c';
+      mx.lineWidth = 2;
+      mx.beginPath();
+      mx.arc(ox2, oy2, mmBig ? 5 : 3.8, 0, 7);
+      mx.fill();
+      mx.stroke();
+      if (mmBig) {
+        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
+        mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
+        const travel = MPSYNC.travel(o);
+        if (travel) { mx.strokeText(travel, ox2 + 7, oy2 + 18); mx.fillText(travel, ox2 + 7, oy2 + 18); }
+      }
+    }
+
+    // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
+    const pe = POLICE.getMinimapEntities();
+    if (pe.villagers) {
+      for (let i = 0; i < pe.villagers.length; i++) {
+        const [vx, vy] = P(pe.villagers[i].x, pe.villagers[i].z);
+        mx.fillStyle = '#fbbf24';
+        mx.strokeStyle = '#3b2400';
+        mx.lineWidth = 1.1;
+        mx.beginPath();
+        mx.arc(vx, vy, mmBig ? 3.8 : 2.8, 0, 7);
+        mx.fill();
+        mx.stroke();
+      }
+    }
+
+    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
+    const flash = Math.floor(T * 6) % 2 === 0;
+    const polCol = flash ? '#ff2a2a' : '#2b82ff';
+    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
+    const pxPerM = W / WM;
+    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
+      const [cx, cy] = P(wx, wz);
+      const radPx = rangeM * pxPerM;
+      mx.save();
+      mx.translate(cx, cy);
+      // World forward (sin h, cos h) -> canvas angle atan2(cos h, sin h) = PI/2 - h
+      const ang = Math.PI * 0.5 - (heading || 0);
+      mx.fillStyle = col;
+      mx.beginPath();
+      mx.moveTo(0, 0);
+      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
+      mx.closePath();
+      mx.fill();
+      mx.restore();
+    };
+    for (let i = 0; i < pe.cars.length; i++) {
+      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
+    }
+    if (pe.heli && pe.heli.spotX !== undefined) {
+      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
+      mx.fillStyle = 'rgba(255,250,190,0.34)';
+      mx.strokeStyle = 'rgba(255,245,140,0.85)';
+      mx.lineWidth = 1.2;
+      mx.beginPath();
+      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
+      mx.fill();
+      mx.stroke();
+    }
+    if (pe.alarm) {
+      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
+      mx.strokeStyle = '#ffcf33';
+      mx.lineWidth = 1.6;
+      mx.beginPath();
+      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
+      mx.stroke();
+    }
+    for (let i = 0; i < pe.cars.length; i++) {
+      const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
+      mx.fillStyle = polCol;
+      mx.strokeStyle = '#fff';
+      mx.lineWidth = 1.5;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 5.5 : 4.5, 0, 7);
+      mx.fill(); mx.stroke();
+    }
+    for (let i = 0; i < pe.officers.length; i++) {
+      const [px, py] = P(pe.officers[i].x, pe.officers[i].z);
+      mx.fillStyle = pe.officers[i].ranger ? '#ff9900' : polCol;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 3.5 : 2.8, 0, 7);
+      mx.fill();
+    }
+    if (pe.heli) {
+      const [px, py] = P(pe.heli.x, pe.heli.z);
+      mx.strokeStyle = '#fff';
+      mx.fillStyle = polCol;
+      mx.lineWidth = 2;
+      mx.beginPath();
+      mx.arc(px, py, mmBig ? 7 : 5.5, 0, 7);
+      mx.fill(); mx.stroke();
+    }
+
+    // Elk player chevron + subtle camera view cone
+    const [ex, ey] = P(elk.x, elk.z);
+    mx.save();
+    mx.translate(ex, ey);
+    // Camera cone
+    mx.save();
+    mx.rotate(-camYaw);
+    mx.fillStyle = 'rgba(255,255,255,0.22)';
+    mx.beginPath();
+    mx.moveTo(0, 0);
+    mx.arc(0, 0, mmBig ? 32 : 24, -Math.PI * 0.72, -Math.PI * 0.28);
+    mx.closePath();
+    mx.fill();
+    mx.restore();
+    // Elk arrow
+    mx.rotate(-elk.h + Math.PI);
+    mx.fillStyle = '#fff';
+    mx.strokeStyle = '#000';
+    mx.lineWidth = 1.8;
+    const s = mmBig ? 9.5 : 7.5;
+    mx.beginPath();
+    mx.moveTo(0, -s); mx.lineTo(s * 0.7, s * 0.7); mx.lineTo(0, s * 0.35); mx.lineTo(-s * 0.7, s * 0.7);
+    mx.closePath();
+    mx.stroke(); mx.fill();
+    mx.restore();
+
+    if (mmBig && Wd.stream) {
+      // zoom buttons and a scale bar
+      mx.textAlign = 'center'; mx.textBaseline = 'middle';
+      for (const b of mmButtons()) {
+        mx.fillStyle = 'rgba(20,28,24,0.78)'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
+        mx.beginPath(); mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); mx.stroke();
+        mx.fillStyle = '#fff'; mx.font = '700 30px system-ui,sans-serif';
+        mx.fillText(b.id === 'in' ? '+' : b.id === 'out' ? '−' : '◎', b.x, b.y + 1);
+      }
+      const mPerPx = mmZoom / W;
+      const nice = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v / mPerPx > 70) || 5000;
+      const bw = nice / mPerPx, bx = 14, by = H - 22;
+      mx.fillStyle = 'rgba(20,28,24,0.7)'; mx.fillRect(bx - 6, by - 24, bw + 12, 34);
+      mx.strokeStyle = '#fff'; mx.lineWidth = 3;
+      mx.beginPath(); mx.moveTo(bx, by - 4); mx.lineTo(bx, by + 2); mx.lineTo(bx + bw, by + 2); mx.lineTo(bx + bw, by - 4); mx.stroke();
+      mx.fillStyle = '#fff'; mx.font = '700 15px system-ui,sans-serif';
+      mx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + bw / 2, by - 13);
+    }
+  };
+}
 
 
 // === src/game.js ===
@@ -18720,7 +19301,7 @@ const MPSYNC = (() => {
   }
 
   // ---------- Game State & Elk ----------
-  let started = false, paused = false, ended = false;
+  const session = createGameSession();
   let got = 0, runT = 0, lastSec = -1;
   const tmEl = document.getElementById('tm');
   const stopBtn = document.getElementById('stop');
@@ -18754,7 +19335,7 @@ const MPSYNC = (() => {
 
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
-    ended = true;
+    session.finish();
     SAVE.clear(); MPSYNC.reset();
     if (chatOpen) closeChat(false);
     releaseMouse();
@@ -18775,10 +19356,9 @@ const MPSYNC = (() => {
   }
 
   function finishAndSave(allDone) {
-    if (ended || !got) return;
-    ended = true;
+    if (session.ended || !got) return;
+    session.finish();
     SAVE.clear(); MPSYNC.reset();
-    paused = false;
     if (chatOpen) closeChat(false);
     releaseMouse();
     pauseOv.classList.remove('on');
@@ -18804,7 +19384,7 @@ const MPSYNC = (() => {
       if (score > 0) chaosPill.classList.add('on');
     },
     onArrestProgress: (pct) => {
-      arrestBox.classList.toggle('on', pct > 0.02 && !ended);
+      arrestBox.classList.toggle('on', pct > 0.02 && !session.ended);
       arrestFill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
     },
     onBusted: () => {
@@ -18825,7 +19405,7 @@ const MPSYNC = (() => {
       elk.hp = Math.max(0, elk.hp - dmg);
       vignetteT = 0.45;
       say('En gråvarg bet dig! Galoppera, simma eller stånga den!', 2200);
-      if (elk.hp <= 0 && !ended) {
+      if (elk.hp <= 0 && !session.ended) {
         AUDIO.busted();
         showEndScreen('wolf', 'NEDLAGD', 'En varg ur flocken i de småländska skogarna tog dig. Håll utkik på skogsstigarna!');
       }
@@ -18834,11 +19414,9 @@ const MPSYNC = (() => {
 
   function resetGame(lockNow = true) {
     CASINOX.reset();
-    ended = false;
     done.clear(); mpSaveT = performance.now();
     elk.drivePose = null; elk.wasAirborne = false;
     SAVE.clear(); MPSYNC.reset();
-    paused = false;
     if (chatOpen) closeChat(false);
     got = 0;
     runT = 0;
@@ -18875,16 +19453,14 @@ const MPSYNC = (() => {
     endOv.classList.remove('on');
     pauseOv.classList.remove('on');
     introOv.classList.remove('on');
-    started = true;
+    session.start();
     say('Utforska Bollstad, ät äpplen eller klicka/tryck F för att ställa till kaos!', 3200);
-    if (lockNow && !isTouch && cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    if (lockNow) relockMouse();
   }
 
   // ---------- Actions: Jump, Antler Ram, Bellow ----------
   function doJump() {
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (BARNX && BARNX.aboard) {
       BARNX.leave(elk); elk.drivePose = null;
       MPSYNC.release(); SAVE.requestSave('activity');
@@ -18906,7 +19482,7 @@ const MPSYNC = (() => {
 
   let famCarsRammed = 0;
   function doRam() {
-    if (!started || paused || ended || elk.ramCd > 0) return;
+    if (!session.playing || elk.ramCd > 0) return;
     elk.ramT = 0.36;
     elk.ramCd = 0.62;
     NET.event('ram');
@@ -18926,7 +19502,7 @@ const MPSYNC = (() => {
   }
 
   function doBellow() {
-    if (!started || paused || ended || elk.bellowCd > 0) return;
+    if (!session.playing || elk.bellowCd > 0) return;
     elk.bellowCd = 2.6;
     AUDIO.bellow();
     NET.event('bellow');
@@ -18950,7 +19526,7 @@ const MPSYNC = (() => {
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
-    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !paused && !ended && !minigame() && !CHOICES.asking && !e.repeat) {
+    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !session.paused && !session.ended && !activities.current() && !CHOICES.asking && !e.repeat) {
       clearKeys(); MPSYNC.togglePlayers(); return;
     }
     if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
@@ -18970,34 +19546,34 @@ const MPSYNC = (() => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (started && !paused && !ended && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (session.playing && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
-      if (started && !paused && !ended) e.preventDefault();
+      if (session.playing) e.preventDefault();
     }
     K[e.code] = 1;
     if (e.code === 'Space') doJump();
     else if (e.code === 'KeyF') doRam();
     else if (e.code === 'KeyQ') doBellow();
     else if (e.code === 'KeyM' || e.code === 'Tab') {
-      if (started && !paused && !ended) {
+      if (session.playing) {
         setMapBig(!mmBig);
       }
     } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && mmBig) {
       mmZoomBy(1 / 1.6);
     } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && mmBig) {
       mmZoomBy(1.6);
-    } else if (e.code === 'KeyR' && ended) {
+    } else if (e.code === 'KeyR' && session.ended) {
       resetGame(true);
-    } else if (e.code === 'Escape' && started && !ended) {
+    } else if (e.code === 'Escape' && session.live) {
       // If pointer wasn't locked, Escape still toggles Pause cleanly
       if (!isLocked) {
-        paused = !paused;
-        pauseOv.classList.toggle('on', paused);
-        if (paused) { clearKeys(); SAVE.requestSave('pause', true); }
+        session.togglePause();
+        pauseOv.classList.toggle('on', session.paused);
+        if (session.paused) { clearKeys(); SAVE.requestSave('pause', true); }
       }
     }
   });
@@ -19019,16 +19595,16 @@ const MPSYNC = (() => {
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
       if (chatOpen) closeChat(false);
-      paused = false;
+      session.resume();
       pauseOv.classList.remove('on');
     } else if (MPSYNC.playersOpen) {
       clearKeys();
-    } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
+    } else if (SVX && SVX.active && session.playing && !chatOpen && !voicePrompting && document.hasFocus()) {
       // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
       SVX.quit();
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting)) && !(RACEX && (RACEX.active || RACEX.starting))) {
+    } else if (session.live && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
-      paused = true;
+      session.pause();
       clearKeys();
       pauseOv.classList.add('on');
       SAVE.requestSave('pause', true);
@@ -19037,15 +19613,20 @@ const MPSYNC = (() => {
 
   // A minigame screen or choice box is in front: the cursor is let go so its buttons can be clicked, without the pause menu
   function inMinigameScreen() {
-    return CHOICES.open() || CASINOX.active || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
+    return CHOICES.open() || activities.blocksMouseLook();
   }
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
-  CHOICES.blocked = () => paused || chatOpen;
+  CHOICES.blocked = () => session.paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
-  function relockMouse() {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
-    if (!cv.requestPointerLock) return;
-    try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  async function relockMouse() {
+    if (isTouch || isLocked || !session.playing || chatOpen || inMinigameScreen()) return;
+    if (!cv.requestPointerLock || !document.hasFocus()) return;
+    try {
+      await cv.requestPointerLock();
+    } catch (err) {
+      // Focus can move to another tab before the browser grants the lock.
+      if (session.playing && document.hasFocus() && !isLocked) say('Klicka på spelet för att styra med musen.', 2500);
+    }
   }
   CHOICES.onPick = relockMouse;
   // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
@@ -19057,7 +19638,7 @@ const MPSYNC = (() => {
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {
-    if (!isLocked || paused || ended) return;
+    if (!isLocked || session.paused || session.ended) return;
     // Clamp extreme browser jump spikes on lock entry
     const dx = Math.max(-180, Math.min(180, e.movementX || 0));
     const dy = Math.max(-180, Math.min(180, e.movementY || 0));
@@ -19069,15 +19650,13 @@ const MPSYNC = (() => {
   // Mouse clicks on canvas: lock cursor or antler ram / bellow when locked
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
-    if (!started || ended) return;
+    if (!session.live) return;
     if (MTBX && (MTBX.active || MTBX.starting)) return;
     if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
-      if (!paused && cv.requestPointerLock) {
-        try { cv.requestPointerLock(); } catch (err) {}
-      }
+      relockMouse();
       return;
     }
     if (e.button === 0) doRam();
@@ -19116,7 +19695,7 @@ const MPSYNC = (() => {
   cv.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (chatOpen) { closeChat(false); return; }
     AUDIO.init();
     if (touchHint) touchHint.classList.add('hide');
@@ -19132,7 +19711,7 @@ const MPSYNC = (() => {
     }
   });
   cv.addEventListener('pointermove', e => {
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (joy && e.pointerId === joy.id) {
       let dx = e.clientX - joy.x, dy = e.clientY - joy.y;
       const l = Math.hypot(dx, dy), m = 55;
@@ -19161,11 +19740,11 @@ const MPSYNC = (() => {
   if (pauseBtn) {
     pauseBtn.addEventListener('pointerdown', e => {
       e.stopPropagation(); e.preventDefault();
-      if (!started || ended) return;
-      paused = !paused;
-      if (paused) SAVE.requestSave('pause', true);
+      if (!session.live) return;
+      session.togglePause();
+      if (session.paused) SAVE.requestSave('pause', true);
       joy = null; jx = jz = 0; drag = null; jb.style.display = 'none';
-      pauseOv.classList.toggle('on', paused);
+      pauseOv.classList.toggle('on', session.paused);
     });
   }
   // Big map: drag to pan, pinch / mouse wheel / + − buttons to zoom, tap to close, ◎ re-centres on the elk
@@ -19235,15 +19814,13 @@ const MPSYNC = (() => {
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
-    started = true;
+    session.start();
     const resumed = startMultiplayer();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
-    } else if (cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    } else relockMouse();
     if (!resumed) say(isTouch
       ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
       : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
@@ -19251,11 +19828,9 @@ const MPSYNC = (() => {
 
   document.getElementById('resume').addEventListener('click', () => {
     AUDIO.init();
-    paused = false;
+    session.resume();
     pauseOv.classList.remove('on');
-    if (!isTouch && cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    relockMouse();
   });
   document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
@@ -19752,18 +20327,14 @@ const MPSYNC = (() => {
   // Resume from the last safe position, including when a ride or minigame was interrupted.
   const done = new Set();
   let mpHistoryShown = false, mpSaveT = 0, freshName = null;
-  function minigame() {
-    return CASINOX.active ? 'casino' : SBX?.active ? 'skipbo' : BDX?.active ? 'birds' :
-      RACEX?.active ? 'race' : MTBX?.active ? 'mtb' : SVX?.active ? 'svamp' : '';
-  }
   function ridingWagon() { return FARMX?.tractors.some(t => t.rider); }
   function onFoot() {
-    return !BOATX?.aboard && !BARNX?.aboard && !minigame() && !FERRYRUN?.st.onDeck &&
+    return !BOATX?.aboard && !BARNX?.aboard && !activities.current() && !FERRYRUN?.st.onDeck &&
       !ridingWagon() && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
   }
   function saveContext() {
-    return { elk, apples: APPLES, got, runT, started, ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
-      inTractor: BARNX?.aboard, inMinigame: !!minigame(), airborne: elk.wasAirborne,
+    return { elk, apples: APPLES, got, runT, started: session.started, ended: session.ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
+      inTractor: BARNX?.aboard, inMinigame: !!activities.current(), airborne: elk.wasAirborne,
       barnKeys: BARNX?.state.keys, barnOpen: BARNX?.state.open, done };
   }
   function applyState(st, source) {
@@ -19809,7 +20380,7 @@ const MPSYNC = (() => {
   };
   function saveOnLeave() {
     // A restart followed by an immediate reload must not recreate the discarded save.
-    if (started && !ended && (runT >= 5 || got || done.size || BARNX?.state.keys || Math.hypot(elk.x + 5, elk.z - 9.5) > 0.1))
+    if (session.live && (runT >= 5 || got || done.size || BARNX?.state.keys || Math.hypot(elk.x + 5, elk.z - 9.5) > 0.1))
       SAVE.requestSave('leave', true);
   }
   addEventListener('pagehide', saveOnLeave);
@@ -19817,7 +20388,7 @@ const MPSYNC = (() => {
 
   // Preserve the run across a forced WebGL reload even without local storage or a relay.
   ENG.onContextLost(() => {
-    if (started && !ended) {
+    if (session.live) {
       SAVE.saveGlResume(SAVE.buildState(saveContext()));
       SAVE.requestSave('glloss', true);
     }
@@ -19922,7 +20493,7 @@ const MPSYNC = (() => {
     bumpChatFade();
   }
   function openChat(syncFocus) {
-    if (!NET.supportsChat || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    if (!NET.supportsChat || !session.playing || chatOpen || !mpChat || !mpChatIn) return;
     chatHadLock = isLocked;
     chatOpen = true;
     clearKeys();
@@ -19939,18 +20510,13 @@ const MPSYNC = (() => {
   }
   function closeChat(relock) {
     if (!chatOpen) return;
-    const shouldRelock = relock && chatHadLock && !isTouch && !paused && !ended;
+    const shouldRelock = relock && chatHadLock && !isTouch && !session.paused && !session.ended;
     chatOpen = false;
     chatHadLock = false;
     if (mpChat) mpChat.classList.remove('open');
     if (mpChatIn) mpChatIn.blur();
     bumpChatFade();
-    if (shouldRelock && cv.requestPointerLock) {
-      try {
-        const p = cv.requestPointerLock();
-        if (p && p.catch) p.catch(() => {});
-      } catch (e) {}
-    }
+    if (shouldRelock) relockMouse();
   }
   function renderVoiceUi(st) {
     if (!mpVoiceBtn) return;
@@ -20116,12 +20682,13 @@ const MPSYNC = (() => {
     showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
   });
   function netTick(dt) {
-    const game = minigame();
-    const away = !started || ended || (!!game && game !== 'svamp' && !BDX?.onTerrace);
+    const activity = activities.current();
+    const game = activity?.id;
+    const away = !session.live || (!!activity && !activity.inWorld);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, started && !ended, act === 'casino' ? '' : act, away, ridingWagon());
+    MPSYNC.tick(dt, session.live, act === 'casino' ? '' : act, away, ridingWagon());
     const nowMs = performance.now();
-    if (started && !paused && !ended && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
+    if (session.playing && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
       const c = NET.count;
@@ -20322,7 +20889,7 @@ const MPSYNC = (() => {
   window.__mtb = MTBX;
   let mtbNoUntil = 0, mtbHint = true;
   function mtbCanInvite() {
-    return !!(MTBX && started && !ended && !paused && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+    return !!(MTBX && session.playing && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
   function mtbInvite() {
@@ -20382,6 +20949,9 @@ const MPSYNC = (() => {
     elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
   });
+  const activities = createActivities({
+    casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
+  });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -20404,311 +20974,10 @@ const MPSYNC = (() => {
 
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
-  function drawMap(T) {
-    const W = mm.width, H = mm.height;
-    if (!mapImg.complete) return;
-    let P;
-    if (Wd.stream) {
-      // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
-      const viewW = mmBig ? mmZoom : 900, viewH = viewW * H / W;
-      const cen = mmBig && mmCenter ? mmCenter : { x: elk.x, z: elk.z };
-      const vx0 = cen.x - viewW / 2, vz0 = cen.z - viewH / 2;
-      const iw = mapImg.naturalWidth, ih = mapImg.naturalHeight;
-      mx.fillStyle = '#76aad6';
-      mx.fillRect(0, 0, W, H);
-      mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
-      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
-      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
-      if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (corB) {
-        const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
-      }
-      if (TANNX) {
-        const [tx2, ty2] = P(TANNX.at[0], TANNX.at[1]), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', tx2 + 7 * k, ty2 + 4 * k); }
-      }
-      if (FERRYRUN) {
-        const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
-        mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', fx2 + 7 * k, fy2 + 4 * k); }
-      }
-      if (BDX && TERRACE_INFO) {
-        const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
-      }
-      if (SBX && H10) {
-        const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
-        mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
-      }
-      if (BARNX && BARNX.casinoDoor) {
-        const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
-      }
-    } else {
-      mx.drawImage(mapImg, 0, 0, W, H);
-      P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
-    }
-
-    // Remaining apples (golden dots; orange ring for yard/orchard apples)
-    for (let i = 0; i < APPLES.length; i++) {
-      const a = APPLES[i];
-      if (a.got) continue;
-      const [x, y] = P(a.x, a.z);
-      mx.fillStyle = a.yard ? '#ff6a3a' : '#ffd23a';
-      mx.strokeStyle = '#4a1200';
-      mx.lineWidth = 1.2;
-      mx.beginPath();
-      mx.arc(x, y, mmBig ? 4.2 : 3.2, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-
-    // Nearest remaining apple: arrow on the map edge when it's outside the view
-    {
-      let best = null, bd = Infinity;
-      for (const a of APPLES) {
-        if (a.got) continue;
-        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
-        if (d < bd) { bd = d; best = a; }
-      }
-      if (best) {
-        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
-        const m = 14;
-        if (ax < m || ay < m || ax > W - m || ay > H - m) {
-          const dx = ax - ex, dy = ay - ey;
-          const cx = W / 2, cy = H / 2;
-          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
-          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
-          const s = mmBig ? 13 : 11;
-          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
-          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
-          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
-          mx.fill(); mx.stroke(); mx.restore();
-          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
-          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
-          mx.textAlign = 'center'; mx.textBaseline = 'middle';
-          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
-          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
-          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
-        }
-      }
-    }
-
-    // Home pin
-    const [hx, hy] = P(0, 0);
-    mx.fillStyle = '#e0332a';
-    mx.strokeStyle = '#fff';
-    mx.lineWidth = 1.5;
-    mx.beginPath();
-    mx.arc(hx, hy, mmBig ? 5.2 : 4.0, 0, 7);
-    mx.fill();
-    mx.stroke();
-
-    // Nearby/chasing wolves (orange-red diamond)
-    const wList = WOLVES.getMinimapWolves(elk.x, elk.z);
-    for (let i = 0; i < wList.length; i++) {
-      const [wx, wy] = P(wList[i].x, wList[i].z);
-      mx.fillStyle = wList[i].chasing ? '#ff3b30' : '#ff9f43';
-      mx.strokeStyle = '#111';
-      mx.lineWidth = 1.2;
-      const r = mmBig ? 5.5 : 4.5;
-      mx.beginPath();
-      mx.moveTo(wx, wy - r); mx.lineTo(wx + r, wy); mx.lineTo(wx, wy + r); mx.lineTo(wx - r, wy);
-      mx.closePath();
-      mx.fill(); mx.stroke();
-    }
-
-    // Viking Stone Sanctuaries (emerald diamond-ring icons on radar!)
-    for (let i = 0; i < SANCTUARIES.length; i++) {
-      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
-      mx.fillStyle = '#10b981';
-      mx.strokeStyle = '#ffffff';
-      mx.lineWidth = 1.6;
-      const r = mmBig ? 6.2 : 4.8;
-      mx.beginPath();
-      mx.arc(sx, sy, r, 0, 7);
-      mx.fill();
-      mx.stroke();
-      if (mmBig) { const k = W / Math.max(40, mm.clientWidth || W); mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', sx + 7 * k, sy + 4 * k); }
-    }
-
-    // Dynamic loot drops (bright pulsing gold/cyan blips!)
-    for (let i = 0; i < lootDrops.length; i++) {
-      const d = lootDrops[i];
-      const [lx, ly] = P(d.x, d.z);
-      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
-      mx.strokeStyle = '#fff';
-      mx.lineWidth = 1.4;
-      mx.beginPath();
-      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-
-    // Other players' elks (white dots with a dark ring; names on the big map)
-    for (const o of NET.others.values()) {
-      const s = o.st;
-      if (!s || s.away) continue;
-      const [ox2, oy2] = P(s.x, s.z);
-      mx.fillStyle = '#ffffff';
-      mx.strokeStyle = '#3a1d5c';
-      mx.lineWidth = 2;
-      mx.beginPath();
-      mx.arc(ox2, oy2, mmBig ? 5 : 3.8, 0, 7);
-      mx.fill();
-      mx.stroke();
-      if (mmBig) {
-        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
-        mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
-        const travel = MPSYNC.travel(o);
-        if (travel) { mx.strokeText(travel, ox2 + 7, oy2 + 18); mx.fillText(travel, ox2 + 7, oy2 + 18); }
-      }
-    }
-
-    // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
-    const pe = POLICE.getMinimapEntities();
-    if (pe.villagers) {
-      for (let i = 0; i < pe.villagers.length; i++) {
-        const [vx, vy] = P(pe.villagers[i].x, pe.villagers[i].z);
-        mx.fillStyle = '#fbbf24';
-        mx.strokeStyle = '#3b2400';
-        mx.lineWidth = 1.1;
-        mx.beginPath();
-        mx.arc(vx, vy, mmBig ? 3.8 : 2.8, 0, 7);
-        mx.fill();
-        mx.stroke();
-      }
-    }
-
-    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
-    const flash = Math.floor(T * 6) % 2 === 0;
-    const polCol = flash ? '#ff2a2a' : '#2b82ff';
-    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
-    const pxPerM = W / WM;
-    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
-      const [cx, cy] = P(wx, wz);
-      const radPx = rangeM * pxPerM;
-      mx.save();
-      mx.translate(cx, cy);
-      // World forward (sin h, cos h) -> canvas angle atan2(cos h, sin h) = PI/2 - h
-      const ang = Math.PI * 0.5 - (heading || 0);
-      mx.fillStyle = col;
-      mx.beginPath();
-      mx.moveTo(0, 0);
-      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
-      mx.closePath();
-      mx.fill();
-      mx.restore();
-    };
-    for (let i = 0; i < pe.cars.length; i++) {
-      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
-    }
-    for (let i = 0; i < pe.officers.length; i++) {
-      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
-    }
-    if (pe.heli && pe.heli.spotX !== undefined) {
-      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
-      mx.fillStyle = 'rgba(255,250,190,0.34)';
-      mx.strokeStyle = 'rgba(255,245,140,0.85)';
-      mx.lineWidth = 1.2;
-      mx.beginPath();
-      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-    if (pe.alarm) {
-      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
-      mx.strokeStyle = '#ffcf33';
-      mx.lineWidth = 1.6;
-      mx.beginPath();
-      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
-      mx.stroke();
-    }
-    for (let i = 0; i < pe.cars.length; i++) {
-      const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
-      mx.fillStyle = polCol;
-      mx.strokeStyle = '#fff';
-      mx.lineWidth = 1.5;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 5.5 : 4.5, 0, 7);
-      mx.fill(); mx.stroke();
-    }
-    for (let i = 0; i < pe.officers.length; i++) {
-      const [px, py] = P(pe.officers[i].x, pe.officers[i].z);
-      mx.fillStyle = pe.officers[i].ranger ? '#ff9900' : polCol;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 3.5 : 2.8, 0, 7);
-      mx.fill();
-    }
-    if (pe.heli) {
-      const [px, py] = P(pe.heli.x, pe.heli.z);
-      mx.strokeStyle = '#fff';
-      mx.fillStyle = polCol;
-      mx.lineWidth = 2;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 7 : 5.5, 0, 7);
-      mx.fill(); mx.stroke();
-    }
-
-    // Elk player chevron + subtle camera view cone
-    const [ex, ey] = P(elk.x, elk.z);
-    mx.save();
-    mx.translate(ex, ey);
-    // Camera cone
-    mx.save();
-    mx.rotate(-camYaw);
-    mx.fillStyle = 'rgba(255,255,255,0.22)';
-    mx.beginPath();
-    mx.moveTo(0, 0);
-    mx.arc(0, 0, mmBig ? 32 : 24, -Math.PI * 0.72, -Math.PI * 0.28);
-    mx.closePath();
-    mx.fill();
-    mx.restore();
-    // Elk arrow
-    mx.rotate(-elk.h + Math.PI);
-    mx.fillStyle = '#fff';
-    mx.strokeStyle = '#000';
-    mx.lineWidth = 1.8;
-    const s = mmBig ? 9.5 : 7.5;
-    mx.beginPath();
-    mx.moveTo(0, -s); mx.lineTo(s * 0.7, s * 0.7); mx.lineTo(0, s * 0.35); mx.lineTo(-s * 0.7, s * 0.7);
-    mx.closePath();
-    mx.stroke(); mx.fill();
-    mx.restore();
-
-    if (mmBig && Wd.stream) {
-      // zoom buttons and a scale bar
-      mx.textAlign = 'center'; mx.textBaseline = 'middle';
-      for (const b of mmButtons()) {
-        mx.fillStyle = 'rgba(20,28,24,0.78)'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
-        mx.beginPath(); mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); mx.stroke();
-        mx.fillStyle = '#fff'; mx.font = '700 30px system-ui,sans-serif';
-        mx.fillText(b.id === 'in' ? '+' : b.id === 'out' ? '−' : '◎', b.x, b.y + 1);
-      }
-      const mPerPx = mmZoom / W;
-      const nice = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v / mPerPx > 70) || 5000;
-      const bw = nice / mPerPx, bx = 14, by = H - 22;
-      mx.fillStyle = 'rgba(20,28,24,0.7)'; mx.fillRect(bx - 6, by - 24, bw + 12, 34);
-      mx.strokeStyle = '#fff'; mx.lineWidth = 3;
-      mx.beginPath(); mx.moveTo(bx, by - 4); mx.lineTo(bx, by + 2); mx.lineTo(bx + bw, by + 2); mx.lineTo(bx + bw, by - 4); mx.stroke();
-      mx.fillStyle = '#fff'; mx.font = '700 15px system-ui,sans-serif';
-      mx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + bw / 2, by - 13);
-    }
-  }
+  const drawMap = createMinimap({
+    mm, mx, mapImg, mmButtons, Wd, ox, oz, WM, HM, elk, APPLES, SANCTUARIES, lootDrops,
+    FARMX, FAMX, SVX, BARNX, corB, COR_AT, TANNX, FERRYRUN, BDX, TERRACE_INFO, SBX, H10,
+  });
 
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
   let t0 = performance.now(), T = 0, fpsA = 60;
@@ -20722,38 +20991,22 @@ const MPSYNC = (() => {
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
-    if (!paused) T += dt;
+    if (!session.paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
-    if (CASINOX.active) { CASINOX.frame(dt); nextFrame(); return; }
-    if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
-    if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
-      if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
-      nextFrame(); return;
-    }
-    if (BDX && BDX.onTerrace) BDX.frame(dt);
-    if (MTBX && MTBX.active) {
-      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
-      MTBX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      nextFrame();
-      return;
-    }
-    if (RACEX && RACEX.active) {
-      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
-      RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      nextFrame();
-      return;
-    }
+    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+    if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }
 
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
-    if (FARMX && !paused) {
-      if (!paused) { TRAFFIC.tick(dt); if (started && !ended) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk'); }
+    if (FARMX && !session.paused) {
+      TRAFFIC.tick(dt);
+      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
       const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;
-      if (started && !ended) {
+      if (session.live) {
         let dk = FARMX.deckAt(elk.x, elk.z, elk.y);
         if (!(dk && Math.abs(elk.y - dk.y) < 0.35)) {
           const bt = FARMX.tryBoard(elk);
@@ -20792,23 +21045,23 @@ const MPSYNC = (() => {
 
     const { tgt, eye } = computeCamera(dt);
 
-    if (BOATX && !paused) {
+    if (BOATX && !session.paused) {
       BOATX.update(dt);
-      if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
+      if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
-    if (BARNX && !paused) {
+    if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
-      BARNX.update(dt, elk, started && !ended && !BOATX?.aboard);
-      if (started && !ended && BARNX.aboard) MPSYNC.claimTractor();
+      BARNX.update(dt, elk, session.live && !BOATX?.aboard);
+      if (session.live && BARNX.aboard) MPSYNC.claimTractor();
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
-    if (started && !ended && !paused && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
+    if (session.playing && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
         !elk.swim && !chatOpen && !CHOICES.asking && !(SVX && SVX.active) && !FAMX.oskarTripOn()) CASINOX.approach(elk, dt);
-    if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
+    if (SBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
       // walk up to the front door to knock; walk away from it before you can knock again
       if (Math.hypot(elk.x - H10_DOOR.x, elk.z - H10_DOOR.z) > 6) sbArmed = true;
       if (sbArmed && atH10Door(elk.x, elk.z, elk.h)) {
@@ -20816,10 +21069,10 @@ const MPSYNC = (() => {
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
         say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         // the run may end (a wolf, the police) or be paused while the door opens: only go in if it is still on
-        setTimeout(() => { if (started && !ended && !paused && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
+        setTimeout(() => { if (session.playing && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
       }
     }
-    if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
+    if (RACEX && session.playing && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
       if (d > 9) corArmed = true;
       if (corArmed && d < 7.5 && !CHOICES.asking) {
@@ -20836,13 +21089,13 @@ const MPSYNC = (() => {
         } });
       }
     }
-    if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
-    if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended, worldSeconds);
-    if (TANNX && !paused && started && !ended) TANNX.update(dt, elk, say, AUDIO);
-    if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
-    if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (MTBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
+    if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
+    if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
+    if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
+    if (SVX && !session.paused) SVX.update(dt, elk, session.live && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
-    if (BDX && TERRACE_INFO && started && !ended && !paused && !BDX.active) {
+    if (BDX && TERRACE_INFO && session.playing && !BDX.active) {
       // you go in by walking up to the door itself: right in front of it, facing it, nose to the wall
       // (the house wall stops the elk's body about 1.3 m out)
       const I = TERRACE_INFO, ox = elk.x - I.hx, oz = elk.z - I.hz;
@@ -20859,10 +21112,10 @@ const MPSYNC = (() => {
         BDX.showRoom();
       }
     }
-    if (started && !paused && !ended) {
+    if (session.playing) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
-      if (!ended && onFoot()) SAVE.recordSafeSpot(elk);
+      if (!session.ended && onFoot()) SAVE.recordSafeSpot(elk);
       runT += dt;
       const sc = Math.floor(runT);
       if (sc !== lastSec) {
@@ -20902,20 +21155,19 @@ const MPSYNC = (() => {
         heliActive: lastPolState.heliActive,
         inForest: surfaceAt(elk.x, elk.z) === 'grass',
       });
-    } else if (ended) {
+    } else if (session.ended) {
       // Gentle cinematic orbit around the elk on BUSTED / VICTORY screen!
       camYaw += dt * 0.35;
       ENG.particles.update(dt);
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false });
     } else {
       // Intro/paused idle slow camera drift
-      if (!started) camYaw += dt * 0.09;
+      if (!session.started) camYaw += dt * 0.09;
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
 
     if (TEST.noDraw) return;   // test steps run the game without drawing it
 
-    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
     const h = Math.max(1, Math.round(cv.clientHeight * dpr));
 
@@ -21116,9 +21368,9 @@ const MPSYNC = (() => {
     ENG.setBlend(false, false, true);
     if (ENG.xmas) drawSnow(eye);
     ENG.flushGlow();
-    NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !started);
+    NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
-    drawMap(T);
+    drawMap(T, camYaw, mmBig, mmZoom, mmCenter);
     nextFrame();
   }
 
@@ -21148,7 +21400,7 @@ const MPSYNC = (() => {
   window.__police = POLICE;
   window.__wolves = WOLVES;
   window.__start = () => {
-    started = true;
+    session.start();
     startMultiplayer(false);
     introOv.classList.remove('on');
   };
@@ -21186,15 +21438,15 @@ const MPSYNC = (() => {
       face(h) { camYaw = h + Math.PI; },
       state() {
         const p = POLICE.getStats();
+        const activity = activities.current()?.id;
         return {
-          started, ended, paused, got, goal: APPLE_GOAL, runT,
+          started: session.started, ended: session.ended, paused: session.paused, got, goal: APPLE_GOAL, runT,
           elk: { x: elk.x, z: elk.z, y: elk.y, h: elk.h, sp: elk.sp, hp: elk.hp, stam: elk.stam, swim: !!elk.swim },
           police: { stars: lastPolState.stars || 0, heat: lastPolState.heat || 0, chaos: p.chaos, smashed: p.smashed, spooked: p.villagersSpooked, busted: p.busted },
           why: TEST.why.slice(-20),   // reasons the police heat or chaos score went up, newest last
           asking: !!CHOICES.asking,
           casino: CASINOX.state(),
-          minigame: CASINOX.active ? 'casino' : SBX && SBX.active ? 'skipbo' : BDX && BDX.active ? 'birdroom' : MTBX && MTBX.active ? 'mtb'
-            : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
+          minigame: activity === 'birds' ? 'birdroom' : activity ?? null,
         };
       },
       saveState: SAVE.getState,

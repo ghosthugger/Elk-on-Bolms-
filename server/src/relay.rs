@@ -310,10 +310,41 @@ impl Relay {
         true
     }
 
+    async fn handle_save(&self, id: u32, state: Option<&Value>) -> bool {
+        let now = Instant::now();
+        let (name, state) = {
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(p) = inner.players.get_mut(&id) else {
+                return false;
+            };
+            p.seen = now;
+            let cooling_down = p.save_at.is_some_and(|prev| {
+                now.duration_since(prev) < Duration::from_millis(SAVE_MIN_MS)
+            });
+            // A finished run can always clear, even immediately after saving.
+            let Some(state) = state.filter(|st| !cooling_down || st.is_null()) else {
+                return p.tx.try_send(text_msg(&json!({"t":"saved","ok":false}))).is_ok();
+            };
+            (p.name.clone(), state)
+        };
+        let result = self.config.store.save_with_ts(&name, state).await;
+        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(p) = inner.players.get_mut(&id) else {
+            return false;
+        };
+        let ack = if let Some(at) = result {
+            p.save_at = Some(now);
+            json!({"t":"saved", "ok":true, "at":at, "cleared":state.is_null()})
+        } else {
+            json!({"t":"saved", "ok":false})
+        };
+        p.tx.try_send(text_msg(&ack)).is_ok()
+    }
+
     /// Handles one incoming JSON text frame. Returns `false` if the player should be dropped.
-    fn handle_text(&self, id: u32, raw: &str) -> bool {
+    async fn handle_text(&self, id: u32, raw: &str) -> bool {
         // Check budgets before JSON parsing to protect CPU under flood.
-        {
+        let joined = {
             let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             let Some(p) = inner.players.get_mut(&id) else {
                 return false;
@@ -326,7 +357,8 @@ impl Relay {
             if p.budget < 0.0 {
                 return false;
             }
-        }
+            p.joined
+        };
 
         let Ok(val) = serde_json::from_str::<Value>(raw) else {
             return false;
@@ -338,83 +370,91 @@ impl Relay {
         let Some(t) = obj.get("t").and_then(Value::as_str) else {
             return true;
         };
+        if !joined && t != "hello" {
+            return true;
+        }
+        if t == "save" {
+            return self.handle_save(id, obj.get("st")).await;
+        }
+        if t == "hello" {
+            if joined {
+                return true;
+            }
+            let name = clean_name(obj.get("name").and_then(Value::as_str));
+            // Don't expose the player to broadcasts until the welcome snapshot is ready.
+            let Ok(saved) = self.config.store.load_with_ts(&name).await else {
+                return false;
+            };
+            let (save, save_at) = saved.unzip();
+            let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            let mut others: Vec<(u32, String)> = Vec::new();
+            let mut voice: Vec<u32> = Vec::new();
+            let mut acts = Vec::new();
+            for (&k, o) in &inner.players {
+                if k != id && o.joined {
+                    others.push((k, o.name.clone()));
+                    if !o.act.is_empty() {
+                        acts.push((k, o.act.clone()));
+                    }
+                    if o.voice {
+                        voice.push(k);
+                    }
+                }
+            }
+            others.sort_by_key(|(k, _)| *k);
+            voice.sort_unstable();
+            acts.sort_unstable_by_key(|(id, _)| *id);
+            let tx = {
+                let Some(p) = inner.players.get_mut(&id) else {
+                    return false;
+                };
+                p.name = name.clone();
+                p.joined = true;
+                p.seen = Instant::now();
+                p.tx.clone()
+            };
+            let recent = self.config.store.recent_chat();
+            let history: Vec<(u64, &str, &str)> = recent
+                .iter()
+                .map(|c| (c.at_ms, c.name.as_str(), c.text.as_str()))
+                .collect();
+            let now = now_ms();
+            inner.prune_smashed(now);
+            let welcome = text_msg(&json!({
+                "t": "welcome",
+                "you": id,
+                "players": others,
+                "voice": voice,
+                "now": now,
+                "acts": acts,
+                "world": {
+                    "boat": inner.boat,
+                    "barn": inner.barn,
+                    "smashed": inner.smashed.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+                },
+                "save": save,
+                "saveAt": save_at,
+                "history": history,
+            }));
+            if tx.try_send(welcome).is_err() {
+                return false;
+            }
+            let join_msg = text_msg(&serde_json::json!({
+                "t": "join",
+                "n": id,
+                "name": name,
+            }));
+            broadcast_reliable_locked(&mut inner, join_msg, Some(id));
+            return true;
+        }
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let Some(p) = inner.players.get_mut(&id) else {
             return false;
         };
-        if !p.joined && t != "hello" {
-            return true;
-        }
         let now = Instant::now();
         p.seen = now;
 
         match t {
-            "hello" => {
-                if p.joined {
-                    return true;
-                }
-                let name = clean_name(obj.get("name").and_then(Value::as_str));
-                let mut others: Vec<(u32, String)> = Vec::new();
-                let mut voice: Vec<u32> = Vec::new();
-                let mut acts = Vec::new();
-                for (&k, o) in &inner.players {
-                    if k != id && o.joined {
-                        others.push((k, o.name.clone()));
-                        if !o.act.is_empty() {
-                            acts.push((k, o.act.clone()));
-                        }
-                        if o.voice {
-                            voice.push(k);
-                        }
-                    }
-                }
-                others.sort_by_key(|(k, _)| *k);
-                voice.sort_unstable();
-                acts.sort_unstable_by_key(|(id, _)| *id);
-
-                let tx = {
-                    let Some(p) = inner.players.get_mut(&id) else {
-                        return false;
-                    };
-                    p.name = name.clone();
-                    p.joined = true;
-                    p.tx.clone()
-                };
-                let store = &self.config.store;
-                let recent = store.recent_chat();
-                let history: Vec<(u64, &str, &str)> = recent
-                    .iter()
-                    .map(|c| (c.at_ms, c.name.as_str(), c.text.as_str()))
-                    .collect();
-                let (save, save_at) = store.load_with_ts(&name).unzip();
-                let now = now_ms();
-                inner.prune_smashed(now);
-                let welcome = text_msg(&json!({
-                    "t": "welcome",
-                    "you": id,
-                    "players": others,
-                    "voice": voice,
-                    "now": now,
-                    "acts": acts,
-                    "world": {
-                        "boat": inner.boat,
-                        "barn": inner.barn,
-                        "smashed": inner.smashed.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-                    },
-                    "save": save,
-                    "saveAt": save_at,
-                    "history": history,
-                }));
-                if tx.try_send(welcome).is_err() {
-                    return false;
-                }
-                let join_msg = text_msg(&serde_json::json!({
-                    "t": "join",
-                    "n": id,
-                    "name": name,
-                }));
-                broadcast_reliable_locked(&mut inner, join_msg, Some(id));
-            }
             "s" => {
                 let (Some(x), Some(y), Some(z)) = (
                     quantize_num(obj.get("x"), 50_000.0),
@@ -497,23 +537,6 @@ impl Relay {
                     "text": sender_name.1,
                 }));
                 broadcast_best_effort_locked(&inner.players, msg, None);
-            }
-            "save" => {
-                let accepted = obj.get("st").and_then(|state| {
-                    // A finished run can always clear, even immediately after saving.
-                    if !state.is_null()
-                        && p.save_at.is_some_and(|prev| {
-                            now.duration_since(prev) < Duration::from_millis(SAVE_MIN_MS)
-                        })
-                    {
-                        return None;
-                    }
-                    let at = self.config.store.save_with_ts(&p.name, state)?;
-                    p.save_at = Some(now);
-                    Some(json!({"t":"saved", "ok":true, "at":at, "cleared":state.is_null()}))
-                });
-                let ack = accepted.unwrap_or_else(|| json!({"t":"saved", "ok":false}));
-                return p.tx.try_send(text_msg(&ack)).is_ok();
             }
             "voice" => {
                 let Some(on) = obj.get("on").and_then(Value::as_bool) else {
@@ -837,10 +860,10 @@ impl RelayInner {
             }
             _ => return true,
         };
-        if matches!(kind, "boat" | "tractor" | "smash") {
-            broadcast_best_effort_locked(&self.players, msg, Some(id));
-        } else {
-            broadcast_reliable_locked(self, msg, None);
+        match kind {
+            "boat" | "tractor" => broadcast_best_effort_locked(&self.players, msg, Some(id)),
+            "smash" => broadcast_reliable_locked(self, msg, Some(id)),
+            _ => broadcast_reliable_locked(self, msg, None),
         }
         true
     }
@@ -1036,7 +1059,11 @@ async fn handle_socket(
             next = ws_rx.next() => {
                 match next {
                     Some(Ok(Message::Text(text))) => {
-                        if !relay.handle_text(id, text.as_str()) {
+                        let keep = tokio::select! {
+                            _ = cancel_rx.changed() => break,
+                            keep = relay.handle_text(id, text.as_str()) => keep,
+                        };
+                        if !keep {
                             break;
                         }
                     }
@@ -1109,6 +1136,40 @@ mod tests {
         assert_eq!(quantize_num(Some(&serde_json::json!(99_999.0)), 50_000.0), None);
     }
 
+    #[tokio::test]
+    async fn smash_uses_reserved_capacity_without_echo_and_drops_full_peers() {
+        let relay = Relay::new(Config::default());
+        let (sender, mut own, _) = relay.alloc_player().unwrap();
+        let (peer, mut events, _) = relay.alloc_player().unwrap();
+        let (slow, _full, cancelled) = relay.alloc_player().unwrap();
+        for id in [sender, peer, slow] {
+            assert!(relay.handle_text(id, r#"{"t":"hello"}"#).await);
+        }
+        while own.try_recv().is_ok() {}
+        while events.try_recv().is_ok() {}
+        {
+            let inner = relay.inner.lock().unwrap();
+            for (id, free) in [(peer, 2), (slow, 0)] {
+                let tx = &inner.players[&id].tx;
+                while tx.capacity() > free {
+                    tx.try_send(Message::Ping(Bytes::new())).unwrap();
+                }
+            }
+        }
+        assert!(relay.handle_text(sender, r#"{"t":"w","k":"smash","id":7}"#).await);
+        assert!(*cancelled.borrow());
+        for _ in 0..SEND_QUEUE_CAP - 2 {
+            assert!(matches!(events.try_recv(), Ok(Message::Ping(_))));
+        }
+        let Message::Text(msg) = events.try_recv().unwrap() else { panic!() };
+        assert_eq!(serde_json::from_str::<Value>(&msg).unwrap(),
+            json!({"t":"w","k":"smash","id":7,"n":sender,"x":null,"z":null}));
+        let leave = text_msg(&json!({"t":"leave","n":slow}));
+        assert_eq!(events.try_recv().unwrap(), leave);
+        assert_eq!(own.try_recv().unwrap(), leave);
+        assert!(own.is_empty());
+    }
+
     #[test]
     fn smash_refresh_cap_and_tick_expiry() {
         let relay = Relay::new(Config::default());
@@ -1127,15 +1188,15 @@ mod tests {
         assert_eq!(relay.inner.lock().unwrap().smashed, [(0, now), (256, now)]);
     }
 
-    #[test]
-    fn overloaded_driver_is_released_during_reliable_broadcast() {
+    #[tokio::test]
+    async fn overloaded_driver_is_released_during_reliable_broadcast() {
         let relay = Relay::new(Config::default());
         let (driver, rx, _cancel) = relay.alloc_player().unwrap();
         let (observer, mut events, _cancel) = relay.alloc_player().unwrap();
-        assert!(relay.handle_text(driver, r#"{"t":"hello"}"#));
-        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_claim"}"#));
+        assert!(relay.handle_text(driver, r#"{"t":"hello"}"#).await);
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_claim"}"#).await);
         drop(rx);
-        assert!(relay.handle_text(observer, r#"{"t":"hello"}"#));
+        assert!(relay.handle_text(observer, r#"{"t":"hello"}"#).await);
         let mut next = || match events.try_recv().unwrap() {
             Message::Text(msg) => serde_json::from_str::<Value>(&msg).unwrap(),
             _ => panic!("expected json"),
@@ -1148,11 +1209,11 @@ mod tests {
         assert_eq!(relay.joined_count(), 1);
     }
 
-    #[test]
-    fn throttled_motion_does_not_change_the_world() {
+    #[tokio::test]
+    async fn throttled_motion_does_not_change_the_world() {
         let relay = Relay::new(Config::default());
         let (id, _rx, _cancel) = relay.alloc_player().unwrap();
-        assert!(relay.handle_text(id, r#"{"t":"hello"}"#));
+        assert!(relay.handle_text(id, r#"{"t":"hello"}"#).await);
         let mut inner = relay.inner.lock().unwrap();
         let now = Instant::now();
         for kind in ["boat_claim", "tractor_claim"] {

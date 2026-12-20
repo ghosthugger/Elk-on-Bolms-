@@ -12,7 +12,7 @@ const SAVE = (() => {
   const storageKey = name => (opts.isTest ? 'elkTestSave:' : 'elkSave:') + nameKey(name);
   const testWrites = new Map();
   let opts = {}, name = '', safeSpot = null, restoredLocal = null, glRestored = false;
-  let activeState = null;   // keep the current snapshot even when the browser denies storage
+  let activeState = null, provisionalState = null; // also keep snapshots when storage is denied
   let restorePending = false, welcomeTimer = null, deferred = false, cleared = false, clearPending = false;
   let pendingTimer = null, pendingState = null, awaitingAck = 0;
   let lastSavedJson = '', lastServerSendMs = null, serverConfirmedAt = 0, localSavedAt = 0, status = 'idle';
@@ -66,60 +66,81 @@ const SAVE = (() => {
     };
   }
 
-  function peekLocal(n, appleCount, appleGoal) {
+  const candidateKey = n => 'pending:' + storageKey(n);
+  function readLocal(key, appleCount, appleGoal) {
     try {
-      const key = storageKey(n), json = localStorage.getItem(key);
+      const json = localStorage.getItem(key);
       if (!json || (opts.isTest && !opts.allowLocalInTest && testWrites.get(key) !== json)) return null;
       return normalizeState(JSON.parse(json), appleCount, appleGoal);
     } catch (e) { return null; }
+  }
+  function peekLocal(n, appleCount, appleGoal) {
+    const saved = readLocal(storageKey(n), appleCount, appleGoal);
+    const candidate = readLocal(candidateKey(n), appleCount, appleGoal);
+    if (!candidate || (saved && (saved.at > candidate.at || saved.got > candidate.got))) return saved;
+    return candidate;
   }
   // The game reads booleans. Keep the compact 0/1 format for both local and server copies.
   function compact(st) {
     return { ...st, keys: st.keys ? 1 : 0, barn: st.barn ? 1 : 0 };
   }
-  function writeLocal(st) {
+  function writeLocal(st, provisional = false) {
     activeState = normalizeState(st);
-    const key = storageKey(name), json = JSON.stringify(st);
+    provisionalState = provisional ? activeState : null;
+    const key = provisional ? candidateKey(name) : storageKey(name), json = JSON.stringify(st);
     try {
       localStorage.setItem(key, json);
       if (opts.isTest) testWrites.set(key, json);
       lastSavedJson = json;
       localSavedAt = st.at;
+      if (!provisional) removeLocal(candidateKey(name));
     } catch (e) { lastSavedJson = ''; }
   }
   function clearLocal(n) {
-    const key = storageKey(n);
+    removeLocal(storageKey(n));
+    removeLocal(candidateKey(n));
+  }
+  function removeLocal(key) {
     testWrites.delete(key);
     try { localStorage.removeItem(key); } catch (e) {}
   }
   function saveGlResume(st) {
-    try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify({ at: Date.now(), st })); } catch (e) {}
+    const saved = { owner: storageKey(name), at: Date.now(), provisional: restorePending, st };
+    try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify(saved)); } catch (e) {}
+  }
+  function takeGlResume() {
+    const saved = JSON.parse(sessionStorage.getItem(GL_RESUME_KEY));
+    if (saved?.owner !== storageKey(name)) return null;
+    sessionStorage.removeItem(GL_RESUME_KEY);
+    return saved;
   }
   function consumeGlResume() {
     try {
-      const json = sessionStorage.getItem(GL_RESUME_KEY);
-      sessionStorage.removeItem(GL_RESUME_KEY);
-      const saved = JSON.parse(json);
+      const saved = takeGlResume();
       if (!saved || !Number.isFinite(saved.at) || Date.now() - saved.at >= GL_RESUME_MAX_MS) return null;
       const st = normalizeState(saved.st);
       if (st) {
-        glRestored = true;
-        finishWaiting();
+        if (saved.provisional) restoredLocal = activeState = provisionalState = st;
+        else {
+          glRestored = true;
+          finishWaiting();
+        }
         recordSafeSpot(st);
       }
       return st;
     } catch (e) { return null; }
   }
 
+  function compareProgress(a, b) {
+    return (a.got || 0) - (b.got || 0) || (a.t || 0) - (b.t || 0);
+  }
   // Within three seconds the clocks may disagree. Prefer progress, then elapsed time.
   function pickNewer(localSt, serverSt, serverAt) {
     if (!localSt && !serverSt) return { winner: null, state: null, shouldPushToServer: false };
     let local = !!localSt;
     if (localSt && serverSt) {
       const diff = timestamp(localSt.at) - Math.max(timestamp(serverSt.at), timestamp(serverAt));
-      if (Math.abs(diff) > 3000) local = diff > 0;
-      else if ((localSt.got || 0) !== (serverSt.got || 0)) local = (localSt.got || 0) > (serverSt.got || 0);
-      else local = (localSt.t || 0) > (serverSt.t || 0);
+      local = Math.abs(diff) > 3000 ? diff > 0 : compareProgress(localSt, serverSt) > 0;
     }
     return { winner: local ? 'local' : 'server', state: local ? localSt : serverSt, shouldPushToServer: local };
   }
@@ -151,7 +172,7 @@ const SAVE = (() => {
     cancelSend();
     finishWaiting();
     name = String(n || '').trim().slice(0, 16);
-    safeSpot = restoredLocal = activeState = lastServerSendMs = null;
+    safeSpot = restoredLocal = activeState = provisionalState = lastServerSendMs = null;
     glRestored = cleared = clearPending = false;
     awaitingAck = serverConfirmedAt = localSavedAt = 0;
     lastSavedJson = '';
@@ -210,11 +231,21 @@ const SAVE = (() => {
   }
   function saveCurrent(ctx, urgent) {
     if (!ctx || !ctx.elk || ctx.started === false || ctx.ended || ctx.got >= opts.appleGoal) return false;
-    persist(buildState(ctx), urgent);
+    const st = buildState(ctx);
+    if (restorePending) {
+      // The page may disappear before welcome. Keep a local copy, never send it yet.
+      writeLocal(st, true);
+      setStatus(lastSavedJson ? 'local' : 'error');
+      return !!lastSavedJson;
+    }
+    persist(st, urgent);
     return true;
   }
   function requestSave(reason, urgent = false) {
-    if (restorePending) { deferred = true; return false; }
+    if (restorePending) {
+      deferred = true;
+      if (reason !== 'leave' && reason !== 'glloss') return false;
+    }
     return saveCurrent(opts.getContext?.(), urgent);
   }
   function onServerAck(msg) {
@@ -242,7 +273,8 @@ const SAVE = (() => {
     return true;
   }
   function onServerWelcome(serverSave, serverAt, currentRun = opts.getContext?.()) {
-    const retry = deferred || awaitingAck > 0 || pendingState !== null, previous = restoredLocal;
+    const previous = restoredLocal;
+    const retry = deferred || awaitingAck > 0 || pendingState !== null;
     finishWaiting();
     cancelSend();
     awaitingAck = 0;
@@ -260,8 +292,18 @@ const SAVE = (() => {
       return;
     }
     const server = normalizeState(serverSave);
-    const local = activeState && !lastSavedJson ? activeState : peekLocal(name) || activeState;
+    // Compare confirmed snapshots first. A pre-welcome exit's timestamp says nothing
+    // about which run is newer, even after a reload. Keep it if it adds progress.
+    const candidate = provisionalState || readLocal(candidateKey(name));
+    let local = readLocal(storageKey(name));
+    if (!candidate && (!local || !lastSavedJson) && activeState) local = activeState;
     const { winner, state, shouldPushToServer } = pickNewer(local, server, serverAt);
+    const progress = candidate && state ? compareProgress(candidate, state) : 0;
+    if (candidate && (!state || progress > 0 || (progress === 0 && shouldPushToServer))) {
+      if (retry && saveCurrent(live, true)) return;
+      persist(compact(candidate), true);
+      return;
+    }
     if (!state) {
       if (retry) saveCurrent(live, true);
       return;
@@ -281,7 +323,7 @@ const SAVE = (() => {
     setName(name, false);
     cleared = clearPending = true;
     clearLocal(name);
-    try { sessionStorage.removeItem(GL_RESUME_KEY); } catch (e) {}
+    try { takeGlResume(); } catch (e) {}
     send(null);
   }
 

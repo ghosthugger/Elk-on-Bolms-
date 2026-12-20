@@ -39,6 +39,10 @@ npx playwright install chromium
 npm test
 ```
 
+Run the fast logic tests without a browser from `tests/` with `node --test save-unit.test.mjs scores-unit.test.mjs session.test.mjs police-services.test.mjs`.
+
+For a separate end-to-end test, install stable Rust and run `npm run test:relay` from `tests/` after the browser setup above. This builds the locked Rust server and starts it on a temporary port with in-memory storage. Two browser clients check movement, shared damage and independent police heat. A fresh browser context checks that the server restores the saved elk. The test shuts down the relay when done.
+
 Run one test with `npm test -- --test-name-pattern="rule 7"`. To use a Chrome that is already installed, set `CHROME_PATH`, for example `CHROME_PATH=/usr/bin/google-chrome npm test`.
 
 ## How the tests control the game

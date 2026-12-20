@@ -917,7 +917,7 @@
   }
 
   // ---------- Game State & Elk ----------
-  let started = false, paused = false, ended = false;
+  const session = createGameSession();
   let got = 0, runT = 0, lastSec = -1;
   const tmEl = document.getElementById('tm');
   const stopBtn = document.getElementById('stop');
@@ -951,7 +951,7 @@
 
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
-    ended = true;
+    session.finish();
     SAVE.clear(); MPSYNC.reset();
     if (chatOpen) closeChat(false);
     releaseMouse();
@@ -972,10 +972,9 @@
   }
 
   function finishAndSave(allDone) {
-    if (ended || !got) return;
-    ended = true;
+    if (session.ended || !got) return;
+    session.finish();
     SAVE.clear(); MPSYNC.reset();
-    paused = false;
     if (chatOpen) closeChat(false);
     releaseMouse();
     pauseOv.classList.remove('on');
@@ -1001,7 +1000,7 @@
       if (score > 0) chaosPill.classList.add('on');
     },
     onArrestProgress: (pct) => {
-      arrestBox.classList.toggle('on', pct > 0.02 && !ended);
+      arrestBox.classList.toggle('on', pct > 0.02 && !session.ended);
       arrestFill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
     },
     onBusted: () => {
@@ -1022,7 +1021,7 @@
       elk.hp = Math.max(0, elk.hp - dmg);
       vignetteT = 0.45;
       say('En gråvarg bet dig! Galoppera, simma eller stånga den!', 2200);
-      if (elk.hp <= 0 && !ended) {
+      if (elk.hp <= 0 && !session.ended) {
         AUDIO.busted();
         showEndScreen('wolf', 'NEDLAGD', 'En varg ur flocken i de småländska skogarna tog dig. Håll utkik på skogsstigarna!');
       }
@@ -1031,11 +1030,9 @@
 
   function resetGame(lockNow = true) {
     CASINOX.reset();
-    ended = false;
     done.clear(); mpSaveT = performance.now();
     elk.drivePose = null; elk.wasAirborne = false;
     SAVE.clear(); MPSYNC.reset();
-    paused = false;
     if (chatOpen) closeChat(false);
     got = 0;
     runT = 0;
@@ -1072,16 +1069,14 @@
     endOv.classList.remove('on');
     pauseOv.classList.remove('on');
     introOv.classList.remove('on');
-    started = true;
+    session.start();
     say('Utforska Bollstad, ät äpplen eller klicka/tryck F för att ställa till kaos!', 3200);
-    if (lockNow && !isTouch && cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    if (lockNow) relockMouse();
   }
 
   // ---------- Actions: Jump, Antler Ram, Bellow ----------
   function doJump() {
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (BARNX && BARNX.aboard) {
       BARNX.leave(elk); elk.drivePose = null;
       MPSYNC.release(); SAVE.requestSave('activity');
@@ -1103,7 +1098,7 @@
 
   let famCarsRammed = 0;
   function doRam() {
-    if (!started || paused || ended || elk.ramCd > 0) return;
+    if (!session.playing || elk.ramCd > 0) return;
     elk.ramT = 0.36;
     elk.ramCd = 0.62;
     NET.event('ram');
@@ -1123,7 +1118,7 @@
   }
 
   function doBellow() {
-    if (!started || paused || ended || elk.bellowCd > 0) return;
+    if (!session.playing || elk.bellowCd > 0) return;
     elk.bellowCd = 2.6;
     AUDIO.bellow();
     NET.event('bellow');
@@ -1147,7 +1142,7 @@
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (MPSYNC.playersOpen && e.code === 'Escape') { MPSYNC.closePlayers(); return; }
-    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !paused && !ended && !minigame() && !CHOICES.asking && !e.repeat) {
+    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && NET.online && !session.paused && !session.ended && !activities.current() && !CHOICES.asking && !e.repeat) {
       clearKeys(); MPSYNC.togglePlayers(); return;
     }
     if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
@@ -1167,34 +1162,34 @@
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       return;
     }
-    if (started && !paused && !ended && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (session.playing && NET.supportsChat && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const onBtn = tgt && (tgt.tagName === 'BUTTON' || tgt.tagName === 'A');
       if ((e.code === 'KeyT' || (e.code === 'Enter' && !onBtn))) { e.preventDefault(); openChat(true); return; }
       if (e.code === 'KeyV' && !onBtn) { e.preventDefault(); toggleVoiceAction(); return; }
     }
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'AltLeft', 'AltRight'].includes(e.code)) {
-      if (started && !paused && !ended) e.preventDefault();
+      if (session.playing) e.preventDefault();
     }
     K[e.code] = 1;
     if (e.code === 'Space') doJump();
     else if (e.code === 'KeyF') doRam();
     else if (e.code === 'KeyQ') doBellow();
     else if (e.code === 'KeyM' || e.code === 'Tab') {
-      if (started && !paused && !ended) {
+      if (session.playing) {
         setMapBig(!mmBig);
       }
     } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && mmBig) {
       mmZoomBy(1 / 1.6);
     } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && mmBig) {
       mmZoomBy(1.6);
-    } else if (e.code === 'KeyR' && ended) {
+    } else if (e.code === 'KeyR' && session.ended) {
       resetGame(true);
-    } else if (e.code === 'Escape' && started && !ended) {
+    } else if (e.code === 'Escape' && session.live) {
       // If pointer wasn't locked, Escape still toggles Pause cleanly
       if (!isLocked) {
-        paused = !paused;
-        pauseOv.classList.toggle('on', paused);
-        if (paused) { clearKeys(); SAVE.requestSave('pause', true); }
+        session.togglePause();
+        pauseOv.classList.toggle('on', session.paused);
+        if (session.paused) { clearKeys(); SAVE.requestSave('pause', true); }
       }
     }
   });
@@ -1216,16 +1211,16 @@
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
       if (chatOpen) closeChat(false);
-      paused = false;
+      session.resume();
       pauseOv.classList.remove('on');
     } else if (MPSYNC.playersOpen) {
       clearKeys();
-    } else if (SVX && SVX.active && started && !ended && !paused && !chatOpen && !voicePrompting && document.hasFocus()) {
+    } else if (SVX && SVX.active && session.playing && !chatOpen && !voicePrompting && document.hasFocus()) {
       // Esc while picking kantareller (the browser lets go of the mouse and keeps the key): leave the minigame, no pause menu
       SVX.quit();
-    } else if (started && !ended && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen() && !(MTBX && (MTBX.active || MTBX.starting)) && !(RACEX && (RACEX.active || RACEX.starting))) {
+    } else if (session.live && !isTouch && !chatOpen && !voicePrompting && !inMinigameScreen()) {
       // User pressed Esc (or exited lock): release cursor cleanly & open pause menu
-      paused = true;
+      session.pause();
       clearKeys();
       pauseOv.classList.add('on');
       SAVE.requestSave('pause', true);
@@ -1234,15 +1229,20 @@
 
   // A minigame screen or choice box is in front: the cursor is let go so its buttons can be clicked, without the pause menu
   function inMinigameScreen() {
-    return CHOICES.open() || CASINOX.active || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
+    return CHOICES.open() || activities.blocksMouseLook();
   }
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
-  CHOICES.blocked = () => paused || chatOpen;
+  CHOICES.blocked = () => session.paused || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
-  function relockMouse() {
-    if (isTouch || isLocked || !started || ended || paused || chatOpen || inMinigameScreen() || (RACEX && (RACEX.active || RACEX.starting)) || (MTBX && (MTBX.active || MTBX.starting))) return;
-    if (!cv.requestPointerLock) return;
-    try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) {}
+  async function relockMouse() {
+    if (isTouch || isLocked || !session.playing || chatOpen || inMinigameScreen()) return;
+    if (!cv.requestPointerLock || !document.hasFocus()) return;
+    try {
+      await cv.requestPointerLock();
+    } catch (err) {
+      // Focus can move to another tab before the browser grants the lock.
+      if (session.playing && document.hasFocus() && !isLocked) say('Klicka på spelet för att styra med musen.', 2500);
+    }
   }
   CHOICES.onPick = relockMouse;
   // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
@@ -1254,7 +1254,7 @@
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {
-    if (!isLocked || paused || ended) return;
+    if (!isLocked || session.paused || session.ended) return;
     // Clamp extreme browser jump spikes on lock entry
     const dx = Math.max(-180, Math.min(180, e.movementX || 0));
     const dy = Math.max(-180, Math.min(180, e.movementY || 0));
@@ -1266,15 +1266,13 @@
   // Mouse clicks on canvas: lock cursor or antler ram / bellow when locked
   cv.addEventListener('mousedown', e => {
     if (isTouch) return;
-    if (!started || ended) return;
+    if (!session.live) return;
     if (MTBX && (MTBX.active || MTBX.starting)) return;
     if ((RACEX && (RACEX.active || RACEX.starting)) || CHOICES.asking) return;
     AUDIO.init();
     if (chatOpen) closeChat(false);
     if (!isLocked) {
-      if (!paused && cv.requestPointerLock) {
-        try { cv.requestPointerLock(); } catch (err) {}
-      }
+      relockMouse();
       return;
     }
     if (e.button === 0) doRam();
@@ -1313,7 +1311,7 @@
   cv.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') enableTouchMode();
     if (e.pointerType !== 'touch' && !isTouch) return;
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (chatOpen) { closeChat(false); return; }
     AUDIO.init();
     if (touchHint) touchHint.classList.add('hide');
@@ -1329,7 +1327,7 @@
     }
   });
   cv.addEventListener('pointermove', e => {
-    if (!started || paused || ended) return;
+    if (!session.playing) return;
     if (joy && e.pointerId === joy.id) {
       let dx = e.clientX - joy.x, dy = e.clientY - joy.y;
       const l = Math.hypot(dx, dy), m = 55;
@@ -1358,11 +1356,11 @@
   if (pauseBtn) {
     pauseBtn.addEventListener('pointerdown', e => {
       e.stopPropagation(); e.preventDefault();
-      if (!started || ended) return;
-      paused = !paused;
-      if (paused) SAVE.requestSave('pause', true);
+      if (!session.live) return;
+      session.togglePause();
+      if (session.paused) SAVE.requestSave('pause', true);
       joy = null; jx = jz = 0; drag = null; jb.style.display = 'none';
-      pauseOv.classList.toggle('on', paused);
+      pauseOv.classList.toggle('on', session.paused);
     });
   }
   // Big map: drag to pan, pinch / mouse wheel / + − buttons to zoom, tap to close, ◎ re-centres on the elk
@@ -1432,15 +1430,13 @@
   // UI Buttons
   document.getElementById('go').addEventListener('click', () => {
     AUDIO.init();
-    started = true;
+    session.start();
     const resumed = startMultiplayer();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
-    } else if (cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    } else relockMouse();
     if (!resumed) say(isTouch
       ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
       : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
@@ -1448,11 +1444,9 @@
 
   document.getElementById('resume').addEventListener('click', () => {
     AUDIO.init();
-    paused = false;
+    session.resume();
     pauseOv.classList.remove('on');
-    if (!isTouch && cv.requestPointerLock) {
-      try { cv.requestPointerLock(); } catch (e) {}
-    }
+    relockMouse();
   });
   document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
@@ -1949,18 +1943,14 @@
   // Resume from the last safe position, including when a ride or minigame was interrupted.
   const done = new Set();
   let mpHistoryShown = false, mpSaveT = 0, freshName = null;
-  function minigame() {
-    return CASINOX.active ? 'casino' : SBX?.active ? 'skipbo' : BDX?.active ? 'birds' :
-      RACEX?.active ? 'race' : MTBX?.active ? 'mtb' : SVX?.active ? 'svamp' : '';
-  }
   function ridingWagon() { return FARMX?.tractors.some(t => t.rider); }
   function onFoot() {
-    return !BOATX?.aboard && !BARNX?.aboard && !minigame() && !FERRYRUN?.st.onDeck &&
+    return !BOATX?.aboard && !BARNX?.aboard && !activities.current() && !FERRYRUN?.st.onDeck &&
       !ridingWagon() && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
   }
   function saveContext() {
-    return { elk, apples: APPLES, got, runT, started, ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
-      inTractor: BARNX?.aboard, inMinigame: !!minigame(), airborne: elk.wasAirborne,
+    return { elk, apples: APPLES, got, runT, started: session.started, ended: session.ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
+      inTractor: BARNX?.aboard, inMinigame: !!activities.current(), airborne: elk.wasAirborne,
       barnKeys: BARNX?.state.keys, barnOpen: BARNX?.state.open, done };
   }
   function applyState(st, source) {
@@ -2006,7 +1996,7 @@
   };
   function saveOnLeave() {
     // A restart followed by an immediate reload must not recreate the discarded save.
-    if (started && !ended && (runT >= 5 || got || done.size || BARNX?.state.keys || Math.hypot(elk.x + 5, elk.z - 9.5) > 0.1))
+    if (session.live && (runT >= 5 || got || done.size || BARNX?.state.keys || Math.hypot(elk.x + 5, elk.z - 9.5) > 0.1))
       SAVE.requestSave('leave', true);
   }
   addEventListener('pagehide', saveOnLeave);
@@ -2014,7 +2004,7 @@
 
   // Preserve the run across a forced WebGL reload even without local storage or a relay.
   ENG.onContextLost(() => {
-    if (started && !ended) {
+    if (session.live) {
       SAVE.saveGlResume(SAVE.buildState(saveContext()));
       SAVE.requestSave('glloss', true);
     }
@@ -2119,7 +2109,7 @@
     bumpChatFade();
   }
   function openChat(syncFocus) {
-    if (!NET.supportsChat || !started || paused || ended || chatOpen || !mpChat || !mpChatIn) return;
+    if (!NET.supportsChat || !session.playing || chatOpen || !mpChat || !mpChatIn) return;
     chatHadLock = isLocked;
     chatOpen = true;
     clearKeys();
@@ -2136,18 +2126,13 @@
   }
   function closeChat(relock) {
     if (!chatOpen) return;
-    const shouldRelock = relock && chatHadLock && !isTouch && !paused && !ended;
+    const shouldRelock = relock && chatHadLock && !isTouch && !session.paused && !session.ended;
     chatOpen = false;
     chatHadLock = false;
     if (mpChat) mpChat.classList.remove('open');
     if (mpChatIn) mpChatIn.blur();
     bumpChatFade();
-    if (shouldRelock && cv.requestPointerLock) {
-      try {
-        const p = cv.requestPointerLock();
-        if (p && p.catch) p.catch(() => {});
-      } catch (e) {}
-    }
+    if (shouldRelock) relockMouse();
   }
   function renderVoiceUi(st) {
     if (!mpVoiceBtn) return;
@@ -2313,12 +2298,13 @@
     showMap(s) { setMapBig(true); mmZoom = 600; mmCenter = { x: s.x, z: s.z }; }
   });
   function netTick(dt) {
-    const game = minigame();
-    const away = !started || ended || (!!game && game !== 'svamp' && !BDX?.onTerrace);
+    const activity = activities.current();
+    const game = activity?.id;
+    const away = !session.live || (!!activity && !activity.inWorld);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, started && !ended, act === 'casino' ? '' : act, away, ridingWagon());
+    MPSYNC.tick(dt, session.live, act === 'casino' ? '' : act, away, ridingWagon());
     const nowMs = performance.now();
-    if (started && !paused && !ended && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
+    if (session.playing && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camYaw, away);
     if (mpPill) {
       const c = NET.count;
@@ -2519,7 +2505,7 @@
   window.__mtb = MTBX;
   let mtbNoUntil = 0, mtbHint = true;
   function mtbCanInvite() {
-    return !!(MTBX && started && !ended && !paused && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+    return !!(MTBX && session.playing && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
   function mtbInvite() {
@@ -2579,6 +2565,9 @@
     elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
   });
+  const activities = createActivities({
+    casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
+  });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -2601,311 +2590,10 @@
 
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
-  function drawMap(T) {
-    const W = mm.width, H = mm.height;
-    if (!mapImg.complete) return;
-    let P;
-    if (Wd.stream) {
-      // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
-      const viewW = mmBig ? mmZoom : 900, viewH = viewW * H / W;
-      const cen = mmBig && mmCenter ? mmCenter : { x: elk.x, z: elk.z };
-      const vx0 = cen.x - viewW / 2, vz0 = cen.z - viewH / 2;
-      const iw = mapImg.naturalWidth, ih = mapImg.naturalHeight;
-      mx.fillStyle = '#76aad6';
-      mx.fillRect(0, 0, W, H);
-      mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
-      P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
-      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
-      if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
-      if (corB) {
-        const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
-      }
-      if (TANNX) {
-        const [tx2, ty2] = P(TANNX.at[0], TANNX.at[1]), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', tx2 + 7 * k, ty2 + 4 * k); }
-      }
-      if (FERRYRUN) {
-        const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
-        mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', fx2 + 7 * k, fy2 + 4 * k); }
-      }
-      if (BDX && TERRACE_INFO) {
-        const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Fågelrummet', bx + 7 * k, by + 4 * k); }
-      }
-      if (SBX && H10) {
-        const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
-        mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
-      }
-      if (BARNX && BARNX.casinoDoor) {
-        const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
-        mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
-        mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
-      }
-    } else {
-      mx.drawImage(mapImg, 0, 0, W, H);
-      P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
-    }
-
-    // Remaining apples (golden dots; orange ring for yard/orchard apples)
-    for (let i = 0; i < APPLES.length; i++) {
-      const a = APPLES[i];
-      if (a.got) continue;
-      const [x, y] = P(a.x, a.z);
-      mx.fillStyle = a.yard ? '#ff6a3a' : '#ffd23a';
-      mx.strokeStyle = '#4a1200';
-      mx.lineWidth = 1.2;
-      mx.beginPath();
-      mx.arc(x, y, mmBig ? 4.2 : 3.2, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-
-    // Nearest remaining apple: arrow on the map edge when it's outside the view
-    {
-      let best = null, bd = Infinity;
-      for (const a of APPLES) {
-        if (a.got) continue;
-        const d = Math.hypot(a.x - elk.x, a.z - elk.z);
-        if (d < bd) { bd = d; best = a; }
-      }
-      if (best) {
-        const [ax, ay] = P(best.x, best.z), [ex, ey] = P(elk.x, elk.z);
-        const m = 14;
-        if (ax < m || ay < m || ax > W - m || ay > H - m) {
-          const dx = ax - ex, dy = ay - ey;
-          const cx = W / 2, cy = H / 2;
-          const t = Math.min(Math.abs((W / 2 - m) / (dx || 1e-6)), Math.abs((H / 2 - m) / (dy || 1e-6)));
-          const qx = cx + dx * t, qy = cy + dy * t, ang = Math.atan2(dy, dx);
-          const s = mmBig ? 13 : 11;
-          mx.save(); mx.translate(qx, qy); mx.rotate(ang);
-          mx.fillStyle = '#ffd23a'; mx.strokeStyle = '#4a1200'; mx.lineWidth = 2;
-          mx.beginPath(); mx.moveTo(s, 0); mx.lineTo(-s * 0.7, -s * 0.7); mx.lineTo(-s * 0.35, 0); mx.lineTo(-s * 0.7, s * 0.7); mx.closePath();
-          mx.fill(); mx.stroke(); mx.restore();
-          const label = bd > 950 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m';
-          mx.font = `700 ${mmBig ? 17 : 15}px system-ui,sans-serif`;
-          mx.textAlign = 'center'; mx.textBaseline = 'middle';
-          const lx = Math.max(30, Math.min(W - 30, qx - Math.cos(ang) * 30)), ly = Math.max(14, Math.min(H - 14, qy - Math.sin(ang) * 24));
-          mx.lineWidth = 3.5; mx.strokeStyle = '#000a'; mx.strokeText('🍎 ' + label, lx, ly);
-          mx.fillStyle = '#fff'; mx.fillText('🍎 ' + label, lx, ly);
-        }
-      }
-    }
-
-    // Home pin
-    const [hx, hy] = P(0, 0);
-    mx.fillStyle = '#e0332a';
-    mx.strokeStyle = '#fff';
-    mx.lineWidth = 1.5;
-    mx.beginPath();
-    mx.arc(hx, hy, mmBig ? 5.2 : 4.0, 0, 7);
-    mx.fill();
-    mx.stroke();
-
-    // Nearby/chasing wolves (orange-red diamond)
-    const wList = WOLVES.getMinimapWolves(elk.x, elk.z);
-    for (let i = 0; i < wList.length; i++) {
-      const [wx, wy] = P(wList[i].x, wList[i].z);
-      mx.fillStyle = wList[i].chasing ? '#ff3b30' : '#ff9f43';
-      mx.strokeStyle = '#111';
-      mx.lineWidth = 1.2;
-      const r = mmBig ? 5.5 : 4.5;
-      mx.beginPath();
-      mx.moveTo(wx, wy - r); mx.lineTo(wx + r, wy); mx.lineTo(wx, wy + r); mx.lineTo(wx - r, wy);
-      mx.closePath();
-      mx.fill(); mx.stroke();
-    }
-
-    // Viking Stone Sanctuaries (emerald diamond-ring icons on radar!)
-    for (let i = 0; i < SANCTUARIES.length; i++) {
-      const [sx, sy] = P(SANCTUARIES[i].x, SANCTUARIES[i].z);
-      mx.fillStyle = '#10b981';
-      mx.strokeStyle = '#ffffff';
-      mx.lineWidth = 1.6;
-      const r = mmBig ? 6.2 : 4.8;
-      mx.beginPath();
-      mx.arc(sx, sy, r, 0, 7);
-      mx.fill();
-      mx.stroke();
-      if (mmBig) { const k = W / Math.max(40, mm.clientWidth || W); mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', sx + 7 * k, sy + 4 * k); }
-    }
-
-    // Dynamic loot drops (bright pulsing gold/cyan blips!)
-    for (let i = 0; i < lootDrops.length; i++) {
-      const d = lootDrops[i];
-      const [lx, ly] = P(d.x, d.z);
-      mx.fillStyle = d.kind === 'fika' ? '#ffcf33' : '#ff4757';
-      mx.strokeStyle = '#fff';
-      mx.lineWidth = 1.4;
-      mx.beginPath();
-      mx.arc(lx, ly, mmBig ? 4.8 : 3.8, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-
-    // Other players' elks (white dots with a dark ring; names on the big map)
-    for (const o of NET.others.values()) {
-      const s = o.st;
-      if (!s || s.away) continue;
-      const [ox2, oy2] = P(s.x, s.z);
-      mx.fillStyle = '#ffffff';
-      mx.strokeStyle = '#3a1d5c';
-      mx.lineWidth = 2;
-      mx.beginPath();
-      mx.arc(ox2, oy2, mmBig ? 5 : 3.8, 0, 7);
-      mx.fill();
-      mx.stroke();
-      if (mmBig) {
-        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
-        mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
-        const travel = MPSYNC.travel(o);
-        if (travel) { mx.strokeText(travel, ox2 + 7, oy2 + 18); mx.fillText(travel, ox2 + 7, oy2 + 18); }
-      }
-    }
-
-    // Untaxed villagers on radar (warm amber dots — rob them for +2 apples & Fika Turbo!)
-    const pe = POLICE.getMinimapEntities();
-    if (pe.villagers) {
-      for (let i = 0; i < pe.villagers.length; i++) {
-        const [vx, vy] = P(pe.villagers[i].x, pe.villagers[i].z);
-        mx.fillStyle = '#fbbf24';
-        mx.strokeStyle = '#3b2400';
-        mx.lineWidth = 1.1;
-        mx.beginPath();
-        mx.arc(vx, vy, mmBig ? 3.8 : 2.8, 0, 7);
-        mx.fill();
-        mx.stroke();
-      }
-    }
-
-    // GTA flashing Police Cars, Officers & Helicopter blips + DIRECTIONAL VISION CONES!
-    const flash = Math.floor(T * 6) % 2 === 0;
-    const polCol = flash ? '#ff2a2a' : '#2b82ff';
-    const coneCol = flash ? 'rgba(255,60,50,0.22)' : 'rgba(50,140,255,0.22)';
-    const pxPerM = W / WM;
-    const drawVisionCone = (wx, wz, heading, rangeM, col) => {
-      const [cx, cy] = P(wx, wz);
-      const radPx = rangeM * pxPerM;
-      mx.save();
-      mx.translate(cx, cy);
-      // World forward (sin h, cos h) -> canvas angle atan2(cos h, sin h) = PI/2 - h
-      const ang = Math.PI * 0.5 - (heading || 0);
-      mx.fillStyle = col;
-      mx.beginPath();
-      mx.moveTo(0, 0);
-      mx.arc(0, 0, radPx, ang - 1.05, ang + 1.05);
-      mx.closePath();
-      mx.fill();
-      mx.restore();
-    };
-    for (let i = 0; i < pe.cars.length; i++) {
-      drawVisionCone(pe.cars[i].x, pe.cars[i].z, pe.cars[i].h, 42, coneCol);
-    }
-    for (let i = 0; i < pe.officers.length; i++) {
-      drawVisionCone(pe.officers[i].x, pe.officers[i].z, pe.officers[i].h, 32, pe.officers[i].ranger ? 'rgba(255,155,30,0.24)' : coneCol);
-    }
-    if (pe.heli && pe.heli.spotX !== undefined) {
-      const [sx, sy] = P(pe.heli.spotX, pe.heli.spotZ);
-      mx.fillStyle = 'rgba(255,250,190,0.34)';
-      mx.strokeStyle = 'rgba(255,245,140,0.85)';
-      mx.lineWidth = 1.2;
-      mx.beginPath();
-      mx.arc(sx, sy, 10.5 * pxPerM, 0, 7);
-      mx.fill();
-      mx.stroke();
-    }
-    if (pe.alarm) {
-      const [ax, ay] = P(pe.alarm.x, pe.alarm.z);
-      mx.strokeStyle = '#ffcf33';
-      mx.lineWidth = 1.6;
-      mx.beginPath();
-      mx.arc(ax, ay, (6 + ((T * 16) % 10)), 0, 7);
-      mx.stroke();
-    }
-    for (let i = 0; i < pe.cars.length; i++) {
-      const [px, py] = P(pe.cars[i].x, pe.cars[i].z);
-      mx.fillStyle = polCol;
-      mx.strokeStyle = '#fff';
-      mx.lineWidth = 1.5;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 5.5 : 4.5, 0, 7);
-      mx.fill(); mx.stroke();
-    }
-    for (let i = 0; i < pe.officers.length; i++) {
-      const [px, py] = P(pe.officers[i].x, pe.officers[i].z);
-      mx.fillStyle = pe.officers[i].ranger ? '#ff9900' : polCol;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 3.5 : 2.8, 0, 7);
-      mx.fill();
-    }
-    if (pe.heli) {
-      const [px, py] = P(pe.heli.x, pe.heli.z);
-      mx.strokeStyle = '#fff';
-      mx.fillStyle = polCol;
-      mx.lineWidth = 2;
-      mx.beginPath();
-      mx.arc(px, py, mmBig ? 7 : 5.5, 0, 7);
-      mx.fill(); mx.stroke();
-    }
-
-    // Elk player chevron + subtle camera view cone
-    const [ex, ey] = P(elk.x, elk.z);
-    mx.save();
-    mx.translate(ex, ey);
-    // Camera cone
-    mx.save();
-    mx.rotate(-camYaw);
-    mx.fillStyle = 'rgba(255,255,255,0.22)';
-    mx.beginPath();
-    mx.moveTo(0, 0);
-    mx.arc(0, 0, mmBig ? 32 : 24, -Math.PI * 0.72, -Math.PI * 0.28);
-    mx.closePath();
-    mx.fill();
-    mx.restore();
-    // Elk arrow
-    mx.rotate(-elk.h + Math.PI);
-    mx.fillStyle = '#fff';
-    mx.strokeStyle = '#000';
-    mx.lineWidth = 1.8;
-    const s = mmBig ? 9.5 : 7.5;
-    mx.beginPath();
-    mx.moveTo(0, -s); mx.lineTo(s * 0.7, s * 0.7); mx.lineTo(0, s * 0.35); mx.lineTo(-s * 0.7, s * 0.7);
-    mx.closePath();
-    mx.stroke(); mx.fill();
-    mx.restore();
-
-    if (mmBig && Wd.stream) {
-      // zoom buttons and a scale bar
-      mx.textAlign = 'center'; mx.textBaseline = 'middle';
-      for (const b of mmButtons()) {
-        mx.fillStyle = 'rgba(20,28,24,0.78)'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
-        mx.beginPath(); mx.arc(b.x, b.y, b.r, 0, 7); mx.fill(); mx.stroke();
-        mx.fillStyle = '#fff'; mx.font = '700 30px system-ui,sans-serif';
-        mx.fillText(b.id === 'in' ? '+' : b.id === 'out' ? '−' : '◎', b.x, b.y + 1);
-      }
-      const mPerPx = mmZoom / W;
-      const nice = [50, 100, 200, 500, 1000, 2000, 5000].find(v => v / mPerPx > 70) || 5000;
-      const bw = nice / mPerPx, bx = 14, by = H - 22;
-      mx.fillStyle = 'rgba(20,28,24,0.7)'; mx.fillRect(bx - 6, by - 24, bw + 12, 34);
-      mx.strokeStyle = '#fff'; mx.lineWidth = 3;
-      mx.beginPath(); mx.moveTo(bx, by - 4); mx.lineTo(bx, by + 2); mx.lineTo(bx + bw, by + 2); mx.lineTo(bx + bw, by - 4); mx.stroke();
-      mx.fillStyle = '#fff'; mx.font = '700 15px system-ui,sans-serif';
-      mx.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + bw / 2, by - 13);
-    }
-  }
+  const drawMap = createMinimap({
+    mm, mx, mapImg, mmButtons, Wd, ox, oz, WM, HM, elk, APPLES, SANCTUARIES, lootDrops,
+    FARMX, FAMX, SVX, BARNX, corB, COR_AT, TANNX, FERRYRUN, BDX, TERRACE_INFO, SBX, H10,
+  });
 
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
   let t0 = performance.now(), T = 0, fpsA = 60;
@@ -2919,38 +2607,22 @@
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
-    if (!paused) T += dt;
+    if (!session.paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
-    if (CASINOX.active) { CASINOX.frame(dt); nextFrame(); return; }
-    if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
-    if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
-      if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
-      nextFrame(); return;
-    }
-    if (BDX && BDX.onTerrace) BDX.frame(dt);
-    if (MTBX && MTBX.active) {
-      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
-      MTBX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      nextFrame();
-      return;
-    }
-    if (RACEX && RACEX.active) {
-      const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
-      RACEX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      nextFrame();
-      return;
-    }
+    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
+    if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }
 
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
-    if (FARMX && !paused) {
-      if (!paused) { TRAFFIC.tick(dt); if (started && !ended) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk'); }
+    if (FARMX && !session.paused) {
+      TRAFFIC.tick(dt);
+      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms), started && !ended ? elk : null);
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
       const wasRiding = FARMX.tractors.filter(t => t.rider);
       for (const t of FARMX.tractors) t.rider = false;
-      if (started && !ended) {
+      if (session.live) {
         let dk = FARMX.deckAt(elk.x, elk.z, elk.y);
         if (!(dk && Math.abs(elk.y - dk.y) < 0.35)) {
           const bt = FARMX.tryBoard(elk);
@@ -2989,23 +2661,23 @@
 
     const { tgt, eye } = computeCamera(dt);
 
-    if (BOATX && !paused) {
+    if (BOATX && !session.paused) {
       BOATX.update(dt);
-      if (started && !ended && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
+      if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
-    if (BARNX && !paused) {
+    if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
-      BARNX.update(dt, elk, started && !ended && !BOATX?.aboard);
-      if (started && !ended && BARNX.aboard) MPSYNC.claimTractor();
+      BARNX.update(dt, elk, session.live && !BOATX?.aboard);
+      if (session.live && BARNX.aboard) MPSYNC.claimTractor();
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
-    if (started && !ended && !paused && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
+    if (session.playing && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
         !elk.swim && !chatOpen && !CHOICES.asking && !(SVX && SVX.active) && !FAMX.oskarTripOn()) CASINOX.approach(elk, dt);
-    if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
+    if (SBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
       // walk up to the front door to knock; walk away from it before you can knock again
       if (Math.hypot(elk.x - H10_DOOR.x, elk.z - H10_DOOR.z) > 6) sbArmed = true;
       if (sbArmed && atH10Door(elk.x, elk.z, elk.h)) {
@@ -3013,10 +2685,10 @@
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
         say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         // the run may end (a wolf, the police) or be paused while the door opens: only go in if it is still on
-        setTimeout(() => { if (started && !ended && !paused && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
+        setTimeout(() => { if (session.playing && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
       }
     }
-    if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
+    if (RACEX && session.playing && !(BARNX && BARNX.aboard)) {
       const d = Math.hypot(elk.x - COR_AT.x, elk.z - COR_AT.z);
       if (d > 9) corArmed = true;
       if (corArmed && d < 7.5 && !CHOICES.asking) {
@@ -3033,13 +2705,13 @@
         } });
       }
     }
-    if (MTBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
-    if (FERRYRUN && !paused) FERRYRUN.update(dt, elk, started && !ended, worldSeconds);
-    if (TANNX && !paused && started && !ended) TANNX.update(dt, elk, say, AUDIO);
-    if (FAMX && !paused) FAMX.update(dt, elk, started && !ended);
-    if (SVX && !paused) SVX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (MTBX && session.playing && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard)) mtbBoard();
+    if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
+    if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
+    if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
+    if (SVX && !session.paused) SVX.update(dt, elk, session.live && !(BOATX && BOATX.aboard));
     // the terrace door of the start house: walk through it into Urban's bird room
-    if (BDX && TERRACE_INFO && started && !ended && !paused && !BDX.active) {
+    if (BDX && TERRACE_INFO && session.playing && !BDX.active) {
       // you go in by walking up to the door itself: right in front of it, facing it, nose to the wall
       // (the house wall stops the elk's body about 1.3 m out)
       const I = TERRACE_INFO, ox = elk.x - I.hx, oz = elk.z - I.hz;
@@ -3056,10 +2728,10 @@
         BDX.showRoom();
       }
     }
-    if (started && !paused && !ended) {
+    if (session.playing) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
       else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
-      if (!ended && onFoot()) SAVE.recordSafeSpot(elk);
+      if (!session.ended && onFoot()) SAVE.recordSafeSpot(elk);
       runT += dt;
       const sc = Math.floor(runT);
       if (sc !== lastSec) {
@@ -3099,20 +2771,19 @@
         heliActive: lastPolState.heliActive,
         inForest: surfaceAt(elk.x, elk.z) === 'grass',
       });
-    } else if (ended) {
+    } else if (session.ended) {
       // Gentle cinematic orbit around the elk on BUSTED / VICTORY screen!
       camYaw += dt * 0.35;
       ENG.particles.update(dt);
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false });
     } else {
       // Intro/paused idle slow camera drift
-      if (!started) camYaw += dt * 0.09;
+      if (!session.started) camYaw += dt * 0.09;
       AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: true });
     }
 
     if (TEST.noDraw) return;   // test steps run the game without drawing it
 
-    const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5);
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
     const h = Math.max(1, Math.round(cv.clientHeight * dpr));
 
@@ -3313,9 +2984,9 @@
     ENG.setBlend(false, false, true);
     if (ENG.xmas) drawSnow(eye);
     ENG.flushGlow();
-    NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !started);
+    NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
-    drawMap(T);
+    drawMap(T, camYaw, mmBig, mmZoom, mmCenter);
     nextFrame();
   }
 
@@ -3345,7 +3016,7 @@
   window.__police = POLICE;
   window.__wolves = WOLVES;
   window.__start = () => {
-    started = true;
+    session.start();
     startMultiplayer(false);
     introOv.classList.remove('on');
   };
@@ -3383,15 +3054,15 @@
       face(h) { camYaw = h + Math.PI; },
       state() {
         const p = POLICE.getStats();
+        const activity = activities.current()?.id;
         return {
-          started, ended, paused, got, goal: APPLE_GOAL, runT,
+          started: session.started, ended: session.ended, paused: session.paused, got, goal: APPLE_GOAL, runT,
           elk: { x: elk.x, z: elk.z, y: elk.y, h: elk.h, sp: elk.sp, hp: elk.hp, stam: elk.stam, swim: !!elk.swim },
           police: { stars: lastPolState.stars || 0, heat: lastPolState.heat || 0, chaos: p.chaos, smashed: p.smashed, spooked: p.villagersSpooked, busted: p.busted },
           why: TEST.why.slice(-20),   // reasons the police heat or chaos score went up, newest last
           asking: !!CHOICES.asking,
           casino: CASINOX.state(),
-          minigame: CASINOX.active ? 'casino' : SBX && SBX.active ? 'skipbo' : BDX && BDX.active ? 'birdroom' : MTBX && MTBX.active ? 'mtb'
-            : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
+          minigame: activity === 'birds' ? 'birdroom' : activity ?? null,
         };
       },
       saveState: SAVE.getState,
