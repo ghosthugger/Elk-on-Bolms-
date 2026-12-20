@@ -2744,6 +2744,8 @@
       barn: () => BARNX?.getSyncState(),
       propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
+      // The family: where each one is and what they are doing (mode 'bike' or 'mtb' while act is 'move' means riding)
+      family: () => (FAMX ? FAMX.people : []).map(a => ({ name: a.name, x: a.x, z: a.z, h: a.h, s: a.s, mode: a.mode, act: a.act })),
       apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
       props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),
       coronet: () => ({ x: COR_AT.x, z: COR_AT.z }),
