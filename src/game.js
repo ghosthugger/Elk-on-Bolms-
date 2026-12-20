@@ -547,15 +547,7 @@
   window.__boat = BOATX;
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
-  function inAnyBuilding(x, z) {
-    for (let i = 0; i < BLD.length; i++) {
-      const b = BLD[i], dx = x - b.x, dz = z - b.z;
-      if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue;
-      const u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw + 0.3 && Math.abs(v) < b.hd + 0.3) return true;
-    }
-    return false;
-  }
+  const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
@@ -1556,39 +1548,14 @@
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
     // Building OBB collisions + Full Island Landmark OBB colliders (Bolmsöbron barrier/rails, Ferry gate/hull, Church)
-    for (let i = 0; i < BLD.length; i++) {
-      const b = BLD[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      if (Math.abs(u) < b.hw && Math.abs(v) < b.hd) {
-        const pu = b.hw - Math.abs(u), pv = b.hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * b.hw;
-        else V = (v >= 0 ? 1 : -1) * b.hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
+    [nx, nz] = SOLID.pushOut(BLD, nx, nz);
+    [nx, nz] = SOLID.pushOut(ISLAND_COLS, nx, nz, 0.55, b => {
+      if (b.msg && borderWarnCd <= 0) {
+        borderWarnCd = 3.2;
+        say(b.msg, 2600);
       }
-    }
-    for (let i = 0; i < ISLAND_COLS.length; i++) {
-      const b = ISLAND_COLS[i];
-      const dx = nx - b.x, dz = nz - b.z;
-      const u = dx * b.c + dz * b.s;
-      const v = -dx * b.s + dz * b.c;
-      const hw = b.hw + 0.55, hd = b.hd + 0.55;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = b.x + U * b.c - V * b.s;
-        nz = b.z + U * b.s + V * b.c;
-        if (b.msg && borderWarnCd <= 0) {
-          borderWarnCd = 3.2;
-          say(b.msg, 2600);
-        }
-      }
-    }
+    });
+    const P = [nx, nz];
 
     // Tree trunk collisions
     if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
@@ -1598,8 +1565,7 @@
     // Log piles & boat collisions
     for (let i = 0; i < logColliders.length; i++) {
       const lc = logColliders[i];
-      const dx = nx - lc.x, dz = nz - lc.z, d = Math.hypot(dx, dz);
-      if (d < lc.r && d > 0.001) { nx = lc.x + (dx / d) * lc.r; nz = lc.z + (dz / d) * lc.r; }
+      if (SOLID.pushCircle(lc.x, lc.z, lc.r, nx, nz, P)) { nx = P[0]; nz = P[1]; }
     }
 
     // Large mossy boulders collision
@@ -1610,8 +1576,7 @@
         if (!L) continue;
         for (let i = 0; i < L.length; i++) {
           const rk = L[i];
-          const dx = nx - rk[0], dz = nz - rk[1], rr = 0.72 * rk[2], d = Math.hypot(dx, dz);
-          if (d < rr && d > 0.001) { nx = rk[0] + (dx / d) * rr; nz = rk[1] + (dz / d) * rr; }
+          if (SOLID.pushCircle(rk[0], rk[1], 0.72 * rk[2], nx, nz, P)) { nx = P[0]; nz = P[1]; }
         }
       }
     }
@@ -1623,18 +1588,8 @@
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
       const br = BARRIERS[i];
-      const dx = nx - br.x, dz = nz - br.z;
-      const c = Math.cos(br.r), s = Math.sin(br.r);
-      const u = dx * c - dz * s;
-      const v = dx * s + dz * c;
-      const hw = (br.w || 6) * 0.55, hd = 1.1;
-      if (Math.abs(u) < hw && Math.abs(v) < hd) {
-        const pu = hw - Math.abs(u), pv = hd - Math.abs(v);
-        let U = u, V = v;
-        if (pu < pv) U = (u >= 0 ? 1 : -1) * hw;
-        else V = (v >= 0 ? 1 : -1) * hd;
-        nx = br.x + U * c + V * s;
-        nz = br.z - U * s + V * c;
+      if (SOLID.pushYawBox(br.x, br.z, (br.w || 6) * 0.55, 1.1, br.r, nx, nz, P)) {
+        nx = P[0]; nz = P[1];
         if (borderWarnCd <= 0) {
           borderWarnCd = 3.5;
           say('Här är vägen avstängd. Ta en annan väg runt.', 2400);
@@ -1837,32 +1792,9 @@
       }
 
       // Building & tall landmark OBB check
-      let hitSolid = false;
-      for (let i = 0; i < BLD.length; i++) {
-        const b = BLD[i];
-        const dx = px - b.x, dz = pz - b.z;
-        const u = dx * b.c + dz * b.s;
-        const v = -dx * b.s + dz * b.c;
-        if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + (b.h || 4) + 2.5) {
-          maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-          hitSolid = true;
-          break;
-        }
-      }
-      if (!hitSolid) {
-        for (let i = 0; i < ISLAND_COLS.length; i++) {
-          const b = ISLAND_COLS[i];
-          if ((b.h || 0) < 2.5) continue;
-          const dx = px - b.x, dz = pz - b.z;
-          const u = dx * b.c + dz * b.s;
-          const v = -dx * b.s + dz * b.c;
-          if (Math.abs(u) < b.hw + 0.45 && Math.abs(v) < b.hd + 0.45 && py < hAt(b.x, b.z) + b.h + 2.0) {
-            maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-            hitSolid = true;
-            break;
-          }
-        }
-      }
+      let hitSolid = SOLID.hit(BLD, px, pz, 0.45, b => py < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
+        SOLID.hit(ISLAND_COLS, px, pz, 0.45, b => (b.h || 0) >= 2.5 && py < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+      if (hitSolid) maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
       if (hitSolid) break;
 
       // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
