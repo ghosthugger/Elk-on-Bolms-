@@ -9,6 +9,7 @@ Inputs (assets/lm/island/, from .github/workflows/lantmateriet.yml):
 Plus the detailed Bollstad map (assets/lm/traced/*.json and the current Bollstad gameplay objects).
 
 Run:  python3 tools/build_island_world.py && python3 tools/build.py
+      (pip install -r tools/requirements.txt first; --check only compares with the committed src/world.js)
 """
 import base64, heapq, io, json, math, pathlib, random, sys
 import numpy as np
@@ -583,9 +584,11 @@ print(f"{len(roads)} roads, {len(trails)} trails, {len(bridges)} bridges, routin
 # ---------------- key places ----------------
 PL = META["places"]
 church = g(PL["Bolmsö kyrka"][0]["e"], PL["Bolmsö kyrka"][0]["n"])
-bakarebo = g(PL["Bakarebo"][0]["e"], PL["Bakarebo"][0]["n"])
-if "Bakarebo" in PL and len(PL["Bakarebo"]) > 1:
-    bakarebo = g(PL["Bakarebo"][1]["e"], PL["Bakarebo"][1]["n"])
+# Bakarebo (the tractor's last stop and the stone ship nearby) is pinned to one spot in SWEREF 99 TM. It used to be
+# "the second Bakarebo name in the list", which moved the stop by 230 m when Lantmäteriet's place names came back in
+# a different order (Update Lantmäteriet data, 2026-12-18).
+BAKAREBO_EN = (420498.0, 6307316.0)
+bakarebo = g(*BAKAREBO_EN)
 batbaren = pois.get("Båtbaren i Tannåker", (3440.0, -467.0))
 ferry_a = None
 for el in OSM["elements"]:
@@ -1172,9 +1175,10 @@ Image.fromarray(np.clip(rgba * 255, 0, 255).astype(np.uint8), "RGBA").save(buf, 
 BIOME_B64 = base64.b64encode(buf.getvalue()).decode()
 
 # ---------------- gameplay objects ----------------
-OLD = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
-old = json.JSONDecoder().raw_decode(OLD[OLD.index("{"):])[0] if '"stream"' not in OLD[:2000] else json.load(open(ROOT / "tools" / "bollstad_objects.json"))
-json.dump({k: old[k] for k in ("props", "npcs", "buoys", "apples", "sanctuaries", "jetty", "spots") if k in old}, open(ROOT / "tools" / "bollstad_objects.json", "w"))
+# Hand-placed gameplay objects (props, villagers, buoys, apples, sanctuaries, jetty, spots) are kept in
+# tools/bollstad_objects.json, in the coordinates of the old Bollstad map. Edit that file, never src/world.js:
+# this script only reads it, so a rebuild from a fresh checkout gives the same world.js.
+old = json.load(open(ROOT / "tools" / "bollstad_objects.json"))
 props = [p for p in old["props"] if in_core(p["x"], p["z"])]
 # props and villagers were placed next to the traced buildings: move them along with the buildings
 props = [dict(p, x=round(p["x"] + shift(p["x"], p["z"])[0], 1), z=round(p["z"] + shift(p["x"], p["z"])[1], 1)) for p in props]
@@ -1333,7 +1337,8 @@ for nm in names:
 buf = io.BytesIO()
 mimg.save(buf, "JPEG", quality=82)
 MAP_B64 = base64.b64encode(buf.getvalue()).decode()
-mimg.resize((MW // 2, MHt // 2)).save(ROOT / ".map_preview.png")
+if "--check" not in sys.argv:
+    mimg.resize((MW // 2, MHt // 2)).save(ROOT / ".map_preview.png")
 
 # ---------------- far landscape (whole area, 48 m, forest canopy silhouettes) ----------------
 FC = 48.0
@@ -1457,6 +1462,27 @@ data = {
 }
 js = ("const WORLD=" + json.dumps(data, separators=(",", ":"), ensure_ascii=False, default=lambda o: o.item())
       + ';\nconst BIOME_IMG="data:image/png;base64,' + BIOME_B64 + '";\nconst MAP_IMG="data:image/jpeg;base64,' + MAP_B64 + '";\n')
+if "--check" in sys.argv:
+    # CI: is the committed src/world.js what this script makes from the committed data? The data must match
+    # exactly; the two pictures may differ by a few colour steps, since image libraries round differently.
+    cur = (ROOT / "src" / "world.js").read_text(encoding="utf-8")
+    cur_data = json.JSONDecoder().raw_decode(cur[cur.index("{"):])[0]
+    new_data = json.loads(js[js.index("{"):js.index(";\nconst BIOME_IMG")])
+    bad = [k for k in sorted(set(cur_data) | set(new_data)) if cur_data.get(k) != new_data.get(k)]
+
+    def pixels(src, name):
+        b64 = src.split("const " + name + '="data:image/')[1].split(",", 1)[1].split('"', 1)[0]
+        return np.asarray(Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGBA")).astype(np.int16)
+    for name in ("BIOME_IMG", "MAP_IMG"):
+        a, b = pixels(cur, name), pixels(js, name)
+        if a.shape != b.shape or np.abs(a - b).mean() > 0.5:
+            bad.append(name)
+    if bad:
+        print("src/world.js is out of date: " + ", ".join(bad) + " differ from what tools/build_island_world.py makes.")
+        print("Run 'python3 tools/build_island_world.py && python3 tools/build.py' and commit src/world.js and game.html.")
+        sys.exit(1)
+    print("src/world.js matches tools/build_island_world.py")
+    sys.exit(0)
 (ROOT / "src" / "world.js").write_text(js, encoding="utf-8")
 print(f"world.js {len(js) / 1e6:.2f} MB (heights {len(data['hgt']) / 1e6:.2f}, biome {len(BIOME_B64) / 1e6:.2f}, map {len(MAP_B64) / 1e6:.2f}, far {len(far['hgt']) / 1e6:.2f} MB) · "
       f"{len(apples)} apples, {len(npcs)} npcs, {len(wolves)} wolves, {len(names)} names")

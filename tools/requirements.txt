@@ -1,0 +1,7 @@
+# Python packages for the tools that build the game data (tools/build_island_world.py and friends).
+# Pinned so that a rebuild gives the same src/world.js on every machine and in CI.
+# Install: pip install -r tools/requirements.txt
+numpy==2.5.3
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+shapely==2.2.0
