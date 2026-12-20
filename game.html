@@ -5455,7 +5455,7 @@ const HOLDEM = (() => {
     return high;
   }
 
-  // Equal effective stacks. The two neighbours act first and can open for 10 FB.
+  // Equal effective stacks. The two neighbours act first and can open for 10 TB.
   // After the elk raises they either call or fold, so no side pots are needed.
   function deal(stack) {
     const deck = shuffleDeck(Array.from({ length: 52 }, (_, i) => i));
@@ -5483,8 +5483,8 @@ const HOLDEM = (() => {
       // Odd chips go to the first winners in seat order.
       winners.forEach((s, i) => s.win = Math.floor(pot / winners.length) + Number(i < pot % winners.length));
       table.prize = hero.win || 0;
-      table.result = winners.length === 1 ? winners[0].name + ' tar potten på ' + pot + ' FB!' :
-        winners.map(s => s.name + ' får ' + s.win + ' FB').join(' · ');
+      table.result = winners.length === 1 ? winners[0].name + ' tar potten på ' + pot + ' TB!' :
+        winners.map(s => s.name + ' får ' + s.win + ' TB').join(' · ');
     }
     function act(action) {
       if (table.result) return;
@@ -5929,14 +5929,15 @@ const CASINO = (() => {
     const panel = root.querySelector('section'), balance = root.querySelector('strong');
     for (const ev of ['pointerdown','mousedown','touchstart','touchend','click']) root.addEventListener(ev, e => e.stopPropagation());
     root.querySelector('button').onclick = leave;
-    let tab, freebucks, armed, robbed, cooldown, spin, darts, hand, raid, last, stake, bet, exact;
+    let tab, treebux, armed, robbed, cooldown, spin, darts, hand, raid, last, stake, bet, exact;
     function reset() {
       root.style.display = 'none';
       tab = spin = darts = hand = raid = last = null;
-      freebucks = 500; armed = true; robbed = cooldown = bet = 0; exact = 17; stake = 25;
+      treebux = 500; armed = true; robbed = cooldown = bet = 0; exact = 17; stake = 25;
     }
     reset();
     function approach(elk, dt) {
+      if (!door) return;
       cooldown = Math.max(0, cooldown - dt);
       const dx = door.x - elk.x, dz = door.z - elk.z;
       if (Math.hypot(dx, dz) > 6) armed = true;
@@ -5944,7 +5945,7 @@ const CASINO = (() => {
       if (!armed || depth <= 0 || depth >= 2.6 || Math.abs(dx * door.uz - dz * door.ux) >= 1.25 ||
           Math.cos(elk.h - door.h) <= 0.5) return;
       armed = false;
-      askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela med Freebucks?',
+      askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela med Treebux?',
         onYes: () => { root.style.display = 'block'; lobby(); } });
     }
     function exit(message = 'Ute på gården igen. Välkommen tillbaka!') {
@@ -5952,7 +5953,7 @@ const CASINO = (() => {
       tab = spin = darts = hand = raid = null;
       onExit(door, message);
     }
-    function money() { balance.textContent = freebucks + ' Freebucks'; }
+    function money() { balance.textContent = treebux + ' Treebux'; }
     function show(title, content) {
       money();
       panel.innerHTML = '<h2>' + title + '</h2>' + content;
@@ -5965,7 +5966,7 @@ const CASINO = (() => {
       return b;
     }
     function choices(back = true, refill = true) {
-      if (!freebucks && refill) button('Hämta 100 Freebucks ur husets skål', () => { freebucks = 100; lobby(); });
+      if (!treebux && refill) button('Hämta 100 Treebux ur husets skål', () => { treebux = 100; lobby(); });
       if (back) button('Till spelhallen', lobby, 'back');
       CHOICES.mark(panel);
     }
@@ -5979,13 +5980,13 @@ const CASINO = (() => {
       button('Råna casinot!', () => heist(0), 'risk', cooldown > 0);
       choices(false);
     }
-    function wager() { return stake === 'all' ? freebucks : Math.min(stake, freebucks); }
+    function wager() { return stake === 'all' ? treebux : Math.min(stake, treebux); }
     function stakes() {
-      const list = [10,25,50,100,'all'].filter(n => n === 'all' || n < freebucks);
-      button('Insats: ' + (wager() === freebucks ? 'All-in · ' : '') + wager() + ' FB', () => {
-        stake = list[(list.indexOf(wager() === freebucks ? 'all' : stake) + 1) % list.length];
+      const list = [10,25,50,100,'all'].filter(n => n === 'all' || n < treebux);
+      button('Insats: ' + (wager() === treebux ? 'All-in · ' : '') + wager() + ' TB', () => {
+        stake = list[(list.indexOf(wager() === treebux ? 'all' : stake) + 1) % list.length];
         if (tab === 'roulette') roulette(); else dartRoom();
-      }, '', !freebucks);
+      }, '', !treebux);
     }
     const canvas = '<canvas width="840" height="840"></canvas>';
     function roulette(message = 'Välj insats och vad du vill spela på.') {
@@ -5995,11 +5996,11 @@ const CASINO = (() => {
       board(face, false, last === null ? 0 : -tau * wheel.indexOf(last) / 37);
       button('Snurra', () => {
         const amount = wager();
-        freebucks -= amount; money();
+        treebux -= amount; money();
         spin = { face, amount, n: Math.floor(Math.random() * 37), t: 0 };
         panel.querySelector('nav').innerHTML = '';
         panel.querySelector('strong').textContent = 'Kulan rullar…';
-      }, '', !freebucks);
+      }, '', !treebux);
       stakes();
       button(bets[bet] + ' · ' + (bet < 6 ? 2 : 36) + '×', () => {
         show('Vad satsar du på?', '<nav class="menu"></nav>');
@@ -6022,9 +6023,9 @@ const CASINO = (() => {
       board(face, false, tau * (start + (3 - wheel.indexOf(n) / 37 - start) * (1 - (1 - t) ** 3)), (1 - t) ** 2);
       if (t < 1) return;
       const prize = amount * payout(n, bet, exact);
-      freebucks += prize; last = n; spin = null;
+      treebux += prize; last = n; spin = null;
       roulette(n + (n === 0 ? ' grönt' : red(n) ? ' rött' : ' svart') + '! ' +
-        (prize ? 'Du får ' + prize + ' FB.' : 'Du förlorade ' + amount + ' FB.'));
+        (prize ? 'Du får ' + prize + ' TB.' : 'Du förlorade ' + amount + ' TB.'));
     }
 
     function dartRoom(message = 'Tre pilar. Hur stadig är klöven?') {
@@ -6036,7 +6037,7 @@ const CASINO = (() => {
       if (darts && darts.shots.length === 3) drawDarts();
       button(darts ? 'Spela igen' : 'Börja kasta', () => {
         const amount = wager();
-        freebucks -= amount; money();
+        treebux -= amount; money();
         const bg = face.cloneNode();
         board(bg, true);
         darts = { amount, bg, t: 0, shots: [], total: 0, x: 0, y: 0 };
@@ -6050,7 +6051,7 @@ const CASINO = (() => {
         button('Kasta pil', () => throwDart(darts.x, darts.y));
         choices(true, false);
         drawDarts();
-      }, '', !freebucks);
+      }, '', !treebux);
       stakes(); choices();
     }
     function drawDarts() {
@@ -6081,8 +6082,8 @@ const CASINO = (() => {
         return;
       }
       const prize = Math.floor(d.amount * (d.total >= 120 ? 4 : d.total >= 90 ? 2.5 : d.total >= 60 ? 1.5 : 0));
-      freebucks += prize;
-      dartRoom(line + (prize ? ' – du får ' + prize + ' FB!' : ' – ingen vinst.'));
+      treebux += prize;
+      dartRoom(line + (prize ? ' – du får ' + prize + ' TB!' : ' – ingen vinst.'));
     }
 
     function cards(list, visible) {
@@ -6095,34 +6096,34 @@ const CASINO = (() => {
     }
     function poker() {
       tab = 'poker';
-      show('Texas hold’em', '<p>Bonde-Berra och Kort-Kerstin gör plats för hornen.</p><p>Alla lägger 10 FB var i potten och börjar med lika mycket som du.</p><nav></nav>');
+      show('Texas hold’em', '<p>Bonde-Berra och Kort-Kerstin gör plats för hornen.</p><p>Alla lägger 10 TB var i potten och börjar med lika mycket som du.</p><nav></nav>');
       pokerButtons();
     }
     function pokerButtons() {
       button(hand ? 'Spela igen' : 'Ge kort', () => {
-        hand = HOLDEM.deal(freebucks);
-        freebucks += hand.prize - hand.seats[0].paid;
+        hand = HOLDEM.deal(treebux);
+        treebux += hand.prize - hand.seats[0].paid;
         table();
-      }, '', !freebucks);
+      }, '', !treebux);
       choices();
     }
     function act(action) {
       const before = hand.seats[0].paid;
       hand.act(action);
-      freebucks += hand.prize - (hand.seats[0].paid - before);
+      treebux += hand.prize - (hand.seats[0].paid - before);
       table();
     }
     function table() {
       const street = { 0: 'Före floppen', 3: 'Floppen', 4: 'Turn', 5: 'River' }[hand.count];
       const seat = s => '<div>' + s.name + '<br>' + cards(s.cards, s.hand || s === hand.seats[0] ? 2 : 0) +
-        '<br>' + (s.folded ? 'Har lagt sig' : s.hand ? s.hand.name : s.paid + ' FB') + '</div>';
+        '<br>' + (s.folded ? 'Har lagt sig' : s.hand ? s.hand.name : s.paid + ' TB') + '</div>';
       show(hand.result ? 'Givens slut' : street, '<div style="display:flex;justify-content:space-evenly">' +
         hand.seats.slice(1).map(seat).join('') + '</div><p>' + cards(hand.board, hand.count) +
-        '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' FB') + '</strong></p><nav></nav>');
+        '</p>' + seat(hand.seats[0]) + '<p><strong>' + (hand.result || 'Pott: ' + hand.pot() + ' TB') + '</strong></p><nav></nav>');
       if (hand.result) { pokerButtons(); return; }
-      button(hand.call ? 'Syna ' + hand.call + ' FB' : 'Passa', () => act('call'));
-      button('Höj med 20 FB', () => act('raise'), '', freebucks < hand.call + 20);
-      button('All-in · ' + freebucks + ' FB', () => act('all'));
+      button(hand.call ? 'Syna ' + hand.call + ' TB' : 'Passa', () => act('call'));
+      button('Höj med 20 TB', () => act('raise'), '', treebux < hand.call + 20);
+      button('All-in · ' + treebux + ' TB', () => act('all'));
       button('Lägg dig', () => act('fold'));
       choices(false, false);
     }
@@ -6148,12 +6149,12 @@ const CASINO = (() => {
     }
     function alarm(success) {
       const haul = success ? 600 + Math.floor(Math.random() * 301) : 0;
-      freebucks += haul; cooldown = 45;
+      treebux += haul; cooldown = 45;
       if (success) robbed++;
       AUDIO.carAlarm();
       POLICE.addHeat(success ? 75 : 45, success ? 'Rånade ladcasinot i Hjärtstorp!' : 'Försökte råna ladcasinot i Hjärtstorp!',
         door.x, door.z, success ? 600 : 250);
-      exit(success ? 'Du fick med dig ' + haul + ' Freebucks! Polisen är på väg!' : 'Larmet går! Du flyr tomhänt.');
+      exit(success ? 'Du fick med dig ' + haul + ' Treebux! Polisen är på väg!' : 'Larmet går! Du flyr tomhänt.');
     }
     function leave() {
       if (raid && raid.step) alarm(false); else exit();
@@ -6173,7 +6174,7 @@ const CASINO = (() => {
       if (darts && darts.shots.length < 3) { darts.t += dt; drawDarts(); }
     }
     function state() {
-      return { tab, freebucks, robbed, cooldown, last, spinning: !!spin,
+      return { tab, treebux, robbed, cooldown, last, spinning: !!spin,
         darts: darts && { count: darts.shots.length, total: darts.total, hits: darts.shots.map(s => s.points) },
         poker: hand && { count: hand.count, pot: hand.pot(), result: hand.result, prize: hand.prize, paid: hand.seats[0].paid },
         heist: raid && { ...raid } };
@@ -20450,6 +20451,12 @@ const MPSYNC = (() => {
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
         if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Åsa & Oskar', hx + 7 * k, hy + 4 * k); }
+      }
+      if (BARNX && BARNX.casinoDoor) {
+        const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
+        mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
+        mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Ladcasinot', cx + 7 * k, cy + 4 * k); }
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);

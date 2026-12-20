@@ -72,19 +72,20 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
   visit(false, async (g, { knock, outside, state }) => {
     await knock(); await g.press('Enter');
     const before = await g.state();
-    assert.equal(before.casino.freebucks, 500);
+    assert.equal(before.casino.treebux, 500);
+    assert.equal(await g.page.textContent('#casino header strong'), '500 Treebux');
     await g.press('Digit1'); await g.press('Enter');
     assert.equal((await state()).spinning, true);
     await g.seconds(2);
     const r = await state();
     const reds = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
     assert.ok(r.last >= 0 && r.last <= 36);
-    assert.equal(r.freebucks, reds.includes(r.last) ? 525 : 475);
+    assert.equal(r.treebux, reds.includes(r.last) ? 525 : 475);
     await g.press('Digit3'); await g.press('Digit8');
     await g.page.locator('#casino select').selectOption('36');
     await g.press('Enter'); await g.seconds(2);
     const exact = await state();
-    assert.equal(exact.freebucks, r.freebucks - 25 + (exact.last === 36 ? 900 : 0));
+    assert.equal(exact.treebux, r.treebux - 25 + (exact.last === 36 ? 900 : 0));
     await g.press('Digit4'); await g.press('Digit2'); await g.press('Enter');
     for (let i = 1; i <= 3; i++) {
       await g.press('Space');
@@ -92,7 +93,7 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     }
     const d = await state(), points = d.darts.total;
     assert.equal(points, d.darts.hits.reduce((a, b) => a + b));
-    assert.equal(d.freebucks, exact.freebucks - 25 + Math.floor(25 * (points >= 120 ? 4 : points >= 90 ? 2.5 : points >= 60 ? 1.5 : 0)));
+    assert.equal(d.treebux, exact.treebux - 25 + Math.floor(25 * (points >= 120 ? 4 : points >= 90 ? 2.5 : points >= 60 ? 1.5 : 0)));
     await g.press('Digit3'); await g.press('Digit3'); await g.press('Enter');
     for (const count of [0,3,4,5]) {
       assert.equal((await state()).poker.count, count);
@@ -100,9 +101,9 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     }
     const p = await state();
     assert.ok(p.poker.result);
-    assert.equal(p.freebucks, d.freebucks - p.poker.paid + p.poker.prize);
+    assert.equal(p.treebux, d.treebux - p.poker.paid + p.poker.prize);
     await g.press('Enter'); await g.press('Digit4');
-    assert.equal((await state()).freebucks, p.freebucks - 10);
+    assert.equal((await state()).treebux, p.treebux - 10);
     await g.press('Enter'); await g.press('Digit2');
     if (!(await state()).poker.result) await g.press('Digit3');
     assert.ok((await state()).poker.result);
@@ -110,17 +111,17 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     assert.equal(after.runT, before.runT);
     assert.equal(after.police.heat, 0); assert.equal(after.police.stars, 0);
     assert.deepEqual(after.why, []);
-    if (!after.casino.freebucks) {
+    if (!after.casino.treebux) {
       await g.press('Digit2');
-      assert.equal((await state()).freebucks, 100);
+      assert.equal((await state()).treebux, 100);
     } else await g.press('Digit2');
-    const purse = (await state()).freebucks;
+    const purse = (await state()).treebux;
     await g.press('Digit4');
     for (const frames of [28,22,18]) { await g.step(frames); await g.press('Enter'); }
     await outside();
     const raid = await g.state();
     assert.equal(raid.casino.robbed, 1);
-    assert.ok(raid.casino.freebucks >= purse + 600 && raid.casino.freebucks <= purse + 900);
+    assert.ok(raid.casino.treebux >= purse + 600 && raid.casino.treebux <= purse + 900);
     assert.ok(raid.police.stars >= 1 && raid.police.heat > 0);
     assert.ok(raid.why.includes('Rånade ladcasinot i Hjärtstorp!'));
     await knock(); await g.press('Enter'); await g.press('Digit4');
@@ -129,7 +130,7 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     await knock(); await g.press('Digit1'); await g.press('Digit4'); await g.press('Enter');
     await outside();
     const failed = await g.state();
-    assert.equal(failed.casino.freebucks, 500); assert.equal(failed.casino.robbed, 0);
+    assert.equal(failed.casino.treebux, 500); assert.equal(failed.casino.robbed, 0);
     assert.ok(failed.police.stars && failed.police.heat > 0);
     assert.ok(failed.why.includes('Försökte råna ladcasinot i Hjärtstorp!'));
   }));
@@ -205,7 +206,7 @@ test('seeded casino replay, empty purse, board boundaries and hand rankings', as
     }
     const a = await replay();
     assert.deepEqual(a, await replay());
-    assert.equal(a.spin.freebucks, 0); assert.equal(a.refill.freebucks, 100);
+    assert.equal(a.spin.treebux, 0); assert.equal(a.refill.treebux, 100);
     assert.deepEqual(a.hits, [50,25,20,60,40,0]);
     assert.deepEqual(a.zero, [0,0,0,0,0,0,36,36]);
     assert.equal(a.split[0], a.split[1]);

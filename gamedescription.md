@@ -161,11 +161,11 @@ The people living around the start, as the owner described them. Their exact act
 
 ### Minigame: Ladcasinot in the barn at Hjärtstorp
 - Walk up to the lantern on the **southern gable** facing the door. Urban's tractor entrance remains at the north end. The casino waits while Oskar is picking you up.
-- The elk starts each run with **500 Freebucks**. The balance stays with the elk between visits during the run. At zero, take 100 Freebucks for free from the house bowl. Leaving a round forfeits the stake.
+- The elk starts each run with **500 Treebux**. The balance stays with the elk between visits during the run. At zero, take 100 Treebux for free from the house bowl. Leaving a round forfeits the stake.
 - **Roulette** has one zero. Even-money bets return twice the stake, a single number returns 36 times the stake, and zero wins only on a direct bet.
 - **Pilkastning** gives the elk three darts. Tap the board or time the moving sight with Enter or Space. A total of 60, 90 or 120 points returns 1.5, 2.5 or 4 times the stake, rounded down.
-- **Texas hold’em** pits the elk against Bonde-Berra and Kort-Kerstin. Everyone starts with the same stack and antes 10 FB or their remaining balance. Check or call, raise, go all-in or fold. The best five of seven cards win, with tied winners sharing the pot.
-- Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 FB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
+- **Texas hold’em** pits the elk against Bonde-Berra and Kort-Kerstin. Everyone starts with the same stack and antes 10 TB or their remaining balance. Check or call, raise, go all-in or fold. The best five of seven cards win, with tied winners sharing the pot.
+- Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 TB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
 
 ### Christmas mode
 - A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
