@@ -155,7 +155,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
       inviteAfter = 0;
     },
     canInvite() { return !!mtb && available() && onLand() && !family.oskarTripOn() && performance.now() > inviteAfter; },
-    invite() {
+    invite(tip) {
       mtb.invite((yes, timeout) => {
         if (yes) {
           bikeHint = true;
@@ -165,7 +165,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
           inviteAfter = performance.now() + (timeout ? 60000 : 150000);
           say(timeout ? 'Oskar: "Du funderar visst. Säg till om du vill med!"' : 'Oskar: "Okej, en annan gång då!"', 2600);
         }
-      });
+      }, tip);
     },
     update(dt) {
       if (!session.playing) return;

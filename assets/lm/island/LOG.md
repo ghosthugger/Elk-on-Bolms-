@@ -1,7 +1,4 @@
-- osm: https://overpass-api.de/api/interpreter attempt 1 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: https://overpass-api.de/api/interpreter attempt 2 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: https://overpass-api.de/api/interpreter attempt 3 failed: 502 Server Error: Bad Gateway for url: https://overpass-api.de/api/interpreter
-- osm: 2982 elements via https://maps.mail.ru/osm/tools/overpass/api/interpreter
+- osm: 2982 elements via https://overpass-api.de/api/interpreter
 
 # Whole island
 - downloaded marktacke_1315.zip: 21.9 MB

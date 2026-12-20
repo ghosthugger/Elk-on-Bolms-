@@ -143,7 +143,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Lots of other boats** (the owner asked to double them, twice) are out on the water, and their crews **say nice things to you when you pass by**.
 
 ### Minigame: mountain biking with Oskar in Värnamo
-- **Åsa and Gösta** sometimes tell the elk to look for Oskar: he wants company to Värnamo and is probably out biking.
+- **Åsa** sometimes tells the elk to ask Oskar about Värnamo, and Oskar invites it himself.
 - **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer **Ja or Nej** on a card like the other minigames' start cards (buttons, or 1 / Enter for Ja and 2 / Esc for Nej).
 - **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
 - **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
@@ -258,6 +258,14 @@ These came from options the owner was offered for getting around faster without 
 
 - A minimap in the corner. It can be **enlarged**.
 - Because the world is large, the big map must be **zoomable** (and pannable) so you can see where the apples are.
+
+### Att göra på Bolmsö
+
+Open **Att göra** on the HUD or in Pause, or press **G**. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
+
+**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
+
+The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
 
 ## 7. Scores
 

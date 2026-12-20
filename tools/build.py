@@ -50,6 +50,7 @@ MODULES = [
     "src/elk-renderer.js",
     "src/wagon.js",
     "src/frame-time.js",
+    "src/guide.js",
     "src/game.js",
 ]
 
