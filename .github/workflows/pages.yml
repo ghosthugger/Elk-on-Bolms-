@@ -1,6 +1,10 @@
 name: Deploy the game
 
 # Builds game.html from src/ and publishes the site to GitHub Pages on every push to main.
+# It also builds every open pull request from a branch in this repository into pr/<number>/,
+# so each pull request can be played at https://ghosthugger.github.io/Elk-on-Bolms-/pr/<number>/.
+# pr-preview.yml starts this workflow (on main) whenever a pull request is opened, pushed to or closed.
+# Pull requests from forks get no preview, because their code would run with permission to publish the site.
 # This only takes effect once Settings > Pages > "Build and deployment" > Source is set to
 # "GitHub Actions". Until then GitHub keeps serving the main branch as it is.
 # Building here means game.html (10 MB) no longer has to be committed for every change in src/.
@@ -12,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
   pages: write
   id-token: write
 
@@ -34,14 +39,38 @@ jobs:
           python-version: "3.12"
       - name: Build game.html and version.txt
         run: python3 tools/build.py
-      - name: Collect the site
+      - name: Collect the site and the pull request previews
         # The same files the branch used to serve, minus what only the tools, tests and server need
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p _site
-          cp index.html game.html version.txt _site/
-          mkdir -p _site/assets
-          cp -r assets/textures assets/birds _site/assets/
-          for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do cp "$f" _site/; done
+          collect() {  # collect <checkout> <destination>
+            mkdir -p "$2/assets"
+            cp "$1/index.html" "$1/game.html" "$1/version.txt" "$2/"
+            for d in textures birds; do [ -d "$1/assets/$d" ] && cp -r "$1/assets/$d" "$2/assets/"; done
+            for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do [ -f "$1/$f" ] && cp "$1/$f" "$2/"; done
+            return 0
+          }
+          collect . _site
+          echo "$GITHUB_SHA" > _site/commit.txt
+
+          # A preview of every open pull request from this repository, in pr/<number>/
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | \"\(.number) \(.head.sha)\"" |
+          while read -r n sha; do
+            echo "::group::Pull request #$n ($sha)"
+            dir="$RUNNER_TEMP/pr-$n"
+            if git fetch -q --depth 1 origin "$sha" && git worktree add -q --detach "$dir" "$sha" \
+               && (cd "$dir" && python3 tools/build.py); then
+              collect "$dir" "_site/pr/$n"
+              echo "$sha" > "_site/pr/$n/commit.txt"
+            else
+              echo "::warning::Pull request #$n did not build, so it has no preview this time."
+              mkdir -p "_site/pr/$n"
+              printf '<!DOCTYPE html><meta charset="utf-8"><title>Ingen förhandsvisning</title><p>Pull request #%s gick inte att bygga (commit %s). Se körningen av "Deploy the game" på GitHub.</p>\n' "$n" "$sha" > "_site/pr/$n/index.html"
+            fi
+            echo "::endgroup::"
+          done
           du -sh _site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
