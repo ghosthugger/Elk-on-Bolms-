@@ -326,24 +326,14 @@ const FARM = (() => {
 
     function minimap(P, mx, big, W, H, ex, ez, k = 1) {   // k = canvas pixels per screen pixel
       // arrow at the map edge towards the nearest tractor when none is on the map
-      let near = null, nd = Infinity;
-      for (const t of tractors) { const d = Math.hypot(t.x - ex, t.z - ez); if (d < nd) { nd = d; near = t; } }
-      if (near) {
-        const [x, y] = P(near.x, near.z);
-        if (x < 0 || y < 0 || x > W || y > H) {
-          const cx = W / 2, cy = H / 2, a = Math.atan2(y - cy, x - cx);
-          const m = 14 * k;
-          const e = Math.min((W / 2 - m) / Math.abs(Math.cos(a) || 1e-6), (H / 2 - m) / Math.abs(Math.sin(a) || 1e-6));
-          const ax = cx + Math.cos(a) * e, ay = cy + Math.sin(a) * e;
-          mx.save(); mx.translate(ax, ay); mx.rotate(a); mx.scale(k, k);
-          mx.fillStyle = '#2f8f3a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.6;
-          mx.beginPath(); mx.moveTo(9, 0); mx.lineTo(-6, -7); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.stroke();
-          mx.restore();
-          mx.font = `700 ${Math.round(10 * k)}px sans-serif`; mx.fillStyle = '#fff'; mx.strokeStyle = '#000'; mx.lineWidth = 3 * k;
-          const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
-          const tw = mx.measureText(label).width;
-          const lx = Math.max(3 * k, Math.min(W - tw - 3 * k, ax - tw / 2)), ly = Math.max(14 * k, Math.min(H - 4 * k, ay + (ay > H / 2 ? -14 * k : 22 * k)));
-          mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+      if (!GUIDE.getWaypoint()) {
+        const [near, nd] = nearest(ex, ez);
+        if (near) {
+          const [x, y] = P(near.x, near.z);
+          if (x < 0 || y < 0 || x > W || y > H) {
+            const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
+            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a');
+          }
         }
       }
       for (const t of tractors) {

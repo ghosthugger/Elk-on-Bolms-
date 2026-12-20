@@ -4,13 +4,14 @@ const MPSYNC = (() => {
   const activities = new Map([
     ['race', 'Kör Coronetracet'], ['mtb', 'Cyklar i Värnamo'], ['skipbo', 'Spelar Skip-Bo'],
     ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I ekan'],
-    ['tractor', 'Kör traktorn'], ['ferry', 'På färjan']
+    ['tractor', 'Kör traktorn'], ['ferry', 'På färjan'], ['casino', 'På Ladcasinot']
   ]);
   const messages = new Map([
     ['apple_10', 'har ätit 10 äpplen'], ['apple_25', 'åt alla 25 äpplen och klarade rundan'],
     ['barn_open', 'låste upp Urbans lada uppe på Hjärtstorp'], ['race_win', 'körde i mål i Coronetracet'],
     ['mtb_win', 'klarade cyklingen i Värnamo'], ['skipbo_win', 'vann ett parti Skip-Bo'],
-    ['svamp_win', 'vann kantarellplockningen på Haganäs'], ['birds_win', 'tävlade i fågelskådning med Urban']
+    ['svamp_win', 'vann kantarellplockningen på Haganäs'], ['casino_win', 'vann stort på Ladcasinot'],
+    ['birds_win', 'tävlade i fågelskådning med Urban']
   ]);
   let elk, boat, barn, say, chat, shared = false;
   let remoteBoat, remoteBarn, drivingBoat = false, drivingTractor = false, lastMotion = 0;
@@ -200,6 +201,16 @@ const MPSYNC = (() => {
   const panel = document.getElementById('mp-players'), pill = document.getElementById('mp-pill');
   const rows = new Map();
   let nextRefresh = 0, showMap, toggleMute, releaseMouse;
+  function playersByActivity() {
+    const groups = new Map();
+    if (NET.online) for (const [id, o] of NET.others) {
+      const act = o.st?.wagon ? 'wagon' : o.act;
+      if (!act || NET.isPlayerMuted(id)) continue;
+      if (!groups.has(act)) groups.set(act, []);
+      groups.get(act).push(o.name);
+    }
+    return groups;
+  }
   function travel(o) {
     return activities.get(o.st?.boat ? 'boat' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
   }
@@ -275,5 +286,5 @@ const MPSYNC = (() => {
     }, true);
   }
   return { init, tick, syncFerry, follow, claimBoat, claimTractor, release, reset, restoreWorld, onPropSmash,
-    separateElk, sparkle, travel, togglePlayers, closePlayers, get playersOpen() { return !panel.hidden; } };
+    separateElk, sparkle, travel, playersByActivity, togglePlayers, closePlayers, get playersOpen() { return !panel.hidden; } };
 })();
