@@ -14729,10 +14729,10 @@ const FARM = (() => {
         const stopping = t.wait > 0 || t.hold > 0;
         t.lane = TRAFFIC.ease(t.lane || 0, adv.off + (stopping ? 0.8 : 0), dt, 1.2);
         TRAFFIC.report('tr' + t.name, t.cx, t.cz, t.h, stopping ? 0 : speed * adv.slow, 'tractor');
+        if (!scheduled) t.phase = null;
         if (scheduled) {
           if (t.hold <= 0) followSchedule(t, say);
         } else if (t.wait > 0) {
-          t.phase = null;
           t.wait -= dt;
         } else if (t.hold > 0) {
           // stopped for the elk
@@ -15016,6 +15016,12 @@ const BOAT = (() => {
       MPSYNC.follow(b, st, dt);
       b.motor = st.motor; b.oarPh = st.oarPh; b.tied = st.tied; b.tieBack = false;
       if (b.motor) b.propA += dt * 30;
+      if (b.passenger && !b.remoteDriver) {
+        // The relay released the helm. Let the remaining elk request it
+        // through the normal claim path, including arbitration with other riders.
+        b.passenger = b.tied = false;
+        b.v = b.w = 0;
+      }
     }
 
     // Climb in when the elk walks / wades / swims up to it
@@ -15329,7 +15335,7 @@ const BARN = (() => {
       if (tr.aboard || !Number.isFinite(remote.x) || !Number.isFinite(remote.z)) return;
       const f = MPSYNC.follow(tr, remote, dt);
       tr.wheel += (remote.wheel - tr.wheel) * f;
-      if (tr.v || Math.hypot(tr.x - remote.x, tr.z - remote.z) > 0.001) followGround();
+      if (f === 1 || tr.v || Math.hypot(tr.x - remote.x, tr.z - remote.z) > 0.001) followGround();
     }
     let elkNow = null;
     function update(dt, elk, started) {
@@ -17223,7 +17229,7 @@ const VOICE = (() => {
 // for every welcome, even an empty one, and onServerAck for each save reply.
 const SAVE = (() => {
   const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
-  const SEND_MS = 600, WELCOME_MS = 5000;
+  const SEND_MS = 600, URGENT_MS = 550, WELCOME_MS = 5000;
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
   const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
@@ -17392,13 +17398,16 @@ const SAVE = (() => {
 
   function send(st) {
     if (!opts.sendToServer || isSharedDefaultName(name)) return false;
-    try { return opts.sendToServer(st) !== false; } catch (e) { return false; }
+    try {
+      if (opts.sendToServer(st) === false) return false;
+      lastServerSendMs = Date.now(); // a clear also starts the relay's cooldown
+      return true;
+    } catch (e) { return false; }
   }
   function flush() {
     const st = pendingState;
     cancelSend();
     if (send(st)) {
-      lastServerSendMs = Date.now();
       awaitingAck++;
       setStatus('saving');
     } else {
@@ -17410,10 +17419,16 @@ const SAVE = (() => {
     cleared = clearPending = false;
     writeLocal(st);
     pendingState = st;
-    const delay = lastServerSendMs === null ? 0 : SEND_MS - (Date.now() - lastServerSendMs);
-    if (urgent || delay <= 0 || delay > SEND_MS) flush();
+    // Local writes are immediate. Even a rapid pause + manual save must respect
+    // the relay's 500 ms interval. Leave a small margin for network jitter.
+    const interval = urgent ? URGENT_MS : SEND_MS;
+    const delay = lastServerSendMs === null ? 0 : interval - (Date.now() - lastServerSendMs);
+    if (delay <= 0 || delay > interval) flush();
     else {
-      if (pendingTimer === null) pendingTimer = setTimeout(flush, delay);
+      if (urgent || pendingTimer === null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(flush, delay);
+      }
       setStatus('saving');
     }
   }
@@ -17590,7 +17605,12 @@ const MPSYNC = (() => {
         if (boat.aboard && !boat.state.passenger) say('Du åker med i ekan! Hoppa för att kliva ur.', 3200);
       } else if (drivingBoat) return; // still waiting for our claim
       remoteBoat = m.k === 'boat' ? m : { ...remoteBoat, driver: m.driver };
+      const wasPassenger = boat.state.passenger;
       boat.applyRemote(remoteBoat, 0);
+      if (wasPassenger && !boat.state.passenger && wasPlaying) {
+        claimBoat();
+        say('Nu kan du styra ekan! Hoppa för att kliva ur.', 3000);
+      }
     } else if (m.k === 'barn' || m.k === 'tractor_denied') {
       if (!barn || m.driver === NET.me) return;
       if (m.driver) {

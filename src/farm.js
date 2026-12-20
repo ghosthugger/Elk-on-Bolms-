@@ -224,10 +224,10 @@ const FARM = (() => {
         const stopping = t.wait > 0 || t.hold > 0;
         t.lane = TRAFFIC.ease(t.lane || 0, adv.off + (stopping ? 0.8 : 0), dt, 1.2);
         TRAFFIC.report('tr' + t.name, t.cx, t.cz, t.h, stopping ? 0 : speed * adv.slow, 'tractor');
+        if (!scheduled) t.phase = null;
         if (scheduled) {
           if (t.hold <= 0) followSchedule(t, say);
         } else if (t.wait > 0) {
-          t.phase = null;
           t.wait -= dt;
         } else if (t.hold > 0) {
           // stopped for the elk

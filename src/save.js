@@ -5,7 +5,7 @@
 // for every welcome, even an empty one, and onServerAck for each save reply.
 const SAVE = (() => {
   const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
-  const SEND_MS = 600, WELCOME_MS = 5000;
+  const SEND_MS = 600, URGENT_MS = 550, WELCOME_MS = 5000;
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
   const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
@@ -174,13 +174,16 @@ const SAVE = (() => {
 
   function send(st) {
     if (!opts.sendToServer || isSharedDefaultName(name)) return false;
-    try { return opts.sendToServer(st) !== false; } catch (e) { return false; }
+    try {
+      if (opts.sendToServer(st) === false) return false;
+      lastServerSendMs = Date.now(); // a clear also starts the relay's cooldown
+      return true;
+    } catch (e) { return false; }
   }
   function flush() {
     const st = pendingState;
     cancelSend();
     if (send(st)) {
-      lastServerSendMs = Date.now();
       awaitingAck++;
       setStatus('saving');
     } else {
@@ -192,10 +195,16 @@ const SAVE = (() => {
     cleared = clearPending = false;
     writeLocal(st);
     pendingState = st;
-    const delay = lastServerSendMs === null ? 0 : SEND_MS - (Date.now() - lastServerSendMs);
-    if (urgent || delay <= 0 || delay > SEND_MS) flush();
+    // Local writes are immediate. Even a rapid pause + manual save must respect
+    // the relay's 500 ms interval. Leave a small margin for network jitter.
+    const interval = urgent ? URGENT_MS : SEND_MS;
+    const delay = lastServerSendMs === null ? 0 : interval - (Date.now() - lastServerSendMs);
+    if (delay <= 0 || delay > interval) flush();
     else {
-      if (pendingTimer === null) pendingTimer = setTimeout(flush, delay);
+      if (urgent || pendingTimer === null) {
+        clearTimeout(pendingTimer);
+        pendingTimer = setTimeout(flush, delay);
+      }
       setStatus('saving');
     }
   }

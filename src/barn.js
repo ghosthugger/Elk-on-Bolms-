@@ -169,7 +169,7 @@ const BARN = (() => {
       if (tr.aboard || !Number.isFinite(remote.x) || !Number.isFinite(remote.z)) return;
       const f = MPSYNC.follow(tr, remote, dt);
       tr.wheel += (remote.wheel - tr.wheel) * f;
-      if (tr.v || Math.hypot(tr.x - remote.x, tr.z - remote.z) > 0.001) followGround();
+      if (f === 1 || tr.v || Math.hypot(tr.x - remote.x, tr.z - remote.z) > 0.001) followGround();
     }
     let elkNow = null;
     function update(dt, elk, started) {

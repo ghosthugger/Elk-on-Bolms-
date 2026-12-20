@@ -36,6 +36,11 @@ function island() {
           if (rows.length) p.ws.send(JSON.stringify({ t: 's', ts: time(), p: rows }));
         }
       } else if (m.t === 'save') {
+        if (m.st && time() - peer.savedAt < 500) {
+          send({ t: 'saved', ok: false });
+          return;
+        }
+        peer.savedAt = time();
         const at = m.st ? time() : 0;
         if (m.st) saves.set(peer.name.toLowerCase(), { st: m.st, at });
         else saves.delete(peer.name.toLowerCase());
@@ -106,6 +111,14 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
       assert.ok(await game.page.isVisible('.mp-tag'));
       assert.equal(await game.page.textContent('#mp-pill'), '2 älgar online');
     }
+    await b.page.evaluate(() => {
+      document.getElementById('pause-btn').dispatchEvent(new PointerEvent('pointerdown'));
+      document.getElementById('save-now').click();
+    });
+    assert.ok((await b.state()).paused);
+    await wait(b, () => __test.saveState().status === 'synced');
+    assert.equal(relay.saves.get('bob').st.at, (await b.call('saveState')).localSavedAt);
+    await b.page.tap('#resume');
     await b.page.tap('#mp-pill');
     const panel = b.page.locator('#mp-players');
     assert.match(await panel.textContent(), /Bob.*Alice.*På Bolmsö/);
@@ -125,6 +138,13 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     assert.deepEqual(await b.call('ferry'), ferry);
     const tractors = g => g.page.evaluate(() => __farm.tractors.map(t => [t.d, t.dir, t.wait]));
     assert.deepEqual(await tractors(a), await tractors(b));
+    await b.call('worldClock', null);
+    await b.step(60);
+    await b.call('worldClock', 56);
+    await b.step(1);
+    const first = (await tractors(b))[0];
+    assert.ok(Math.abs(first[0] - (await tractors(a))[0][0] - 15.5) < 0.01,
+      'a moving tractor resumes at its scheduled distance after a second offline');
 
     const urban = await a.page.evaluate(() => ({ x: __barn.urban.x, z: __barn.urban.z }));
     await a.call('teleport', urban.x + 1, urban.z);
@@ -170,7 +190,17 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     await b.press('Space');
     assert.equal((await b.call('boat')).aboard, false);
     assert.ok(relay.world.boat.driver, 'passenger exit does not release the helm');
+    const moving = await b.call('boat');
+    await b.call('teleport', moving.x + 10, moving.z);
+    await b.step(2);
+    await b.call('teleport', moving.x, moving.z);
+    await b.step(2);
+    assert.ok((await b.call('boat')).passenger);
     await a.press('Space');
+    await wait(a, () => !!__boat.state.remoteDriver);
+    assert.ok((await b.call('boat')).aboard);
+    assert.equal((await b.call('boat')).passenger, false, 'the remaining elk takes over the helm');
+    await b.press('Space');
 
     const mb = (await a.call('props', 'mailbox'))[0];
     await a.call('teleport', mb.x - 2.2, mb.z, Math.PI / 2);

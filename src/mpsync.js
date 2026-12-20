@@ -85,7 +85,12 @@ const MPSYNC = (() => {
         if (boat.aboard && !boat.state.passenger) say('Du åker med i ekan! Hoppa för att kliva ur.', 3200);
       } else if (drivingBoat) return; // still waiting for our claim
       remoteBoat = m.k === 'boat' ? m : { ...remoteBoat, driver: m.driver };
+      const wasPassenger = boat.state.passenger;
       boat.applyRemote(remoteBoat, 0);
+      if (wasPassenger && !boat.state.passenger && wasPlaying) {
+        claimBoat();
+        say('Nu kan du styra ekan! Hoppa för att kliva ur.', 3000);
+      }
     } else if (m.k === 'barn' || m.k === 'tractor_denied') {
       if (!barn || m.driver === NET.me) return;
       if (m.driver) {

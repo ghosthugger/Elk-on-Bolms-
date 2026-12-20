@@ -143,6 +143,12 @@ const BOAT = (() => {
       MPSYNC.follow(b, st, dt);
       b.motor = st.motor; b.oarPh = st.oarPh; b.tied = st.tied; b.tieBack = false;
       if (b.motor) b.propA += dt * 30;
+      if (b.passenger && !b.remoteDriver) {
+        // The relay released the helm. Let the remaining elk request it
+        // through the normal claim path, including arbitration with other riders.
+        b.passenger = b.tied = false;
+        b.v = b.w = 0;
+      }
     }
 
     // Climb in when the elk walks / wades / swims up to it
