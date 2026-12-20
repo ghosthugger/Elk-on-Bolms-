@@ -1,0 +1,42 @@
+name: Pull request preview
+
+# Gives every pull request a playable copy of the game at
+# https://ghosthugger.github.io/Elk-on-Bolms-/pr/<number>/ and puts the link in its description.
+#
+# GitHub Pages only publishes from main, so this does not deploy anything itself. It starts
+# "Deploy the game" (pages.yml) on main, which builds main and every open pull request into one site.
+# When a pull request closes, the same run drops its preview.
+#
+# Fork pull requests get no preview (see pages.yml), so their description gets no link either.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, closed]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.repository == 'ghosthugger/Elk-on-Bolms-'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Rebuild the site with this pull request
+        if: github.event.action != 'edited'
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+      - name: Put the preview link in the description
+        if: github.event.pull_request.state == 'open'
+        run: |
+          url="https://ghosthugger.github.io/Elk-on-Bolms-/pr/$PR/"
+          body="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')"
+          case "$body" in *"$url"*) echo "The description already links to $url"; exit 0;; esac
+          printf '%s\n\n## Try it\n\n<!-- pr-preview -->\n**[Play this pull request](%s)**. The preview updates a few minutes after each push.\n' "$body" "$url" > "$RUNNER_TEMP/body.md"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR" -F "body=@$RUNNER_TEMP/body.md" --silent
