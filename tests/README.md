@@ -26,6 +26,8 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
   - **Wolves:** a pack can end the run, and wolves bring no police (rule 7).
   - **Restart:** a new run starts clean, so the same keys lead to the same place.
 
+- `riders.test.mjs`: people on bikes sit on the saddle. The seat point `HUMAN.SEAT` matches the sitting body of both the man and the woman, and someone in the family gets on a bike and rides (screenshot `family-rider`).
+
 Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
 
 ## Running them yourself

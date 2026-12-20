@@ -290,15 +290,7 @@ const MTB = (() => {
     const OSK = o.oskar || { c: { shirt: [0.95, 0.5, 0.1], trousers: [0.1, 0.1, 0.12], hair: [0.3, 0.22, 0.15], hairStyle: 'short', helmet: [0.95, 0.95, 0.95], sleeves: 'short' }, s: 1.03 };
     const oskBike = HUMAN.make(OSK.c), oskCar = HUMAN.make(Object.assign({}, OSK.c, { helmet: null }));
     function oskarRidePose(t, lean, pedal, stand) {
-      const rx = HUMAN.rx;
-      return (P, J) => {
-        rx(P, J.spine_01, lean);
-        for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
-          const c = Math.sin(pedal + ph);
-          rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
-          rx(P, J['upperarm_' + s], 0.95 - lean * 0.3); rx(P, J['lowerarm_' + s], 0.15 + stand * 0.2);
-        }
-      };
+      return (P, J) => HUMAN.ride(P, J, { bar: 'flat', pedal, stand, lean: (lean - 0.45) * 0.5 });
     }
     function drawOskarOnBike(r, eye, shadow) {
       // r: {x, y, z, h, pitch, roll, wheel, crank, stand, lean}
@@ -306,7 +298,8 @@ const MTB = (() => {
       drawBike(B, r.wheel, r.crank, eye);
       if (!shadow) HUMAN.update(oskBike, { dt: r.dt || 0.016, clip: 'sit', fn: oskarRidePose(0, r.lean || 0.45, r.crank, r.stand || 0) });
       const s = OSK.s, rise = (r.stand || 0) * 0.16;
-      HUMAN.draw(oskBike, M4.ch(B, M4.T(0, 0.88 - 0.5 * s + rise, -0.22 - (r.stand || 0) * 0.05), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
+      // seated on the saddle (top at 0.94 m, 0.32 m behind the middle), rising off it when standing on the pedals
+      HUMAN.draw(oskBike, M4.ch(B, HUMAN.seatAt(0.94 + rise, -0.32 - (r.stand || 0) * 0.05, s), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
     }
 
     // the elk: the game's own skinned elk, posed for running, flying through a backflip, or standing on the board

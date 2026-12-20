@@ -19,6 +19,7 @@ const FAMILY = (() => {
 
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
+    const SADDLE = { y: 0.885, z: -0.3 };   // top of the bikes' saddle, where the riders sit
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -32,9 +33,11 @@ const FAMILY = (() => {
       }
       g.box(M4.ch(M4.T(0, 0.55, -0.05), M4.RX(0.25)), 0.045, 0.045, 0.95, frame);
       g.box(M4.ch(M4.T(0, 0.55, -0.28), M4.RX(-0.5)), 0.045, 0.5, 0.045, frame);
-      g.box(M4.T(0, 0.86, -0.3), 0.16, 0.05, 0.24, BLK);
+      g.box(M4.T(0, SADDLE.y - 0.025, SADDLE.z), 0.16, 0.05, 0.24, BLK);
       g.box(M4.ch(M4.T(0, 0.62, 0.42), M4.RX(0.3)), 0.045, 0.6, 0.045, frame);
       g.box(M4.T(0, 0.95, 0.5), fat ? 0.66 : 0.52, 0.04, 0.04, BLK);
+      // an ordinary Swedish bike's bar sweeps back towards the rider, so the hands rest on grips near the saddle
+      if (!fat) for (const sx of [-1, 1]) g.box(M4.ch(M4.T(sx * 0.245, 0.962, 0.41), M4.RX(0.14)), 0.04, 0.04, 0.2, BLK);
       return ENG.mesh(g);
     }
     const BIKES = [[0.75, 0.12, 0.12], [0.15, 0.35, 0.75], [0.12, 0.5, 0.3], [0.85, 0.75, 0.15], [0.6, 0.2, 0.6], [0.85, 0.85, 0.85]].map(c => bikeGeo(c, false));
@@ -571,15 +574,7 @@ const FAMILY = (() => {
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
       if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
-      if (riding) return { clip: 'sit', fn: (P, J) => {
-        const lean = a.mode === 'mtb' ? 0.45 : 0.25;
-        rx(P, J.spine_01, lean);
-        for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
-          const c = Math.sin(t * 9 + ph);
-          rx(P, J['thigh_' + s], -0.1 + c * 0.35); rx(P, J['calf_' + s], -0.15 - c * 0.35);
-          rx(P, J['upperarm_' + s], 0.95 - lean * 0.3); rx(P, J['lowerarm_' + s], 0.15);
-        }
-      } };
+      if (riding) { const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city'; return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { bar, pedal: t * 9 }) }; }
       if (a.act === 'toy') return { clip: 'sit', fn: (P, J) => { for (const s of ['l', 'r']) { rx(P, J['thigh_' + s], -0.25); rx(P, J['calf_' + s], -0.6); rx(P, J['upperarm_' + s], 0.6); } } };
       if (a.act === 'boat') return { clip: 'sit' };
       if (a.mode === 'swim' && a.act === 'move') return { clip: 'swim', speed: 0.9 };
@@ -613,10 +608,11 @@ const FAMILY = (() => {
         if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
       }
       let y = gy;
-      if (riding) { ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h))); y = gy + 0.86 - 0.5 * a.s; }
+      if (riding) ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
       else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
-      const M = M4.ch(M4.T(a.x, y, a.z), M4.RY(a.h), riding ? M4.T(0, 0, -0.22) : M4.id(), M4.S(a.s, a.s, a.s));
+      // on a bike: the seat of the trousers on top of the saddle (bikeGeo: top at 0.885 m, centre 0.3 m behind the middle)
+      const M = M4.ch(M4.T(a.x, y, a.z), M4.RY(a.h), riding ? HUMAN.seatAt(SADDLE.y, SADDLE.z, a.s) : M4.id(), M4.S(a.s, a.s, a.s));
       HUMAN.draw(a.hm, M, dist, shadow);
       if (dist > 60 || !a.hm.inst.fresh) return;
       if (a.act === 'sword') ENG.draw(sword, HUMAN.handMat(a.hm, M, 'r'));

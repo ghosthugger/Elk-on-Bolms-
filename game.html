@@ -2581,7 +2581,29 @@ const HUMAN = (() => {
     };
     return { fn, back: dist < 2.6 ? (2.6 - dist) * 1.2 : 0, gesture: g };
   }
-  return { make, update, draw, handMat, rx, rz, ry, life, init };
+  // Where the seat of the trousers is in the 'sit' clip, in the rig's rest space (both rigs, measured on the posed mesh):
+  // y above the feet's origin and z forward. Put this point on a saddle or a bench to seat someone on it.
+  const SEAT = { y: 0.845, z: 0.063 };
+  // Matrix offset that seats a person of scale s with the seat of their trousers at (0, y, z) of the parent matrix
+  const seatAt = (y, z, s) => M4.T(0, y - SEAT.y * s, z - SEAT.z * s);
+
+  // Riding a bike, on top of the 'sit' clip: lean forward, pedal, and reach the handlebar with both hands.
+  //   o: { bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar, further forward),
+  //        pedal (crank angle, radians), stand (0 seated .. 1 up on the pedals), lean (extra forward lean) }
+  // The arm angles were found by fitting both rigs' hands to the grips with the seat on the saddle (see seatAt).
+  const RIDE = { city: { lean: 0.5, arm: 1.5, elbow: -1.3, out: 0.2 }, flat: { lean: 0.9, arm: 1.8, elbow: -1.0, out: 0.6 } };
+  function ride(P, J, o) {
+    const k = RIDE[o.bar] || RIDE.city, stand = o.stand || 0, lean = k.lean + (o.lean || 0);
+    rx(P, J.spine_01, lean);
+    rx(P, J.neck_01, -lean * 0.45); rx(P, J.head, -lean * 0.25);   // keep looking ahead
+    for (const [s, sg, ph] of [['l', 1, 0], ['r', -1, Math.PI]]) {
+      const c = Math.sin((o.pedal || 0) + ph);
+      rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
+      rx(P, J['upperarm_' + s], k.arm - stand * 0.3); rz(P, J['upperarm_' + s], sg * k.out); rx(P, J['lowerarm_' + s], k.elbow + stand * 0.2);
+    }
+  }
+
+  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride };
 })();
 
 
@@ -4415,15 +4437,7 @@ const MTB = (() => {
     const OSK = o.oskar || { c: { shirt: [0.95, 0.5, 0.1], trousers: [0.1, 0.1, 0.12], hair: [0.3, 0.22, 0.15], hairStyle: 'short', helmet: [0.95, 0.95, 0.95], sleeves: 'short' }, s: 1.03 };
     const oskBike = HUMAN.make(OSK.c), oskCar = HUMAN.make(Object.assign({}, OSK.c, { helmet: null }));
     function oskarRidePose(t, lean, pedal, stand) {
-      const rx = HUMAN.rx;
-      return (P, J) => {
-        rx(P, J.spine_01, lean);
-        for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
-          const c = Math.sin(pedal + ph);
-          rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
-          rx(P, J['upperarm_' + s], 0.95 - lean * 0.3); rx(P, J['lowerarm_' + s], 0.15 + stand * 0.2);
-        }
-      };
+      return (P, J) => HUMAN.ride(P, J, { bar: 'flat', pedal, stand, lean: (lean - 0.45) * 0.5 });
     }
     function drawOskarOnBike(r, eye, shadow) {
       // r: {x, y, z, h, pitch, roll, wheel, crank, stand, lean}
@@ -4431,7 +4445,8 @@ const MTB = (() => {
       drawBike(B, r.wheel, r.crank, eye);
       if (!shadow) HUMAN.update(oskBike, { dt: r.dt || 0.016, clip: 'sit', fn: oskarRidePose(0, r.lean || 0.45, r.crank, r.stand || 0) });
       const s = OSK.s, rise = (r.stand || 0) * 0.16;
-      HUMAN.draw(oskBike, M4.ch(B, M4.T(0, 0.88 - 0.5 * s + rise, -0.22 - (r.stand || 0) * 0.05), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
+      // seated on the saddle (top at 0.94 m, 0.32 m behind the middle), rising off it when standing on the pedals
+      HUMAN.draw(oskBike, M4.ch(B, HUMAN.seatAt(0.94 + rise, -0.32 - (r.stand || 0) * 0.05, s), M4.S(s, s, s)), Math.hypot(eye[0] - r.x, eye[2] - r.z), shadow);
     }
 
     // the elk: the game's own skinned elk, posed for running, flying through a backflip, or standing on the board
@@ -15728,6 +15743,7 @@ const FAMILY = (() => {
 
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
+    const SADDLE = { y: 0.885, z: -0.3 };   // top of the bikes' saddle, where the riders sit
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -15741,9 +15757,11 @@ const FAMILY = (() => {
       }
       g.box(M4.ch(M4.T(0, 0.55, -0.05), M4.RX(0.25)), 0.045, 0.045, 0.95, frame);
       g.box(M4.ch(M4.T(0, 0.55, -0.28), M4.RX(-0.5)), 0.045, 0.5, 0.045, frame);
-      g.box(M4.T(0, 0.86, -0.3), 0.16, 0.05, 0.24, BLK);
+      g.box(M4.T(0, SADDLE.y - 0.025, SADDLE.z), 0.16, 0.05, 0.24, BLK);
       g.box(M4.ch(M4.T(0, 0.62, 0.42), M4.RX(0.3)), 0.045, 0.6, 0.045, frame);
       g.box(M4.T(0, 0.95, 0.5), fat ? 0.66 : 0.52, 0.04, 0.04, BLK);
+      // an ordinary Swedish bike's bar sweeps back towards the rider, so the hands rest on grips near the saddle
+      if (!fat) for (const sx of [-1, 1]) g.box(M4.ch(M4.T(sx * 0.245, 0.962, 0.41), M4.RX(0.14)), 0.04, 0.04, 0.2, BLK);
       return ENG.mesh(g);
     }
     const BIKES = [[0.75, 0.12, 0.12], [0.15, 0.35, 0.75], [0.12, 0.5, 0.3], [0.85, 0.75, 0.15], [0.6, 0.2, 0.6], [0.85, 0.85, 0.85]].map(c => bikeGeo(c, false));
@@ -16280,15 +16298,7 @@ const FAMILY = (() => {
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const lifeOf = talk => HUMAN.life(a.hm, { x: a.x, z: a.z, h: a.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now: t, seed: a.s * 37 + a.name.length, talk });
       if (a.waitElk > 0) { const lf = lifeOf(true); a.backOff = lf.back; return { clip: 'talk', fn: lf.fn }; }
-      if (riding) return { clip: 'sit', fn: (P, J) => {
-        const lean = a.mode === 'mtb' ? 0.45 : 0.25;
-        rx(P, J.spine_01, lean);
-        for (const [s, ph] of [['l', 0], ['r', Math.PI]]) {
-          const c = Math.sin(t * 9 + ph);
-          rx(P, J['thigh_' + s], -0.1 + c * 0.35); rx(P, J['calf_' + s], -0.15 - c * 0.35);
-          rx(P, J['upperarm_' + s], 0.95 - lean * 0.3); rx(P, J['lowerarm_' + s], 0.15);
-        }
-      } };
+      if (riding) { const bar = (a.ride || a.bike) === mtb ? 'flat' : 'city'; return { clip: 'sit', fn: (P, J) => HUMAN.ride(P, J, { bar, pedal: t * 9 }) }; }
       if (a.act === 'toy') return { clip: 'sit', fn: (P, J) => { for (const s of ['l', 'r']) { rx(P, J['thigh_' + s], -0.25); rx(P, J['calf_' + s], -0.6); rx(P, J['upperarm_' + s], 0.6); } } };
       if (a.act === 'boat') return { clip: 'sit' };
       if (a.mode === 'swim' && a.act === 'move') return { clip: 'swim', speed: 0.9 };
@@ -16322,10 +16332,11 @@ const FAMILY = (() => {
         if (a.backOff > 0 && elkNow) { const dx = a.x - elkNow.x, dz = a.z - elkNow.z, L = Math.hypot(dx, dz) || 1; a.x += dx / L * a.backOff * dt; a.z += dz / L * a.backOff * dt; }
       }
       let y = gy;
-      if (riding) { ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h))); y = gy + 0.86 - 0.5 * a.s; }
+      if (riding) ENG.draw(a.ride || a.bike, M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h)));
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
       else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
-      const M = M4.ch(M4.T(a.x, y, a.z), M4.RY(a.h), riding ? M4.T(0, 0, -0.22) : M4.id(), M4.S(a.s, a.s, a.s));
+      // on a bike: the seat of the trousers on top of the saddle (bikeGeo: top at 0.885 m, centre 0.3 m behind the middle)
+      const M = M4.ch(M4.T(a.x, y, a.z), M4.RY(a.h), riding ? HUMAN.seatAt(SADDLE.y, SADDLE.z, a.s) : M4.id(), M4.S(a.s, a.s, a.s));
       HUMAN.draw(a.hm, M, dist, shadow);
       if (dist > 60 || !a.hm.inst.fresh) return;
       if (a.act === 'sword') ENG.draw(sword, HUMAN.handMat(a.hm, M, 'r'));
@@ -21458,6 +21469,8 @@ function createMinimap({
       barn: () => BARNX?.getSyncState(),
       propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
+      // The family: where each one is and what they are doing (mode 'bike' or 'mtb' while act is 'move' means riding)
+      family: () => (FAMX ? FAMX.people : []).map(a => ({ name: a.name, x: a.x, z: a.z, h: a.h, s: a.s, mode: a.mode, act: a.act })),
       apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
       props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),
       coronet: () => ({ x: COR_AT.x, z: COR_AT.z }),

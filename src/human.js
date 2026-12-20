@@ -149,5 +149,27 @@ const HUMAN = (() => {
     };
     return { fn, back: dist < 2.6 ? (2.6 - dist) * 1.2 : 0, gesture: g };
   }
-  return { make, update, draw, handMat, rx, rz, ry, life, init };
+  // Where the seat of the trousers is in the 'sit' clip, in the rig's rest space (both rigs, measured on the posed mesh):
+  // y above the feet's origin and z forward. Put this point on a saddle or a bench to seat someone on it.
+  const SEAT = { y: 0.845, z: 0.063 };
+  // Matrix offset that seats a person of scale s with the seat of their trousers at (0, y, z) of the parent matrix
+  const seatAt = (y, z, s) => M4.T(0, y - SEAT.y * s, z - SEAT.z * s);
+
+  // Riding a bike, on top of the 'sit' clip: lean forward, pedal, and reach the handlebar with both hands.
+  //   o: { bar: 'city' (swept-back bar near the rider) or 'flat' (mountain-bike bar, further forward),
+  //        pedal (crank angle, radians), stand (0 seated .. 1 up on the pedals), lean (extra forward lean) }
+  // The arm angles were found by fitting both rigs' hands to the grips with the seat on the saddle (see seatAt).
+  const RIDE = { city: { lean: 0.5, arm: 1.5, elbow: -1.3, out: 0.2 }, flat: { lean: 0.9, arm: 1.8, elbow: -1.0, out: 0.6 } };
+  function ride(P, J, o) {
+    const k = RIDE[o.bar] || RIDE.city, stand = o.stand || 0, lean = k.lean + (o.lean || 0);
+    rx(P, J.spine_01, lean);
+    rx(P, J.neck_01, -lean * 0.45); rx(P, J.head, -lean * 0.25);   // keep looking ahead
+    for (const [s, sg, ph] of [['l', 1, 0], ['r', -1, Math.PI]]) {
+      const c = Math.sin((o.pedal || 0) + ph);
+      rx(P, J['thigh_' + s], -0.1 + c * 0.35 * (1 - stand) + stand * 0.45); rx(P, J['calf_' + s], -0.15 - c * 0.35 * (1 - stand) - stand * 0.4);
+      rx(P, J['upperarm_' + s], k.arm - stand * 0.3); rz(P, J['upperarm_' + s], sg * k.out); rx(P, J['lowerarm_' + s], k.elbow + stand * 0.2);
+    }
+  }
+
+  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride };
 })();
