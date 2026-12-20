@@ -6,8 +6,7 @@
 const POLICE = (() => {
   'use strict';
 
-  const I = () => M4.id();
-  const WHITE = [1, 1, 1];
+  const { clamp, wrapAngle, dist2 } = WORLD_SERVICES;
   const STAR_THRESH = [0, 22, 52, 100, 165, 245];
 
   // Escalation table indexed by wanted star level (0..5)
@@ -20,142 +19,18 @@ const POLICE = (() => {
     { cars: 4, officers: 4, rangers: 4, heli: true },
   ];
 
-  const PROP_SPECS = {
-    mailbox: {
-      radius: 0.45,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 12,
-      chaos: 120,
-      sound: 'metal',
-      debris: [0.95, 0.85, 0.2],
-      msg: 'Krossade en brevlåda! +Efterlyst',
-      comY: 0.7,
-    },
-    fence: {
-      radius: 1.05,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 10,
-      chaos: 100,
-      sound: 'wood',
-      debris: [0.62, 0.18, 0.14],
-      msg: 'Spräckte en småländsk gärdesgård!',
-      comY: 0.55,
-    },
-    trash: {
-      radius: 0.55,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 12,
-      chaos: 130,
-      sound: 'metal',
-      debris: [0.22, 0.48, 0.26],
-      msg: 'Vräkte omkull en soptunna!',
-      comY: 0.55,
-    },
-    table: {
-      radius: 1.05,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 15,
-      chaos: 180,
-      sound: 'wood',
-      debris: [0.64, 0.46, 0.28],
-      msg: 'Vände upp och ner på ett picknickbord!',
-      comY: 0.5,
-    },
-    sign: {
-      radius: 0.45,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 16,
-      chaos: 200,
-      sound: 'metal',
-      debris: [0.96, 0.8, 0.12],
-      msg: 'Knockade en varningsskylt för älg! Ironiskt.',
-      comY: 1.0,
-    },
-    crate: {
-      radius: 0.6,
-      collidable: true,
-      gallopSmash: true,
-      isCar: false,
-      heat: 12,
-      chaos: 150,
-      sound: 'wood',
-      debris: [0.74, 0.52, 0.26],
-      msg: 'Spred ut en äpplelåda!',
-      comY: 0.45,
-    },
-    car: {
-      radius: 2.0,
-      hw: 1.08,
-      hd: 2.35,
-      collidable: true,
-      gallopSmash: false,
-      isCar: true,
-      heat: 28,
-      chaos: 350,
-      sound: 'car',
-      debris: [0.98, 0.82, 0.28],
-      msg: 'Stångade en parkerad Volvo! Polisen larmad!',
-      comY: 0.75,
-    },
-  };
-
-  const VILLAGER_TINTS = [
-    [0.86, 0.34, 0.28],
-    [0.28, 0.52, 0.78],
-    [0.88, 0.72, 0.26],
-    [0.34, 0.62, 0.40],
-    [0.72, 0.42, 0.62],
-    [0.85, 0.52, 0.28],
-    [0.42, 0.66, 0.68],
-    [0.78, 0.76, 0.68],
-  ];
-
-  // Wheel local offsets for police cruisers (matches MODELS.police.carBody & wheel)
-  const WHEEL_OFFSETS = [
-    [-0.94, 0.36, 1.42, true],
-    [0.94, 0.36, 1.42, true],
-    [-0.94, 0.36, -1.42, false],
-    [0.94, 0.36, -1.42, false],
-  ];
-
   // Dependencies initialized by init()
-  let world = null;
   let models = null;
-  let hAt = () => 0;
-  let blds = [];
   let bldRamCd = [];
-  let treeCollide = null;
   let eng = null;
   let audio = null;
   let cb = {};
 
-  // World bounds
-  let ox = -130, oz = -168, WM = 384, HM = 622;
-
-  // Spatial tree density grid (16m cells) for forest stealth detection
-  const TREE_CELL = 16;
-  let treeGrid = new Map();
-
-  // Road waypoint graph
-  let roadNodes = []; // [{ x, z, w, edges: [{ to, dist }] }]
-  let roadTargetNode = -1;
-  let roadTargetX = 1e9, roadTargetZ = 1e9;
-  let roadNextHop = new Int32Array(0);
-  let roadDistToTarget = new Float32Array(0);
+  let spatial = WORLD_SERVICES.create();
+  let routing = createRoadRouting([], spatial.safeH);
+  let village = createVillage({}, spatial, { burst, playAudio });
 
   // Entities
-  let props = [];
-  let villagers = [];
   let cruisers = [];
   let officers = []; // both police officers (ranger: false) and forest rangers (ranger: true)
   let darts = [];
@@ -193,20 +68,6 @@ const POLICE = (() => {
   let lastCbArrest = -1;
 
   // ---------- helpers ----------
-  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const dist2 = (ax, az, bx, bz) => {
-    const dx = ax - bx, dz = az - bz;
-    return dx * dx + dz * dz;
-  };
-  const safeH = (x, z) => {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
-    const y = hAt(x, z);
-    return Number.isFinite(y) ? y : 0;
-  };
-  const clampX = (x) => clamp(Number.isFinite(x) ? x : 0, ox + 3, ox + WM - 4);
-  const clampZ = (z) => clamp(Number.isFinite(z) ? z : 0, oz + 3, oz + HM - 4);
-
   function say(text, ms = 2500) {
     if (cb && typeof cb.onSay === 'function' && text) cb.onSay(text, ms);
   }
@@ -248,224 +109,17 @@ const POLICE = (() => {
     return s;
   }
 
-  const isInBuilding = (x, z, pad = 0) => SOLID.inside(blds, x, z, pad);
-  const pushOutBuildings = (x, z, pad = 0) => SOLID.pushOut(blds, x, z, pad);
-
-  function hasClearLOS(ax, az, bx, bz) {
-    const steps = 5;
-    for (let i = 1; i < steps; i++) {
-      const t = i / steps;
-      const x = ax + (bx - ax) * t;
-      const z = az + (bz - az) * t;
-      if (isInBuilding(x, z, -0.35)) return false;
-    }
-    return true;
-  }
-
-  function buildTreeGrid(trees) {
-    treeGrid = new Map();
-    if (!Array.isArray(trees)) return;
-    for (let i = 0; i < trees.length; i++) {
-      const t = trees[i];
-      const tx = Array.isArray(t) ? t[0] : t.x;
-      const tz = Array.isArray(t) ? t[1] : t.z;
-      if (!Number.isFinite(tx) || !Number.isFinite(tz)) continue;
-      const k = Math.floor(tx / TREE_CELL) + ',' + Math.floor(tz / TREE_CELL);
-      let arr = treeGrid.get(k);
-      if (!arr) {
-        arr = [];
-        treeGrid.set(k, arr);
-      }
-      arr.push(tx, tz);
-    }
-  }
-
-  function isInThickForest(x, z) {
-    if (treeGrid.size === 0) return false;
-    const cx = Math.floor(x / TREE_CELL);
-    const cz = Math.floor(z / TREE_CELL);
-    let count = 0;
-    const r2 = 14 * 14;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        const arr = treeGrid.get((cx + dx) + ',' + (cz + dz));
-        if (!arr) continue;
-        for (let i = 0; i < arr.length; i += 2) {
-          if (dist2(x, z, arr[i], arr[i + 1]) < r2) {
-            count++;
-            if (count >= 3) return true;
-          }
-        }
-      }
-    }
-    return false;
-  }
-
-  // ---------- Road Waypoint Graph ----------
-  function buildRoadGraph(roads) {
-    roadNodes = [];
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
-
-    if (!Array.isArray(roads) || roads.length === 0) {
-      roadNextHop = new Int32Array(0);
-      roadDistToTarget = new Float32Array(0);
-      return;
-    }
-
-    const MERGE_DIST = 3.5;
-    const LINK_DIST = 10.0;
-    const MAX_SEG = 14.0;
-
-    function addOrMergeNode(x, z, w) {
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return -1;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
-        if (dist2(n.x, n.z, x, z) <= MERGE_DIST * MERGE_DIST) {
-          if (w > n.w) n.w = w;
-          return i;
-        }
-      }
-      const idx = roadNodes.length;
-      roadNodes.push({ x, z, w: w || 4.5, edges: [] });
-      return idx;
-    }
-
-    function addEdge(a, b) {
-      if (a < 0 || b < 0 || a === b) return;
-      const na = roadNodes[a];
-      const nb = roadNodes[b];
-      const d = Math.hypot(nb.x - na.x, nb.z - na.z);
-      if (d < 0.01) return;
-      if (!na.edges.some((e) => e.to === b)) na.edges.push({ to: b, dist: d });
-      if (!nb.edges.some((e) => e.to === a)) nb.edges.push({ to: a, dist: d });
-    }
-
-    for (let r = 0; r < roads.length; r++) {
-      const road = roads[r];
-      if (!road || !Array.isArray(road.p) || road.p.length < 2) continue;
-      const w = road.w || 4.5;
-      let prevIdx = -1;
-
-      for (let i = 0; i < road.p.length - 1; i++) {
-        const p0 = road.p[i];
-        const p1 = road.p[i + 1];
-        if (!p0 || !p1) continue;
-        const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-        const steps = Math.max(1, Math.ceil(segLen / MAX_SEG));
-
-        for (let s = 0; s <= steps; s++) {
-          if (i > 0 && s === 0) continue;
-          const t = s / steps;
-          const px = p0[0] + (p1[0] - p0[0]) * t;
-          const pz = p0[1] + (p1[1] - p0[1]) * t;
-          const idx = addOrMergeNode(px, pz, w);
-          if (prevIdx >= 0 && idx >= 0 && idx !== prevIdx) {
-            addEdge(prevIdx, idx);
-          }
-          prevIdx = idx;
-        }
-      }
-    }
-
-    // Link nearby intersections within 10m across different roads or branches
-    const link2 = LINK_DIST * LINK_DIST;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const a = roadNodes[i];
-      for (let j = i + 1; j < roadNodes.length; j++) {
-        const b = roadNodes[j];
-        if (dist2(a.x, a.z, b.x, b.z) <= link2) {
-          const mx = (a.x + b.x) * 0.5;
-          const mz = (a.z + b.z) * 0.5;
-          if (safeH(mx, mz) > 0.15) {
-            addEdge(i, j);
-          }
-        }
-      }
-    }
-
-    roadNextHop = new Int32Array(roadNodes.length);
-    roadDistToTarget = new Float32Array(roadNodes.length);
-    roadNextHop.fill(-1);
-    roadDistToTarget.fill(1e9);
-  }
-
-  function nearestRoadNode(x, z, requireDry = true) {
-    let best = -1;
-    let bestD2 = Infinity;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const n = roadNodes[i];
-      if (requireDry && safeH(n.x, n.z) < 0.2) continue;
-      const d2 = dist2(x, z, n.x, n.z);
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        best = i;
-      }
-    }
-    return best;
-  }
-
-  function updateRoadRouting(tx, tz) {
-    const N = roadNodes.length;
-    if (N === 0) return;
-    if (dist2(tx, tz, roadTargetX, roadTargetZ) < 64 && roadTargetNode >= 0) return;
-
-    const target = nearestRoadNode(tx, tz, true);
-    if (target < 0) return;
-
-    roadTargetX = tx;
-    roadTargetZ = tz;
-    if (target === roadTargetNode) return;
-    roadTargetNode = target;
-
-    // Reverse Dijkstra from target so roadNextHop[u] gives the optimal next step toward target
-    const dist = roadDistToTarget;
-    const nextHop = roadNextHop;
-    const visited = new Uint8Array(N);
-    for (let i = 0; i < N; i++) {
-      dist[i] = 1e9;
-      nextHop[i] = -1;
-    }
-    dist[target] = 0;
-    nextHop[target] = target;
-
-    for (let iter = 0; iter < N; iter++) {
-      let u = -1;
-      let best = 1e9;
-      for (let i = 0; i < N; i++) {
-        if (!visited[i] && dist[i] < best) {
-          best = dist[i];
-          u = i;
-        }
-      }
-      if (u < 0) break;
-      visited[u] = 1;
-
-      const edges = roadNodes[u].edges;
-      for (let k = 0; k < edges.length; k++) {
-        const v = edges[k].to;
-        if (visited[v]) continue;
-        const nd = best + edges[k].dist;
-        if (nd < dist[v]) {
-          dist[v] = nd;
-          nextHop[v] = u;
-        }
-      }
-    }
-  }
-
   function pickCruiserSpawnNode(elkX, elkZ) {
-    if (roadNodes.length === 0) return -1;
+    if (routing.nodes.length === 0) return -1;
 
     const tryRange = (minD, maxD) => {
       const candidates = [];
       const min2 = minD * minD;
       const max2 = maxD * maxD;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
+      for (let i = 0; i < routing.nodes.length; i++) {
+        const n = routing.nodes[i];
         if (n.edges.length === 0) continue;
-        if (safeH(n.x, n.z) < 0.25) continue;
+        if (spatial.safeH(n.x, n.z) < 0.25) continue;
         const d2 = dist2(n.x, n.z, elkX, elkZ);
         if (d2 < min2 || d2 > max2) continue;
 
@@ -480,7 +134,7 @@ const POLICE = (() => {
       }
       if (candidates.length === 0) return -1;
       // Prefer nodes that have a valid route to targetNode
-      const routed = candidates.filter((idx) => roadDistToTarget[idx] < 1e8);
+      const routed = candidates.filter((idx) => routing.distance(idx) < 1e8);
       const pool = routed.length > 0 ? routed : candidates;
       return pool[Math.floor(Math.random() * pool.length)];
     };
@@ -489,80 +143,6 @@ const POLICE = (() => {
     if (idx < 0) idx = tryRange(65, 175);
     if (idx < 0) idx = tryRange(40, 260);
     return idx;
-  }
-
-  // ---------- Entity Initialization ----------
-  function initProps() {
-    props = [];
-    const src = world && Array.isArray(world.props) ? world.props : [];
-    for (let i = 0; i < src.length; i++) {
-      const p = src[i];
-      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
-      const spec = PROP_SPECS[p.t] || PROP_SPECS.crate;
-      const gy = safeH(p.x, p.z);
-      const r = Number.isFinite(p.r) ? p.r : 0;
-      props.push({
-        idx: i,
-        t: p.t,
-        spec,
-        origX: p.x,
-        origZ: p.z,
-        origY: gy,
-        origR: r,
-        col: Array.isArray(p.col) && p.col.length >= 3 ? p.col : null,
-        x: p.x,
-        y: gy,
-        z: p.z,
-        rx: 0,
-        ry: r,
-        rz: 0,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        vrx: 0,
-        vry: 0,
-        vrz: 0,
-        state: 'intact', // 'intact' | 'flying' | 'settled' | 'damaged'
-        ramCd: 0,
-        dmgTilt: 0,
-      });
-    }
-  }
-
-  function initVillagers() {
-    villagers = [];
-    const src = world && Array.isArray(world.npcs) ? world.npcs : [];
-    for (let i = 0; i < src.length; i++) {
-      const n = src[i];
-      if (!n || !Number.isFinite(n.x) || !Number.isFinite(n.z)) continue;
-      const hx = Number.isFinite(n.homeX) ? n.homeX : n.x;
-      const hz = Number.isFinite(n.homeZ) ? n.homeZ : n.z;
-      const r = Number.isFinite(n.r) ? n.r : 0;
-      villagers.push({
-        id: i + 1,
-        origX: n.x,
-        origZ: n.z,
-        origR: r,
-        homeX: hx,
-        homeZ: hz,
-        x: n.x,
-        y: safeH(n.x, n.z),
-        z: n.z,
-        h: r,
-        sp: 0,
-        ph: Math.random() * 6.28,
-        state: 'stroll', // 'stroll' | 'panic'
-        waitT: 1 + Math.random() * 3.5,
-        targetX: hx,
-        targetZ: hz,
-        panicT: 0,
-        callT: 0,
-        called: false,
-        taxed: false,
-        ramCd: 0,
-        tint: VILLAGER_TINTS[i % VILLAGER_TINTS.length],
-      });
-    }
   }
 
   // ---------- Wanted / Heat API ----------
@@ -601,14 +181,6 @@ const POLICE = (() => {
     }
   }
 
-  function hasNearbyVillager(x, z, radius = 36) {
-    const r2 = radius * radius;
-    for (let i = 0; i < villagers.length; i++) {
-      if (dist2(villagers[i].x, villagers[i].z, x, z) <= r2) return true;
-    }
-    return false;
-  }
-
   function taxVillager(v) {
     if (!v || v.taxed) return null;
     v.taxed = true;
@@ -623,35 +195,9 @@ const POLICE = (() => {
   }
 
   // ---------- Prop Launching & Ramming ----------
-  // Purely visual launch. Only a local ram can award loot, chaos or police heat.
-  function launchProp(p, dirX, dirZ, elkSpeed, debris) {
-    p.state = 'flying';
-    const spd = 8.5 + Math.min(10, (elkSpeed || 0) * 0.65) + Math.random() * 3.0;
-    const spread = (Math.random() - 0.5) * 0.45;
-    const cs = Math.cos(spread), sn = Math.sin(spread);
-    const vx = (dirX * cs - dirZ * sn) * spd;
-    const vz = (dirX * sn + dirZ * cs) * spd;
-    p.vx = vx;
-    p.vy = 5.2 + Math.random() * 3.4;
-    p.vz = vz;
-    p.vrx = (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 6);
-    p.vry = (Math.random() - 0.5) * 10;
-    p.vrz = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
-
-    if (debris) burst(p.x, p.y + p.spec.comY, p.z, 13, p.spec.debris, 6.2, 0.22, 0.7, 14);
-  }
-  function applyRemoteSmash(idx, fromX, fromZ, elkX, elkZ) {
-    const p = props[idx]?.idx === idx ? props[idx] : props.find(q => q.idx === idx);
-    if (!p || p.state !== 'intact' || p.spec.isCar) return;
-    if (elkX === undefined) { p.state = 'settled'; p.rz = Math.PI / 2; return; }
-    const dist = Math.hypot(p.x - elkX, p.z - elkZ);
-    const dx = p.x - (fromX ?? p.x), dz = p.z - (fromZ ?? p.z), len = Math.hypot(dx, dz);
-    launchProp(p, len ? dx / len : Math.sin(p.ry), len ? dz / len : Math.cos(p.ry), 8, dist < 160);
-    if (dist < 90) playAudio('smash', p.spec.sound);
-  }
   function smashProp(p, dirX, dirZ, elkSpeed) {
     const spec = p.spec;
-    launchProp(p, dirX, dirZ, elkSpeed, true);
+    village.launchProp(p, dirX, dirZ, elkSpeed, true);
     if (cb && cb.onPropSmash) cb.onPropSmash(p.idx, p.x, p.z);
     let outMsg = spec.msg;
     let heatAmt = spec.heat;
@@ -709,8 +255,8 @@ const POLICE = (() => {
     };
 
     // 1. Destructible props & parked cars
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
+    for (let i = 0; i < village.props.length; i++) {
+      const p = village.props[i];
       if (!p.spec.isCar) {
         if (p.state !== 'intact') continue;
         const r = 2.3 + p.spec.radius * 0.65;
@@ -796,8 +342,8 @@ const POLICE = (() => {
     }
 
     // 4. Villagers
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
       if (v.ramCd > 0) continue;
       const r = 2.3 + 0.85;
       if (dist2(v.x, v.z, ix, iz) <= r * r || dist2(v.x, v.z, nx, nz) <= (r - 0.2) * (r - 0.2)) {
@@ -824,10 +370,10 @@ const POLICE = (() => {
 
     // 5. Buildings (rattling walls with 2.5s cooldown per building)
     {
-      const i = SOLID.hit(blds, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
+      const i = SOLID.hit(spatial.buildings, ix, iz, 1.15, (b, k) => !(bldRamCd[k] > 0));
       if (i >= 0) {
         bldRamCd[i] = 2.5;
-        const gy = safeH(ix, iz);
+        const gy = spatial.safeH(ix, iz);
         burst(ix, gy + 1.5, iz, 12, [0.68, 0.22, 0.16], 5.2, 0.22, 0.65, 13);
         burst(ix, gy + 1.3, iz, 8, [0.84, 0.80, 0.72], 4.0, 0.26, 0.6, 8);
         playAudio('smash', 'wood');
@@ -841,31 +387,8 @@ const POLICE = (() => {
     return { hit: hitCount > 0, hitCount };
   }
 
-  // Auto-smash light props when galloping at full speed right into them
   function checkGallopSmash(elk) {
-    if (!elk || busted || elk.swim || (elk.sp || 0) <= 10.5) return;
-    const fx = Math.sin(elk.h || 0);
-    const fz = Math.cos(elk.h || 0);
-    const nx = elk.x + fx * 1.25;
-    const nz = elk.z + fz * 1.25;
-    let firstMsg = null;
-
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (p.state !== 'intact' || !p.spec.gallopSmash) continue;
-      const r = 1.25 + p.spec.radius;
-      if (dist2(p.x, p.z, nx, nz) <= r * r || dist2(p.x, p.z, elk.x, elk.z) <= (r - 0.1) * (r - 0.1)) {
-        let dx = p.x - elk.x;
-        let dz = p.z - elk.z;
-        const l = Math.hypot(dx, dz) || 1;
-        dx = dx / l * 0.45 + fx * 0.55;
-        dz = dz / l * 0.45 + fz * 0.55;
-        const nl = Math.hypot(dx, dz) || 1;
-        const msg = smashProp(p, dx / nl, dz / nl, elk.sp);
-        if (!firstMsg) firstMsg = msg;
-      }
-    }
-    if (firstMsg) say(firstMsg, 2200);
+    if (!busted) village.checkGallopSmash(elk, smashProp, say);
   }
 
   // ---------- Bellow ----------
@@ -873,8 +396,8 @@ const POLICE = (() => {
     if (busted || !Number.isFinite(elkX) || !Number.isFinite(elkZ)) return;
     let scaredAny = false;
     let taxedLoot = null;
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
       const d2 = dist2(v.x, v.z, elkX, elkZ);
       if (d2 <= 28 * 28) {
         if (v.state !== 'panic') {
@@ -934,12 +457,12 @@ const POLICE = (() => {
   function spawnCruiser(refPos) {
     const nodeIdx = pickCruiserSpawnNode(refPos.x, refPos.z);
     if (nodeIdx < 0) return false;
-    const node = roadNodes[nodeIdx];
-    let nextIdx = roadNextHop[nodeIdx];
+    const node = routing.nodes[nodeIdx];
+    let nextIdx = routing.nextHop(nodeIdx);
     if (nextIdx < 0 || nextIdx === nodeIdx) {
       nextIdx = node.edges.length > 0 ? node.edges[0].to : nodeIdx;
     }
-    const nextN = roadNodes[nextIdx];
+    const nextN = routing.nodes[nextIdx];
     const h = nextN && nextIdx !== nodeIdx
       ? Math.atan2(nextN.x - node.x, nextN.z - node.z)
       : Math.atan2(lastKnownPos.x - node.x, lastKnownPos.z - node.z);
@@ -947,7 +470,7 @@ const POLICE = (() => {
     cruisers.push({
       id: nextEntityId++,
       x: node.x,
-      y: safeH(node.x, node.z),
+      y: spatial.safeH(node.x, node.z),
       z: node.z,
       h,
       sp: 10,
@@ -969,13 +492,13 @@ const POLICE = (() => {
   }
 
   function spawnOfficerAt(x, z, heading, isRanger) {
-    const px = clampX(x);
-    const pz = clampZ(z);
+    const px = spatial.clampX(x);
+    const pz = spatial.clampZ(z);
     officers.push({
       id: nextEntityId++,
       ranger: !!isRanger,
       x: px,
-      y: safeH(px, pz),
+      y: spatial.safeH(px, pz),
       z: pz,
       h: Number.isFinite(heading) ? heading : 0,
       sp: 0,
@@ -997,11 +520,11 @@ const POLICE = (() => {
     for (let attempt = 0; attempt < 22; attempt++) {
       const ang = Math.random() * Math.PI * 2;
       const d = 60 + Math.random() * 32;
-      const sx = clampX(refPos.x + Math.cos(ang) * d);
-      const sz = clampZ(refPos.z + Math.sin(ang) * d);
+      const sx = spatial.clampX(refPos.x + Math.cos(ang) * d);
+      const sz = spatial.clampZ(refPos.z + Math.sin(ang) * d);
       if (dist2(sx, sz, refPos.x, refPos.z) < 52 * 52) continue;
-      if (safeH(sx, sz) < 0.35) continue;
-      if (isInBuilding(sx, sz, 1.5)) continue;
+      if (spatial.safeH(sx, sz) < 0.35) continue;
+      if (spatial.isInBuilding(sx, sz, 1.5)) continue;
       spawnOfficerAt(sx, sz, Math.atan2(refPos.x - sx, refPos.z - sz), true);
       return true;
     }
@@ -1012,7 +535,7 @@ const POLICE = (() => {
     const ang = Math.random() * Math.PI * 2;
     const hx = elk.x + Math.cos(ang) * 145;
     const hz = elk.z + Math.sin(ang) * 145;
-    const hy = Math.max(0, safeH(hx, hz)) + 28;
+    const hy = Math.max(0, spatial.safeH(hx, hz)) + 28;
     heli = {
       x: hx,
       y: hy,
@@ -1027,7 +550,7 @@ const POLICE = (() => {
       orbitAng: ang,
       spotX: lastKnownPos.x,
       spotZ: lastKnownPos.z,
-      spotY: Math.max(0, safeH(lastKnownPos.x, lastKnownPos.z)),
+      spotY: Math.max(0, spatial.safeH(lastKnownPos.x, lastKnownPos.z)),
       leaving: false,
     };
   }
@@ -1046,192 +569,6 @@ const POLICE = (() => {
   }
 
   // ---------- Per-frame Updates ----------
-  function updateProps(dt) {
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (p.ramCd > 0) p.ramCd = Math.max(0, p.ramCd - dt);
-
-      if (p.state === 'flying') {
-        p.vy -= 18 * dt;
-        p.x = clampX(p.x + p.vx * dt);
-        p.y += p.vy * dt;
-        p.z = clampZ(p.z + p.vz * dt);
-        p.rx += p.vrx * dt;
-        p.ry += p.vry * dt;
-        p.rz += p.vrz * dt;
-
-        const gy = safeH(p.x, p.z);
-        if (p.y <= gy) {
-          p.y = gy;
-          if (gy < -0.25) {
-            // Splashed into Lake Bolmen
-            burst(p.x, 0.1, p.z, 10, [0.78, 0.88, 0.96], 4.5, 0.25, 0.65, 11);
-            p.vx *= 0.2;
-            p.vz *= 0.2;
-            p.vy = 0;
-            p.vrx *= 0.1;
-            p.vry *= 0.1;
-            p.vrz *= 0.1;
-            p.state = 'settled';
-          } else {
-            p.vy = -p.vy * 0.34;
-            p.vx *= 0.56;
-            p.vz *= 0.56;
-            p.vrx *= 0.52;
-            p.vry *= 0.52;
-            p.vrz *= 0.52;
-            if (Math.abs(p.vy) < 0.85 && Math.hypot(p.vx, p.vz) < 0.7) {
-              p.vx = p.vy = p.vz = p.vrx = p.vry = p.vrz = 0;
-              p.state = 'settled';
-            }
-          }
-        }
-      } else if (p.spec.isCar && (Math.abs(p.vx) > 0.02 || Math.abs(p.vz) > 0.02)) {
-        const nx = clampX(p.x + p.vx * dt);
-        const nz = clampZ(p.z + p.vz * dt);
-        if (safeH(nx, nz) > 0.15 && !isInBuilding(nx, nz, 1.2)) {
-          p.x = nx;
-          p.z = nz;
-          p.y = safeH(p.x, p.z);
-        } else {
-          p.vx *= -0.25;
-          p.vz *= -0.25;
-        }
-        const damp = Math.exp(-7.5 * dt);
-        p.vx *= damp;
-        p.vz *= damp;
-        if (Math.hypot(p.vx, p.vz) < 0.05) {
-          p.vx = p.vz = 0;
-        }
-      }
-    }
-  }
-
-  function updateVillagers(dt, elk) {
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      if (v.ramCd > 0) v.ramCd = Math.max(0, v.ramCd - dt);
-
-      const d2Elk = dist2(v.x, v.z, elk.x, elk.z);
-
-      // Startle villagers if the elk charges very close or is already heavily wanted. They only ring 112 if the
-      // elk has been up to mischief (it is wanted, or there is still heat from something it just did): an elk that
-      // only trots or gallops past, doing no harm, makes them jump aside but never brings the police (rule 7).
-      if (v.state === 'stroll') {
-        const spookR = stars >= 2 ? 12 : (elk.sp > 7.5 ? 8.5 : 4.5);
-        if (d2Elk < spookR * spookR && (elk.sp > 3.5 || stars >= 2)) {
-          v.state = 'panic';
-          v.panicT = 10 + Math.random() * 4;
-          v.callT = 1.6 + Math.random() * 2.0;
-          v.called = !(stars > 0 || heat > 0);
-          villagersSpooked++;
-        }
-      }
-
-      if (v.state === 'panic') {
-        v.panicT -= dt;
-        if (!v.called) {
-          v.callT -= dt;
-          if (v.callT <= 0) {
-            v.called = true;
-            addHeat(15, '112 Call', elk.x, elk.z, 120);
-            say('En panikslagen bybo ringde 112!', 2400);
-          }
-        }
-
-        // Run away from elk
-        let rx = v.x - elk.x;
-        let rz = v.z - elk.z;
-        const rl = Math.hypot(rx, rz);
-        if (rl > 0.01) {
-          rx /= rl;
-          rz /= rl;
-        } else {
-          rx = Math.sin(v.h);
-          rz = Math.cos(v.h);
-        }
-
-        // Avoid lake water when fleeing
-        const probeX = v.x + rx * 3.0;
-        const probeZ = v.z + rz * 3.0;
-        if (safeH(probeX, probeZ) < 0.25) {
-          // Turn tangent toward home/inland
-          const tx = -rz, tz = rx;
-          if (safeH(v.x + tx * 3, v.z + tz * 3) > safeH(v.x - tx * 3, v.z - tz * 3)) {
-            rx = tx; rz = tz;
-          } else {
-            rx = -tx; rz = -tz;
-          }
-        }
-
-        const wantH = Math.atan2(rx, rz);
-        v.h += wrapAngle(wantH - v.h) * Math.min(1, dt * 8);
-        v.sp += (4.8 - v.sp) * Math.min(1, dt * 6);
-
-        let nx = clampX(v.x + Math.sin(v.h) * v.sp * dt);
-        let nz = clampZ(v.z + Math.cos(v.h) * v.sp * dt);
-        [nx, nz] = pushOutBuildings(nx, nz, 0.5);
-        if (treeCollide) [nx, nz] = treeCollide(nx, nz);
-
-        if (safeH(nx, nz) > 0.15) {
-          v.x = nx;
-          v.z = nz;
-          v.y = safeH(v.x, v.z);
-        } else {
-          v.h += 1.4 * dt;
-        }
-        v.ph += v.sp * dt * 2.4;
-
-        if (v.panicT <= 0 && d2Elk > 22 * 22) {
-          v.state = 'stroll';
-          v.called = false;
-          v.waitT = 1.5;
-          v.targetX = v.homeX;
-          v.targetZ = v.homeZ;
-        }
-      } else {
-        // Peaceful strolling near homeX / homeZ
-        const dtgt = Math.hypot(v.targetX - v.x, v.targetZ - v.z);
-        if (dtgt < 1.2) {
-          v.sp *= Math.max(0, 1 - dt * 8);
-          v.waitT -= dt;
-          if (v.waitT <= 0) {
-            const ang = Math.random() * Math.PI * 2;
-            const rad = 2 + Math.random() * 11;
-            const cx = clampX(v.homeX + Math.cos(ang) * rad);
-            const cz = clampZ(v.homeZ + Math.sin(ang) * rad);
-            if (safeH(cx, cz) > 0.3 && !isInBuilding(cx, cz, 0.8)) {
-              v.targetX = cx;
-              v.targetZ = cz;
-            }
-            v.waitT = 2.0 + Math.random() * 4.0;
-          }
-        } else {
-          let wantH = Math.atan2(v.targetX - v.x, v.targetZ - v.z);
-          // keep right when meeting someone
-          const adv = TRAFFIC.advise('vil' + i, v.x, v.z, wantH, 'ped', false);
-          TRAFFIC.report('vil' + i, v.x, v.z, v.h, v.sp, 'ped');
-          if (adv.off > 0.05) wantH -= Math.atan2(adv.off, Math.max(2, dtgt));   // a smaller heading turns right
-          v.h += wrapAngle(wantH - v.h) * Math.min(1, dt * 4.5);
-          v.sp += (1.5 * Math.max(0.3, adv.slow) - v.sp) * Math.min(1, dt * 4);
-          let nx = clampX(v.x + Math.sin(v.h) * v.sp * dt);
-          let nz = clampZ(v.z + Math.cos(v.h) * v.sp * dt);
-          [nx, nz] = pushOutBuildings(nx, nz, 0.5);
-          if (treeCollide) [nx, nz] = treeCollide(nx, nz);
-          if (safeH(nx, nz) > 0.25) {
-            v.x = nx;
-            v.z = nz;
-            v.y = safeH(v.x, v.z);
-          } else {
-            v.targetX = v.homeX;
-            v.targetZ = v.homeZ;
-          }
-          v.ph += v.sp * dt * 2.2;
-        }
-      }
-    }
-  }
-
   function updateCruisers(dt, elk, maxOfficers) {
     const activeOfficerCount = () => {
       let n = 0;
@@ -1267,26 +604,26 @@ const POLICE = (() => {
       let wpZ = lastKnownPos.z;
       let atFinalRoadNode = false;
 
-      if (roadNodes.length > 0) {
-        if (c.curNode < 0 || c.curNode >= roadNodes.length) {
-          c.curNode = nearestRoadNode(c.x, c.z, true);
+      if (routing.nodes.length > 0) {
+        if (c.curNode < 0 || c.curNode >= routing.nodes.length) {
+          c.curNode = routing.nearest(c.x, c.z, true);
         }
-        if (c.nextNode < 0 || c.nextNode >= roadNodes.length) {
+        if (c.nextNode < 0 || c.nextNode >= routing.nodes.length) {
           c.nextNode = c.curNode;
         }
 
-        const nextN = roadNodes[c.nextNode];
+        const nextN = routing.nodes[c.nextNode];
         if (nextN) {
           const distToNext = Math.hypot(nextN.x - c.x, nextN.z - c.z);
           if (distToNext < 6.0) {
             c.curNode = c.nextNode;
             if (c.leaving) {
               // Pick neighbor farthest from elk
-              const edges = roadNodes[c.curNode].edges;
+              const edges = routing.nodes[c.curNode].edges;
               let bestTo = c.curNode;
               let bestD = -1;
               for (let e = 0; e < edges.length; e++) {
-                const cand = roadNodes[edges[e].to];
+                const cand = routing.nodes[edges[e].to];
                 const d = dist2(cand.x, cand.z, elk.x, elk.z);
                 if (d > bestD) {
                   bestD = d;
@@ -1295,18 +632,18 @@ const POLICE = (() => {
               }
               c.nextNode = bestTo;
             } else {
-              const hop = roadNextHop[c.curNode];
+              const hop = routing.nextHop(c.curNode);
               if (hop >= 0 && hop !== c.curNode) {
                 c.nextNode = hop;
               } else {
                 atFinalRoadNode = true;
               }
             }
-          } else if (!c.leaving && c.curNode === roadTargetNode && c.nextNode === roadTargetNode) {
+          } else if (!c.leaving && c.curNode === routing.target && c.nextNode === routing.target) {
             atFinalRoadNode = true;
           }
 
-          const destN = roadNodes[c.nextNode];
+          const destN = routing.nodes[c.nextNode];
           if (destN) {
             wpX = destN.x;
             wpZ = destN.z;
@@ -1369,7 +706,7 @@ const POLICE = (() => {
       const p1z = c.z + Math.cos(c.h) * 4.0;
       const p2x = c.x + Math.sin(c.h) * 7.5;
       const p2z = c.z + Math.cos(c.h) * 7.5;
-      if (safeH(p1x, p1z) < 0.22 || safeH(p2x, p2z) < 0.22) {
+      if (spatial.safeH(p1x, p1z) < 0.22 || spatial.safeH(p2x, p2z) < 0.22) {
         targetSpd = 0;
       }
 
@@ -1391,15 +728,15 @@ const POLICE = (() => {
       // Move cruiser (forward + shove)
       const moveX = (Math.sin(c.h) * c.sp + c.shoveVx) * dt;
       const moveZ = (Math.cos(c.h) * c.sp + c.shoveVz) * dt;
-      let nx = clampX(c.x + moveX);
-      let nz = clampZ(c.z + moveZ);
+      let nx = spatial.clampX(c.x + moveX);
+      let nz = spatial.clampZ(c.z + moveZ);
 
-      [nx, nz] = pushOutBuildings(nx, nz, 1.35);
+      [nx, nz] = spatial.pushOutBuildings(nx, nz, 1.35);
 
-      if (safeH(nx, nz) >= 0.18) {
+      if (spatial.safeH(nx, nz) >= 0.18) {
         c.x = nx;
         c.z = nz;
-        c.y = safeH(c.x, c.z);
+        c.y = spatial.safeH(c.x, c.z);
         TRAFFIC.report('pol' + i, c.x, c.z, c.h, c.sp, 'police');
       } else {
         c.sp = 0;
@@ -1430,11 +767,11 @@ const POLICE = (() => {
         const rz = -Math.sin(c.h) * 1.75 * side;
         let oxs = c.x + rx;
         let ozs = c.z + rz;
-        if (safeH(oxs, ozs) < 0.1 || isInBuilding(oxs, ozs, 0.6)) {
+        if (spatial.safeH(oxs, ozs) < 0.1 || spatial.isInBuilding(oxs, ozs, 0.6)) {
           oxs = c.x - rx;
           ozs = c.z - rz;
         }
-        if (safeH(oxs, ozs) >= -0.2) {
+        if (spatial.safeH(oxs, ozs) >= -0.2) {
           spawnOfficerAt(oxs, ozs, Math.atan2(elk.x - oxs, elk.z - ozs), false);
           c.passengers--;
           c.deployCd = 0.85;
@@ -1467,15 +804,15 @@ const POLICE = (() => {
       if (o.stunT > 0) {
         o.stunT = Math.max(0, o.stunT - dt);
         o.kvy -= 16 * dt;
-        let nx = clampX(o.x + o.kvx * dt);
-        let nz = clampZ(o.z + o.kvz * dt);
-        [nx, nz] = pushOutBuildings(nx, nz, 0.55);
-        if (safeH(nx, nz) > -0.95) {
+        let nx = spatial.clampX(o.x + o.kvx * dt);
+        let nz = spatial.clampZ(o.z + o.kvz * dt);
+        [nx, nz] = spatial.pushOutBuildings(nx, nz, 0.55);
+        if (spatial.safeH(nx, nz) > -0.95) {
           o.x = nx;
           o.z = nz;
         }
         o.y += o.kvy * dt;
-        const gy = safeH(o.x, o.z);
+        const gy = spatial.safeH(o.x, o.z);
         if (o.y <= gy) {
           o.y = gy;
           o.kvy = 0;
@@ -1521,7 +858,7 @@ const POLICE = (() => {
         dElk < 28 &&
         dElk > 4.2 &&
         o.shootCd <= 0 &&
-        hasClearLOS(o.x, o.z, elk.x, elk.z)
+        spatial.hasClearLOS(o.x, o.z, elk.x, elk.z)
       ) {
         const leadT = Math.min(0.55, dElk / 28) * 0.55;
         const aimX = elk.x + Math.sin(elk.h || 0) * (elk.sp || 0) * leadT;
@@ -1552,7 +889,7 @@ const POLICE = (() => {
 
       // Base speed
       let maxSpd = o.leaving ? 4.2 : (o.ranger ? 8.6 : 7.5);
-      const curH = safeH(o.x, o.z);
+      const curH = spatial.safeH(o.x, o.z);
       if (curH < 0) {
         // Slowed in shallow water
         maxSpd *= clamp(1 + curH * 0.6, 0.45, 1.0);
@@ -1585,13 +922,13 @@ const POLICE = (() => {
 
       o.sp += (maxSpd - o.sp) * Math.min(1, dt * 7);
 
-      let nx = clampX(o.x + Math.sin(o.h) * o.sp * dt);
-      let nz = clampZ(o.z + Math.cos(o.h) * o.sp * dt);
+      let nx = spatial.clampX(o.x + Math.sin(o.h) * o.sp * dt);
+      let nz = spatial.clampZ(o.z + Math.cos(o.h) * o.sp * dt);
 
       // Push out of buildings, trees, and cars
       const prevX = o.x, prevZ = o.z;
-      [nx, nz] = pushOutBuildings(nx, nz, 0.55);
-      if (treeCollide) [nx, nz] = treeCollide(nx, nz);
+      [nx, nz] = spatial.pushOutBuildings(nx, nz, 0.55);
+      if (spatial.treeCollide) [nx, nz] = spatial.treeCollide(nx, nz);
 
       // Push out of cruisers
       for (let c = 0; c < cruisers.length; c++) {
@@ -1606,16 +943,16 @@ const POLICE = (() => {
       }
 
       // Stop at deep water (hAt < -0.9)
-      const nextH = safeH(nx, nz);
+      const nextH = spatial.safeH(nx, nz);
       if (nextH < -0.9) {
         // Try sliding along shoreline
         const tx = -Math.cos(o.h), tz = Math.sin(o.h);
-        const s1x = clampX(o.x + tx * o.sp * dt * 0.55);
-        const s1z = clampZ(o.z + tz * o.sp * dt * 0.55);
-        const s2x = clampX(o.x - tx * o.sp * dt * 0.55);
-        const s2z = clampZ(o.z - tz * o.sp * dt * 0.55);
-        const h1 = safeH(s1x, s1z);
-        const h2 = safeH(s2x, s2z);
+        const s1x = spatial.clampX(o.x + tx * o.sp * dt * 0.55);
+        const s1z = spatial.clampZ(o.z + tz * o.sp * dt * 0.55);
+        const s2x = spatial.clampX(o.x - tx * o.sp * dt * 0.55);
+        const s2z = spatial.clampZ(o.z - tz * o.sp * dt * 0.55);
+        const h1 = spatial.safeH(s1x, s1z);
+        const h2 = spatial.safeH(s2x, s2z);
         if (h1 >= -0.9 && (h2 < -0.9 || dist2(s1x, s1z, tx, tz) < dist2(s2x, s2z, tx, tz))) {
           o.x = s1x; o.z = s1z; o.y = h1;
         } else if (h2 >= -0.9) {
@@ -1652,7 +989,7 @@ const POLICE = (() => {
       d.z += d.vz * dt;
 
       // Hit ground or building
-      if (d.y < safeH(d.x, d.z) || isInBuilding(d.x, d.z, -0.1)) {
+      if (d.y < spatial.safeH(d.x, d.z) || spatial.isInBuilding(d.x, d.z, -0.1)) {
         darts.splice(i, 1);
         continue;
       }
@@ -1699,7 +1036,7 @@ const POLICE = (() => {
 
     const wantX = focusX + Math.cos(heli.orbitAng) * orbitR;
     const wantZ = focusZ + Math.sin(heli.orbitAng) * orbitR;
-    const wantY = Math.max(0, safeH(heli.x, heli.z)) + 26;
+    const wantY = Math.max(0, spatial.safeH(heli.x, heli.z)) + 26;
 
     const ax = (wantX - heli.x) * 1.4;
     const az = (wantZ - heli.z) * 1.4;
@@ -1731,7 +1068,7 @@ const POLICE = (() => {
     const trackRate = stars >= 5 ? 2.8 : 1.9;
     heli.spotX += (targetSpotX - heli.spotX) * Math.min(1, dt * trackRate);
     heli.spotZ += (targetSpotZ - heli.spotZ) * Math.min(1, dt * trackRate);
-    heli.spotY = Math.max(0, safeH(heli.spotX, heli.spotZ));
+    heli.spotY = Math.max(0, spatial.safeH(heli.spotX, heli.spotZ));
   }
 
   // ---------- Main Update ----------
@@ -1759,15 +1096,15 @@ const POLICE = (() => {
       ? elk
       : { x: 0, y: 0, z: 0, gy: 0, h: 0, sp: 0, swim: false };
 
-    updateProps(dt);
+    village.updateProps(dt);
     checkGallopSmash(safeElk);
-    updateVillagers(dt, safeElk);
+    village.updateVillagers(dt, safeElk);
 
     // Police escalation & spawning when wanted
     const esc = ESCALATION[clamp(stars, 0, 5)];
     if (stars > 0 && !busted) {
       const spawnRef = seenByUnit ? safeElk : lastKnownPos;
-      updateRoadRouting(lastKnownPos.x, lastKnownPos.z);
+      routing.routeTo(lastKnownPos.x, lastKnownPos.z);
 
       let activeCars = 0;
       for (let i = 0; i < cruisers.length; i++) {
@@ -1805,8 +1142,8 @@ const POLICE = (() => {
 
     // Directional GTA Spotting & Clear Evasion (Woods 2×, Lake 1.8×)
     seenByUnit = false;
-    const inWoods = isInThickForest(safeElk.x, safeElk.z);
-    const inLake = !!(safeElk.swim || safeH(safeElk.x, safeElk.z) < -0.5);
+    const inWoods = spatial.isInThickForest(safeElk.x, safeElk.z);
+    const inLake = !!(safeElk.swim || spatial.safeH(safeElk.x, safeElk.z) < -0.5);
     const escapeTime = 12 + stars * 2.5;
     let escapeRate = 1.0;
 
@@ -1970,264 +1307,19 @@ const POLICE = (() => {
     };
   }
 
-  // ---------- Rendering ----------
-  function drawHumanoid(E, bodyM, headM, limbM, u, T, bodyTint, isPanicking) {
-    const bob = Math.abs(Math.sin(u.ph)) * (u.sp > 0.5 ? 0.065 : 0);
-    const stunTilt = u.stunT > 0 ? Math.min(1, u.stunT * 2.4) * 1.35 : 0;
-    const lean = u.stunT > 0 ? -stunTilt : clamp(u.sp * 0.022, 0, 0.18);
-    const base = M4.ch(
-      M4.T(u.x, u.y + bob, u.z),
-      M4.RY(u.h),
-      M4.RX(lean)
-    );
-
-    if (bodyM) E.draw(bodyM, base, 0, 1, bodyTint || WHITE);
-    if (headM) {
-      const headLook = Math.sin(T * 1.7 + u.id * 1.3) * 0.12;
-      E.draw(headM, M4.ch(base, M4.T(0, 1.55, 0), M4.RY(headLook)), 0, 1, WHITE);
-    }
-    if (limbM) {
-      const amp = u.stunT > 0 ? 0.25 : Math.min(0.88, u.sp * 0.115);
-      const swing = Math.sin(u.ph) * amp;
-      // Legs (pelvis at y=0.87, limb length 0.75 -> scale Y 1.16 reaches ground y=0)
-      E.draw(limbM, M4.ch(base, M4.T(-0.13, 0.87, 0), M4.RX(swing), M4.S(1, 1.16, 1)), 0, 1, WHITE);
-      E.draw(limbM, M4.ch(base, M4.T(0.13, 0.87, 0), M4.RX(-swing), M4.S(1, 1.16, 1)), 0, 1, WHITE);
-      // Arms (shoulders at y=1.48)
-      let armL = -swing * 0.85;
-      let armR = swing * 0.85;
-      if (isPanicking) {
-        const wave = Math.sin(u.ph * 1.6) * 0.32;
-        armL = Math.PI * 0.86 + wave;
-        armR = Math.PI * 0.86 - wave;
-      } else if (u.aimT > 0) {
-        armR = -1.42;
-      }
-      E.draw(limbM, M4.ch(base, M4.T(-0.30, 1.48, 0), M4.RX(armL), M4.S(0.76, 0.82, 0.76)), 0, 1, bodyTint || WHITE);
-      E.draw(limbM, M4.ch(base, M4.T(0.30, 1.48, 0), M4.RX(armR), M4.S(0.76, 0.82, 0.76)), 0, 1, bodyTint || WHITE);
-    }
-  }
-
   function draw(E, T) {
     const renderer = E || eng || (typeof ENG !== 'undefined' ? ENG : null);
     const M = models || (typeof MODELS !== 'undefined' ? MODELS : null);
     if (!renderer || !M) return;
-
-    const ex = camEye[0];
-    const ez = camEye[2];
-    const tNow = Number.isFinite(T) ? T : simTime;
-    const PM = M.props || {};
-    const PL = M.police || {};
-    const VL = M.villager || {};
-    const blob = M.blob;
-
-    // 1. Dynamic props & parked cars
-    const smallCull2 = 180 * 180;
-    const carCull2 = 250 * 250;
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      const d2 = dist2(p.x, p.z, ex, ez);
-      if (d2 > (p.spec.isCar ? carCull2 : smallCull2)) continue;
-
-      let mesh = p.spec.isCar
-        ? (p.state === 'damaged' ? (PM.carDamaged || PM.car) : PM.car)
-        : PM[p.t];
-      if (!mesh) continue;
-
-      let mat;
-      if (p.state === 'flying' || p.state === 'settled') {
-        const cy = p.spec.comY;
-        mat = M4.ch(
-          M4.T(p.x, p.y + cy, p.z),
-          M4.RY(p.ry),
-          M4.RX(p.rx),
-          M4.RZ(p.rz),
-          M4.T(0, -cy, 0)
-        );
-      } else if (p.spec.isCar && p.state === 'damaged' && !PM.carDamaged) {
-        mat = M4.ch(M4.T(p.x, p.y, p.z), M4.RY(p.ry), M4.RZ(p.dmgTilt));
-      } else {
-        mat = M4.ch(M4.T(p.x, p.y, p.z), M4.RY(p.ry));
-      }
-      renderer.draw(mesh, mat, 0, 1, p.col || WHITE);
-    }
-
-    // 2. Villagers
-    const npcCull2 = 190 * 190;
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      if (dist2(v.x, v.z, ex, ez) > npcCull2) continue;
-      drawHumanoid(renderer, VL.body, VL.head, VL.limb, v, tNow, v.tint, v.state === 'panic');
-    }
-
-    // 3. Police cruisers
-    const idMat = I();
-    for (let i = 0; i < cruisers.length; i++) {
-      const c = cruisers[i];
-      if (dist2(c.x, c.z, ex, ez) > 270 * 270) continue;
-
-      const sf = Math.sin(c.h) * 1.5;
-      const cf = Math.cos(c.h) * 1.5;
-      const hF = safeH(c.x + sf, c.z + cf);
-      const hB = safeH(c.x - sf, c.z - cf);
-      const pitch = clamp(Math.atan2(hB - hF, 3.0), -0.25, 0.25);
-
-      const carM = M4.ch(M4.T(c.x, c.y, c.z), M4.RY(c.h), M4.RX(pitch), M4.RZ(c.roll));
-      if (PL.carBody) renderer.draw(PL.carBody, carM, 0, 1, WHITE);
-
-      if (PL.wheel) {
-        for (let w = 0; w < WHEEL_OFFSETS.length; w++) {
-          const [wx, wy, wz, isFront] = WHEEL_OFFSETS[w];
-          const wm = M4.ch(
-            carM,
-            M4.T(wx, wy, wz),
-            isFront ? M4.RY(c.steer) : idMat,
-            M4.RX(c.wheelPh)
-          );
-          renderer.draw(PL.wheel, wm, 0, 1, WHITE);
-        }
-      }
-
-      // Alternating Swedish Polis strobe lightbar on roof rack (y=1.74, z=0.10, x=±0.40)
-      const phase = ((tNow * 6.5) + c.id * 0.37) % 1;
-      const redOn = !c.leaving && (phase < 0.18 || (phase > 0.24 && phase < 0.42));
-      const blueOn = !c.leaving && ((phase > 0.50 && phase < 0.68) || (phase > 0.74 && phase < 0.92));
-      if (PL.lightRed) {
-        renderer.draw(
-          PL.lightRed,
-          M4.mul(carM, M4.T(-0.40, 1.74, 0.10)),
-          redOn ? 5 : 0,
-          1,
-          redOn ? [1.7, 1.2, 1.2] : [0.35, 0.35, 0.35]
-        );
-      }
-      if (PL.lightBlue) {
-        renderer.draw(
-          PL.lightBlue,
-          M4.mul(carM, M4.T(0.40, 1.74, 0.10)),
-          blueOn ? 5 : 0,
-          1,
-          blueOn ? [1.2, 1.4, 1.9] : [0.35, 0.35, 0.35]
-        );
-      }
-    }
-
-    // 4. Police officers & Forest rangers
-    for (let i = 0; i < officers.length; i++) {
-      const o = officers[i];
-      if (dist2(o.x, o.z, ex, ez) > npcCull2) continue;
-      const bMesh = o.ranger ? (PL.rangerBody || PL.officerBody) : PL.officerBody;
-      const hMesh = o.ranger ? (PL.rangerHead || PL.officerHead) : PL.officerHead;
-      drawHumanoid(renderer, bMesh, hMesh, PL.officerLimb, o, tNow, WHITE, false);
-    }
-
-    // 5. Tranquilizer darts (emissive mode 5)
-    if (PL.dart && darts.length > 0) {
-      for (let i = 0; i < darts.length; i++) {
-        const d = darts[i];
-        const yaw = Math.atan2(d.vx, d.vz);
-        const horiz = Math.hypot(d.vx, d.vz) || 0.001;
-        const pitch = Math.atan2(-d.vy, horiz);
-        const dm = M4.ch(M4.T(d.x, d.y, d.z), M4.RY(yaw), M4.RX(pitch));
-        renderer.draw(PL.dart, dm, 5, 1, [1.25, 1.25, 1.25]);
-      }
-    }
-
-    // 6. Police Helicopter opaque body + spinning rotors (matches MODELS.police.heliBody mast & tail)
-    if (heli) {
-      const heliM = M4.ch(
-        M4.T(heli.x, heli.y, heli.z),
-        M4.RY(heli.yaw),
-        M4.RX(heli.pitch),
-        M4.RZ(heli.roll)
-      );
-      if (PL.heliBody) renderer.draw(PL.heliBody, heliM, 0, 1, WHITE);
-      if (PL.heliRotor) {
-        renderer.draw(PL.heliRotor, M4.ch(heliM, M4.T(0, 1.42, 0.12), M4.RY(heli.rotor)), 0, 1, WHITE);
-      }
-      if (PL.heliTailRotor) {
-        renderer.draw(PL.heliTailRotor, M4.ch(heliM, M4.T(0.16, 0.55, -3.38), M4.RX(heli.tailRotor)), 0, 1, WHITE);
-      }
-    }
-
-    // 7. Transparent pass: blob shadows + helicopter additive searchlight cone
-    if (blob && renderer.setBlend) {
-      renderer.setBlend(true, false, false);
-      if (renderer.setCull) renderer.setCull(false);
-
-      // Cruiser shadows
-      for (let i = 0; i < cruisers.length; i++) {
-        const c = cruisers[i];
-        if (dist2(c.x, c.z, ex, ez) > 190 * 190) continue;
-        renderer.draw(blob, M4.ch(M4.T(c.x, c.y + 0.11, c.z), M4.RY(c.h), M4.S(1.4, 1, 2.7)), 4, 0.48);
-      }
-      // Officer & ranger shadows
-      for (let i = 0; i < officers.length; i++) {
-        const o = officers[i];
-        if (o.y < -0.15 || dist2(o.x, o.z, ex, ez) > 140 * 140) continue;
-        renderer.draw(blob, M4.ch(M4.T(o.x, o.y + 0.09, o.z), M4.S(0.65, 1, 0.65)), 4, 0.42);
-      }
-      // Villager shadows
-      for (let i = 0; i < villagers.length; i++) {
-        const v = villagers[i];
-        if (v.y < -0.15 || dist2(v.x, v.z, ex, ez) > 140 * 140) continue;
-        renderer.draw(blob, M4.ch(M4.T(v.x, v.y + 0.09, v.z), M4.S(0.62, 1, 0.62)), 4, 0.38);
-      }
-      // Helicopter ground shadow
-      if (heli) {
-        const hgy = Math.max(0, safeH(heli.x, heli.z));
-        renderer.draw(blob, M4.ch(M4.T(heli.x, hgy + 0.14, heli.z), M4.RY(heli.yaw), M4.S(3.2, 1, 5.2)), 4, 0.28);
-      }
-
-      if (renderer.setCull) renderer.setCull(true);
-      renderer.setBlend(false, false, true);
-    }
-
-    // Helicopter additive searchlight cone (unit height 0..-1, radius 0.35 -> scaled by beam length)
-    if (heli && !heli.leaving && PL.searchCone && renderer.setBlend) {
-      const sx = heli.x + Math.sin(heli.yaw) * 1.76;
-      const sy = heli.y - 0.66;
-      const sz = heli.z + Math.cos(heli.yaw) * 1.76;
-      const dx = heli.spotX - sx;
-      const dy = heli.spotY - sy;
-      const dz = heli.spotZ - sz;
-      const len = Math.hypot(dx, dy, dz) || 1;
-      const horiz = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dx, dz);
-      const tilt = Math.atan2(horiz, Math.max(0.1, -dy));
-
-      const coneM = M4.ch(
-        M4.T(sx, sy, sz),
-        M4.RY(yaw),
-        M4.RX(-tilt),
-        M4.S(len * 0.95, len, len * 0.95)
-      );
-      renderer.setBlend(true, true, false);
-      if (renderer.setCull) renderer.setCull(false);
-      renderer.draw(PL.searchCone, coneM, 5, 0.16, [0.95, 1.0, 1.12]);
-      if (renderer.setCull) renderer.setCull(true);
-      renderer.setBlend(false, false, true);
-    }
+    drawPolice(renderer, M, Number.isFinite(T) ? T : simTime, camEye, spatial.safeH, {
+      props: village.props, villagers: village.villagers, cruisers, officers, darts, heli,
+    });
   }
 
   // ---------- Elk Collision Against Cars & Intact Props ----------
   function collide(nx, nz) {
-    let x = Number.isFinite(nx) ? nx : 0;
-    let z = Number.isFinite(nz) ? nz : 0;
-    const P = [x, z];
-
-    // Parked cars & intact props
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      if (!p.spec.collidable) continue;
-
-      if (p.spec.isCar) {
-        // Oriented bounding box push-out for parked Volvos
-        if (SOLID.pushYawBox(p.x, p.z, (p.spec.hw || 1.08) + 0.6, (p.spec.hd || 2.35) + 0.6, p.ry, x, z, P)) { x = P[0]; z = P[1]; }
-      } else if (p.state === 'intact') {
-        // Light circle collision for intact props (tables/fences/crates/etc.)
-        if (SOLID.pushCircle(p.x, p.z, p.spec.radius + 0.45, x, z, P)) { x = P[0]; z = P[1]; }
-      }
-    }
+    const P = village.collide(nx, nz);
+    let [x, z] = P;
 
     // Active police cruisers (OBB push-out)
     for (let i = 0; i < cruisers.length; i++) {
@@ -2235,7 +1327,7 @@ const POLICE = (() => {
       if (SOLID.pushYawBox(car.x, car.z, 1.65, 2.85, car.h, x, z, P)) { x = P[0]; z = P[1]; }
     }
 
-    return [x, z];
+    return P;
   }
 
   // ---------- Viking Sanctuary Instant Escape ----------
@@ -2262,7 +1354,7 @@ const POLICE = (() => {
         arrestPct = 0;
         disengageAllPolice();
         playAudio('sanctuary');
-        burst(elkX, safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
+        burst(elkX, spatial.safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
         say('FRISTAD! Skeppsättningens urgamla stenar dolde dina spår. Inte längre efterlyst!', 3400);
         notifyStars(0, false);
         notifyArrest(0);
@@ -2285,8 +1377,8 @@ const POLICE = (() => {
       if (!o.leaving) offs.push({ x: o.x, z: o.z, h: o.h, ranger: o.ranger });
     }
     const vils = [];
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
+    for (let i = 0; i < village.villagers.length; i++) {
+      const v = village.villagers[i];
       if (!v.taxed) vils.push({ x: v.x, z: v.z });
     }
     return {
@@ -2330,9 +1422,7 @@ const POLICE = (() => {
     spawnCarCd = 0;
     spawnRangerCd = 0;
     lastKnownPos = { x: 0, z: 0 };
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
+    routing.reset();
 
     cruisers = [];
     officers = [];
@@ -2341,40 +1431,7 @@ const POLICE = (() => {
 
     for (let i = 0; i < bldRamCd.length; i++) bldRamCd[i] = 0;
 
-    // Restore props & parked cars to intact state
-    for (let i = 0; i < props.length; i++) {
-      const p = props[i];
-      p.x = p.origX;
-      p.y = p.origY;
-      p.z = p.origZ;
-      p.rx = 0;
-      p.ry = p.origR;
-      p.rz = 0;
-      p.vx = p.vy = p.vz = 0;
-      p.vrx = p.vry = p.vrz = 0;
-      p.state = 'intact';
-      p.ramCd = 0;
-      p.dmgTilt = 0;
-    }
-
-    // Restore villagers
-    for (let i = 0; i < villagers.length; i++) {
-      const v = villagers[i];
-      v.x = v.origX;
-      v.y = safeH(v.origX, v.origZ);
-      v.z = v.origZ;
-      v.h = v.origR;
-      v.sp = 0;
-      v.state = 'stroll';
-      v.waitT = 1 + Math.random() * 3;
-      v.targetX = v.homeX;
-      v.targetZ = v.homeZ;
-      v.panicT = 0;
-      v.callT = 0;
-      v.called = false;
-      v.taxed = false;
-      v.ramCd = 0;
-    }
+    village.reset();
     carAlarmPos = null;
     carAlarmTimer = 0;
     warnMsgCd = 0;
@@ -2387,25 +1444,26 @@ const POLICE = (() => {
   }
 
   function init(worldObj, modelsObj, hAtFn, bldColliders, treeCollideFn, engObj, audioObj, callbacks) {
-    world = worldObj || {};
+    const world = worldObj || {};
     models = modelsObj || null;
-    hAt = typeof hAtFn === 'function' ? hAtFn : () => 0;
-    blds = Array.isArray(bldColliders) ? bldColliders : [];
-    bldRamCd = new Float32Array(blds.length);
-    treeCollide = typeof treeCollideFn === 'function' ? treeCollideFn : null;
     eng = engObj || null;
     audio = audioObj || null;
     cb = callbacks || {};
 
-    ox = Number.isFinite(world.ox) ? world.ox : -130;
-    oz = Number.isFinite(world.oz) ? world.oz : -168;
-    WM = Number.isFinite(world.W) ? world.W : 384;
-    HM = Number.isFinite(world.H) ? world.H : 622;
-
-    buildTreeGrid(world.trees);
-    buildRoadGraph(world.roads);
-    initProps();
-    initVillagers();
+    spatial = WORLD_SERVICES.create(world, hAtFn, bldColliders, treeCollideFn);
+    bldRamCd = new Float32Array(spatial.buildings.length);
+    routing = createRoadRouting(world.roads, spatial.safeH);
+    village = createVillage(world, spatial, {
+      burst, playAudio,
+      // A call can change the wanted level before the next villager reacts.
+      get stars() { return stars; },
+      get heat() { return heat; },
+      onSpook() { villagersSpooked++; },
+      onCall(elk) {
+        addHeat(15, '112 Call', elk.x, elk.z, 120);
+        say('En panikslagen bybo ringde 112!', 2400);
+      },
+    });
     reset();
   }
 
@@ -2420,9 +1478,10 @@ const POLICE = (() => {
     draw,
     collide,
     trySanctuary,
-    hasNearbyVillager,
+    hasNearbyVillager: (...args) => village.hasNearbyVillager(...args),
     getMinimapEntities,
-    getStats, applyRemoteSmash,
-    propsState: () => props.map(({ idx, t, state }) => ({ idx, t, state })),
+    getStats,
+    applyRemoteSmash: (...args) => village.applyRemoteSmash(...args),
+    propsState: () => village.props.map(({ idx, t, state }) => ({ idx, t, state })),
   };
 })();
