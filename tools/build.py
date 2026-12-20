@@ -26,6 +26,10 @@ MODULES = [
     "src/island.js",
     "src/audio.js",
     "src/wolves.js",
+    "src/world-services.js",
+    "src/road-routing.js",
+    "src/village.js",
+    "src/police-draw.js",
     "src/police.js",
     "src/stream.js",
     "src/farm.js",
@@ -36,6 +40,9 @@ MODULES = [
     "src/voice.js",
     "src/save.js",
     "src/mpsync.js",
+    "src/session.js",
+    "src/activities.js",
+    "src/minimap.js",
     "src/game.js",
 ]
 
