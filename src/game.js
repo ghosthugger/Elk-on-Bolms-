@@ -1206,8 +1206,12 @@
   addEventListener('blur', clearKeys);
 
   document.addEventListener('pointerlockchange', () => {
+    const wasLocked = isLocked;
     isLocked = (document.pointerLockElement === cv);
     reticle.classList.toggle('on', isLocked);
+    // The start card can already be closed when its unlock notification arrives.
+    // Only a transition out of a live mouse lock should pause the game.
+    if (!isLocked && !wasLocked) return;
     if (isLocked) {
       if (chatOpen) closeChat(false);
       paused = false;
@@ -1240,7 +1244,11 @@
   }
   CHOICES.onPick = relockMouse;
   // every minigame starts with a card that asks first (src/choices.js): 1 / Enter = yes, 2 / Esc = not now
-  function askStart(o) { clearKeys(); elk.sp = 0; CHOICES.ask(o); }
+  function askStart(o) {
+    clearKeys(); elk.sp = 0;
+    isLocked = false;  // CHOICES.ask releases the cursor intentionally
+    CHOICES.ask(o);
+  }
 
   // Mouse look when pointer-locked
   document.addEventListener('mousemove', e => {

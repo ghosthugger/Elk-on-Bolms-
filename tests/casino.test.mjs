@@ -40,14 +40,30 @@ test('southern door requires facing, rearms after declining, and returns the elk
     assert.equal((await g.state()).asking, false);
     await place(1.7, 0, d.h + Math.PI / 2);
     assert.equal((await g.state()).asking, false);
-    for (const key of ['Digit2', 'Escape']) {
+    for (const key of ['Escape', 'Digit2']) {
       await knock(); await g.press(key); await place(1.7);
       assert.equal((await g.state()).asking, false);
       assert.equal((await g.state()).minigame, null);
     }
+    // Hold back the card's unlock notification until after Escape. The browser
+    // can also decline the request to lock the mouse again during Escape.
+    await g.page.waitForSelector('#reticle.on', { state: 'attached' });
+    await g.page.evaluate(() => {
+      document.addEventListener('pointerlockchange', e => e.stopImmediatePropagation(), { capture: true, once: true });
+    });
     await knock(); await g.press('Digit1');
     assert.equal((await g.state()).minigame, 'casino');
-    await g.press('Escape'); await outside();
+    await g.page.evaluate(() => {
+      const request = Element.prototype.requestPointerLock;
+      Element.prototype.requestPointerLock = () => Promise.reject(new Error('Escape'));
+      window.deliverUnlock = () => {
+        Element.prototype.requestPointerLock = request;
+        document.dispatchEvent(new Event('pointerlockchange'));
+      };
+    });
+    await g.press('Escape');
+    await g.page.evaluate(() => window.deliverUnlock());
+    await outside();
     await knock(); await g.press('Enter');
     await g.page.locator('#casino header button').click(); await outside();
   }));
