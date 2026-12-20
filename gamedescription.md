@@ -157,6 +157,7 @@ The people living around the start, as the owner described them. Their exact act
 ### Minigame: Skip-Bo in house 10
 - **House 10** is **Åsa and Oskar's house**, the upper house at **Hjärtstorp**. The place is called Hjärtstorp, never "Gärdstorp". In the game the house is called "Åsas och Oskars hus" (on the map, in messages and in what people say), never "house 10".
 - If you **enter Åsa and Oskar's house**, you get to play **Skip-Bo** with **Alva and Jonathan**.
+- You go in by **walking up the porch steps to the front door**, facing it. Running past the house, even close to its walls, never takes you inside.
 
 ### Christmas mode
 - A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.

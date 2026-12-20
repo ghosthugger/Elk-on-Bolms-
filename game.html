@@ -19120,11 +19120,24 @@ const VOICE = (() => {
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
+  // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
+  // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
+  const H10_DOOR = H10 ? (() => {
+    const w = H10.w, nw = Math.max(1, Math.floor(w / 3.2));
+    const u = w > 6.0 ? ((Math.floor(nw / 2) + 0.5) / nw) * w - w / 2 : 0, v = H10.d / 2;
+    return { u, v, x: H10.x + H10.c * u - H10.s * v, z: H10.z + H10.s * u + H10.c * v };
+  })() : null;
   window.__h10 = (x, z) => H10 ? h10Dist(x, z) : null;
   function h10Dist(x, z) {   // distance from a point to house 10's walls (negative inside)
     const b = H10, dx = x - b.x, dz = z - b.z, u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
     const ox = Math.abs(u) - b.hw, oz = Math.abs(v) - b.hd;
     return Math.max(ox, oz) > 0 ? Math.hypot(Math.max(ox, 0), Math.max(oz, 0)) : Math.max(ox, oz);
+  }
+  // Is the elk on the porch in front of the door, facing it?
+  function atH10Door(x, z, h) {
+    const b = H10, D = H10_DOOR, dx = x - b.x, dz = z - b.z, u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
+    const facing = Math.sin(h) * b.s - Math.cos(h) * b.c;   // the elk's forward direction against the wall's inward normal
+    return Math.abs(u - D.u) < 1.3 && v > D.v && v < D.v + 2.6 && facing > 0.5;
   }
 
   // ---------- Stylized GTA Minimap ----------
@@ -19513,13 +19526,14 @@ const VOICE = (() => {
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
     if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
-      const d = h10Dist(elk.x, elk.z);
-      if (d > 10) sbArmed = true;
-      if (sbArmed && d < 1.4) {
+      // walk up to the front door to knock; walk away from it before you can knock again
+      if (Math.hypot(elk.x - H10_DOOR.x, elk.z - H10_DOOR.z) > 6) sbArmed = true;
+      if (sbArmed && atH10Door(elk.x, elk.z, elk.h)) {
         sbArmed = false; clearKeys();
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
         say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
-        setTimeout(() => SBX.start(), 900);
+        // the run may end (a wolf, the police) or be paused while the door opens: only go in if it is still on
+        setTimeout(() => { if (started && !ended && !paused && !SBX.active) SBX.start(); }, 900);
       }
     }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
@@ -19901,6 +19915,8 @@ const VOICE = (() => {
       apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
       props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),
       coronet: () => ({ x: COR_AT.x, z: COR_AT.z }),
+      // Åsa and Oskar's house: its centre, half-sizes and axes (u along c,s; v along -s,c), and the front door
+      skipboHouse: () => H10 && ({ x: H10.x, z: H10.z, hw: H10.hw, hd: H10.hd, c: H10.c, s: H10.s, door: { ...H10_DOOR } }),
     };
   }
 
