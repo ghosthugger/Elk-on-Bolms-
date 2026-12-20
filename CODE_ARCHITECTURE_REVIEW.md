@@ -1,166 +1,132 @@
-# Code and architecture review: Elk on Bolmsö
+# Elk on Bolmsö: code and architecture review
 
-Baseline: [a8261da](https://github.com/ghosthugger/Elk-on-Bolms-/tree/a8261dab94b507f0dace2243b73f559756f00f13). This is a snapshot, not a list of defects known to remain in later versions. Numbers are stable references for follow-up work. H/M/L indicate priority, not measured frequency.
+Reviewed against [main at 5bc90c1](https://github.com/ghosthugger/Elk-on-Bolms-/tree/5bc90c1c849aadefab0e13abbf51f6e1025268c0), after [#38: Protect saved runs and scores, strengthen the relay and split game systems](https://github.com/ghosthugger/Elk-on-Bolms-/pull/38) merged. This is an **open-work list**. Original finding IDs are retained for cross-reference; gaps are intentional. Section 9 ranks the next changes, not the work already merged.
 
-## 1. Executive summary
+## 1. Assessment
 
-The game has outgrown parts of its architecture, but does not need a rewrite. A custom 3D engine, generated terrain, vehicles, multiplayer, voice and minigames run without a runtime framework. The biggest maintenance cost is the number of places that must understand each feature's internal state. Aim to add a minigame without changing the frame loop.
+**Protect existing progress before adding more features.** A delayed welcome can still let a new run supersede a better server save. A separate leaderboard edge case can tell players that a score was saved locally when it was not retained. Both were reproduced in isolated tests, not observed in production.
 
-| Area | Qualitative assessment / 10 | Reason |
-|---|---:|---|
-| Feature implementation | 8 | Ambitious, capable game |
-| Readability | 6 | Understandable but uneven density |
-| Architecture | 5 | Modules coupled through shared state |
-| Maintainability | 5 | New features require central changes |
-| Rendering | 7 | Substantial engine, needs isolation |
-| Multiplayer | 6 | Good foundation, inconsistent delivery semantics |
-| Persistence | 5 | Thoughtful design, recovery edge cases |
-| Testing | 7 | Strong browser coverage foundation |
-| Build and deployment | 7 | Reproducible, conflicting artifact conventions |
-| Performance engineering | 6 | Optimizations without enough measurements |
-| Documentation | 8 | Strong contributor guidance |
-| **Overall** | **6.5** | **Good foundation with accumulating technical debt** |
+Keep the dependency-free browser game, generated geography, Rust relay and browser play-tests. The main architectural cost is still the number of places that must change together for a new activity. Prefer small extractions with behavior tests over a rewrite. The [constitution](CONSTITUTION.md) remains the source of project rules.
 
-These are engineering judgments, not benchmark results.
+## 2. Review feedback checked against the code
 
-## 2. What to keep
+The [initial review](https://github.com/ghosthugger/Elk-on-Bolms-/pull/38#issuecomment-7892258658) and [follow-up](https://github.com/ghosthugger/Elk-on-Bolms-/pull/38#issuecomment-7892319675) raised no constitutional blocker. These details matter for future changes:
 
-Preserve plain JavaScript, the lightweight Rust relay, authored versus generated geography, dedicated feature modules, offline play, seeded test mode, real Chromium play-tests, reproducible builds and the [constitution](CONSTITUTION.md). Improve boundaries rather than replacing the stack.
+- **Randomness:** `src/shell.html:353–358` replaces `Math.random` before loading the game in `?test=SEED` mode. `tests/police-services.test.mjs:7–30` uses that bootstrap and checks villager timing at initialization and across ten resets with matching and different seeds. `src/police-draw.js` has no direct `Math.random()` call in this revision. Do not introduce a second generator to fix an unconfirmed problem. This test does not prove full-game determinism.
+- **Module boundaries:** `game.js` is 3,093 lines, not 3,400. Session transitions, activity frame dispatch and minimap rendering are separate. `police.js` is 1,487 lines; routing, spatial queries, village simulation and drawing no longer need to be extracted. Rule 17 is a guideline for substantial changes, not a reason to cut files at arbitrary line numbers.
+- **Deployment:** when `DATABASE_URL` is configured, failed database initialization stops startup. An unset or blank value explicitly selects volatile memory. Verify which mode is intended and confirm the running release can load and persist a test save in a controlled environment. A successful image build or HTTP health check alone does not prove persistence. See `server/src/main.rs:34–45` and `server/README.md`.
+- **Delivery:** the relay handles JSON **and binary voice frames** (`server/src/relay.rs:308,1070`). Accepted smash events use reliable delivery to other players; a full recipient queue can force a disconnect. Motion remains best-effort. Reliable delivery is not a guarantee of permanent event history.
 
-## 3. Things to fix right away
+## 3. Reproduced issues and quick fixes
 
-Estimates include reasonable regression tests. The first eight are correctness issues, the remainder are small maintenance tasks. Allow roughly 20–35 engineering hours in total, subject to test setup.
+### A. High: a late welcome can overwrite a better server save
 
-| # | Priority | Finding and change | Baseline evidence | Effort |
-|---|---|---|---|---|
-| 1 | H | WebGL recovery can restore A's progress under B. Bind the snapshot to a normalized name; test mismatch, expiry and fresh starts. | `src/save.js:96–113`, `src/game.js:2054–2065` | 1–2h |
-| 2 | H | Leaving before welcome only sets a deferred flag. Keep a separate local candidate and reconcile it on return without replacing an unseen save. | `src/save.js:146–166,215–218`, `src/game.js:2007–2013` | 2–4h |
-| 3 | H | A failed POST hides the high-score form. Check HTTP status, distinguish local and remote success, allow retry without duplicating the local record. | `src/scores.js:25–30` | 1–2h |
-| 4 | M | Round total tenths before splitting minutes and padding seconds. 9.99 displays `0:010.0`, 59.99 displays `0:60.0`; expect `0:10.0` and `1:00.0`. | `src/scores.js:2` | 30m |
-| 5 | M | Test mode still reads remote scores. Return fixture/local data before making requests. | `src/scores.js:5–21`, `tests/harness.mjs:51–58` | 30m |
-| 6 | M | Chat insert followed by failed cleanup retries the insert. Use atomic operations or separate cleanup and idempotent writes. | `server/src/store.rs:338–374` | 2–4h |
-| 7 | M | A dropped smash event, unlike a position, is not replaced by the next tick. Deliver reliably or reconcile. | `server/src/relay.rs:823–855`, `src/mpsync.js:77–113` | 2–4h |
-| 8 | M | FPS uses clamped simulation time: 100 ms counts as 20 FPS, not 10. Measure real frames separately. | `src/game.js:2916–2924` | 1–2h |
-| 9 | M | Expand compressed leaderboard logic into named, readable functions. | `src/scores.js` | 1–2h |
-| 10 | L | Remove redundant nested pause check. | `src/game.js:2946` | 15m |
-| 11 | L | Assign debug references once rather than every frame. | `src/game.js:2988` | 30m |
-| 12 | L | Share the repeated pixel-ratio calculation. | `src/game.js:2928–2941` | 30m |
-| 13 | M | Consolidate player-name normalization across save, network and game modules. | `src/save.js`, `src/net.js`, `src/game.js` | 1–2h |
-| 14 | M | Verify each template placeholder exists exactly once. | `tools/build.py:42–55` | 1h |
-| 15 | M | Enforce the constitution's 15 MB limit automatically. | `.github/workflows/tests.yml` | 1h |
-| 16 | M | Pages says generated files need not be committed, while contributors and tests require them. Retain tracked artifacts until deployment is verified. | `.github/workflows/pages.yml:3–6`, `AGENTS.md` | 30m |
-| 17 | M | Run Rust tests on pull requests independently of publishing images. | `.github/workflows/elk-server-image.yml:10–36` | 1–2h |
-| 18 | L | Measure encoded bytes, not character count. | `tools/build.py` | 15m |
+The pre-welcome **leave** path now keeps a separate candidate. The remaining problem is the ordinary **autosave after the welcome timer expires**. `src/save.js:8,180–186` stops waiting after five seconds. `src/game.js:2307` also autosaves at five seconds. A tick between timeout and welcome can write a normal local save even though `src/net.js:256–257` cannot send it yet.
 
-### Reproduction notes
+Reproduced with `src/save.js` in a Node VM, in-memory storage, a controlled clock and a recording send callback:
 
-In an isolated `SAVE` instance with in-memory storage, save a WebGL snapshot as A, switch to B and consume it. B receives A's two apples. Separately, call `setName('C', true)`, request an urgent leave save with a live run and inspect storage before the welcome timer fires: there is no local candidate. These paths need durable recovery **and** protection against overwriting existing progress. The formatter examples above were also executed. The database and queue cases are code-path findings, not observed production incidents.
+1. Start a named run with no local save and `setName('Ada', true)`. The server holds eight apples saved 60 seconds earlier.
+2. Fire the five-second timeout, then request a tick save with zero apples while the socket is not ready.
+3. At 5.5 seconds deliver the server welcome. The client applies no server state and sends **zero apples** back. The fresh local timestamp wins in `pickNewer` (`src/save.js:134–145,275–320`).
 
-## 4. Remaining backlog
+**Next:** keep offline saving available but preserve the distinction between a provisional run and a reconciled save. Add a test that actually fires the timer, covers both event orders and reload, and asserts that a stale empty run is not uploaded. Include an intentional new run and genuine offline progress so that a blanket “most apples wins” rule cannot regress restarts.
 
-The largest handwritten files are `game.js` (3,422 lines), `police.js` (2,428), `models.js` (2,089), `engine.js` (1,751), `island.js` (1,395), `mtb.js` (1,381) and `relay.rs` (1,192). Four exceed rule 17's approximate 1,500-line guideline. Split by responsibility, not line count alone.
+### B. Medium: local high-score feedback can be false
 
-### Game architecture
+`src/scores.js:18–23` sorts and truncates to ten entries before writing. With ten 25-apple entries and a new two-apple score, `saveLocal` returned `true` but the new record was absent. If the remote POST fails, `src/scores.js:109–114` can then say **Sparad lokalt**. A successful storage write is not the same as retaining the new result.
 
-19. **H: Decompose `game.js`** (5–10 days). Extract HUD, controls, camera, map/elk renderers, movement, pickups and session ownership. Keep startup and composition together.
-20. **H: Model lifecycle explicitly** (3–5 days). Replace repeated flag combinations (`game.js:1226–1271,1948–1960,2916–2944`) with start, playing, paused, finished and recovery transitions. Model activities and independent overlays separately.
-21. **H: Common minigame interface** (4–7 days). Register activities by ID, with lifecycle, input, update and rendering capabilities as needed. Centralize dispatch, pause and reset semantics without forcing empty methods.
-22. **M: Separate simulation from rendering** (3–5 days). Advance time, process input/network, simulate when running, then render and update HUD. Test simulation without drawing.
-23. **M: Explicit dependencies.** `tools/build.py:5–39` imposes order. Pass terrain, audio and player services at initialization instead of reaching across globals.
-24. **M: Own mutable player state.** Centralize coordinated teleport, boarding, disembarking, damage and restoration operations rather than exposing every field to every subsystem.
-25. **M: Vehicle management.** Move wagon attachment, rotation, cooldowns and ownership out of `game.js:2944–3005`. Keep distinct vehicle physics.
-26. **L: Naming.** Replace opaque abbreviations such as SBX, BDX and STR with feature names when touching their modules.
+**Next:** distinguish a retained score, a score outside the top ten and a storage failure. Test all three with a failed POST and retry. Do not duplicate local entries or imply that an unconfirmed remote write definitely failed.
 
-### Police, world and gameplay
+### Other small changes
 
-27. **H: Split police** (4–7 days). Separate wanted level, pursuit, spawning and rendering from road graph, visibility, destructibles and villagers. Other systems should be able to query roads without depending on police.
-28. **M: Shared world queries.** Audit terrain, water, collision, visibility and proximity queries. Preserve intentional differences in gameplay collision.
-29. **M: Stable world IDs.** `save.js:40–65` and `game.js:1966–1974` persist apple indices. Reordering world data can restore different apples. Give persistent objects stable identities and migrate old saves.
-30. **M: Shared gameplay configuration.** Group goals, limits, timings and activity IDs by subsystem. Test constants shared with Rust against a protocol contract.
-31. **L: Model categories.** Split buildings, vehicles, characters, props and vegetation out of `models.js`.
-32. **L: Separate authored content.** Make dialogue, messages and family/location content editable without changing simulation logic.
+| Original ID | Action | Evidence at this revision |
+|---|---|---|
+| 8 | Calculate rendering FPS from measured frame intervals, not the simulation delta. A 100 ms frame contributes 20 FPS rather than 10; long stalls can contribute about 62.5. | `src/game.js:2604–2614` |
+| 11 | Assign stable debug references at initialization rather than every frame. | `src/game.js:2660` |
+| 13 | Define a single client name policy and test compatibility with Rust. JS slices UTF-16 code units; Rust takes characters. Include mixed case, composed accents and non-BMP names. | `src/game.js:2020`, `src/net.js:218`, `src/save.js:11,174`, `server/src/filter.rs:87,120–124` |
+| 14, 60 | Require one of each shell placeholder, unique manifest entries and no unintended unlisted modules or empty generated assets. Missing listed files already fail on read. | `tools/build.py:6–61` |
+| 15, 18 | Report UTF-8 bytes and enforce rule 14 on the actual artifact. The printed size uses characters; a reproducible file can still exceed the limit. | `tools/build.py:65`, `.github/workflows/tests.yml:31–40` |
+| 16 | Align the Pages workflow comment with contributor instructions and CI. Keep committing both generated files while CI checks them. | `.github/workflows/pages.yml:3–6`, `AGENTS.md`, `.github/workflows/tests.yml:34–40` |
+| 17 | Run Rust tests as a PR check independent of publishing an image. The image workflow tests qualifying pushes, not every PR. | `.github/workflows/elk-server-image.yml:10–36` |
+
+## 4. Architecture backlog
+
+These are design recommendations, not claims of observed gameplay failures.
+
+### Browser and world
+
+| ID | Remaining work |
+|---|---|
+| 19, 24 | Extract camera and elk rendering next (`src/game.js:1800,2348`), then HUD, controls and pickups. Give one owner responsibility for coordinated position, velocity, heading and camera changes on teleport and restore. |
+| 21 | `src/activities.js` dispatches frames and exposes active state. Move remaining entry, input, cancellation and reset decisions behind the activity boundary. A new activity should not need a new branch in the world loop. |
+| 22 | `src/game.js:2604–2785` still mixes simulation, presentation and activity entry. Preserve the no-draw test path while isolating a simulation step. |
+| 23, 26 | Pass feature dependencies explicitly where globals hide ownership. Replace opaque aliases such as `SBX` and `BDX` when touching those boundaries, not in a mass rename. |
+| 25 | Extract wagon attachment, rotation, boarding cooldowns and ownership from `src/game.js:2618–2657`. Share passenger transitions without forcing identical boat and tractor physics. |
+| 28 | Compare remaining movement and visibility queries against `src/world-services.js` and `SOLID` before consolidating. Preserve intentional differences in padding, terrain and water behavior. |
+| 29 | Persist stable apple IDs, or version and migrate the existing index mapping. Reordering generated apples can silently restore different objects (`src/save.js:40–65`, `src/game.js:1962`). Test an old save against a reordered fixture. |
+| 30 | Keep goals, activity identifiers and timing rules owned by their subsystems. Test cross-language limits and cooldowns rather than introducing one global configuration file. |
+| 31, 32 | Split `src/models.js` by model category when next substantially changed. Separate authored dialogue and location content from simulation code where it helps contributors. |
 
 ### Persistence and multiplayer
 
-33. **H: Cache eviction versus durable saves.** `server/src/store.rs:154–161,207–223` reads only memory but evicts valid saves above 20,000, retaining database rows. Read through on misses or use a consistent retention policy.
-34. **H: Truthful save acknowledgements.** `store.rs:193–206,356–377` queues writes that may later be abandoned; `relay.rs:503–516` already reports success. Distinguish accepted from durable or acknowledge commit asynchronously without blocking the relay.
-35. **M: Bulk eviction.** Startup loads all saves; repeated minimum scans under lock to reduce 30,000 to 20,000 entries would require roughly 250 million comparisons. Bound initialization or select in bulk.
-36. **M: Conflict policy.** `save.js:115–128` mixes timestamps, apples and elapsed time. Consider run ID, revision and world/schema versions to distinguish device skew, restarts and progress.
-37. **M: Separate snapshots, local storage, reconciliation and synchronization.** Pure snapshot and winner selection functions enable cheap tests.
-38. **M: Protocol contract.** Version messages, maintain shared examples and test older capabilities in JavaScript and Rust.
-39. **M: World reconciliation.** Periodically compare revisions or snapshots for smashed props, barn and vehicles after dropped updates or reconnects.
-40. **M: Split `relay.rs`.** Separate connection, protocol, snapshots, broadcast, world, chat and vehicle responsibilities while preserving one clear state owner.
-41. **M: Operational visibility.** Count connections, drops, queue depth, retries, failed writes, evictions, reconnects and tick duration without collecting player content.
+**The relay mutex is not the only source of delay.** The hello handler awaits the lookup without holding that shared lock (`server/src/relay.rs:385`). But database-backed loads, saves and chat use one ordered worker (`server/src/store.rs:184–202,446–470`). Three two-second attempts and two backoffs can consume about 6.75 seconds for one operation, before queueing time. That exceeds the client welcome timer in section 3. Other requests behind it can also wait. This is a latency risk inferred from code, not a measured production outage.
 
-### Performance and rendering
+| ID | Remaining work |
+|---|---|
+| 36 | Make conflict resolution explicit for resets, different devices, clocks and provisional snapshots. Consider run IDs and revisions if the cases cannot be resolved reliably from the current format. |
+| 37 | Keep the existing snapshot, normalization and comparison functions independently testable. Separate storage access from network timing and acknowledgement handling as this logic evolves. |
+| 38 | Add shared JS/Rust message examples and compatibility tests. Preserve existing capability detection for timestamps, voice and acknowledgements (`src/net.js:130–149,256–262`). |
+| 39 | Test divergence after reconnect, expiry and vehicle handover before adding periodic resynchronization. Welcome already includes shared state; smash history is bounded to 256 IDs and five minutes. |
+| 40 | Separate connection handling, snapshots and world rules in the 1,253-line `server/src/relay.rs` while keeping a clear state owner. |
+| 41 | Measure queue depth, wait time, join latency, retries, failed writes and disconnects without recording player content. Test slow and unavailable storage before changing ordering or concurrency. |
 
-Baseline uncompressed `game.html`: **10,442,347 bytes**, excluding separately loaded assets. World data is 7,892,769 bytes (75.6%), characters 1,070,955 (10.3%), boat 415,012 (4.0%). Generated data accounts for about 90%; compressing handwritten source is not the obvious first optimization.
+## 5. Performance and rendering
 
-42. **H: Establish budgets.** Enforce 15 MB, measure load time, memory, draw calls and p95/p99 frame times. Validate provisional 30 FPS phone and 60 FPS desktop goals on real hardware.
-43. **M: World representation.** Compare precision, templates, delta encoding, quantization and spatial grouping against parse/decode time and transfer size.
-44. **M: Cache boundaries.** A small gameplay change invalidates the whole file. Evaluate independently versioned generated assets while preserving self-contained distribution where required.
-45. **M: Split rendering.** Isolate geometry, materials, shaders, textures, particles and context management without building a general-purpose engine.
-46. **M: Profile frame allocations.** Inspect tractor filtering/searches, interpolation and DOM updates (`game.js:2946–2986`, `net.js:286–333`). Do not pool objects without evidence.
-47. **M: Adaptive quality.** Add hysteresis and minimum dwell time to resolution changes. Evaluate particle and distance budgets.
-48. **M: Clock semantics.** Separate simulation, real UI, server world, persisted timestamps and test time. Define suspension and pause behavior.
+`game.html` is **10,450,028 bytes** uncompressed, up 7,681 bytes from the original review. This excludes separately requested assets. World data (7,892,769 bytes), characters (1,070,955) and boat data (415,012) account for about 90% of the page. File size alone says little about real phone performance.
 
-### Testing
+| ID | Next measurement or decision |
+|---|---|
+| 42, 54 | Record startup, memory, draw calls and p95/p99 frame duration for comparable scenes and devices. Loading time is logged today, not enforced. Establish baselines before setting regression thresholds. |
+| 43, 44 | Compare world encoding, decode time and caching by asset. The versioned loader invalidates the entire page on a small code change. Preserve the simple distribution model unless measured benefits justify splitting assets. |
+| 45 | Isolate materials, textures, shaders, particles and context handling as `src/engine.js` (1,751 lines) evolves. `src/models.js` (2,089) and `src/game.js` are the other JS files above the approximate 1,500-line guideline. |
+| 46 | Profile tractor filtering and lookup (`src/game.js:2623–2633`), remote interpolation and tag updates (`src/net.js:287–333`). These are candidates, not proven bottlenecks. |
+| 47, 48 | After correcting FPS, measure resolution oscillation at the single 34 FPS threshold. Separate simulation, UI, server and persisted time; test suspension and resume before adding adaptive-quality complexity. |
 
-49. **H: Fast Node tests** for scores, saves, interpolation, clocks and wanted levels alongside Chromium play-tests.
-50. **H: Persistence matrix.** Cover denied storage, delayed welcome, early exit, WebGL loss/name changes, restart/reload, delayed acknowledgements, failed writes, migrations, changed geography and two devices. Extend `tests/save.test.mjs` and `tests/glloss.test.mjs`.
-51. **M: Real integration.** Start the Rust relay locally, connect two Chromium clients and verify movement, vehicles, shared events, saves and reconnects. Keep deterministic simulated relay tests too.
-52. **M: Transition tests.** Pause during entry, chat while riding, restart on ferry, graphics loss driving, disconnect in boat, finish with prompt open and resume after suspension.
-53. **M: Visual regression.** Capture seeded views of family houses, forest, lake, ferry, pursuits, minigames and mobile HUD with rendering tolerances.
-54. **M: Performance regression.** Compare initialization, simulation time, visible objects, draw calls, repeated restarts and remote interpolation on comparable runners.
-55. **M: Repeatability.** Replay identical scripts twice and compare final state. Audit seeds, timers, asynchronous transitions and frame rates.
-56. **L: Production loader.** Exercise `index.html`, including version failure, game download failure, fallback and new builds. `tests/harness.mjs:67–70` loads the game directly.
-57. **L: Assets.** Distinguish missing required local assets from intentionally blocked external requests instead of ignoring all resource failures.
+## 6. Test gaps
 
-### Tooling and contributors
+| ID | Extend existing coverage |
+|---|---|
+| 49 | Add fast tests for interpolation, clock correction and exact wanted-level boundaries. Existing Node tests already cover scores, saves, session, activities and police services. |
+| 50 | Prioritize section 3A. `tests/save-unit.test.mjs:7–11` stubs timers without firing them and shares one map for both storage APIs. Test independent storage failures, delayed acknowledgements, migrations, changed geography and competing devices. |
+| 51 | Run `npm --prefix tests run test:relay` and the opt-in PostgreSQL retry test in CI with disposable storage. The real two-browser test covers movement, damage, independent heat and a fresh-context rejoin. Extend it to vehicle handover and automatic reconnect, which are not the same as a fresh join. |
+| 52 | Combine transitions: pause while entering, lose graphics while driving, disconnect while boarding, or end a run while a prompt is open. Preserve existing pointer-lock and activity tests. |
+| 53, 55 | Compare existing screenshots against tolerant references for selected seeded scenes. Extend replay checks to NPC state: `tests/world.test.mjs:126–138` captures villagers but compares movement and stamina. |
+| 56, 57 | Exercise `index.html` version lookup, fallback and download failure. `tests/harness.mjs:50–66` opens `game.html` directly and filters resource errors. Distinguish expected blocked external requests from missing local assets. |
 
-58. **M: Development-only linting.** Begin with undefined variables, unreachable code, duplicated conditions/properties and accidental assignments.
-59. **M: Gradual JSDoc checking.** Start with player, snapshot, protocol, vehicle, world and activity contracts. Keep JavaScript at runtime.
-60. **M: Build completeness.** Detect missing, duplicated or unlisted modules, missing/duplicated placeholders and empty generated assets.
-61. **M: Generator checks.** Extend world reproducibility checks to character and boat assets where practical.
-62. **L: Incremental formatting.** Two spaces, meaningful statements, consistent braces. Avoid mixing large formatting diffs with behavior changes.
-63. **L: Common development commands.** Provide one obvious way to build, check, test browsers/server and verify generated world data.
-64. **L: Document ownership.** Explain player state, modes, activities, vehicles, interactions, persistent objects and protocol compatibility once boundaries are settled.
+## 7. Contributor tooling
 
-## 5. Target architecture
+- **58, 59, 62:** Start with development-only checks for undefined names and duplicated conditions. Add JSDoc at snapshot, activity and protocol boundaries. Format touched code incrementally, not in gameplay-wide rewrites.
+- **61:** Extend the existing generated-world check to boat and character assets where their sources and tooling permit deterministic builds.
+- **63, 64:** Consolidate the existing commands from `README.md`, `tests/README.md` and `server/README.md`. Explain where to put activity entry logic, state transitions, shared spatial queries and protocol changes.
 
-Keep a browser modular monolith and a separate Rust relay. Bootstrap composes session, modes, clock and loop. Input feeds simulation; rendering and HUD consume its state. Simulation uses shared terrain, collision, routing and spatial services. External adapters translate explicit snapshots to local saves, scores and multiplayer messages. The relay owns shared state and talks to PostgreSQL. No individual feature should own the loop.
+## 8. Verification and limits
 
-## 6. Roadmap
+- `main` at the reviewed commit has the same source tree as the final implementation head. All 42 `src/*.js` files passed syntax checks. `python3 tools/build.py` produced no tracked diff. `npm test` passed **42/42** with installed Chrome, including 21 fast Node tests and 21 browser tests. The seeded timing regression is included in that count.
+- The implementation work also exercised two browser clients against the real relay, 34 Rust tests including PostgreSQL, and a separate restart check using a disposable PostgreSQL instance and a fresh browser. The latter was a manual experiment, not a permanent CI gate. The standard browser workflow does **not** cover those separate commands.
+- On macOS, the Playwright headless shell failed pointer-lock cases on both the baseline and implementation. Installed Chrome via `CHROME_PATH` passed the unchanged assertions. Distinguish browser launch or focus failures from simulation failures.
+- The [server image and deployment jobs](https://github.com/ghosthugger/Elk-on-Bolms-/actions/runs/50665242328) reported success on the reviewed commit. The workflow can also exit successfully without deploying when deployment configuration is absent (`.github/workflows/elk-server-image.yml:115`). No production database health, load, real-phone frame rates or memory figures were verified.
 
-1. **Stabilize (3–5 days):** recovery, leaderboard, discrete events, chat, frame timing and build checks.
-2. **Safety net (1–2 weeks):** fast tests, real integration, performance baselines, lint and shared types.
-3. **Decompose game (2–3 weeks):** HUD, chat, input, camera, elk rendering, pickups, vehicles, session, activity registry and loop. Prefer clear ownership over a target line count.
-4. **Persistence and multiplayer (1–2 weeks):** durable state, revisions, stable identities, protocol, reconciliation and metrics.
-5. **Remaining subsystems (2–3 weeks):** police, world services, models, rendering and measured data optimization.
+## 9. Next ten priorities
 
-Estimates overlap and are not commitments. A starting allocation of 30% maintenance and 70% gameplay can keep development moving.
-
-## 7. What not to do
-
-Avoid a rewrite, new runtime frameworks, blanket TypeScript migration, speculative ECS, microservices or replacing the builder without evidence. Retain browser tests, profile before pooling, and break disruptive changes into reviewable steps.
-
-## 8. Verification at review time
-
-All 35 JavaScript syntax checks and a rebuild with no artifact diff passed. The save and time formatting cases above were reproduced in isolation. Cargo 1.83 could not parse an Edition 2024 dependency and the configured npm mirror lacked Playwright 1.66.1, so neither full suite ran during this original review. No real-device profiling or production load testing was performed. These environment limits are not game test failures.
-
-## 9. Final prioritized recommendation
-
-| Order | Task | Impact | Effort |
-|---|---|---|---|
-| 1 | Fix save recovery and early-exit bugs | Very high | Small |
-| 2 | Fix high scores and time formatting | High | Small |
-| 3 | Add fast save and score unit tests | Very high | Small |
-| 4 | Fix server persistence consistency | Very high | Medium |
-| 5 | Fix multiplayer world-event delivery | High | Small |
-| 6 | Add real client-server integration testing | High | Medium |
-| 7 | Introduce explicit game lifecycle and modes | Very high | Medium |
-| 8 | Introduce the common minigame interface | Very high | Medium |
-| 9 | Incrementally split `game.js` | Very high | Large |
-| 10 | Split police and shared world services | High | Large |
-
-The most valuable architectural outcome is adding a feature without modifying the central frame loop.
+| Order | Outcome | Done when |
+|---|---|---|
+| 1 | Prevent late-welcome progress loss (3A, 50) | Both timer orders preserve the better run across reload without breaking offline play or explicit restart. |
+| 2 | Verify database-backed deployment and queue behavior (2, 41) | A controlled restart restores a saved run, and delayed storage has measured, bounded effects on other joins. |
+| 3 | Make local score feedback accurate (3B) | An eleventh-place score, failed write and retained score produce truthful, retryable outcomes. |
+| 4 | Make integration coverage routine (17, 51) | PR checks independently exercise Rust, disposable PostgreSQL and the real browser-to-relay path. |
+| 5 | Protect saves across world changes (29, 36) | A reordered world and an older save restore the same collected apples. |
+| 6 | Correct performance measurements (8, 42) | Slow frames are measured independently of simulation clamping and representative scenes have baselines. |
+| 7 | Enforce the build contract (14–16, 18, 60) | Invalid placeholders, omitted modules and oversized output fail with actionable messages. |
+| 8 | Finish the activity boundary (21, 52) | Entry, cancellation and reset are testable without adding another activity-specific frame branch. |
+| 9 | Continue reducing `game.js` responsibilities (19, 22, 24, 25) | Camera, elk drawing and passenger transitions have clear owners and independent tests. |
+| 10 | Test the published entry path (56, 57) | Loader fallback and missing local resources are covered without contacting production services. |
