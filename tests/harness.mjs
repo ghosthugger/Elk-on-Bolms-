@@ -28,6 +28,9 @@ function serve() {
   });
 }
 
+const LOAD_TIMEOUT = Number(process.env.GAME_LOAD_TIMEOUT) || 240000;
+export const waitForGame = page => page.waitForFunction(() => window.__test && window.__start, null, { timeout: LOAD_TIMEOUT });
+
 let browser, server;
 export async function openGame({ phone = false, seed = 1 } = {}) {
   if (!server) server = await serve();
@@ -41,6 +44,8 @@ export async function openGame({ phone = false, seed = 1 } = {}) {
     ? { viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
     : { viewport: { width: 960, height: 600 } });
   const page = await ctx.newPage();
+  // A shared CI runner can take a minute or more to load the 10 MB game with software WebGL
+  page.setDefaultTimeout(LOAD_TIMEOUT);
   const errors = [];
   page.on('pageerror', e => errors.push(String(e && e.stack || e)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -48,8 +53,10 @@ export async function openGame({ phone = false, seed = 1 } = {}) {
   const base = `http://127.0.0.1:${server.address().port}/`;
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.routeWebSocket(/.*/, ws => ws.close());
-  await page.goto(`${base}game.html?test=${seed}`);
-  await page.waitForFunction(() => window.__test && window.__start, null, { timeout: 180000 });
+  const t0 = Date.now();
+  await page.goto(`${base}game.html?test=${seed}`, { waitUntil: 'domcontentloaded' });
+  await waitForGame(page);
+  console.log(`# game loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s (${phone ? 'phone' : 'desktop'})`);
   const game = {
     page, errors,
     start: () => page.evaluate(() => window.__start()),
@@ -62,6 +69,17 @@ export async function openGame({ phone = false, seed = 1 } = {}) {
       for (const c of codes) await page.keyboard.down(c);
       await game.seconds(s);
       for (const c of [...codes].reverse()) await page.keyboard.up(c);
+    },
+    // Run the game until fn(state) is true, also letting the page's real-time timers (fades, delays) fire
+    async until(fn, what, s = 20) {
+      const end = Date.now() + s * 1000;
+      for (;;) {
+        const st = await game.state();
+        if (fn(st)) return st;
+        if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+        await game.step(5);
+        await page.waitForTimeout(100);
+      }
     },
     async press(code) { await page.keyboard.press(code); await game.step(2); },
     async shot(name) {

@@ -1,16 +1,17 @@
 // Gameplay rules from CONSTITUTION.md and gamedescription.md, checked by playing short scripted scenes
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openGame, shutdown } from './harness.mjs';
+import { openGame, shutdown, waitForGame } from './harness.mjs';
 
 let g;
 before(async () => { g = await openGame(); });
-after(async () => { await g.close(); await shutdown(); });
+after(async () => { if (g) await g.close(); await shutdown(); });   // must not throw, or the browser keeps the run alive
 
 // A fresh run for each test, with the elk at the start
 async function freshRun() {
-  await g.page.evaluate(() => { location.reload(); });
-  await g.page.waitForFunction(() => window.__test && window.__start, null, { timeout: 180000 });
+  g.errors.length = 0;
+  await g.page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForGame(g.page);
   await g.start();
   await g.seconds(0.5);
 }
@@ -84,15 +85,11 @@ test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö',
   await g.seconds(0.5);
   assert.equal((await g.state()).asking, true, 'the start card is up');
   await g.press('Digit1');
-  await g.page.waitForTimeout(900);   // the race fades in on a real-time timer
+  await g.until(s => s.minigame === 'race', 'the race to start');   // it fades in on a real-time timer
   await g.step(30, 1 / 60, true);
-  assert.equal((await g.state()).minigame, 'race');
   await g.shot('coronet-race');
   await g.press('Escape');
-  await g.page.waitForTimeout(900);
-  await g.seconds(1);
-  const s = await g.state();
-  assert.equal(s.minigame, null, 'back on Bolmsö');
+  const s = await g.until(s => s.minigame === null, 'the elk to be back on Bolmsö');
   assert.equal(s.ended, false);
   assert.deepEqual(g.errors, [], 'JavaScript errors');
 });

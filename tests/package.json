@@ -4,7 +4,7 @@
   "description": "Automated play-tests for game.html. The game itself has no dependencies; only the tests need Playwright.",
   "type": "module",
   "scripts": {
-    "test": "node --test --test-concurrency=1 --test-reporter=spec"
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 --test-force-exit --test-reporter=spec"
   },
   "devDependencies": {
     "playwright": "1.66.1"
