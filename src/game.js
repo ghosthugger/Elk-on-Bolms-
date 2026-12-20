@@ -1028,6 +1028,7 @@
   });
 
   function resetGame(lockNow = true) {
+    CASINOX.reset();
     ended = false;
     mpRestoreArmed = false;
     clearSavedElk();
@@ -1136,6 +1137,7 @@
       if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
       return;
     }
+    if (CASINOX.active) { CASINOX.key(e); return; }
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
     if (CHOICES.asking) return;   // a minigame's start card is up: 1 / Enter / 2 / Esc are handled in src/choices.js
@@ -1209,7 +1211,7 @@
 
   // A minigame screen or choice box is in front: the cursor is let go so its buttons can be clicked, without the pause menu
   function inMinigameScreen() {
-    return CHOICES.open() || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
+    return CHOICES.open() || CASINOX.active || (SBX && SBX.active) || (BDX && BDX.active) || (ROOMX && ROOMX.active);
   }
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
   CHOICES.blocked = () => paused || chatOpen;
@@ -1916,7 +1918,7 @@
   let mpRestoreArmed = false, mpHistoryShown = false, mpSaveT = 0;
   function canSaveElk() {
     return started && !ended && !elk.wasAirborne && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) &&
-      !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active) && !(MTBX && MTBX.active);
+      !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !(RACEX && RACEX.active) && !(MTBX && MTBX.active);
   }
   function savedElkState() {
     const a = [];
@@ -2265,7 +2267,7 @@
     if (d < 250) ENG.particles.burst(s.x + Math.sin(s.h) * 1.9, s.y + 2.3, s.z + Math.cos(s.h) * 1.9, 8, [0.92, 0.96, 1.0], 2.5, 0.14, 0.5, -1);
   });
   function netTick(dt) {
-    const away = !started || ended || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active) || (MTBX && MTBX.active);
+    const away = !started || ended || CASINOX.active || (SBX && SBX.active) || (BDX && BDX.active && !BDX.onTerrace) || (RACEX && RACEX.active) || (MTBX && MTBX.active);
     if (started && !ended) {
       const seat = !!(elk.drivePose && BARNX && BARNX.aboard);
       NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) | (seat ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0));
@@ -2471,7 +2473,7 @@
   window.__mtb = MTBX;
   let mtbNoUntil = 0, mtbHint = true;
   function mtbCanInvite() {
-    return !!(MTBX && started && !ended && !paused && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
+    return !!(MTBX && started && !ended && !paused && !CASINOX.active && !(SBX && SBX.active) && !(BDX && BDX.active) && !MTBX.active && !MTBX.inviteOpen && !FAMX.oskarTripOn() && performance.now() > mtbNoUntil &&
       !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim && !(RACEX && RACEX.active));
   }
   function mtbInvite() {
@@ -2524,6 +2526,12 @@
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
+  const CASINOX = CASINO.create(BARNX && BARNX.casinoDoor, askStart, (door, message) => {
+    elk.x = door.x - 3 * door.ux; elk.z = door.z - 3 * door.uz;
+    elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
+    elk.h = door.h + Math.PI; camYaw = elk.h + Math.PI;
+    clearKeys(); relockMouse(); say(message, 3200);
+  });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -2859,6 +2867,7 @@
     if (!paused) T += dt;
     fpsA = fpsA * 0.95 + 0.05 / Math.max(0.004, dt);
     netTick(dt);
+    if (CASINOX.active) { CASINOX.frame(dt); nextFrame(); return; }
     if (SBX && SBX.active) { nextFrame(); return; }   // the card table covers the screen; the world waits
     if (BDX && BDX.active && !BDX.onTerrace) {   // inside Urban's bird room
       if (ROOMX && ROOMX.active) { const dpr = Math.min(devicePixelRatio || 1, fpsA < 34 ? 1.0 : 1.5); ROOMX.frame(dt, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T); }
@@ -2930,6 +2939,8 @@
       }
     }
     if (BARNX && !paused) BARNX.update(dt, elk, started && !ended && !(BOATX && BOATX.aboard));
+    if (started && !ended && !paused && BARNX && !BARNX.aboard && !(BOATX && BOATX.aboard) &&
+        !elk.swim && !chatOpen && !CHOICES.asking && !(SVX && SVX.active) && !FAMX.oskarTripOn()) CASINOX.approach(elk, dt);
     if (SBX && started && !ended && !paused && !(BARNX && BARNX.aboard) && !(BOATX && BOATX.aboard) && !elk.swim) {
       // walk up to the front door to knock; walk away from it before you can knock again
       if (Math.hypot(elk.x - H10_DOOR.x, elk.z - H10_DOOR.z) > 6) sbArmed = true;
@@ -2938,7 +2949,7 @@
         sbBack = [elk.x - Math.sin(elk.h) * 2.5, elk.z - Math.cos(elk.h) * 2.5];
         say('Knack knack… Du kliver in hos Åsa och Oskar på Hjärtstorp. Alva och Jonathan sitter vid köksbordet med en Skip-Bo-lek!', 2600);
         // the run may end (a wolf, the police) or be paused while the door opens: only go in if it is still on
-        setTimeout(() => { if (started && !ended && !paused && !SBX.active) SBX.start(); }, 900);
+        setTimeout(() => { if (started && !ended && !paused && !CASINOX.active && !SBX.active) SBX.start(); }, 900);
       }
     }
     if (RACEX && started && !ended && !paused && !(BARNX && BARNX.aboard)) {
@@ -3313,7 +3324,8 @@
           police: { stars: lastPolState.stars || 0, heat: lastPolState.heat || 0, chaos: p.chaos, smashed: p.smashed, spooked: p.villagersSpooked, busted: p.busted },
           why: TEST.why.slice(-20),   // reasons the police heat or chaos score went up, newest last
           asking: !!CHOICES.asking,
-          minigame: SBX && SBX.active ? 'skipbo' : BDX && BDX.active ? 'birdroom' : MTBX && MTBX.active ? 'mtb'
+          casino: CASINOX.state(),
+          minigame: CASINOX.active ? 'casino' : SBX && SBX.active ? 'skipbo' : BDX && BDX.active ? 'birdroom' : MTBX && MTBX.active ? 'mtb'
             : RACEX && RACEX.active ? 'race' : SVX && SVX.active ? 'svamp' : null,
         };
       },
@@ -3328,6 +3340,7 @@
       wolves: () => (Wd.wolves || []).map(w => ({ x: w.homeX, z: w.homeZ, r: w.patrolR })),
       ground: (x, z) => hAt(x, z),
       // Åsa and Oskar's house: its centre, half-sizes and axes (u along c,s; v along -s,c), and the front door
+      casinoDoor: () => ({ ...BARNX.casinoDoor }),
       skipboHouse: () => H10 && ({ x: H10.x, z: H10.z, hw: H10.hw, hd: H10.hd, c: H10.c, s: H10.s, door: { ...H10_DOOR } }),
     };
   }

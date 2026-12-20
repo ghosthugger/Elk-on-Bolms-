@@ -32,7 +32,7 @@ const LOAD_TIMEOUT = Number(process.env.GAME_LOAD_TIMEOUT) || 240000;
 export const waitForGame = page => page.waitForFunction(() => window.__test && window.__start, null, { timeout: LOAD_TIMEOUT });
 
 let browser, server;
-export async function openGame({ phone = false, seed = 1 } = {}) {
+export async function openGame({ phone = false, seed = 1, manual = false } = {}) {
   if (!server) server = await serve();
   if (!browser) {
     browser = await chromium.launch({
@@ -53,6 +53,8 @@ export async function openGame({ phone = false, seed = 1 } = {}) {
   const base = `http://127.0.0.1:${server.address().port}/`;
   await ctx.route(url => !url.href.startsWith(base), r => r.abort());
   await ctx.routeWebSocket(/.*/, ws => ws.close());
+  // Take over the clock before the first animation frame for scripted minigame inputs.
+  if (manual) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => window.__test.step(0)));
   const t0 = Date.now();
   await page.goto(`${base}game.html?test=${seed}`, { waitUntil: 'domcontentloaded' });
   await waitForGame(page);
