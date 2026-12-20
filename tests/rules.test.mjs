@@ -78,21 +78,61 @@ test('apples: eating one counts up, and the run ends at 25', async () => {
 
 test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö', async () => {
   await freshRun();
+  assert.equal(await g.page.locator('#race-hud').count(), 0);
   const c = await g.call('coronet');
-  // Walk up to the buoy from 20 m away, so the start card is armed
-  await g.call('teleport', c.x + 20, c.z, -Math.PI / 2);
-  await g.seconds(0.5);
-  await g.call('teleport', c.x + 5, c.z, -Math.PI / 2);
-  await g.seconds(0.5);
-  assert.equal((await g.state()).asking, true, 'the start card is up');
+  async function approach() {
+    // Let the island see the elk outside the buoy's rearm radius before approaching.
+    await g.call('teleport', c.x + 20, c.z, -Math.PI / 2);
+    await g.seconds(0.5);
+    await g.call('teleport', c.x + 5, c.z, -Math.PI / 2);
+    await g.seconds(0.5);
+    assert.equal((await g.state()).asking, true, 'the start card is up');
+  }
+  await approach();
+  assert.equal(await g.page.evaluate(() => !!window.__race), false, 'an invitation does not build the course');
   await g.press('Digit1');
   await g.until(s => s.minigame === 'race', 'the race to start');   // it fades in on a real-time timer
   await g.step(30, 1 / 60, true);
   await g.shot('coronet-race');
+  const course = await g.page.evaluateHandle(() => window.__race);
   await g.press('Escape');
   const s = await g.until(s => s.minigame === null, 'the elk to be back on Bolmsö');
   assert.equal(s.ended, false);
+  await approach();
+  await g.press('Digit1');
+  await g.until(s => s.minigame === 'race', 'second race');
+  assert.ok(await course.evaluate(first => first && first === window.__race));
+  await course.dispose();
+  await g.press('Escape');
+  await g.until(s => s.minigame === null, 'second return');
   assert.deepEqual(g.errors, [], 'JavaScript errors');
+});
+
+test('bird room is built on entry and reused after restarting', async () => {
+  await freshRun();
+  assert.equal(await g.page.locator('#birdroom').count(), 0);
+  assert.equal(await g.page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.includes('/assets/birds/'))), false);
+  await g.page.evaluate(() => window.__birds.showRoom());
+  await g.step(1, 1 / 60, true);
+  assert.ok(await g.page.isVisible('#birdroom'));
+  await g.call('restart');
+  assert.ok(await g.page.isHidden('#birdroom'));
+  await g.page.evaluate(() => window.__birds.showRoom());
+  assert.equal(await g.page.locator('#birdroom').count(), 1);
+  await g.page.click('#br-leave');
+  assert.equal((await g.state()).minigame, null);
+  assert.deepEqual(g.errors, []);
+});
+
+test('MTB renders the driver and rider on first use', async () => {
+  await freshRun();
+  await g.page.evaluate(() => window.__mtb.start());
+  await g.until(s => s.minigame === 'mtb', 'drive to start');
+  await g.step(1, 1 / 60, true);
+  await g.page.evaluate(() => window.__mtb._go('trail'));
+  await g.step(1, 1 / 60, true);
+  await g.call('restart');
+  assert.deepEqual(g.errors, []);
 });
 
 test("minigame: Skip-Bo starts at the door of Åsa and Oskar's house, not by brushing a wall", async () => {

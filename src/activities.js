@@ -1,3 +1,19 @@
+// Polling, cancelling and restarting the island must never construct a 3D scene.
+function deferredScene(create) {
+  let scene;
+  return {
+    get instance() { return scene; },
+    get active() { return !!scene?.active; },
+    get starting() { return !!scene?.starting; },
+    start(onExit) { (scene ??= create()).start(onExit); },
+    open(options) { (scene ??= create()).open(options); },
+    frame(dt, width, height, time) { scene.frame(dt, width, height, time); },
+    exit() { scene?.exit(); },
+    close() { scene?.close(); },
+    reset() { scene?.reset(); },
+  };
+}
+
 // A callback from a previous visit must not act on a new game, even if active again.
 function createActivityTimers() {
   const pending = new Set();
