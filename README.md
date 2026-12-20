@@ -32,7 +32,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
 - The playable world is all of Bolmsö at 1:1 scale, plus Tannåker over the bridges and Sunnaryd over the ferry (see "Whole island" below). There are 30 apples, and a full run is 25 of them.
 - `src/net.js`, `src/voice.js` & `server/` add multiplayer: other players' elks with their names above them, multiplayer-only text chat, and experimental server-relayed proximity voice chat (no P2P IP exposure) through a small Rust WebSocket relay hosted on Forsum Cloud (see `server/README.md`).
 - `src/scores.js` & `supabase.sql` power the run timer, partial run ("Stop & save"), and shared Supabase high score board (falling back to on-device storage).
-- `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island.py`).
+- `src/world.js` holds the generated full-island world data, biome splat map, and stylized minimap (`tools/build_island_world.py`; install its packages with `pip install -r tools/requirements.txt`). Hand-placed apples, villagers and props are in `tools/bollstad_objects.json`.
 - `index.html` is a cache-busting loader that always fetches the latest `game.html`. To rebuild `game.html`, run `python3 tools/build.py`.
 - `tests/` plays the game in headless Chromium on every pull request: it checks that `game.html` is rebuilt, that the game loads on desktop and phone, and a few gameplay rules. See `tests/README.md`.
 
