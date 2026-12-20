@@ -146,12 +146,8 @@ const POLICE = (() => {
   const TREE_CELL = 16;
   let treeGrid = new Map();
 
-  // Road waypoint graph
-  let roadNodes = []; // [{ x, z, w, edges: [{ to, dist }] }]
-  let roadTargetNode = -1;
-  let roadTargetX = 1e9, roadTargetZ = 1e9;
-  let roadNextHop = new Int32Array(0);
-  let roadDistToTarget = new Float32Array(0);
+  // Road waypoint graph (see roads.js)
+  let road = ROADS.graph([], hAt);
 
   // Entities
   let props = [];
@@ -301,169 +297,15 @@ const POLICE = (() => {
     return false;
   }
 
-  // ---------- Road Waypoint Graph ----------
-  function buildRoadGraph(roads) {
-    roadNodes = [];
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
-
-    if (!Array.isArray(roads) || roads.length === 0) {
-      roadNextHop = new Int32Array(0);
-      roadDistToTarget = new Float32Array(0);
-      return;
-    }
-
-    const MERGE_DIST = 3.5;
-    const LINK_DIST = 10.0;
-    const MAX_SEG = 14.0;
-
-    function addOrMergeNode(x, z, w) {
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return -1;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
-        if (dist2(n.x, n.z, x, z) <= MERGE_DIST * MERGE_DIST) {
-          if (w > n.w) n.w = w;
-          return i;
-        }
-      }
-      const idx = roadNodes.length;
-      roadNodes.push({ x, z, w: w || 4.5, edges: [] });
-      return idx;
-    }
-
-    function addEdge(a, b) {
-      if (a < 0 || b < 0 || a === b) return;
-      const na = roadNodes[a];
-      const nb = roadNodes[b];
-      const d = Math.hypot(nb.x - na.x, nb.z - na.z);
-      if (d < 0.01) return;
-      if (!na.edges.some((e) => e.to === b)) na.edges.push({ to: b, dist: d });
-      if (!nb.edges.some((e) => e.to === a)) nb.edges.push({ to: a, dist: d });
-    }
-
-    for (let r = 0; r < roads.length; r++) {
-      const road = roads[r];
-      if (!road || !Array.isArray(road.p) || road.p.length < 2) continue;
-      const w = road.w || 4.5;
-      let prevIdx = -1;
-
-      for (let i = 0; i < road.p.length - 1; i++) {
-        const p0 = road.p[i];
-        const p1 = road.p[i + 1];
-        if (!p0 || !p1) continue;
-        const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-        const steps = Math.max(1, Math.ceil(segLen / MAX_SEG));
-
-        for (let s = 0; s <= steps; s++) {
-          if (i > 0 && s === 0) continue;
-          const t = s / steps;
-          const px = p0[0] + (p1[0] - p0[0]) * t;
-          const pz = p0[1] + (p1[1] - p0[1]) * t;
-          const idx = addOrMergeNode(px, pz, w);
-          if (prevIdx >= 0 && idx >= 0 && idx !== prevIdx) {
-            addEdge(prevIdx, idx);
-          }
-          prevIdx = idx;
-        }
-      }
-    }
-
-    // Link nearby intersections within 10m across different roads or branches
-    const link2 = LINK_DIST * LINK_DIST;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const a = roadNodes[i];
-      for (let j = i + 1; j < roadNodes.length; j++) {
-        const b = roadNodes[j];
-        if (dist2(a.x, a.z, b.x, b.z) <= link2) {
-          const mx = (a.x + b.x) * 0.5;
-          const mz = (a.z + b.z) * 0.5;
-          if (safeH(mx, mz) > 0.15) {
-            addEdge(i, j);
-          }
-        }
-      }
-    }
-
-    roadNextHop = new Int32Array(roadNodes.length);
-    roadDistToTarget = new Float32Array(roadNodes.length);
-    roadNextHop.fill(-1);
-    roadDistToTarget.fill(1e9);
-  }
-
-  function nearestRoadNode(x, z, requireDry = true) {
-    let best = -1;
-    let bestD2 = Infinity;
-    for (let i = 0; i < roadNodes.length; i++) {
-      const n = roadNodes[i];
-      if (requireDry && safeH(n.x, n.z) < 0.2) continue;
-      const d2 = dist2(x, z, n.x, n.z);
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        best = i;
-      }
-    }
-    return best;
-  }
-
-  function updateRoadRouting(tx, tz) {
-    const N = roadNodes.length;
-    if (N === 0) return;
-    if (dist2(tx, tz, roadTargetX, roadTargetZ) < 64 && roadTargetNode >= 0) return;
-
-    const target = nearestRoadNode(tx, tz, true);
-    if (target < 0) return;
-
-    roadTargetX = tx;
-    roadTargetZ = tz;
-    if (target === roadTargetNode) return;
-    roadTargetNode = target;
-
-    // Reverse Dijkstra from target so roadNextHop[u] gives the optimal next step toward target
-    const dist = roadDistToTarget;
-    const nextHop = roadNextHop;
-    const visited = new Uint8Array(N);
-    for (let i = 0; i < N; i++) {
-      dist[i] = 1e9;
-      nextHop[i] = -1;
-    }
-    dist[target] = 0;
-    nextHop[target] = target;
-
-    for (let iter = 0; iter < N; iter++) {
-      let u = -1;
-      let best = 1e9;
-      for (let i = 0; i < N; i++) {
-        if (!visited[i] && dist[i] < best) {
-          best = dist[i];
-          u = i;
-        }
-      }
-      if (u < 0) break;
-      visited[u] = 1;
-
-      const edges = roadNodes[u].edges;
-      for (let k = 0; k < edges.length; k++) {
-        const v = edges[k].to;
-        if (visited[v]) continue;
-        const nd = best + edges[k].dist;
-        if (nd < dist[v]) {
-          dist[v] = nd;
-          nextHop[v] = u;
-        }
-      }
-    }
-  }
-
   function pickCruiserSpawnNode(elkX, elkZ) {
-    if (roadNodes.length === 0) return -1;
+    if (road.nodes.length === 0) return -1;
 
     const tryRange = (minD, maxD) => {
       const candidates = [];
       const min2 = minD * minD;
       const max2 = maxD * maxD;
-      for (let i = 0; i < roadNodes.length; i++) {
-        const n = roadNodes[i];
+      for (let i = 0; i < road.nodes.length; i++) {
+        const n = road.nodes[i];
         if (n.edges.length === 0) continue;
         if (safeH(n.x, n.z) < 0.25) continue;
         const d2 = dist2(n.x, n.z, elkX, elkZ);
@@ -480,7 +322,7 @@ const POLICE = (() => {
       }
       if (candidates.length === 0) return -1;
       // Prefer nodes that have a valid route to targetNode
-      const routed = candidates.filter((idx) => roadDistToTarget[idx] < 1e8);
+      const routed = candidates.filter((idx) => road.distToTarget[idx] < 1e8);
       const pool = routed.length > 0 ? routed : candidates;
       return pool[Math.floor(Math.random() * pool.length)];
     };
@@ -920,12 +762,12 @@ const POLICE = (() => {
   function spawnCruiser(refPos) {
     const nodeIdx = pickCruiserSpawnNode(refPos.x, refPos.z);
     if (nodeIdx < 0) return false;
-    const node = roadNodes[nodeIdx];
-    let nextIdx = roadNextHop[nodeIdx];
+    const node = road.nodes[nodeIdx];
+    let nextIdx = road.nextHop[nodeIdx];
     if (nextIdx < 0 || nextIdx === nodeIdx) {
       nextIdx = node.edges.length > 0 ? node.edges[0].to : nodeIdx;
     }
-    const nextN = roadNodes[nextIdx];
+    const nextN = road.nodes[nextIdx];
     const h = nextN && nextIdx !== nodeIdx
       ? Math.atan2(nextN.x - node.x, nextN.z - node.z)
       : Math.atan2(lastKnownPos.x - node.x, lastKnownPos.z - node.z);
@@ -1253,26 +1095,26 @@ const POLICE = (() => {
       let wpZ = lastKnownPos.z;
       let atFinalRoadNode = false;
 
-      if (roadNodes.length > 0) {
-        if (c.curNode < 0 || c.curNode >= roadNodes.length) {
-          c.curNode = nearestRoadNode(c.x, c.z, true);
+      if (road.nodes.length > 0) {
+        if (c.curNode < 0 || c.curNode >= road.nodes.length) {
+          c.curNode = road.nearest(c.x, c.z, true);
         }
-        if (c.nextNode < 0 || c.nextNode >= roadNodes.length) {
+        if (c.nextNode < 0 || c.nextNode >= road.nodes.length) {
           c.nextNode = c.curNode;
         }
 
-        const nextN = roadNodes[c.nextNode];
+        const nextN = road.nodes[c.nextNode];
         if (nextN) {
           const distToNext = Math.hypot(nextN.x - c.x, nextN.z - c.z);
           if (distToNext < 6.0) {
             c.curNode = c.nextNode;
             if (c.leaving) {
               // Pick neighbor farthest from elk
-              const edges = roadNodes[c.curNode].edges;
+              const edges = road.nodes[c.curNode].edges;
               let bestTo = c.curNode;
               let bestD = -1;
               for (let e = 0; e < edges.length; e++) {
-                const cand = roadNodes[edges[e].to];
+                const cand = road.nodes[edges[e].to];
                 const d = dist2(cand.x, cand.z, elk.x, elk.z);
                 if (d > bestD) {
                   bestD = d;
@@ -1281,18 +1123,18 @@ const POLICE = (() => {
               }
               c.nextNode = bestTo;
             } else {
-              const hop = roadNextHop[c.curNode];
+              const hop = road.nextHop[c.curNode];
               if (hop >= 0 && hop !== c.curNode) {
                 c.nextNode = hop;
               } else {
                 atFinalRoadNode = true;
               }
             }
-          } else if (!c.leaving && c.curNode === roadTargetNode && c.nextNode === roadTargetNode) {
+          } else if (!c.leaving && c.curNode === road.targetNode && c.nextNode === road.targetNode) {
             atFinalRoadNode = true;
           }
 
-          const destN = roadNodes[c.nextNode];
+          const destN = road.nodes[c.nextNode];
           if (destN) {
             wpX = destN.x;
             wpZ = destN.z;
@@ -1753,7 +1595,7 @@ const POLICE = (() => {
     const esc = ESCALATION[clamp(stars, 0, 5)];
     if (stars > 0 && !busted) {
       const spawnRef = seenByUnit ? safeElk : lastKnownPos;
-      updateRoadRouting(lastKnownPos.x, lastKnownPos.z);
+      road.route(lastKnownPos.x, lastKnownPos.z);
 
       let activeCars = 0;
       for (let i = 0; i < cruisers.length; i++) {
@@ -2316,9 +2158,7 @@ const POLICE = (() => {
     spawnCarCd = 0;
     spawnRangerCd = 0;
     lastKnownPos = { x: 0, z: 0 };
-    roadTargetNode = -1;
-    roadTargetX = 1e9;
-    roadTargetZ = 1e9;
+    road.resetTarget();
 
     cruisers = [];
     officers = [];
@@ -2389,7 +2229,7 @@ const POLICE = (() => {
     HM = Number.isFinite(world.H) ? world.H : 622;
 
     buildTreeGrid(world.trees);
-    buildRoadGraph(world.roads);
+    road = ROADS.graph(world.roads, hAt);
     initProps();
     initVillagers();
     reset();

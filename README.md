@@ -24,6 +24,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - `src/island.js` — Erik's original low-detail island map (shores, islets, bridge, ferry and church). It is kept for the old stylised map and parked off-map in the current game.
   - `src/audio.js` — Procedural Web Audio API synthesizer (surface-aware hoofsteps, crunches, smashes, elk bellow, Fika chime, car alarms, sirens, helicopter, wolf cues)
   - `src/police.js` — GTA-style 1★–5★ wanted system with Elk Tax villager/crate drops (bonus apples & Fika *Kanelbulle* turbo boosts), car alarm distractions, directional vision cones, forest/lake stealth evasion, Viking *Skeppsättning* sanctuaries, Polis cruisers, officers, off-road rangers, and 4★–5★ helicopter searchlight
+  - `src/roads.js` — the road graph the Polis cruisers drive on: turns the roads into waypoints and finds the shortest way along them to the elk
   - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat (scared off by car alarms & antler rams)
   - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens, and the start card every minigame opens with
   - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)

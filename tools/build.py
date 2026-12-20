@@ -24,6 +24,7 @@ MODULES = [
     "src/island.js",
     "src/audio.js",
     "src/wolves.js",
+    "src/roads.js",
     "src/police.js",
     "src/stream.js",
     "src/farm.js",
