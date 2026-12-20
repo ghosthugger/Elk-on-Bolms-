@@ -52,12 +52,11 @@ jobs:
         run: |
           pip install -r tools/requirements.txt
           python3 tools/build_island_world.py
-          python3 tools/build.py
       - name: Commit results
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
-          git add assets/lm src/world.js game.html version.txt
+          git add assets/lm src/world.js
           git restore --staged assets/lm/PROBE.md 2>/dev/null || true
           git add assets/lm/PROBE.md 2>/dev/null || true
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi

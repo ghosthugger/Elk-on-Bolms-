@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build:
-    name: game.html is rebuilt
+    name: game.html builds
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -33,14 +33,9 @@ jobs:
         run: for f in src/*.js; do node --check "$f" || exit 1; done
       - name: Check the build contract
         run: python3 -m unittest discover -s tests -p 'test_build.py'
-      - name: game.html matches src/
-        run: |
-          python3 tools/build.py
-          if ! git diff --quiet -- game.html version.txt; then
-            echo "::error::game.html is out of date. Run 'python3 tools/build.py' and commit game.html and version.txt together with your changes in src/."
-            git diff --stat -- game.html version.txt
-            exit 1
-          fi
+      - name: Build game.html (it is not committed; the Deploy workflow builds it for the site)
+        # tools/build.py fails if game.html would reach 15 MB (constitution rule 14)
+        run: python3 tools/build.py
 
   world:
     name: world.js is rebuilt
@@ -112,6 +107,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
       - name: Install Playwright
         working-directory: tests
         run: |

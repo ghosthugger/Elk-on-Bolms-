@@ -8,7 +8,7 @@ Inputs (assets/lm/island/, from .github/workflows/lantmateriet.yml):
   byggnader.json           Lantmäteriet building outlines and jetties (tools/import_topografi.py)
 Plus the detailed Bollstad map (assets/lm/traced/*.json and the current Bollstad gameplay objects).
 
-Run:  python3 tools/build_island_world.py && python3 tools/build.py
+Run:  python3 tools/build_island_world.py   (then python3 tools/build.py to try the game locally)
       (pip install -r tools/requirements.txt first; --check only compares with the committed src/world.js)
 """
 import base64, heapq, io, json, math, pathlib, random, sys
@@ -1479,7 +1479,7 @@ if "--check" in sys.argv:
             bad.append(name)
     if bad:
         print("src/world.js is out of date: " + ", ".join(bad) + " differ from what tools/build_island_world.py makes.")
-        print("Run 'python3 tools/build_island_world.py && python3 tools/build.py' and commit src/world.js and game.html.")
+        print("Run 'python3 tools/build_island_world.py' and commit src/world.js.")
         sys.exit(1)
     print("src/world.js matches tools/build_island_world.py")
     sys.exit(0)

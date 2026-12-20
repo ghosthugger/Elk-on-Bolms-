@@ -6,7 +6,7 @@ The game itself still has no dependencies. Only the tests need [Playwright](http
 
 ## What is checked
 
-The **game.html is rebuilt** job checks that every file in `src/` is valid JavaScript, and that `game.html` and `version.txt` match what `python3 tools/build.py` makes from `src/`.
+The **game.html builds** job checks that every file in `src/` is valid JavaScript, that `python3 tools/build.py` builds `game.html`, and that it stays under 15 MB (constitution rule 14). `game.html` isn't committed, and `npm test` builds it first.
 
 The build job also tests placeholder counts, module coverage and the UTF-8 size limit. Run `python3 -B -m unittest discover -s tests -p 'test_build.py'` from the repository root.
 

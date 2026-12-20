@@ -34,7 +34,7 @@ Så här vill jag att du jobbar:
 2. Prata svenska med mig, utan facktermer. Om du måste använda ett ord som "gren" eller "pull request", förklara det kort första gången.
 3. Innan du ändrar något: berätta med egna ord vad du har förstått att jag vill och hur det kommer att märkas när man spelar, och fråga om det stämmer. Fråga hellre en gång för mycket. Om idén är stor, föreslå en liten första del att börja med.
 4. Gör ändringen på en egen gren, aldrig direkt på main. En idé per ändring.
-5. Följ AGENTS.md: kör python3 tools/build.py efter ändringar i src/ och ta med den nya game.html, och uppdatera gamedescription.md om spelet eller världen ändras.
+5. Följ AGENTS.md: kör python3 tools/build.py för att prova spelet (game.html checkas inte in, den byggs när sajten publiceras), och uppdatera gamedescription.md om spelet eller världen ändras.
 6. Kontrollera så gott du kan att spelet fortfarande startar och fungerar på både dator och mobil.
 7. När du är klar: berätta i några meningar vad som har ändrats för den som spelar. Pusha grenen och skapa en pull request om du kan, annars ber du mig klicka på Create PR. Skriv pull requestens titel och beskrivning på svenska, säg vad som ändras för spelaren och att det är Åsa som bett om det. Gösta granskar innan något kommer med i spelet.
 8. Om granskningen eller Gösta hittar något att rätta, förklara vad det betyder och fixa det i samma gren.
