@@ -286,6 +286,12 @@ body.touch #mp-chat-send{height:42px}
   <p class="src">Hela Bolmsö i sjön Bolmen · Hjärtstorp, kyrkan, broarna till Tannåker och färjan</p>
 </div></div>
 
+<div id="gl-lost" class="overlay"><div class="card">
+  <h1>Grafiken försvann</h1>
+  <p>Telefonen eller webbläsaren tog tillbaka grafikminnet, till exempel när spelet låg i bakgrunden. Ladda om, så fortsätter du där du var, med dina äpplen.</p>
+  <button class="cta" id="gl-reload">Ladda om och fortsätt</button>
+</div></div>
+
 <div id="pause" class="overlay"><div class="card">
   <h1>Pausat</h1>
   <p>Muspekaren är fri. Klicka på Fortsätt för att låsa musen och återvända till Bolmsö.</p>
@@ -1447,10 +1453,24 @@ void main() {
     activeCount = 0;
   }
 
+  let ctxLost = false;
+  const ctxCbs = { lost: [], restored: [] };
+
   function init(cv) {
     canvas = cv;
     gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
     if (!gl) return { gl: null, ok: false };
+
+    // Phones can take the GPU back (the tab was in the background, or memory ran low). Every mesh, texture and
+    // shader is then gone. preventDefault() lets the browser give a new context back later; game.js reacts.
+    cv.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      ctxLost = true;
+      for (const fn of ctxCbs.lost) { try { fn(); } catch (err) { console.warn('[ENG] context lost', err); } }
+    }, false);
+    cv.addEventListener('webglcontextrestored', () => {
+      for (const fn of ctxCbs.restored) { try { fn(); } catch (err) { console.warn('[ENG] context restored', err); } }
+    }, false);
 
     try {
       const vs = compileShader(gl.VERTEX_SHADER, VS);
@@ -1979,6 +1999,10 @@ void main() {
   return {
     getVP: () => lastVP,
     init,
+    // WebGL context loss: contextLost() is true from the moment the GPU is taken away
+    contextLost: () => ctxLost,
+    onContextLost: fn => ctxCbs.lost.push(fn),
+    onContextRestored: fn => ctxCbs.restored.push(fn),
     mesh,
     buildInstanced,
     setBiomeTexture,
@@ -17970,6 +17994,7 @@ const VOICE = (() => {
     AUDIO.init();
     started = true;
     startMultiplayer();
+    const resumed = resumeAfterGlLoss();
     if (FARMX) setTimeout(() => say('Traktorer kör förbi på stora vägen öster om Bollstad. Följ den gröna pilen på kartan och hoppa upp på hövagnen!', 5200), 7000);
     introOv.classList.remove('on');
     if (isTouch) {
@@ -17977,7 +18002,7 @@ const VOICE = (() => {
     } else if (cv.requestPointerLock) {
       try { cv.requestPointerLock(); } catch (e) {}
     }
-    say(isTouch
+    if (!resumed) say(isTouch
       ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
       : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
@@ -18585,6 +18610,35 @@ const VOICE = (() => {
     for (const m of list) appendChatMsg(m.name, m.text, 'hist');
   });
   addEventListener('pagehide', saveElkNow);
+
+  // ---- Lost 3D graphics: phones can take the GPU back, which wipes every mesh and texture ----
+  // Rebuilding them all in place isn't worth it, so the world freezes, the run is kept in sessionStorage
+  // (also without multiplayer) and the page reloads, either when the browser gives the GPU back or on a tap.
+  // Starting the next run continues from the kept state.
+  const GL_RESUME_KEY = 'elkGlResume', GL_RESUME_MAX_MS = 30 * 60 * 1000;
+  const glLostOv = document.getElementById('gl-lost');
+  function reloadAfterGlLoss() { location.reload(); }
+  ENG.onContextLost(() => {
+    if (canSaveElk()) {
+      try { sessionStorage.setItem(GL_RESUME_KEY, JSON.stringify({ at: Date.now(), st: savedElkState() })); } catch (e) {}
+      saveElkNow();
+    }
+    try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {}
+    clearKeys();
+    if (glLostOv) glLostOv.classList.add('on');
+  });
+  ENG.onContextRestored(reloadAfterGlLoss);
+  const glReloadBtn = document.getElementById('gl-reload');
+  if (glReloadBtn) glReloadBtn.addEventListener('click', reloadAfterGlLoss);
+  function resumeAfterGlLoss() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(GL_RESUME_KEY) || 'null'); sessionStorage.removeItem(GL_RESUME_KEY); } catch (e) {}
+    if (!saved || !saved.st || !(Date.now() - saved.at < GL_RESUME_MAX_MS)) return false;
+    if (!restoreElk(saved.st)) return false;
+    mpRestoreArmed = false;   // this is newer than anything the server kept
+    say('Grafiken är tillbaka. Du fortsätter där du var' + (got ? ', med ' + got + ' / ' + APPLE_GOAL + ' äpplen.' : '.'), 3600);
+    return true;
+  }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveElkNow(); });
 
   if (NET.enabled && mpRow) {
@@ -19448,6 +19502,7 @@ const VOICE = (() => {
 
   function frame(now) {
     if (TEST.manual && !TEST.inStep) return;   // a test has taken over the clock; drop the browser's pending frame
+    if (ENG.contextLost()) { t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = (rawDt > 0 && rawDt < 0.5) ? Math.min(0.05, rawDt) : 0.016;
@@ -19865,6 +19920,7 @@ const VOICE = (() => {
   window.__wolves = WOLVES;
   window.__start = () => {
     started = true;
+    resumeAfterGlLoss();
     introOv.classList.remove('on');
   };
   window.__cam = v => {

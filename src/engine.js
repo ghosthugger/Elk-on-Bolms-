@@ -1068,10 +1068,24 @@ void main() {
     activeCount = 0;
   }
 
+  let ctxLost = false;
+  const ctxCbs = { lost: [], restored: [] };
+
   function init(cv) {
     canvas = cv;
     gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
     if (!gl) return { gl: null, ok: false };
+
+    // Phones can take the GPU back (the tab was in the background, or memory ran low). Every mesh, texture and
+    // shader is then gone. preventDefault() lets the browser give a new context back later; game.js reacts.
+    cv.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      ctxLost = true;
+      for (const fn of ctxCbs.lost) { try { fn(); } catch (err) { console.warn('[ENG] context lost', err); } }
+    }, false);
+    cv.addEventListener('webglcontextrestored', () => {
+      for (const fn of ctxCbs.restored) { try { fn(); } catch (err) { console.warn('[ENG] context restored', err); } }
+    }, false);
 
     try {
       const vs = compileShader(gl.VERTEX_SHADER, VS);
@@ -1600,6 +1614,10 @@ void main() {
   return {
     getVP: () => lastVP,
     init,
+    // WebGL context loss: contextLost() is true from the moment the GPU is taken away
+    contextLost: () => ctxLost,
+    onContextLost: fn => ctxCbs.lost.push(fn),
+    onContextRestored: fn => ctxCbs.restored.push(fn),
     mesh,
     buildInstanced,
     setBiomeTexture,
