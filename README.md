@@ -10,7 +10,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **Left Click / `F`**: Antler ram (smash mailboxes, fences, signs, Volvos, or fend off wolves)
   - **Right Click / `Q`**: Elk bellow (spooks villagers into calling 112 & alerts nearby wolves)
   - **`M` / `Tab`**: Enlarge radar minimap
-  - **Minigames** (the Coronet race, mountain biking with Oskar, Skip-Bo, chanterelle picking, bird watching) all work the same way: walking up to one shows a start card (`1` / `Enter` = yes, `2` / `Esc` = not now), `Esc` or the **⟵ Tillbaka till Bolmsö** button always leaves, and on end screens the first button plays again and the last one goes back to Bolmsö.
+  - **Minigames** (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot at the southern barn door, chanterelle picking, bird watching) all work the same way: walking up to one shows a start card (`1` / `Enter` = yes, `2` / `Esc` = not now), `Esc` or the **⟵ Tillbaka till Bolmsö** button always leaves, and on end screens the first button plays again and the last one goes back to Bolmsö.
   - **`1`–`9` / `Enter`** on minigame choice screens: press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
   - **Christmas mode**: switch it on the start screen or in the pause menu.
   - **`T` / `Enter`** *(multiplayer only)*: Open text chat (`Esc` closes)
@@ -26,7 +26,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - `src/police.js` — GTA-style 1★–5★ wanted system with Elk Tax villager/crate drops (bonus apples & Fika *Kanelbulle* turbo boosts), car alarm distractions, directional vision cones, forest/lake stealth evasion, Viking *Skeppsättning* sanctuaries, Polis cruisers, officers, off-road rangers, and 4★–5★ helicopter searchlight
   - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat (scared off by car alarms & antler rams)
   - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens, and the start card every minigame opens with
-  - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)
+  - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/casino.js` (Ladcasinot), `src/cards.js` (shared shuffle and poker rules), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)
   - The family and the rides: `src/family.js`, `src/barn.js` (Urban and his barn tractor), `src/farm.js` (tractors with hay wagons), `src/boat.js` (the rowing boat), `src/ferry.js`, `src/tannaker.js`, `src/traffic.js`
   - `src/game.js` & `src/shell.html` — Pointer Lock + mobile touch controls, spring-arm camera collision, walkable jetty/bridge/ferry decks, 360° Lake Bolmen escape-prevention currents, HUD & GTA radar minimap
 - The playable world is all of Bolmsö at 1:1 scale, plus Tannåker over the bridges and Sunnaryd over the ferry (see "Whole island" below). There are 30 apples, and a full run is 25 of them.

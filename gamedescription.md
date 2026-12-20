@@ -159,6 +159,14 @@ The people living around the start, as the owner described them. Their exact act
 - If you **enter Åsa and Oskar's house**, you get to play **Skip-Bo** with **Alva and Jonathan**.
 - You go in by **walking up the porch steps to the front door**, facing it. Running past the house, even close to its walls, never takes you inside.
 
+### Minigame: Ladcasinot in the barn at Hjärtstorp
+- Walk up to the lantern on the **southern gable** facing the door. Urban's tractor entrance remains at the north end. The casino waits while Oskar is picking you up.
+- The elk starts each run with **500 Treebux**. The balance stays with the elk between visits during the run. At zero, take 100 Treebux for free from the house bowl. Leaving a round forfeits the stake.
+- **Roulette** has one zero. Even-money bets return twice the stake, a single number returns 36 times the stake, and zero wins only on a direct bet.
+- **Pilkastning** gives the elk three darts. Tap the board or time the moving sight with Enter or Space. A total of 60, 90 or 120 points returns 1.5, 2.5 or 4 times the stake, rounded down.
+- **Texas hold’em** pits the elk against Bonde-Berra and Kort-Kerstin. Everyone starts with the same stack and antes 10 TB or their remaining balance. Check or call, raise, go all-in or fold. The best five of seven cards win, with tied winners sharing the pot.
+- Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 TB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
+
 ### Christmas mode
 - A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
 
@@ -220,8 +228,8 @@ The people living around the start, as the owner described them. Their exact act
 - **Christmas mode** is switched on the start screen or in the pause menu. There is no key for it during play.
 
 ### Minigames work the same way
-All minigames (the Coronet race, mountain biking with Oskar, Skip-Bo, kantarell picking and bird watching) are entered and left in the same way:
-- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
+All minigames (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot, kantarell picking and bird watching) are entered and left in the same way:
+- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the southern barn door, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
 - **Leaving:** **Esc**, or the **"⟵ Tillbaka till Bolmsö"** button on screen (for phones), always leaves the minigame straight away and puts the elk back where it came in.
 - **End screens:** the first button plays again (worded to fit the game, such as "Spela igen" or "Kör igen"), and the last button is always **"Tillbaka till Bolmsö"**.
 
@@ -264,7 +272,7 @@ These came from options the owner was offered for getting around faster without 
 - Multiplayer is **on whenever the server can be reached**. If it can't, the start screen shows nothing about it and the game is single player as before.
 - Only the elks are shared. **Apples, scores, police, wolves and smashed things stay separate for each player**, so another player can't take your apples or bring the police down on you.
 - Other elks show as white dots on the map, with their names on the big map. A note under the bars says how many elks are online. When another elk bellows nearby, you hear and see it; its antler rams show too.
-- An elk that is in a minigame (the Coronet race, Skip-Bo or the bird room) is hidden from the others until it comes back.
+- An elk that is in a minigame (the Coronet race, Skip-Bo, Ladcasinot or the bird room) is hidden from the others until it comes back.
 - **Text chat:** only shown when connected to the multiplayer server (hidden in single player or if the server cannot be reached). Players can open chat with **T / Enter** on desktop or the **Chatt** button on phone and send messages up to 140 characters. Messages are filtered by the server to keep the island kind (constitution rule 8), rendered as plain text, and players can locally mute individual players (silencing both their chat and voice).
 - **Continue where you were:** there are no accounts. The server remembers your elk under your name, so if you close the game in the middle of a run and come back with the same name, even on another device, you continue from the same spot with the same apples eaten, the same time and the same health. The run is saved every few seconds while you're on foot, and the save is cleared when the run ends (caught, taken by a wolf, saved to the high score list or restarted). Police, wolves and the chaos score start fresh. Because a save belongs to a name, anyone who types your name gets your elk; that is on purpose. The shared default names ("Älg", "Anonym älg") are never saved, and saves nobody has touched for 30 days are forgotten.
 - **Recent chat:** when you join, the chat shows up to the last 40 messages from the past 24 hours, so you can see what people were talking about.

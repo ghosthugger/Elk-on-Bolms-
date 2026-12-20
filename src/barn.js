@@ -44,6 +44,16 @@ const BARN = (() => {
     for (const s of [-1, 1]) og.box(M4.T(s * (doorW / 2 + 0.08), doorH / 2, 0.02), 0.16, doorH + 0.1, 0.06, WHITE);
     const opening = ENG.mesh(og);
 
+    // A single braced door on the opposite gable, with a small iron lantern.
+    const [x, z] = toWorld(-HL, 0);
+    const casinoDoor = { x, z, ux, uz, h: outward };
+    const south = leafGeo(1);
+    south.box(M4.T(0.98, 3.24, 0.18), 0.24, 0.44, 0.24, DARK);
+    south.box(M4.T(0.98, 3.24, 0.19), 0.26, 0.31, 0.26, [1, 0.76, 0.33]);
+    const southDoor = ENG.mesh(south);
+    const southFrame = M4.ch(M4.T(x, hAt(x, z), z), M4.RY(outward + Math.PI),
+      M4.T(-doorW / 4, 0, 0.09), M4.S(1, 0.8, 1));
+
     // the old grey tractor ("Gråtass" type): open seat, big rear wheels, +z forward, ground y = 0
     const GREY = [0.56, 0.58, 0.58], GREYDK = [0.40, 0.42, 0.42], BLK = [0.07, 0.07, 0.08], RED = [0.62, 0.12, 0.10];
     const tg = new Geo();
@@ -285,6 +295,7 @@ const BARN = (() => {
       const far = shadow ? 140 : 500;
       // barn door
       if (Math.hypot(eye[0] - dcx, eye[2] - dcz) < far) {
+        ENG.draw(southDoor, southFrame);
         const D = M4.ch(M4.T(dcx, doorY, dcz), M4.RY(outward));
         if (st.doorA > 0.02) ENG.draw(opening, M4.ch(D, M4.T(0, 0, 0.02)));
         const a = st.doorA * 1.75;
@@ -339,7 +350,7 @@ const BARN = (() => {
         mx.fillText('🔑', bx, by);
       }
     }
-    return { reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { casinoDoor, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create };
 })();

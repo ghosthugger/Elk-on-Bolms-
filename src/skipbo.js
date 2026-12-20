@@ -70,14 +70,13 @@ const SKIPBO = (() => {
       const d = [];
       for (let k = 0; k < 12; k++) for (let v = 1; v <= 12; v++) d.push(v);
       for (let k = 0; k < 18; k++) d.push(WILD);
-      return shuffle(d);
+      return shuffleDeck(d);
     }
-    function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
     const top = a => a.length ? a[a.length - 1] : null;
     const need = p => p.length + 1;                       // next value a building pile wants
     const fits = (c, p) => c === WILD || c === need(p);
     function draw() {
-      if (!G.deck.length) { G.deck = shuffle(G.done); G.done = []; }
+      if (!G.deck.length) { G.deck = shuffleDeck(G.done); G.done = []; }
       return G.deck.pop();
     }
     function fillHand(P) { while (P.hand.length < 5) { const c = draw(); if (c === undefined) break; P.hand.push(c); } }
