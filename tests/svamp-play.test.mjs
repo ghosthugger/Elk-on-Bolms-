@@ -72,6 +72,9 @@ test('svamp: Lisa and Åsa keep clear of the elk and of each other', async () =>
           if (a && b) apart = Math.min(apart, Math.hypot(a.x - b.x, a.z - b.z));
         }
       }
+      // Every move above sends the pickers off to new mushrooms, so how many they finish meanwhile is down to chance.
+      // Let the elk stand still for another 30 s before counting.
+      window.__test.step(1800);
       const picked = st.pickers.reduce((s, q) => s + q.n, 0);
       return { elkGap, apart, underNose, picked };
     });
