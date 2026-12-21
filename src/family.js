@@ -5,7 +5,7 @@
 //   Gösta (lives with Yvonne; children Elin, Alva and Erik) hangs around both houses.
 //   Everyone bikes up and down between the houses and leaves the bikes lying on the ground in front of them.
 //   Oskar rides his mountain bike through the terrain, Åsa runs all the way to Perstorp and back, Gösta takes the boat out
-//   and sometimes swims with Yvonne, who swims around the small island. The kids fight with tree swords, drive a toy
+//   (and fetches it if it has been left out for an hour, see boat-fetch.js) and sometimes swims with Yvonne, who swims around the small island. The kids fight with tree swords, drive a toy
 //   tractor, shoot at the soft-air range, fish from the shore, play in the woods and bike around.
 const FAMILY = (() => {
   function create(ENG, opts) {
@@ -519,7 +519,7 @@ const FAMILY = (() => {
             say(a.name + ': ' + (tip ? '"' + tip + '"' : pick(a.lines)), tip ? 4600 : 3600);
           }
         }
-        if (a.inCar) continue;
+        if (a.inCar || a.fetching) continue;   // fetching: boat-fetch.js has him in the boat
         if (a.waitElk > 0) { a.waitElk -= dt; a.h = Math.atan2(elk.x - a.x, elk.z - a.z); a.act = 'stand'; continue; }
         if (!a.q.length && !a.kid) adultPlan(a);
         if (!a.q.length) { a.act = 'stand'; continue; }

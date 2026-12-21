@@ -40,6 +40,7 @@ const SMASH_TTL_MS: u64 = 300_000;
 const MAX_SMASHED: usize = 256;
 const SAVE_MIN_MS: u64 = 500; // saved-state rate limit per player
 const TRACTOR_FETCH_MS: u64 = 60 * 60 * 1000; // Urban drives a tractor left this long back to the barn
+const BOAT_FETCH_MS: u64 = 60 * 60 * 1000; // Gösta takes a boat left this long back to its pole
 const SEND_QUEUE_CAP: usize = 64; // bounded outbound queue per player
 const VOICE_MIN_QUEUE_FREE: usize = 16; // drop voice frames if recipient queue is congested
 const SNAPSHOT_MIN_QUEUE_FREE: usize = 8; // keep headroom for reliable control frames
@@ -596,6 +597,9 @@ impl Relay {
         if let Some(msg) = inner.barn.fetch_if_abandoned(ts, TRACTOR_FETCH_MS) {
             broadcast_reliable_locked(&mut inner, msg, None);
         }
+        if let Some(msg) = BoatState::fetch_if_abandoned(&mut inner.boat, ts, BOAT_FETCH_MS) {
+            broadcast_reliable_locked(&mut inner, msg, None);
+        }
         let mut stale_ids = Vec::new();
         let mut all_states: Vec<ElkState> = Vec::with_capacity(inner.players.len());
 
@@ -745,6 +749,19 @@ impl BoatState {
         self.motor = false;
         self.updated_ms = now_ms();
         world_message("boat", self)
+    }
+
+    /// Gösta takes a boat that has been left untied for `after_ms` back to its pole.
+    /// No boat state means the boat is moored at its pole, as before anyone took it out.
+    fn fetch_if_abandoned(boat: &mut Option<Self>, now: u64, after_ms: u64) -> Option<Message> {
+        let b = boat.as_ref()?;
+        if b.driver.is_some() || b.tied || now.saturating_sub(b.updated_ms) < after_ms {
+            return None;
+        }
+        *boat = None;
+        Some(text_msg(&json!({
+            "t": "w", "k": "boat", "x": null, "z": null, "tied": true, "driver": null, "updatedMs": now,
+        })))
     }
 }
 
@@ -1346,6 +1363,46 @@ mod tests {
         assert_eq!(msg["open"], true, "the door stays open");
         let barn = &relay.inner.lock().unwrap().barn;
         assert_eq!((barn.x, barn.z), (None, None));
+    }
+
+    #[tokio::test]
+    async fn gosta_fetches_a_boat_left_untied_for_an_hour() {
+        let relay = Relay::new(Config::default());
+        let (driver, _rx, _cancel) = relay.alloc_player().unwrap();
+        let (observer, mut events, _cancel) = relay.alloc_player().unwrap();
+        for id in [driver, observer] {
+            assert!(relay.handle_text(id, r#"{"t":"hello"}"#).await);
+        }
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_claim","x":5,"z":6,"h":1,"tied":false}"#).await);
+        relay.inner.lock().unwrap().boat.as_mut().unwrap().updated_ms -= BOAT_FETCH_MS;
+        relay.tick();
+        assert!(relay.inner.lock().unwrap().boat.is_some(), "a driven boat stays put");
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_leave","x":7,"z":8,"h":1,"tied":false}"#).await);
+        relay.inner.lock().unwrap().boat.as_mut().unwrap().updated_ms -= BOAT_FETCH_MS - 60_000;
+        relay.tick();
+        assert_eq!(relay.inner.lock().unwrap().boat.as_ref().unwrap().x, 7.0, "left for 59 minutes");
+        while events.try_recv().is_ok() {}
+        relay.inner.lock().unwrap().boat.as_mut().unwrap().updated_ms -= 60_000;
+        relay.tick();
+        let msg = loop {
+            if let Message::Text(msg) = events.try_recv().unwrap() {
+                let msg = serde_json::from_str::<Value>(&msg).unwrap();
+                if msg["t"] == "w" {
+                    break msg;
+                }
+            }
+        };
+        assert_eq!(msg["k"], "boat");
+        assert!(msg["x"].is_null() && msg["driver"].is_null());
+        assert_eq!(msg["tied"], true);
+        assert!(relay.inner.lock().unwrap().boat.is_none(), "moored again, as before anyone took it out");
+
+        // A boat tied up at its pole is never fetched.
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_claim","x":5,"z":6,"h":1}"#).await);
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"boat_leave","x":5,"z":6,"h":1,"tied":true}"#).await);
+        relay.inner.lock().unwrap().boat.as_mut().unwrap().updated_ms -= 2 * BOAT_FETCH_MS;
+        relay.tick();
+        assert!(relay.inner.lock().unwrap().boat.is_some());
     }
 
     #[test]
