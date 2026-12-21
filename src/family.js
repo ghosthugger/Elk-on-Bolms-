@@ -657,7 +657,9 @@ const FAMILY = (() => {
       drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
-        ENG.draw(b.mesh, M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0)));
+        const Mb = M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0));
+        ENG.draw(b.mesh, Mb);
+        ENG.draw(HUMAN.cranks(), M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(b.h)));   // lying on its side, the pedals wherever they stopped
       }
       if (Math.hypot(eye[0] - toy.x, eye[2] - toy.z) < far) ENG.draw(toyTractor, M4.ch(M4.T(toy.x, Math.max(0.2, hAt(toy.x, toy.z)), toy.z), M4.RY(toy.h)));
       const T = S.targets, R = S.range;
