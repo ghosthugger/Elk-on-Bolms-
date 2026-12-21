@@ -457,6 +457,7 @@ const RACE = (() => {
   #race-hud .spd{font-size:14px;padding:5px 8px}
   #race-hud .spd small{font-size:9px}
   #race-hud .top{top:78px;font-size:13px;padding:6px 10px}
+  #race-hud .arrow{top:128px}
 }
 </style>
 <button class="home" id="rh-home">⟵ Tillbaka till Bolmsö</button>
