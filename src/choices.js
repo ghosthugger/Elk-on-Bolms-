@@ -94,6 +94,8 @@ const CHOICES = (() => {
     if (!m && !enter && !esc) return;
     const box = current();
     if (!box) return;
+    if (enter && t?.tagName === 'BUTTON' && ready(t) &&
+        (box.closest('[data-ck-scope]') || box).contains(t)) return;
     if (esc && box.dataset.ckEsc !== '1') return;   // the minigame handles Esc itself
     let b = null;
     if (m) b = box.querySelector(`button[data-ck="${m[1]}"]`);
