@@ -144,6 +144,7 @@ const BIRDS = (() => {
     root.id = 'birds';
     root.style.cssText = 'position:fixed;inset:0;z-index:55;display:none;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none';
     document.body.appendChild(root);
+    addEventListener('resize', () => { if (st.mode === 'game') drawMask(); });
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel']) root.addEventListener(ev, e => e.stopPropagation());
 
     // ---------- the bird room ----------
@@ -196,13 +197,17 @@ const BIRDS = (() => {
       root.innerHTML = `
         <svg id="bd-view" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
         <svg id="bd-mask" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
-        <div id="bd-credit" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);text-align:center;font:10px system-ui;opacity:.65;padding:0 12px"></div>
-        <div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
-          <span id="bd-round"></span>Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
-        <div id="bd-msg" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;max-width:88%;text-align:center;display:none"></div>
-        <div id="bd-opts" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;max-width:520px;margin:0 auto"></div>
-        <div id="bd-time" style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);max-width:496px;margin:0 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
-        <button id="bd-quit" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ Tillbaka till Bolmsö</button>`;
+        <div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px">
+          <button id="bd-quit" style="font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ Tillbaka till Bolmsö</button>
+          <div style="margin-left:auto;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
+            <span id="bd-round"></span>Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
+          <div id="bd-msg" style="flex-basis:100%;background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;text-align:center;display:none"></div>
+        </div>
+        <div style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:496px;margin:0 auto;display:grid;gap:8px">
+          <div id="bd-credit" style="text-align:center;font:10px system-ui;opacity:.65"></div>
+          <div id="bd-time" style="height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
+          <div id="bd-opts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+        </div>`;
       root.querySelector('#bd-quit').addEventListener('click', exit);
       drawMask();
       if (o.onTerrace) o.onTerrace();
@@ -220,12 +225,11 @@ const BIRDS = (() => {
       st.cx = cx; st.cy = cy;
     }
     function nextRound(delay) {
-      st.bird = null; st.answered = false; st.urbanSaid = false; st.myWrong = false;
-      root.querySelector('#bd-opts').innerHTML = '';
-      root.querySelector('#bd-view').innerHTML = ''; root.querySelector('#bd-view').dataset.sp = '';
       if (st.round >= st.rounds) { timers.after(endGame, 1200); return; }
       timers.after(() => {
         if (st.mode !== 'game') return;
+        st.answered = false; st.urbanSaid = false; st.myWrong = false;
+        root.querySelector('#bd-view').innerHTML = ''; root.querySelector('#bd-view').dataset.sp = '';
         st.round++;
         const sp = order[(st.round - 1) % order.length];
         // where it is in the view and how it moves
@@ -273,6 +277,7 @@ const BIRDS = (() => {
     }
     function endGame() {
       st.mode = 'end';
+      st.bird = null;
       o.onComplete?.();
       const res = st.me > st.urban ? `Du vann ${st.me}–${st.urban} mot Urban!` : st.me < st.urban ? `Urban vann ${st.urban}–${st.me}.` : `Oavgjort, ${st.me}–${st.urban}!`;
       const line = st.me > st.urban ? 'Urban: "Jaså minsann! Du har bättre ögon än jag, älgen. Fast du har ju haft hela livet på dig att titta på fåglar."' : st.me < st.urban ? 'Urban: "Femtio år med kikaren ger utdelning! Vi tar en runda till sen."' : 'Urban: "Jämnt! Då får det bli kaffe på det."';
@@ -326,8 +331,10 @@ const BIRDS = (() => {
         // the photo through the eyepiece: framed by the gear's view, closer with the scope, drifting and shaking a little
         // the whole photo fills the eyepiece (cover), only a little closer with the scope and the camera, so the bird stays in view
         const asp = ph.img.naturalWidth / Math.max(1, ph.img.naturalHeight), k = (1 + (st.gear.zoom - 1) * 0.25) * (0.98 + b.dist * 0.08);
-        let w = st.holeW * k, h = w / asp;
-        if (h < st.holeH * k) { h = st.holeH * k; w = h * asp; }
+        const coverW = st.holeW + 2 * (7 * sh + st.viewR * 0.06);
+        const coverH = st.holeH + 2 * 4 * sh;
+        const w = Math.max(st.holeW * k, st.holeH * k * asp, coverW, coverH * asp);
+        const h = w / asp;
         const dx = Math.sin(b.t * 0.4) * st.viewR * 0.06;
         if (v.dataset.sp !== b.sp.n) { v.dataset.sp = b.sp.n; v.innerHTML = `<image id="bd-img" href="${ph.url}" preserveAspectRatio="xMidYMid slice"/>`; const c = root.querySelector('#bd-credit'); if (c) c.textContent = ph.credit; }
         const im = v.querySelector('#bd-img');

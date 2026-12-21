@@ -54,6 +54,58 @@ test('minigame text: casino copy, birds score line & z-order, and race arrow z-o
     await g.page.waitForFunction(() => document.getElementById('bd-round') && document.getElementById('bd-round').textContent, null, { timeout: 20000 });
     const headRound1 = await g.page.evaluate(() => document.getElementById('bd-round').parentElement.textContent.trim());
     assert.match(headRound1, /^Fågel 1 av \d+ · Älgen 0 – 0 Urban$/, `the score line reads well in round 1: ${JSON.stringify(headRound1)}`);
+    // Answer reveal stays visible instead of being wiped synchronously, and HUD stays isolated on Tab/resize
+    await g.step(1, 1 / 60, true);
+    const correctIdx = await g.page.evaluate(() => window.__birds.st.opts.indexOf(window.__birds.st.bird.sp));
+    await g.page.keyboard.press(`Digit${correctIdx + 1}`);
+    const reveal = await g.page.evaluate(() => {
+      const btns = [...document.querySelectorAll('#bd-opts button')];
+      const { st } = window.__birds;
+      return {
+        count: btns.length,
+        disabled: btns.every(b => b.disabled),
+        correct: btns.filter(b => getComputedStyle(b).backgroundColor === 'rgb(63, 138, 74)').length,
+        score: st.me,
+        answered: st.answered,
+        birdVisible: !!document.querySelector('#bd-view > *'),
+      };
+    });
+    assert.equal(reveal.count, 4, 'all 4 answer buttons stay visible during reveal');
+    assert.equal(reveal.disabled, true, 'answer buttons are disabled during reveal');
+    assert.equal(reveal.correct, 1, 'correct answer is highlighted green');
+    assert.equal(reveal.score, 1, 'score incremented');
+    assert.equal(reveal.answered, true, 'round marked answered during reveal');
+    assert.equal(reveal.birdVisible, true, 'bird stays visible during reveal');
+    for (let i = 0; i < 4; i++) {
+      await g.page.keyboard.press('Tab');
+      const islandFocus = await g.page.evaluate(() => !!document.activeElement.closest('.hud-left,.hud-right,#touch-ui'));
+      assert.equal(islandFocus, false, 'Tab cannot reach hidden island HUD during Birds contest');
+    }
+    const origVp = g.page.viewportSize();
+    for (const vp of [{ width: 390, height: 760 }, { width: 320, height: 568 }]) {
+      await g.page.setViewportSize(vp);
+      await g.page.waitForFunction(w => window.__birds.st.cx === w / 2, vp.width);
+      const lay = await g.page.evaluate(() => {
+        const rect = s => document.querySelector(s).getBoundingClientRect();
+        const quit = rect('#bd-quit'), score = document.getElementById('bd-round').parentElement.getBoundingClientRect();
+        const timer = rect('#bd-time'), opts = rect('#bd-opts');
+        return {
+          headerOverlap: quit.left < score.right && quit.right > score.left && quit.top < score.bottom && quit.bottom > score.top,
+          timerOverlap: timer.bottom > opts.top + 0.5,
+          quitHeight: quit.height,
+          cx: window.__birds.st.cx,
+          cy: window.__birds.st.cy,
+          minimapVisible: document.getElementById('mm').getClientRects().length > 0,
+        };
+      });
+      assert.equal(lay.headerOverlap, false, `${vp.width}x${vp.height}: quit and score overlap`);
+      assert.equal(lay.timerOverlap, false, `${vp.width}x${vp.height}: timer overlaps options`);
+      assert.ok(lay.quitHeight >= 44, `${vp.width}x${vp.height}: quit button >= 44px (${lay.quitHeight})`);
+      assert.equal(lay.cx, vp.width / 2, `${vp.width}x${vp.height}: mask recenters on resize`);
+      assert.ok(Math.abs(lay.cy - vp.height * 0.42) < 1, `${vp.width}x${vp.height}: mask cy updates on resize`);
+      assert.equal(lay.minimapVisible, false, `${vp.width}x${vp.height}: minimap hidden during contest`);
+    }
+    await g.page.setViewportSize(origVp);
     await g.page.evaluate(() => document.getElementById('bd-quit')?.click());
     await g.step(2);
 

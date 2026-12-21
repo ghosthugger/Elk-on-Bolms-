@@ -68,6 +68,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 /* while the bird contest covers the screen with its binocular mask (src/birds.js, z 55),
    its messages must stay readable above the mask, still below the minigame fades (z 60) */
 body.birds-view #warn-stack{z-index:56}
+body:is(.br-hide,.birds-view) :is(.hud-left,.hud-right,#keys-bar,#touch-ui,#reticle){display:none!important}
+body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
+#birds :is(#bd-quit,#bd-again,#bd-room,#bd-out){min-height:44px}
 #arrest-box{display:none;background:#10151ee8;border:2px solid #ff3b30;border-radius:10px;padding:7px 14px;min-width:220px;text-align:center;box-shadow:0 4px 18px #0009}
 #arrest-box.on{display:block}
 #arrest-box .lbl{font-weight:800;font-size:13px;letter-spacing:1px;color:#ff6b6b;margin-bottom:4px}
