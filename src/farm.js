@@ -324,7 +324,7 @@ const FARM = (() => {
       }
     }
 
-    function minimap(P, mx, big, W, H, ex, ez, k = 1) {   // k = canvas pixels per screen pixel
+    function minimap(P, mx, big, W, H, ex, ez, k = 1, labels = null) {   // k = canvas pixels per screen pixel; labels: big-map label round (src/map-labels.js)
       // arrow at the map edge towards the nearest tractor when none is on the map
       if (!GUIDE.getWaypoint()) {
         const [near, nd] = nearest(ex, ez);
@@ -342,6 +342,7 @@ const FARM = (() => {
         mx.strokeStyle = '#fff';
         mx.lineWidth = 1.5;
         const r = (big ? 4 : 3.5) * k;
+        if (labels) MAP_LABELS.marker(labels, x, y, r + 1.5);   // keep labels off the tractors
         mx.lineWidth = 1.5 * k;
         mx.fillRect(x - r, y - r, r * 2, r * 2);
         mx.strokeRect(x - r, y - r, r * 2, r * 2);
