@@ -43,7 +43,7 @@ const STREAM = (() => {
     // ---------- buildings and roads in 512 m groups ----------
     const G = 512;
     const colliders = [];
-    const staticTiles = [];
+    const staticTiles = [], roadPieces = [];
     {
       const groups = new Map();
       const add = (key, kind, item) => {
@@ -76,7 +76,10 @@ const STREAM = (() => {
           bMesh = ENG.mesh(res.geo);
           colliders.push(...res.colliders);
         }
-        if (g.roads.length) rMesh = ENG.mesh(MODELS.buildRoadsGeo(sub, hAt));
+        if (g.roads.length) {
+          roadPieces.push(...g.roads);
+          rMesh = ENG.mesh(MODELS.buildRoadsGeo(sub, hAt));
+        }
         staticTiles.push({ x0: x0 - 30, z0: z0 - 30, x1: x1 + 30, z1: z1 + 30, bMesh, rMesh });
       }
     }
@@ -126,6 +129,15 @@ const STREAM = (() => {
     const TH = new Map();    // 6 m cells -> trees, for trunk collision and the camera (same layout the game already uses)
     const thKey = (x, z) => Math.floor(x / 6) + ',' + Math.floor(z / 6);
     const key = (i, j) => i + ',' + j;
+
+    // The rendered grid splits each square along (0,0) to (1,1), unlike the bilinear height map.
+    function terrainAt(x, z) {
+      const x0 = Math.floor(x / SUB) * SUB, z0 = Math.floor(z / SUB) * SUB;
+      const u = (x - x0) / SUB, v = (z - z0) / SUB;
+      const side = u > v ? hAt(x0 + SUB, z0) : hAt(x0, z0 + SUB);
+      return hAt(x0, z0) * (1 - Math.max(u, v)) + side * Math.abs(u - v) +
+        hAt(x0 + SUB, z0 + SUB) * Math.min(u, v);
+    }
 
     function buildTerrain(t) {
       const g = new Geo();
@@ -340,6 +352,7 @@ const STREAM = (() => {
     }
 
     return { update, drawTerrain, drawTrees, drawFoliage, drawStatic, treesNear, colliders, decodeBiome, biomeAt, TH,
+             terrainAt, roadTopAt: MODELS.createRoadHeight(roadPieces, hAt),
              stats: () => ({ tiles: tiles.size, withTrees: [...tiles.values()].filter(t => t.trees).length }) };
   }
 

@@ -5,6 +5,8 @@
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
+  const doorW = 3.9, doorH = 3.8;
+
   function create(ENG, opts) {
     const { U, B, hAt, inBuilding, say } = opts;
     const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
@@ -15,7 +17,6 @@ const BARN = (() => {
     const HL = B.w / 2, HW = B.d / 2;
     const toLocal = (x, z) => { const dx = x - B.x, dz = z - B.z; return [dx * ux + dz * uz, dx * vx + dz * vz]; };
     const toWorld = (u, v) => [B.x + ux * u + vx * v, B.z + uz * u + vz * v];
-    const doorW = 3.9, doorH = Math.min(3.8, (B.h || 4.2) - 0.35);   // tall enough for an elk standing on the tractor
     const [dcx, dcz] = toWorld(HL, 0);
     const doorY = hAt(dcx, dcz);
     const outward = Math.atan2(ux, uz);   // RY angle that turns local +z to point out of the door
@@ -39,7 +40,6 @@ const BARN = (() => {
     }
     const leafL = ENG.mesh(leafGeo(1)), leafR = ENG.mesh(leafGeo(-1));
     const og = new Geo();
-    og.quad([-doorW / 2, 0, 0], [doorW / 2, 0, 0], [doorW / 2, doorH, 0], [-doorW / 2, doorH, 0], DARK);
     og.box(M4.T(0, doorH + 0.08, 0.02), doorW + 0.3, 0.16, 0.06, WHITE);
     for (const s of [-1, 1]) og.box(M4.T(s * (doorW / 2 + 0.08), doorH / 2, 0.02), 0.16, doorH + 0.1, 0.06, WHITE);
     const opening = ENG.mesh(og);
@@ -147,7 +147,7 @@ const BARN = (() => {
       // around the barn, decide here (the building's own collider is a little bigger than its walls)
       if (Math.abs(u) < HL + 1.6 && Math.abs(v) < HW + 1.6) {
         const interior = Math.abs(u) < HL - 0.5 && Math.abs(v) < HW - 0.7;
-        const doorway = st.open && Math.abs(v) < doorW / 2 - 0.35 && u > HL - 1.2;
+        const doorway = st.open && st.doorA > 0.7 && Math.abs(v) < doorW / 2 - 0.1 && u > HL - 1.2;
         const outside = Math.abs(u) > HL + 0.25 || Math.abs(v) > HW + 0.25;
         if (interior || doorway) return true;
         if (!outside) return false;
@@ -275,20 +275,24 @@ const BARN = (() => {
       tr.steer += (turn * 0.55 / (1 + Math.abs(tr.v) / 9) - tr.steer) * Math.min(1, dt * 5);
       tr.wheel = (tr.wheel || 0) + (turn * 1.6 - (tr.wheel || 0)) * Math.min(1, dt * 6);
       const dh = -tr.v * Math.tan(tr.steer) / 2.1 * dt;
-      const h2 = tr.h + dh;
-      const nx = tr.x + Math.sin(h2) * tr.v * dt, nz = tr.z + Math.cos(h2) * tr.v * dt;
-      const sg = tr.v >= 0 ? 1 : -1;
-      const fx = nx + Math.sin(h2) * 1.9 * sg, fz = nz + Math.cos(h2) * 1.9 * sg;
-      const sx = Math.cos(h2) * 0.8, sz = -Math.sin(h2) * 0.8;
-      const ox = tr.x, oz = tr.z;
-      if (tractorFree(fx, fz) && tractorFree(fx + sx, fz + sz) && tractorFree(fx - sx, fz - sz) && tractorFree(nx, nz)) {
-        tr.x = nx; tr.z = nz; tr.h = h2;
-      } else {
-        if (Math.abs(tr.v) > 4) say('Bonk!', 700);
-        tr.v = -tr.v * 0.2;
+      const ox = tr.x, oz = tr.z, oh = tr.h;
+      // At full throttle a frame can cover 1.8 m, more than the wall collision band.
+      const steps = insideBarn(ox, oz, 4) ? Math.max(1, Math.ceil(Math.abs(tr.v * dt) / 0.4)) : 1;
+      for (let i = 1; i <= steps; i++) {
+        const h = oh + dh * i / steps, sin = Math.sin(h), cos = Math.cos(h);
+        const nx = tr.x + sin * tr.v * dt / steps, nz = tr.z + cos * tr.v * dt / steps;
+        const lead = tr.v >= 0 ? 1.9 : -1.9;
+        const fx = nx + sin * lead, fz = nz + cos * lead;
+        if (!tractorFree(fx, fz) || !tractorFree(fx + cos * 0.8, fz - sin * 0.8) ||
+            !tractorFree(fx - cos * 0.8, fz + sin * 0.8) || !tractorFree(nx, nz)) {
+          if (Math.abs(tr.v) > 4) say('Bonk!', 700);
+          tr.v = -tr.v * 0.2;
+          break;
+        }
+        tr.x = nx; tr.z = nz; tr.h = h;
       }
       followGround();
-      return { dx: tr.x - ox, dz: tr.z - oz, dh };
+      return { dx: tr.x - ox, dz: tr.z - oz, dh: tr.h - oh };
     }
     function followGround() {
       tr.y = groundY();
@@ -317,6 +321,15 @@ const BARN = (() => {
       elk.x = tr.x + sx * 2.4 * s; elk.z = tr.z + sz * 2.4 * s;
       if (insideBarn(elk.x, elk.z, 0.3)) { const [x, z] = toWorld(HL + 3, 0); elk.x = x; elk.z = z; }
       elk.y = groundY() + 0.8; elk.vy = 3;
+    }
+
+    function doorView() {
+      if (!tr.aboard) return null;
+      const [u, v] = toLocal(tr.x, tr.z);
+      if (u < HL - 5 || u > HL + 3.5 || Math.abs(v) > doorW / 2) return null;
+      // Keep the chase view below the lintel until the camera clears the doorway.
+      const [x, z] = toWorld(u - 4, v * 0.5);
+      return { eye: [x, doorY + 3.35, z], tgt: [tr.x, doorY + 1.75, tr.z] };
     }
 
     function draw(eye, shadow) {
@@ -378,7 +391,7 @@ const BARN = (() => {
         mx.fillText('🔑', bx, by);
       }
     }
-    return { door: { x: dcx, z: dcz }, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz }, doorView, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
-  return { create };
+  return { create, doorW, doorH };
 })();

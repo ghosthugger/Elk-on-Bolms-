@@ -27,6 +27,48 @@ const inside = (b, p, pad = 0) => {
   return Math.abs(dx * b.c + dz * b.s) < b.hw - pad && Math.abs(-dx * b.s + dz * b.c) < b.hd - pad;
 };
 
+test('footing: the elk stands on the paved bend at Bollstad, not the ground underneath', async () => {
+  await freshRun();
+  await g.call('teleport', 6.5, 15.5, -1.16);
+  await g.step(20);
+  const { y, road, ground } = await g.page.evaluate(() => {
+    const { x, y, z } = window.__elk;
+    document.getElementById('xmasOff').click();
+    window.__cam({ yaw: 0.65, pitch: 0.11, dist: 6.8 });
+    return { y, road: window.__str.roadTopAt(x, z), ground: window.__hAt(x, z) };
+  });
+  assert.ok(road > ground + 0.07);
+  assert.ok(Math.abs(y - road) < 0.001);
+  await g.shot('road');
+  assert.deepEqual(g.errors, []);
+});
+
+test('hoof clearance: walking and trotting stay above a flat road without losing gallop lift', async () => {
+  const minima = await g.page.evaluate(() => {
+    const player = { x: 0, y: 0, z: 0, h: 0, idle: 0, ramT: 0 };
+    let mesh, matrix;
+    const renderer = createElkRenderer({
+      player, model: SKDATA.elk, M4, debug: { __elkDbg: player }, footing: () => 0,
+      SKIN: { ...SKIN, skin(inst, pose) { SKIN.skin(inst, pose); mesh = inst.sp; } },
+      ENG: { modelTex() {}, bindModelTex() {}, draw(_, m) { matrix = m; } },
+    });
+    return [2, 5, 10].map(sp => Array.from({ length: 16 }, (_, i) => {
+      player.sp = sp; player.ph = i * Math.PI / 8;
+      renderer.drawElk();
+      let low = Infinity;
+      for (let v = 0; v < mesh.length; v += 3) {
+        low = Math.min(low, tp(matrix, mesh.subarray(v, v + 3))[1]);
+      }
+      return low;
+    }));
+  });
+  for (const stride of minima) {
+    assert.ok(Math.min(...stride) >= -0.001, 'no hoof below the road');
+    assert.ok(Math.min(...stride) < 0.01, 'at least one hoof touches down');
+  }
+  assert.ok(Math.max(...minima[2]) > 0.1, 'the gallop still leaves the ground');
+});
+
 test('collision: a house stops the elk, from the front and from the side', async () => {
   const s0 = await freshRun();
   const houses = (await g.call('buildings', s0.elk.x, s0.elk.z, 400)).filter(b => b.hw > 3 && b.hd > 3);
