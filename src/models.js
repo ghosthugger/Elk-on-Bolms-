@@ -527,9 +527,26 @@ const MODELS = (() => {
       const isWhiteWall = b.wall[0] > 0.85 && b.wall[1] > 0.85 && b.wall[2] > 0.80;
       const trim = isWhiteWall ? [0.32, 0.25, 0.20] : [0.95, 0.94, 0.91];
 
+      // Only Urban's barn needs a hollow shell. Cut the same gap through the raised foundation.
+      const barn = WORLD.barnTractor;
+      const tractorBarn = barn && x === barn.x && z === barn.z;
+      function shell(w, d, bottom, height, color) {
+        const y = bottom + height / 2;
+        if (!tractorBarn) {
+          g.box(M4.mul(B, M4.T(0, y, 0)), w, height, d, color);
+          return;
+        }
+        const t = 0.18, end = barn.door * (w - t) / 2, side = (d - BARN.doorW) / 2;
+        for (const sign of [-1, 1]) {
+          g.box(M4.mul(B, M4.T(0, y, sign * (d - t) / 2)), w - 2 * t, height, t, color);
+          g.box(M4.mul(B, M4.T(end, y, sign * (d - side) / 2)), t, height, side, color);
+        }
+        g.box(M4.mul(B, M4.T(-end, y, 0)), t, height, d, color);
+      }
+
       // 1. Stone plinth foundation (stenfot) + corner granite quoins
       g.mat = ENG.MAT.ROCK;
-      g.box(M4.mul(B, M4.T(0, plinthTop - plinthH / 2, 0)), b.w + 0.24, plinthH, b.d + 0.24, stoneMain);
+      shell(b.w + 0.24, b.d + 0.24, plinthTop - plinthH, plinthH, stoneMain);
       g.mat = -1;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         g.box(
@@ -540,7 +557,15 @@ const MODELS = (() => {
 
       // 2. Main walls + corner trim boards (knutbrädor) + eave fascia & drip board
       g.mat = ENG.MAT.WOOD;
-      g.box(M4.mul(B, M4.T(0, wallBaseY + b.h / 2, 0)), b.w, b.h, b.d, b.wall);
+      shell(b.w, b.d, wallBaseY, b.h, b.wall);
+      if (tractorBarn) {
+        const end = barn.door * b.w / 2;
+        const top = hAt(x + c * end, z + s * end) - y1 + BARN.doorH;
+        const h = wallBaseY + b.h - top;
+        g.box(M4.mul(B, M4.T(end - barn.door * 0.09, top + h / 2, 0)), 0.18, h, BARN.doorW, b.wall);
+        // The gables are single-sided. A loft floor hides their backs from inside.
+        g.box(M4.mul(B, M4.T(0, wallBaseY + b.h - 0.06, 0)), b.w - 0.2, 0.12, b.d - 0.2, [0.38, 0.27, 0.17]);
+      }
       g.mat = -1;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         g.box(
@@ -777,8 +802,57 @@ const MODELS = (() => {
     }
   }
 
-  function buildRoadsGeo(WORLD, hAt) {
-    const g = new Geo();
+  // Replay the same road ribbons into a small collision patch, not a second island-sized mesh.
+  function createRoadHeight(roads, hAt) {
+    const pieces = roads.map(road => {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [x, z] of road.p) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      const pad = road.w / 2 + 0.42;
+      return { road, x0: x0 - pad, x1: x1 + pad, z0: z0 - pad, z1: z1 + pad };
+    });
+    // The elk, tractor and family cars can be on different roads in the same frame.
+    const radius = 12, patches = [];
+    function patchAt(x, z) {
+      for (const p of patches) {
+        if (Math.abs(x - p.x) <= radius && Math.abs(z - p.z) <= radius) return p.triangles;
+      }
+      const triangles = [];
+      const nearby = pieces.filter(p => p.x0 <= x + radius && p.x1 >= x - radius &&
+        p.z0 <= z + radius && p.z1 >= z - radius);
+      buildRoadsGeo({ roads: nearby.map(p => p.road) }, hAt, {
+        tri(a, b, c) {
+          if (this.mat === -1) return; // paint isn't a step
+          const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]);
+          const z0 = Math.min(a[2], b[2], c[2]), z1 = Math.max(a[2], b[2], c[2]);
+          if (x0 <= x + radius && x1 >= x - radius && z0 <= z + radius && z1 >= z - radius)
+            triangles.push({ a, b, c, x0, x1, z0, z1 });
+        }
+      });
+      if (patches.length === 8) patches.shift();
+      patches.push({ x, z, triangles });
+      return triangles;
+    }
+    return (x, z) => {
+      let top = null;
+      for (const { a, b, c, x0, x1, z0, z1 } of patchAt(x, z)) {
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+        const bx = b[0] - a[0], bz = b[2] - a[2], cx = c[0] - a[0], cz = c[2] - a[2];
+        const det = bx * cz - bz * cx;
+        if (!det) continue;
+        const u = ((x - a[0]) * cz - (z - a[2]) * cx) / det;
+        const v = ((z - a[2]) * bx - (x - a[0]) * bz) / det;
+        if (u < -1e-8 || v < -1e-8 || u + v > 1.00000001) continue;
+        const y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
+        if (top === null || y > top) top = y;
+      }
+      return top;
+    };
+  }
+
+  function buildRoadsGeo(WORLD, hAt, g = new Geo()) {
     const asphaltCol = [0.31, 0.32, 0.34];
     const shoulderCol = [0.24, 0.25, 0.26];
     const dashCol = [0.87, 0.87, 0.83];
@@ -2085,5 +2159,5 @@ const MODELS = (() => {
     };
   }
 
-  return { buildAll, buildBuildings, buildRoadsGeo };
+  return { buildAll, buildBuildings, buildRoadsGeo, createRoadHeight };
 })();

@@ -1,4 +1,4 @@
-function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving, others, sparkle, debug }) {
+function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving, others, sparkle, debug, footing }) {
   // ---------- Draw Elk ----------
   // ---------- The elk: skinned moose model (src/skin.js) with procedural gaits on top of its idle clip ----------
   const ELKR = SKIN.rig(model), ELKI = SKIN.instance(ELKR, null), ELKP = SKIN.pose(ELKR), ELKIDLE = SKIN.clip(model.clips.idle);
@@ -91,6 +91,30 @@ function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving,
     elkSkinT = -1;   // ELKP was reused for the others: re-pose the player's own elk next frame
   }
 
+  // Group sole vertices once in bind space, before the legs can cross during a stride.
+  const hooves = [[], [], [], []];
+  for (let i = 0; i < ELKR.nV * 3; i += 3) {
+    const p = ELKR.pos;
+    if (p[i + 1] < 10) hooves[(p[i] > 0 ? 1 : 0) + (p[i + 2] > 0 ? 2 : 0)].push(i);
+  }
+
+  function clearHooves(m) {
+    const p = ELKI.sp;
+    let lift = 0;
+    for (const hoof of hooves) {
+      let low = Infinity, v;
+      for (const i of hoof) {
+        const y = m[1] * p[i] + m[5] * p[i + 1] + m[9] * p[i + 2] + m[13];
+        if (y < low) { low = y; v = i; }
+      }
+      const x = m[0] * p[v] + m[4] * p[v + 1] + m[8] * p[v + 2] + m[12];
+      const z = m[2] * p[v] + m[6] * p[v + 1] + m[10] * p[v + 2] + m[14];
+      lift = Math.max(lift, footing(x, z) - low);
+    }
+    // Don't lift the whole elk up a cliff or pull it down during a gallop.
+    m[13] += Math.min(0.25, lift);
+  }
+
   function drawElk() {
     const elk = player;
     const now = performance.now();
@@ -98,7 +122,10 @@ function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving,
     const st = dbg ? { sp: dbg.sp, ph: dbg.ph, swim: !!dbg.swim, wasAirborne: !!dbg.air, idle: dbg.idle || 0, ramT: 0, drivePose: dbg.drive ? { wheel: dbg.wheel || 0 } : null } : elk;
     if (dbg) elkSkinT = -1;
     if (now - elkSkinT > 6) { poseElk(st); SKIN.skin(ELKI, ELKP); elkSkinT = now; }
-    drawElkMesh(worldMatrix(elk, elk.drivePose && isDriving()));
+    const seated = elk.drivePose && isDriving();
+    const m = worldMatrix(elk, seated);
+    if (footing && !seated && !elk.swim && !elk.wasAirborne) clearHooves(m);
+    drawElkMesh(m);
   }
 
   function seatedMatrix(...base) {

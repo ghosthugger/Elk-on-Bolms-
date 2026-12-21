@@ -14,6 +14,21 @@ const createElkRenderer = load('elk-renderer', 'createElkRenderer', {
 });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
+test('road contact follows the mesh across dips, shoulders and square ends', () => {
+  const { createRoadHeight } = load('models', 'MODELS', { ENG: { MAT: { ASPHALT: 1, GRAVEL: 2 } } });
+  const road = createRoadHeight([
+    { n: 'main', w: 4, p: [[0, 0], [4, 0]] },
+    { n: 'track', w: 4, p: [[0, 50], [4, 50]] },
+  ], x => Math.abs(x - 1) * 0.2);
+  // The mesh bridges the dip between x=0 and x=2; paint isn't a bump.
+  close(road(1, 0), 0.28);
+  close(road(1, 2.21), 0.265);
+  assert.equal(road(-0.1, 0), null);
+  close(road(1, 50), 0.31);
+  close(road(1, 52), 0.26);
+  assert.equal(road(1, 52.01), null);
+});
+
 function camera(trees = new Map()) {
   const elk = { x: 0, y: 0, z: 0, h: -Math.PI, sp: 3 };
   const view = createCamera({ elk, trees, hAt: () => 0, SOLID: { hit: () => -1 } });
