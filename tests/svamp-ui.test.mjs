@@ -24,7 +24,7 @@ test('svamp: HUD clears world UI across viewports and result card shows quote wi
       { width: 320, height: 568 },
       { width: 667, height: 375 },
       { width: 640, height: 480 },
-      { width: 661, height: 375 },
+      { width: 741, height: 375 },
     ]) {
       await g.page.setViewportSize(vp);
       await g.step(2, 1 / 60, true);
