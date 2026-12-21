@@ -40,6 +40,7 @@ MODULES = [
     "src/boat-fetch.js",
     "src/barn.js",
     "src/tractor-fetch.js",
+    "src/family-cars.js",
     "src/family.js",
     "src/net.js",
     "src/voice.js",

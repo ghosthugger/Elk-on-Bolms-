@@ -651,6 +651,59 @@ void main() {
     return;
   }
 
+  if (uMd == 11) {
+    // Cars (src/family-cars.js). vU.x = what it is made of: 0 metallic paint under clear lacquer, 1 window glass,
+    // 2 bare metal, 3 rubber and plastic, 4 clear lamp, 5 red lamp, 6 gloss black. They mirror a simple outdoor world:
+    // sky with soft clouds, the sun, a dark line of forest at the horizon and the ground.
+    int mt = int(vU.x + 0.5);
+    vec3 n = normalize(vN);
+    if (dot(n, V) < 0.0) n = normalize(n - V * dot(n, V) * 1.02);
+    float nv = clamp(dot(n, V), 0.0, 1.0);
+    vec3 R = reflect(-V, n);
+    vec3 sky = mix(mix(uFC, vec3(0.93, 0.95, 0.96), 0.55), vec3(0.26, 0.47, 0.78), pow(max(R.y, 0.0), 0.6));
+    vec2 cq = R.xz / (abs(R.y) + 0.35);
+    sky = mix(sky, vec3(0.97, 0.97, 0.95), smoothstep(0.45, 0.75, vnoise(cq * 1.7 + 3.1) * 0.65 + vnoise(cq * 4.1) * 0.35) * 0.7);
+    sky = mix(sky, vec3(0.045, 0.06, 0.12) + vec3(0.05, 0.055, 0.07) * smoothstep(0.5, 0.0, R.y), uXmas);
+    vec3 ground = mix(vec3(0.24, 0.27, 0.17), vec3(0.40, 0.39, 0.34), smoothstep(0.0, -0.7, R.y));
+    ground = mix(ground, vec3(0.10, 0.115, 0.16), uXmas);
+    float az = atan(R.x, R.z);
+    float tree = 0.10 + 0.10 * vnoise(vec2(az * 5.0, 1.0)) + 0.05 * vnoise(vec2(az * 23.0, 4.0));
+    vec3 env = mix(ground, mix(vec3(0.055, 0.085, 0.05), vec3(0.012, 0.016, 0.028), uXmas), smoothstep(-0.05, 0.0, R.y));
+    env = mix(env, sky, smoothstep(tree - 0.03, tree + 0.03, R.y));
+    float sh = shadowAt(vW, n);
+    vec3 sunC = mix(vec3(1.0, 0.95, 0.85), vec3(0.24, 0.28, 0.42), uXmas);
+    float sun = max(dot(R, L), 0.0);
+    vec3 toElk = uEl + vec3(0.0, 1.3, 0.0) - vW;   // at Christmas the shining elk is mirrored too
+    float elkSpec = pow(max(dot(R, normalize(toElk)), 0.0), 40.0) * uXmas * 4.0 / (1.0 + dot(toElk, toElk) * 0.08);
+    vec3 hemi = mix(mix(vec3(0.30, 0.32, 0.27), vec3(0.72, 0.80, 0.92), n.y * 0.5 + 0.5), mix(vec3(0.05, 0.055, 0.08), vec3(0.12, 0.14, 0.22), n.y * 0.5 + 0.5), uXmas);
+    vec3 light = hemi * 0.6 + sunC * max(dot(n, L), 0.0) * 0.85 * sh + evalSpotlight(vW, n) + xmasGlow(vW, n);
+    float fr = pow(1.0 - nv, 5.0), ks = 0.0, gloss = 600.0;
+    vec3 c;
+    if (mt == 2) {
+      c = vC * (env * 0.85 + light * 0.22); ks = 1.0; gloss = 90.0;
+    } else if (mt == 3) {
+      c = vC * light * 1.25 + env * fr * 0.08; ks = 0.05; gloss = 12.0;
+    } else {
+      vec3 base = vC;
+      if (mt == 0) base *= 0.72 + 0.75 * pow(nv, 2.2);   // metallic flakes: deeper towards the edges
+      if (mt == 1) base += vec3(0.025, 0.03, 0.03) * smoothstep(-0.3, 0.6, n.y);
+      float f0 = mt == 0 ? 0.075 : mt == 1 ? 0.10 : mt == 4 ? 0.12 : 0.05;
+      c = base * light;
+      if (mt == 4) c = vC * (light * 0.55 + env * 0.35) + vC * vC * 0.10;
+      if (mt == 5) c += vC * 0.22;
+      c = mix(c, env, f0 + (1.0 - f0) * fr * 0.85);
+      if (mt == 0) c += vC * sunC * pow(sun, 14.0) * 0.55 * sh;   // the wide glow of the flakes round the sharp sun
+      ks = 1.0;
+    }
+    c += sunC * (pow(sun, gloss) * 2.6 + pow(sun, 60.0) * 0.16) * ks * sh * (1.0 - uXmas * 0.6) + vec3(1.0, 0.76, 0.42) * elkSpec * ks;
+    if (uXmas > 0.01) {   // a dusting of snow on what faces up
+      float s = smoothstep(0.93, 0.998, n.y) * smoothstep(0.25, 0.85, vnoise(vW.xz * 1.9) * 0.75 + vnoise(vW.xz * 23.0) * 0.25) * uXmas;
+      if (mt != 1) c = mix(c, vec3(0.88, 0.9, 0.95) * light, s * 0.8);
+    }
+    o = vec4(filmic(mix(c, uFC, smoothstep(uF.x, uF.y, camDist))), 1.0);
+    return;
+  }
+
   if (uMd == 3) {
     // Rich Nordic sky dome with sun disc, halo & drifting procedural clouds
     vec3 dir = -V;
@@ -1541,7 +1594,7 @@ void main() {
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
-    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7 && md !== 10) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
+    if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7 && md !== 10 && md !== 11) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
     gl.bindVertexArray(ms.vao);
     gl.vertexAttrib4f(4, 0, 0, 0, 1);
     gl.vertexAttrib4f(5, tint[0], tint[1], tint[2], 0);
@@ -1583,11 +1636,13 @@ void main() {
     gl.uniform1f(U.uFade, 0);
   }
 
-  function setBlend(enabled, additive = false, depthWrite = true) {
+  // solid: leave the canvas opaque where this is drawn, so the page behind it does not shine through
+  function setBlend(enabled, additive = false, depthWrite = true, solid = false) {
     if (!gl || inShadowPass) return;
     if (enabled) {
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      if (solid) gl.blendFuncSeparate(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      else gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     } else {
       gl.disable(gl.BLEND);
     }

@@ -2240,7 +2240,7 @@
   // the rack and drives up to the barn up at Hjärtstorp; jump in beside the car and you are off to Värnamo.
   const MTBX = FAMX && typeof MTB !== 'undefined' ? MTB.create(ENG, {
     onComplete: () => completed('mtb'),
-    skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, fordMesh: FAMX.fordMesh,
+    skyMesh, models, say: (t, ms) => say(t, ms, true), K, drawElk: drawElkPosed, drawElkSeated, oskar: FAMX.oskar, ford: FAMX.ford,
   }) : null;
   sayGate = () => MTBX && MTBX.active;
   window.__mtb = MTBX;
