@@ -189,6 +189,14 @@ test('a delayed Skip-Bo discard cannot advance a new hand after exit or reset', 
   const click = dataset => root.click({ target: { closest: () => ({ dataset }) } });
   game.start(); length.onclick();
   click({ h: '0' }); click({ d: '0' });
+  const afterDiscard = elements['sb-me'].innerHTML;
+  assert.equal(elements['sb-me'].className, 'me');
+  assert.equal(time.pending.size, 1);
+  click({ h: '0' });
+  assert.equal(elements['sb-me'].innerHTML, afterDiscard, 'the player cannot select another card after discarding');
+  click({ d: '1' });
+  assert.equal(elements['sb-me'].innerHTML, afterDiscard, 'a second discard cannot change the hand');
+  assert.equal(time.pending.size, 1, 'a discard schedules exactly one turn transition');
   const [late] = time.pending;
   game.exit();
   assert.equal(time.pending.size, 0);

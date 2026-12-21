@@ -159,6 +159,7 @@ The people living around the start, as the owner described them. Their exact act
 - **House 10** is **Åsa and Oskar's house**, the upper house at **Hjärtstorp**. The place is called Hjärtstorp, never "Gärdstorp". In the game the house is called "Åsas och Oskars hus" (on the map, in messages and in what people say), never "house 10".
 - If you **enter Åsa and Oskar's house**, you get to play **Skip-Bo** with **Alva and Jonathan**.
 - You go in by **walking up the porch steps to the front door**, facing it. Running past the house, even close to its walls, never takes you inside.
+- Play a card by selecting it and then a pile. Discarding one hand card ends your turn immediately, then Alva and Jonathan take their turns.
 
 ### Minigame: Ladcasinot in the barn at Hjärtstorp
 - Walk up to the lantern on the **southern gable** facing the door. Urban's tractor entrance remains at the north end. The casino waits while Oskar is picking you up.
