@@ -558,6 +558,7 @@
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     ...guideTips,
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+    footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
@@ -569,6 +570,7 @@
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     ...guideTips,
     F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
+    footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
     canInvite: () => activities.canInvite(), invite: tip => { releaseMouse(); activities.invite(tip); }, drawRack: (M, eye) => { if (MTBX) MTBX.drawRack(M, eye); },
@@ -2726,7 +2728,7 @@
       propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
       // The family: where each one is and what they are doing (mode 'bike' or 'mtb' while act is 'move' means riding)
-      family: () => (FAMX ? FAMX.people : []).map(a => ({ name: a.name, x: a.x, z: a.z, h: a.h, s: a.s, mode: a.mode, act: a.act })),
+      family: () => (FAMX ? FAMX.people : []).map(a => ({ name: a.name, x: a.x, z: a.z, h: a.h, s: a.s, mode: a.mode, act: a.act, gy: a.drawnY })),
       apples: () => APPLES.map(a => ({ x: a.x, z: a.z, got: !!a.got })),
       props: t => (Wd.props || []).filter(p => !t || p.t === t).map(p => ({ t: p.t, x: p.x, z: p.z })),
       coronet: () => ({ x: COR_AT.x, z: COR_AT.z }),
