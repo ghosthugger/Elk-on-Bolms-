@@ -135,8 +135,6 @@ const BOAT = (() => {
     }
     function applyRemote(st, dt) {
       b.remoteDriver = st.driver || null;
-      // No position on the shared island means Gösta has taken the boat back to its pole (boat-fetch.js).
-      if (!b.aboard && !st.driver && st.x == null && !atHome()) api.sentHome?.();
       if (b.remoteDriver) {
         b.npc = false;
         if (b.aboard) b.passenger = true;

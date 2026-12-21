@@ -318,6 +318,16 @@ test('when the relay sends the shared boat home, Gösta takes it back to its pol
     assert.ok((await a.call('boat')).aboard);
     await a.page.waitForTimeout(300);
     assert.ok(relay.world.boat?.driver, 'the claim reaches the relay');
+    // Leave it untied out in the bay again: it stays there, it isn't fetched straight away.
+    await a.page.evaluate(([x, z]) => Object.assign(__boat.state, { x, z, v: 0 }), [hm.x, hm.z - 40]);
+    await sendFrame(a);
+    await a.press('Space');
+    await a.page.waitForTimeout(300);
+    await a.step(120);
+    assert.equal((await a.call('boat')).aboard, false);
+    assert.equal(await a.page.evaluate(() => __boat.home()), false, 'the boat stays out');
+    assert.equal(await a.page.evaluate(() => __boat.npc), false, 'Gösta leaves it for now');
+    assert.ok(Number.isFinite(relay.world.boat.x) && !relay.world.boat.driver);
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
 });
