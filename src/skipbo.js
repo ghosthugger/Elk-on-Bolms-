@@ -52,6 +52,7 @@ const SKIPBO = (() => {
 #skipbo .hand{display:flex;gap:6px;justify-content:center;margin-top:8px;min-height:calc(var(--cw)*1.42 + 8px)}
 #skipbo .help{font-size:12px;opacity:.85;text-align:center}
 #skipbo .over{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:56}
+#skipbo.choosing .opps,#skipbo.choosing .mid,#skipbo.choosing .me{visibility:hidden}
 #skipbo .over div{background:#fff;color:#222;border-radius:16px;padding:20px 22px;text-align:center;max-width:320px}
 #skipbo .over button{margin:6px 4px 0}
 </style>
@@ -290,7 +291,7 @@ const SKIPBO = (() => {
         <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button><button id="sb-not">Inte nu</button>`;
       $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'), { esc: true });
       $('sb-not').onclick = () => exit();
-      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
+      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { root.classList.remove('choosing'); $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
     function start(back) {
       returnSpot = back;
@@ -298,11 +299,12 @@ const SKIPBO = (() => {
       if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
+      root.classList.add('choosing');   // the empty board stays hidden behind the invitation card
       chooseLength();
     }
     function reset() {
       timers.clear(); returnSpot = null;
-      active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; G = null;
+      active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; root.classList.remove('choosing'); G = null;
     }
     function exit() {
       const back = returnSpot;
