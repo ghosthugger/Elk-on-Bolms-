@@ -139,8 +139,15 @@ test('bird room is built on entry and reused after restarting', async () => {
   await g.page.evaluate(() => window.__birds.showRoom());
   await g.step(1, 1 / 60, true);
   assert.ok(await g.page.isVisible('#birdroom'));
+  const roomIsolated = await g.page.evaluate(() =>
+    ['siren-edge', 'vignette', 'arrest-box', 'wolf-warn'].every(id => {
+      const el = document.getElementById(id);
+      return getComputedStyle(el).visibility === 'hidden' || el.getClientRects().length === 0;
+    }));
+  assert.ok(roomIsolated, 'island warning/siren/vignette overlays are hidden in the bird room');
   await g.call('restart');
   assert.ok(await g.page.isHidden('#birdroom'));
+  assert.equal(await g.page.evaluate(() => document.body.classList.contains('br-hide')), false, 'br-hide cleared on restart');
   await g.page.evaluate(() => window.__birds.showRoom());
   assert.equal(await g.page.locator('#birdroom').count(), 1);
   await g.page.click('#br-leave');
