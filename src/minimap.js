@@ -60,6 +60,7 @@ function createMinimap({
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (labels) MAP_LABELS.marker(labels, bx, by, 5 * k);
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
@@ -176,11 +177,15 @@ function createMinimap({
       mx.fill();
       mx.stroke();
       if (mmBig) {
+        if (labels) MAP_LABELS.marker(labels, ox2, oy2, 6);
         mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.textAlign = 'left'; mx.textBaseline = 'middle';
         const p = labels ? MAP_LABELS.place(mx, o.name, ox2, oy2, labels) : { x: ox2 + 7, y: oy2 + 4 };
         if (p) { mx.strokeText(o.name, p.x, p.y); mx.fillStyle = '#fff'; mx.fillText(o.name, p.x, p.y); }
         const travel = MPSYNC.travel(o);
-        if (travel && p) { mx.strokeText(travel, p.x, p.y + 14); mx.fillText(travel, p.x, p.y + 14); }
+        if (travel && p) {
+          const tp = labels ? MAP_LABELS.place(mx, travel, ox2, oy2, labels, 8, 18) : { x: p.x, y: p.y + 14 };
+          if (tp) { mx.strokeText(travel, tp.x, tp.y); mx.fillStyle = '#fff'; mx.fillText(travel, tp.x, tp.y); }
+        }
       }
     }
 
@@ -269,7 +274,7 @@ function createMinimap({
       mx.fill(); mx.stroke();
     }
 
-    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T);
+    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T, labels);
 
     // Elk player chevron + subtle camera view cone
     mx.save();

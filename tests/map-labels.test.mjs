@@ -60,3 +60,57 @@ test('labels: the line is pulled inside the panel vertically', () => {
   const bottom = place(ctx, 'Abc', 50, 300);
   assert.equal(bottom.y, 288, 'a text height from the bottom');
 });
+
+test('labels: off-screen markers are skipped instead of clamped to the panel edge', () => {
+  const ctx = MAP_LABELS.open(200, 300, 1);
+  assert.equal(place(ctx, 'North', 50, -500), null, 'off the top edge');
+  assert.equal(place(ctx, 'South', 50, 800), null, 'off the bottom edge');
+  assert.equal(place(ctx, 'West', -5, 150), null, 'off the left edge');
+  assert.equal(place(ctx, 'East', 205, 150), null, 'off the right edge');
+});
+
+test('minimap: off-screen landmarks draw no phantom labels and on-screen labels stay clear', () => {
+  const minimapSrc = readFileSync(new URL('../src/minimap.js', import.meta.url), 'utf8');
+  const drawn = [];
+  const noop = () => {};
+  const fakeMx = {
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'middle',
+    fillRect: noop, drawImage: noop, beginPath: noop, ellipse: noop, arc: noop, fill: noop,
+    stroke: noop, strokeRect: noop, moveTo: noop, lineTo: noop, closePath: noop, save: noop,
+    restore: noop, translate: noop, rotate: noop,
+    measureText: t => ({ width: String(t).length * 6 }),
+    fillText(text, x, y) { drawn.push({ text, x, y, w: String(text).length * 6 }); },
+    strokeText: noop,
+  };
+  let guideReceivedLabels = null;
+  const sandbox = {
+    MAP_LABELS,
+    GUIDE: {
+      getWaypoint: () => null, nearest: () => null, edgeArrow: noop,
+      drawMapOverlay: (P, m, W, H, big, T, lbl) => { guideReceivedLabels = lbl; },
+    },
+    WOLVES: { getMinimapWolves: () => [] },
+    NET: { others: new Map() },
+    MPSYNC: { travel: () => '' },
+    POLICE: { getMinimapEntities: () => ({ cars: [], officers: [], villagers: [] }) },
+  };
+  const createMinimap = runInNewContext(`${minimapSrc}\ncreateMinimap`, sandbox);
+  const drawMap = createMinimap({
+    mm: { width: 300, height: 300, clientWidth: 300 }, mx: fakeMx,
+    mapImg: { complete: true, naturalWidth: 300, naturalHeight: 300 },
+    mmButtons: () => [], Wd: { stream: true }, ox: -5000, oz: -5000, WM: 10000, HM: 10000,
+    elk: { x: 0, z: 0 }, APPLES: [], SANCTUARIES: [{ x: 40, z: 0 }], lootDrops: [],
+    corB: true, COR_AT: { x: 10, z: 0 },           // right next to the elk chevron
+    TANNX: { at: [0, -4000] },                     // kilometres off the top edge
+    FERRYRUN: { st: { x: 440, z: 0 } },            // near the right edge
+  });
+  drawMap(0, 0, true, 900, { x: 0, z: 0 });
+  const texts = drawn.map(d => d.text);
+  assert.ok(!texts.includes('ICA To Go · Qstar'), 'off-screen landmark must not draw a phantom label');
+  assert.ok(guideReceivedLabels, 'guide overlay receives the shared label round');
+  for (const d of drawn) {
+    if (d.text.endsWith('m') || d.text.endsWith('km')) continue;   // scale bar
+    assert.ok(d.x >= 0 && d.x + d.w <= 300, `label "${d.text}" fits horizontally: ${JSON.stringify(d)}`);
+    assert.ok(d.y >= 12 && d.y <= 288, `label "${d.text}" fits vertically: ${JSON.stringify(d)}`);
+  }
+});

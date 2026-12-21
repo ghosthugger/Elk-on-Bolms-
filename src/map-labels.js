@@ -20,6 +20,7 @@ const MAP_LABELS = (() => {
   // 'middle', or null when there is no room anywhere: then the label is
   // skipped rather than drawn over something or cut by the panel edge.
   function place(mx, text, x, y, ctx, gap = 8, dy = 4) {
+    if (x < 0 || x > ctx.W || y < 0 || y > ctx.H) return null;
     const k = ctx.k, w = mx.measureText(text).width, h = 12 * k, pad = 2 * k;
     const ty = Math.max(h, Math.min(ctx.H - h, y + dy * k));
     for (const left of [x + gap * k, x - gap * k - w]) {
