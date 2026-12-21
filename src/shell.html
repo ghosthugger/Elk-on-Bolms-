@@ -161,6 +161,7 @@ body.touch #mp-chat-send{height:42px}
 
 /* Overlays: Intro, Pause, Busted/Wolf/Victory */
 .overlay{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0b1811d8,#08110cee);padding:16px;z-index:30;backdrop-filter:blur(4px);overflow-y:auto}
+#gl-lost{z-index:70}
 .overlay.on{display:grid}
 .card{max-width:460px;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#f6f3ea;color:#1d1d1b;border-radius:16px;padding:24px 24px 20px;border:3px solid #fff;box-shadow:0 14px 48px #000a;position:relative}
 .card h2{font-size:16px;margin:14px 0 6px;color:#2f4d2a}
@@ -202,7 +203,7 @@ body.touch #mp-chat-send{height:42px}
 .stat-box .v{font-size:20px;font-weight:800;color:#1d1d1b}
 .stat-box .k{font-size:11.5px;color:#555;text-transform:uppercase;letter-spacing:.5px}
 .src{font-size:12px;color:#666;margin-top:10px}
-#err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:5px 10px;display:none;z-index:50}
+#err{position:fixed;bottom:0;left:0;right:0;color:#fff;background:#a00;font-size:13px;padding:5px 10px;display:none;z-index:71;pointer-events:none}
 #err:not(:empty){display:block}
 /* Att göra */
 #guide-btn,#guide-wp,#guide-panel button,#guide-map-tip button{cursor:pointer;pointer-events:auto;color:#fff;background:#264d39;border:1px solid #ffffff55;border-radius:10px;font:700 14px system-ui;min-height:44px;padding:7px 13px}

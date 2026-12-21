@@ -225,7 +225,7 @@ The people living around the start, as the owner described them. Their exact act
 ### Controls
 - **Phone:** touch controls.
 - **Desktop:** keyboard and mouse.
-- **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys (and Enter for the first button) pick it. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap. Answers use numbers, never letters such as Y/N, so they work the same in Swedish.
+- **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys pick it. Enter activates the focused choice-screen button, or the first available choice if no such button has focus. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap. Answers use numbers, never letters such as Y/N, so they work the same in Swedish.
 - **Christmas mode** is switched on the start screen or in the pause menu. There is no key for it during play.
 
 ### Minigames work the same way

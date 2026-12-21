@@ -66,6 +66,7 @@ const CASINO = (() => {
   function create(door, askStart, onExit, onWin, onEnter) {
     const root = document.createElement('div');
     root.id = 'casino';
+    root.dataset.ckScope = '';
     root.innerHTML = `<style>
       #casino{position:fixed;inset:0;z-index:65;color:#fff4d8;text-align:center;display:none;
         background:radial-gradient(ellipse at 50% 0%,#ffb54866,transparent 58%),repeating-linear-gradient(90deg,#351d12,#57301c 8px,#412416 76px,#21120c 79px);
@@ -95,6 +96,13 @@ const CASINO = (() => {
       #casino .hidden{background:repeating-linear-gradient(45deg,#70352c,#70352c 3px,#903e30 4px,#903e30 7px);border:2px solid #efdeb8}
       #casino .track{height:28px;position:relative;background:linear-gradient(to right,#833828 35%,#9ddb73 35% 65%,#833828 65%);border:2px solid #e6b968;border-radius:8px;margin:22px 4px}
       #casino .track i{position:absolute;background:white;width:5px;top:-6px;bottom:-6px;box-shadow:0 1px 5px #000}
+      @media(max-height:680px){
+        #casino section{margin:10px auto;padding:10px}
+        #casino h2{font-size:25px;margin:4px 0 8px}
+        #casino p{margin:6px 0}
+        #casino .playing-card{height:48px}
+        #casino nav{margin:8px auto 4px}
+      }
       @media(max-width:600px){#casino .layout{display:block}#casino canvas{width:min(100%,34vh)}
         #casino .menu button{padding:5px;font-size:15px}#casino header{font-size:14px}}
     </style><header><button>⟵ Tillbaka till Bolmsö</button><strong></strong></header><section></section>`;
@@ -122,6 +130,7 @@ const CASINO = (() => {
         onYes: () => { root.style.display = 'block'; lobby(); onEnter?.(); } });
     }
     function exit(message = 'Ute på gården igen. Välkommen tillbaka!') {
+      if (root.contains(document.activeElement)) document.activeElement.blur();
       root.style.display = 'none';
       tab = spin = darts = hand = raid = null;
       onExit(door, message);
@@ -145,8 +154,9 @@ const CASINO = (() => {
     }
     function lobby() {
       tab = 'lobby'; spin = darts = hand = raid = null;
+      const left = Math.ceil(cooldown);
       show('Ladcasinot', '<p>HJÄRTSTORP ❖ BOLMSÖ</p><p>Välkommen, älgen! Vad vill du göra?</p><nav class="menu"></nav>' +
-        (cooldown ? '<p>Kassaskåpet fylls på om ' + Math.ceil(cooldown) + ' sekunder ute på ön.</p>' : ''));
+        (left ? '<p>Kassaskåpet fylls på om ' + left + (left === 1 ? ' sekund' : ' sekunder') + ' ute på ön.</p>' : ''));
       button('Roulette', () => roulette());
       button('Pilkastning', () => dartRoom());
       button('Poker', () => poker());
@@ -156,7 +166,7 @@ const CASINO = (() => {
     function wager() { return stake === 'all' ? treebux : Math.min(stake, treebux); }
     function stakes() {
       const list = [10,25,50,100,'all'].filter(n => n === 'all' || n < treebux);
-      button('Insats: ' + (wager() === treebux ? 'All-in · ' : '') + wager() + ' TB', () => {
+      button('Insats: ' + (treebux > 0 && wager() === treebux ? 'All-in · ' : '') + wager() + ' TB', () => {
         stake = list[(list.indexOf(wager() === treebux ? 'all' : stake) + 1) % list.length];
         if (tab === 'roulette') roulette(); else dartRoom();
       }, '', !treebux);

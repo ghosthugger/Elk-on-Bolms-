@@ -65,6 +65,33 @@ test('southern door requires facing, rearms after declining, and returns the elk
     await g.page.evaluate(() => window.deliverUnlock());
     await outside();
     await knock(); await g.press('Enter');
+    await g.page.locator('#casino .menu [data-ck="3"]').focus();
+    await g.press('Enter');
+    assert.equal((await g.state()).casino.tab, 'poker');
+    await g.page.locator('#casino header button').focus();
+    await g.press('Enter');
+    await outside();
+    await knock(); await g.press('Enter');
+    const recoveryVisible = await g.page.evaluate(() => {
+      const overlay = document.getElementById('gl-lost');
+      const reload = document.getElementById('gl-reload');
+      overlay.classList.add('on');
+      try {
+        const r = reload.getBoundingClientRect();
+        return reload.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      } finally { overlay.classList.remove('on'); }
+    });
+    assert.ok(recoveryVisible, 'graphics recovery button sits above Casino');
+    await g.press('Digit1'); await g.press('Digit3'); await g.press('Digit8');
+    await g.page.locator('#casino select').focus();
+    await g.page.keyboard.press('Escape');
+    assert.ok(await g.page.evaluate(() => !document.activeElement.closest('#casino')));
+    await outside();
+    const beforeMove = (await g.state()).elk;
+    await g.hold(['KeyW'], 0.25);
+    const afterMove = (await g.state()).elk;
+    assert.ok(Math.hypot(afterMove.x - beforeMove.x, afterMove.z - beforeMove.z) > 0.1);
+    await knock(); await g.press('Enter');
     await g.page.locator('#casino header button').click(); await outside();
   }));
 
@@ -97,6 +124,14 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     await g.press('Digit3'); await g.press('Digit3'); await g.press('Enter');
     for (const count of [0,3,4,5]) {
       assert.equal((await state()).poker.count, count);
+      const visible = await g.page.evaluate(() => {
+        const buttons = [...document.querySelectorAll('#casino nav button:enabled')];
+        return buttons.length > 0 && buttons.every(b => {
+          const r = b.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+        });
+      });
+      assert.ok(visible, `poker actions visible at board count ${count}`);
       await g.press('Enter');
     }
     const p = await state();
@@ -174,6 +209,8 @@ test('seeded casino replay, empty purse, board boundaries and hand rankings', as
         pick(3); pick(7); pick(1); // green zero
         casino.frame(2);
         const spin = casino.state();
+        const stakeBtn = document.querySelector('#casino [data-ck="2"]');
+        const emptyStake = { disabled: stakeBtn.disabled, label: stakeBtn.lastChild.textContent };
         pick(4);
         const refill = casino.state();
         pick(2); pick(1);
@@ -197,7 +234,7 @@ test('seeded casino replay, empty purse, board boundaries and hand rankings', as
           [0,1,2,3,4,20,24],
           [8,9,10,11,12,20,24],
         ].map(cards => HOLDEM.best(cards));
-        return { spin, refill, darts, deals, split, scores,
+        return { spin, emptyStake, refill, darts, deals, split, scores,
           hits: [0, 10, 70, 103, 166, 171].map(r => CASINO.hit(0, -r).points),
           zero: Array.from({ length: 8 }, (_, i) => CASINO.payout(0, i, 0)) };
       });
@@ -207,6 +244,7 @@ test('seeded casino replay, empty purse, board boundaries and hand rankings', as
     const a = await replay();
     assert.deepEqual(a, await replay());
     assert.equal(a.spin.treebux, 0); assert.equal(a.refill.treebux, 100);
+    assert.deepEqual(a.emptyStake, { disabled: true, label: 'Insats: 0 TB' });
     assert.deepEqual(a.hits, [50,25,20,60,40,0]);
     assert.deepEqual(a.zero, [0,0,0,0,0,0,36,36]);
     assert.equal(a.split[0], a.split[1]);
