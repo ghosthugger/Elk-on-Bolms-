@@ -130,7 +130,7 @@ const BARN = (() => {
       tr.x = x; tr.z = z; tr.h = outward; tr.v = 0; tr.steer = 0; tr.aboard = false; tr.armed = true;
     }
     function reset() {
-      st.keys = false; st.doorA = 0; st.open = false;
+      st.keys = false; st.doorA = 0; st.open = false; st.lockedMsg = st.awayMsg = false;
       Object.assign(ur, { atCar: false, home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], d: 0, dir: 1, tx: P[0][0], tz: P[0][1], talkCd: 0, wait: 0 });
       parkTractor();
       tr.remoteDriver = null; tr.wheel = tr.roll = tr.pitch = 0;
@@ -141,6 +141,22 @@ const BARN = (() => {
     function insideBarn(x, z, pad) {
       const [u, v] = toLocal(x, z);
       return Math.abs(u) < HL + pad && Math.abs(v) < HW + pad;
+    }
+    // Replace the solid building box only for a walking elk crossing the north doorway
+    // or already inside. Keep the other walls solid even at galloping speed.
+    function walkInside(elk, x, z) {
+      if (st.doorA < 0.7 || !insideBarn(elk.x, elk.z, 2)) return null;
+      const [fromU, fromV] = toLocal(elk.x, elk.z);
+      const [u, v] = toLocal(x, z);
+      const gap = doorW / 2 - 0.45;
+      const throughDoor = Math.abs(v) < gap && Math.abs(fromV) < gap;
+      if (fromU >= HL) {
+        if (!throughDoor || u > HL + 1) return null;
+        return [x, z];
+      }
+      if (fromU <= -HL || Math.abs(fromV) >= HW) return null;
+      return toWorld(Math.max(-HL + 0.65, throughDoor ? u : Math.min(u, HL - 0.65)),
+        Math.max(-HW + 0.65, Math.min(HW - 0.65, v)));
     }
     function tractorFree(x, z) {
       const [u, v] = toLocal(x, z);
@@ -247,18 +263,25 @@ const BARN = (() => {
       const dd = Math.hypot(elk.x - dcx, elk.z - dcz);
       if (st.keys && !st.open && dd < 9 && started) {
         st.open = true;
-        say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
+        if (insideBarn(tr.x, tr.z, 0)) say('Du låser upp ladporten med Urbans nycklar. Gå in och kliv upp på traktorn!', 4500);
       }
       if (!st.open && !st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara nere vid sjön eller uppe hos Åsa och Oskar.', 4000); }
-      if (dd > 15) st.lockedMsg = false;
+      if (dd > 15) st.lockedMsg = st.awayMsg = false;
+      if (started && st.open && !tr.aboard && dd < 7 && !st.awayMsg && !insideBarn(tr.x, tr.z, 0)) {
+        st.awayMsg = true;
+        const distance = Math.round(Math.hypot(tr.x - elk.x, tr.z - elk.z));
+        const where = tr.remoteDriver ? 'En annan älg kör traktorn.' : 'Traktorn står parkerad utanför ladan.';
+        say(`${where} Se 🚜 på kartan (${distance} m).`, 5000);
+      }
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
       // climbing onto the tractor
       if (!tr.aboard && started) {
         const td = Math.hypot(elk.x - tr.x, elk.z - tr.z);
         if (td > 6) tr.armed = true;
-        const reachable = !insideBarn(tr.x, tr.z, 0) || st.open;
-        if (tr.armed && reachable && (td < 2.6 || (insideBarn(tr.x, tr.z, 0) && dd < 3.2))) {
+        const parkedInside = insideBarn(tr.x, tr.z, 0);
+        const reachable = parkedInside ? st.open && insideBarn(elk.x, elk.z, 0) : !insideBarn(elk.x, elk.z, 0);
+        if (tr.armed && reachable && td < (parkedInside ? 1.6 : 2.6)) {
           tr.armed = false;
           if (tr.remoteDriver) { say('En annan älg kör traktorn just nu!', 2400); return; }
           tr.aboard = true;
@@ -323,8 +346,23 @@ const BARN = (() => {
       elk.y = groundY() + 0.8; elk.vy = 3;
     }
 
-    function doorView() {
-      if (!tr.aboard) return null;
+    function doorView(yaw) {
+      if (!tr.aboard) {
+        if (!elkNow || !st.open || !insideBarn(elkNow.x, elkNow.z, 3)) return null;
+        const [eu, ev] = toLocal(elkNow.x, elkNow.z);
+        // Look past the antlers while approaching the parked tractor.
+        if (eu > HL - 2 && Math.abs(ev) < doorW / 2 && Math.cos(yaw - outward) > 0.9) {
+          const [x, z] = toWorld(eu + 4, 1.6);
+          const [tx, tz] = toWorld(eu - 1.5, 0.4);
+          return { eye: [x, doorY + 3.4, z], tgt: [tx, doorY + 1.55, tz] };
+        }
+        if (!insideBarn(elkNow.x, elkNow.z, 0)) return null;
+        const [u, v] = toLocal(elkNow.x + 4 * Math.sin(yaw), elkNow.z + 4 * Math.cos(yaw));
+        const throughDoor = Math.abs(v) < doorW / 2 - 0.2;
+        const [x, z] = toWorld(Math.max(-HL + 0.4, throughDoor ? u : Math.min(u, HL - 0.4)),
+          Math.max(-HW + 0.4, Math.min(HW - 0.4, v)));
+        return { eye: [x, doorY + 3.4, z], tgt: [elkNow.x, elkNow.y + 1.8, elkNow.z] };
+      }
       const [u, v] = toLocal(tr.x, tr.z);
       if (u < HL - 5 || u > HL + 3.5 || Math.abs(v) > doorW / 2) return null;
       // Keep the chase view below the lintel until the camera clears the doorway.
@@ -384,14 +422,15 @@ const BARN = (() => {
         mx.fillStyle = '#3d7bff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5;
         mx.beginPath(); mx.arc(x, y, r + 1.5, 0, 7); mx.fill(); mx.stroke();
       }
-      if (st.keys) {
-        const [bx, by] = P2(dcx, dcz);
+      if (st.keys || st.open) {
+        const away = st.open && !insideBarn(tr.x, tr.z, 0);
+        const [bx, by] = away ? P2(tr.x, tr.z) : P2(dcx, dcz);
         mx.font = `${Math.round((big ? 16 : 13) * (k || 1) * 0.6)}px system-ui,sans-serif`;
         mx.textAlign = 'center'; mx.textBaseline = 'middle';
-        mx.fillText('🔑', bx, by);
+        mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    return { door: { x: dcx, z: dcz }, doorView, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create, doorW, doorH };
 })();

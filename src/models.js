@@ -563,6 +563,8 @@ const MODELS = (() => {
         const top = hAt(x + c * end, z + s * end) - y1 + BARN.doorH;
         const h = wallBaseY + b.h - top;
         g.box(M4.mul(B, M4.T(end - barn.door * 0.09, top + h / 2, 0)), 0.18, h, BARN.doorW, b.wall);
+        // The gables are single-sided. A loft floor hides their backs from inside.
+        g.box(M4.mul(B, M4.T(0, wallBaseY + b.h - 0.06, 0)), b.w - 0.2, 0.12, b.d - 0.2, [0.38, 0.27, 0.17]);
       }
       g.mat = -1;
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

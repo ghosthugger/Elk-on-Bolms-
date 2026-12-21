@@ -60,7 +60,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
   - inside the road bend west of Hjärtstorp.
 
 ### Urban, the barn and the tractor
-- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk up to the opening to climb aboard. Drive out through the open doors, not through the walls.
+- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
 

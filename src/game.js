@@ -1542,7 +1542,7 @@
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
     // Building OBB collisions + Full Island Landmark OBB colliders (Bolmsöbron barrier/rails, Ferry gate/hull, Church)
-    [nx, nz] = SOLID.pushOut(BLD, nx, nz);
+    [nx, nz] = BARNX?.walkInside(elk, nx, nz) ?? SOLID.pushOut(BLD, nx, nz);
     [nx, nz] = SOLID.pushOut(ISLAND_COLS, nx, nz, 0.55, b => {
       if (b.msg && borderWarnCd <= 0) {
         borderWarnCd = 3.2;
@@ -2339,7 +2339,7 @@
     if (STR) STR.update(elk.x, elk.z);
     window.__farm = FARMX; window.__str = STR;
 
-    const { tgt, eye } = camera.compute(dt, window.__camLook || BARNX?.doorView() || (BDX?.onTerrace && TERRACE_INFO));
+    const { tgt, eye } = camera.compute(dt, window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO));
 
     if (BOATX && !session.paused) {
       BOATX.update(dt);

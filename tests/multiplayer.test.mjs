@@ -256,6 +256,16 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     await rejoined.call('restart');
     assert.ok(distance(await rejoined.call('barn'), relay.world.barn) < 0.001);
     assert.ok(await rejoined.page.evaluate(() => Math.hypot(__barn.tractor.pitch, __barn.tractor.roll) > 0.01));
+    const door = await rejoined.page.evaluate(() => __barn.door);
+    await rejoined.call('teleport', door.x + door.ux * 6, door.z + door.uz * 6, door.h + Math.PI);
+    await rejoined.step(1);
+    assert.match(await rejoined.page.textContent('#msg'), /parkerad utanför ladan/);
+    await rejoined.seconds(1);
+    await rejoined.hold(['KeyW'], 1.5);
+    const { elk } = await rejoined.state();
+    assert.ok((elk.x - door.x) * door.ux + (elk.z - door.z) * door.uz < -1, 'the empty barn is walkable');
+    assert.equal((await rejoined.call('barn')).aboard, false);
+    assert.ok(distance(await rejoined.call('barn'), relay.world.barn) < 0.001, 'no duplicate tractor after restart');
     assert.deepEqual(rejoined.errors, []);
   } finally { await rejoined.close(); }
 });
