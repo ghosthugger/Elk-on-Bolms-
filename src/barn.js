@@ -5,6 +5,8 @@
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
+  const doorW = 3.9, doorH = 3.8;
+
   function create(ENG, opts) {
     const { U, B, hAt, inBuilding, say } = opts;
     const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
@@ -15,7 +17,6 @@ const BARN = (() => {
     const HL = B.w / 2, HW = B.d / 2;
     const toLocal = (x, z) => { const dx = x - B.x, dz = z - B.z; return [dx * ux + dz * uz, dx * vx + dz * vz]; };
     const toWorld = (u, v) => [B.x + ux * u + vx * v, B.z + uz * u + vz * v];
-    const doorW = 3.9, doorH = Math.min(3.8, (B.h || 4.2) - 0.35);   // tall enough for an elk standing on the tractor
     const [dcx, dcz] = toWorld(HL, 0);
     const doorY = hAt(dcx, dcz);
     const outward = Math.atan2(ux, uz);   // RY angle that turns local +z to point out of the door
@@ -39,7 +40,6 @@ const BARN = (() => {
     }
     const leafL = ENG.mesh(leafGeo(1)), leafR = ENG.mesh(leafGeo(-1));
     const og = new Geo();
-    og.quad([-doorW / 2, 0, 0], [doorW / 2, 0, 0], [doorW / 2, doorH, 0], [-doorW / 2, doorH, 0], DARK);
     og.box(M4.T(0, doorH + 0.08, 0.02), doorW + 0.3, 0.16, 0.06, WHITE);
     for (const s of [-1, 1]) og.box(M4.T(s * (doorW / 2 + 0.08), doorH / 2, 0.02), 0.16, doorH + 0.1, 0.06, WHITE);
     const opening = ENG.mesh(og);
@@ -133,7 +133,7 @@ const BARN = (() => {
       tr.x = x; tr.z = z; tr.h = outward; tr.v = 0; tr.steer = 0; tr.aboard = false; tr.armed = true;
     }
     function reset() {
-      st.keys = false; st.doorA = 0; st.open = false;
+      st.keys = false; st.doorA = 0; st.open = false; st.lockedMsg = st.awayMsg = false;
       Object.assign(ur, { atCar: false, home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], d: 0, dir: 1, tx: P[0][0], tz: P[0][1], talkCd: 0, wait: 0 });
       parkTractor();
       tr.remoteDriver = null; tr.wheel = tr.roll = tr.pitch = 0;
@@ -145,12 +145,28 @@ const BARN = (() => {
       const [u, v] = toLocal(x, z);
       return Math.abs(u) < HL + pad && Math.abs(v) < HW + pad;
     }
+    // Replace the solid building box only for a walking elk crossing the north doorway
+    // or already inside. Keep the other walls solid even at galloping speed.
+    function walkInside(elk, x, z) {
+      if (st.doorA < 0.7 || !insideBarn(elk.x, elk.z, 2)) return null;
+      const [fromU, fromV] = toLocal(elk.x, elk.z);
+      const [u, v] = toLocal(x, z);
+      const gap = doorW / 2 - 0.45;
+      const throughDoor = Math.abs(v) < gap && Math.abs(fromV) < gap;
+      if (fromU >= HL) {
+        if (!throughDoor || u > HL + 1) return null;
+        return [x, z];
+      }
+      if (fromU <= -HL || Math.abs(fromV) >= HW) return null;
+      return toWorld(Math.max(-HL + 0.65, throughDoor ? u : Math.min(u, HL - 0.65)),
+        Math.max(-HW + 0.65, Math.min(HW - 0.65, v)));
+    }
     function tractorFree(x, z) {
       const [u, v] = toLocal(x, z);
       // around the barn, decide here (the building's own collider is a little bigger than its walls)
       if (Math.abs(u) < HL + 1.6 && Math.abs(v) < HW + 1.6) {
         const interior = Math.abs(u) < HL - 0.5 && Math.abs(v) < HW - 0.7;
-        const doorway = st.open && Math.abs(v) < doorW / 2 - 0.35 && u > HL - 1.2;
+        const doorway = st.open && st.doorA > 0.7 && Math.abs(v) < doorW / 2 - 0.1 && u > HL - 1.2;
         const outside = Math.abs(u) > HL + 0.25 || Math.abs(v) > HW + 0.25;
         if (interior || doorway) return true;
         if (!outside) return false;
@@ -250,18 +266,25 @@ const BARN = (() => {
       const dd = Math.hypot(elk.x - dcx, elk.z - dcz);
       if (st.keys && !st.open && dd < 9 && started) {
         st.open = true;
-        say('Du låser upp ladporten med Urbans nycklar. Där inne står en gammal grå traktor! Gå in och kliv upp.', 4500);
+        if (insideBarn(tr.x, tr.z, 0)) say('Du låser upp ladporten med Urbans nycklar. Gå in och kliv upp på traktorn!', 4500);
       }
       if (!st.open && !st.keys && dd < 5 && started && !st.lockedMsg) { st.lockedMsg = true; say('Ladporten är låst. Urban har nycklarna, han brukar vara nere vid sjön eller uppe hos Åsa och Oskar.', 4000); }
-      if (dd > 15) st.lockedMsg = false;
+      if (dd > 15) st.lockedMsg = st.awayMsg = false;
+      if (started && st.open && !tr.aboard && dd < 7 && !st.awayMsg && !insideBarn(tr.x, tr.z, 0)) {
+        st.awayMsg = true;
+        const distance = Math.round(Math.hypot(tr.x - elk.x, tr.z - elk.z));
+        const where = tr.remoteDriver ? 'En annan älg kör traktorn.' : 'Traktorn står parkerad utanför ladan.';
+        say(`${where} Se 🚜 på kartan (${distance} m).`, 5000);
+      }
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
       // climbing onto the tractor
       if (!tr.aboard && started) {
         const td = Math.hypot(elk.x - tr.x, elk.z - tr.z);
         if (td > 6) tr.armed = true;
-        const reachable = !insideBarn(tr.x, tr.z, 0) || st.open;
-        if (tr.armed && reachable && (td < 2.6 || (insideBarn(tr.x, tr.z, 0) && dd < 3.2))) {
+        const parkedInside = insideBarn(tr.x, tr.z, 0);
+        const reachable = parkedInside ? st.open && insideBarn(elk.x, elk.z, 0) : !insideBarn(elk.x, elk.z, 0);
+        if (tr.armed && reachable && td < (parkedInside ? 1.6 : 2.6)) {
           tr.armed = false;
           if (tr.remoteDriver) { say('En annan älg kör traktorn just nu!', 2400); return; }
           tr.aboard = true;
@@ -278,20 +301,24 @@ const BARN = (() => {
       tr.steer += (turn * 0.55 / (1 + Math.abs(tr.v) / 9) - tr.steer) * Math.min(1, dt * 5);
       tr.wheel = (tr.wheel || 0) + (turn * 1.6 - (tr.wheel || 0)) * Math.min(1, dt * 6);
       const dh = -tr.v * Math.tan(tr.steer) / 2.1 * dt;
-      const h2 = tr.h + dh;
-      const nx = tr.x + Math.sin(h2) * tr.v * dt, nz = tr.z + Math.cos(h2) * tr.v * dt;
-      const sg = tr.v >= 0 ? 1 : -1;
-      const fx = nx + Math.sin(h2) * 1.9 * sg, fz = nz + Math.cos(h2) * 1.9 * sg;
-      const sx = Math.cos(h2) * 0.8, sz = -Math.sin(h2) * 0.8;
-      const ox = tr.x, oz = tr.z;
-      if (tractorFree(fx, fz) && tractorFree(fx + sx, fz + sz) && tractorFree(fx - sx, fz - sz) && tractorFree(nx, nz)) {
-        tr.x = nx; tr.z = nz; tr.h = h2;
-      } else {
-        if (Math.abs(tr.v) > 4) say('Bonk!', 700);
-        tr.v = -tr.v * 0.2;
+      const ox = tr.x, oz = tr.z, oh = tr.h;
+      // At full throttle a frame can cover 1.8 m, more than the wall collision band.
+      const steps = insideBarn(ox, oz, 4) ? Math.max(1, Math.ceil(Math.abs(tr.v * dt) / 0.4)) : 1;
+      for (let i = 1; i <= steps; i++) {
+        const h = oh + dh * i / steps, sin = Math.sin(h), cos = Math.cos(h);
+        const nx = tr.x + sin * tr.v * dt / steps, nz = tr.z + cos * tr.v * dt / steps;
+        const lead = tr.v >= 0 ? 1.9 : -1.9;
+        const fx = nx + sin * lead, fz = nz + cos * lead;
+        if (!tractorFree(fx, fz) || !tractorFree(fx + cos * 0.8, fz - sin * 0.8) ||
+            !tractorFree(fx - cos * 0.8, fz + sin * 0.8) || !tractorFree(nx, nz)) {
+          if (Math.abs(tr.v) > 4) say('Bonk!', 700);
+          tr.v = -tr.v * 0.2;
+          break;
+        }
+        tr.x = nx; tr.z = nz; tr.h = h;
       }
       followGround();
-      return { dx: tr.x - ox, dz: tr.z - oz, dh };
+      return { dx: tr.x - ox, dz: tr.z - oz, dh: tr.h - oh };
     }
     function followGround() {
       tr.y = groundY();
@@ -320,6 +347,30 @@ const BARN = (() => {
       elk.x = tr.x + sx * 2.4 * s; elk.z = tr.z + sz * 2.4 * s;
       if (insideBarn(elk.x, elk.z, 0.3)) { const [x, z] = toWorld(HL + 3, 0); elk.x = x; elk.z = z; }
       elk.y = groundY() + 0.8; elk.vy = 3;
+    }
+
+    function doorView(yaw) {
+      if (!tr.aboard) {
+        if (!elkNow || !st.open || !insideBarn(elkNow.x, elkNow.z, 3)) return null;
+        const [eu, ev] = toLocal(elkNow.x, elkNow.z);
+        // Look past the antlers while approaching the parked tractor.
+        if (eu > HL - 2 && Math.abs(ev) < doorW / 2 && Math.cos(yaw - outward) > 0.9) {
+          const [x, z] = toWorld(eu + 4, 1.6);
+          const [tx, tz] = toWorld(eu - 1.5, 0.4);
+          return { eye: [x, doorY + 3.4, z], tgt: [tx, doorY + 1.55, tz] };
+        }
+        if (!insideBarn(elkNow.x, elkNow.z, 0)) return null;
+        const [u, v] = toLocal(elkNow.x + 4 * Math.sin(yaw), elkNow.z + 4 * Math.cos(yaw));
+        const throughDoor = Math.abs(v) < doorW / 2 - 0.2;
+        const [x, z] = toWorld(Math.max(-HL + 0.4, throughDoor ? u : Math.min(u, HL - 0.4)),
+          Math.max(-HW + 0.4, Math.min(HW - 0.4, v)));
+        return { eye: [x, doorY + 3.4, z], tgt: [elkNow.x, elkNow.y + 1.8, elkNow.z] };
+      }
+      const [u, v] = toLocal(tr.x, tr.z);
+      if (u < HL - 5 || u > HL + 3.5 || Math.abs(v) > doorW / 2) return null;
+      // Keep the chase view below the lintel until the camera clears the doorway.
+      const [x, z] = toWorld(u - 4, v * 0.5);
+      return { eye: [x, doorY + 3.35, z], tgt: [tr.x, doorY + 1.75, tr.z] };
     }
 
     function draw(eye, shadow) {
@@ -376,14 +427,15 @@ const BARN = (() => {
         mx.fillStyle = '#3d7bff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5;
         mx.beginPath(); mx.arc(x, y, r + 1.5, 0, 7); mx.fill(); mx.stroke();
       }
-      if (st.keys) {
-        const [bx, by] = P2(dcx, dcz);
+      if (st.keys || st.open) {
+        const away = st.open && !insideBarn(tr.x, tr.z, 0);
+        const [bx, by] = away ? P2(tr.x, tr.z) : P2(dcx, dcz);
         mx.font = `${Math.round((big ? 16 : 13) * (k || 1) * 0.6)}px system-ui,sans-serif`;
         mx.textAlign = 'center'; mx.textBaseline = 'middle';
-        mx.fillText('🔑', bx, by);
+        mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    return { door: { x: dcx, z: dcz }, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; } };
   }
-  return { create };
+  return { create, doorW, doorH };
 })();
