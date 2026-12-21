@@ -157,12 +157,73 @@ test('bird room is built on entry and reused after restarting', async () => {
 
 test('MTB renders the driver and rider on first use', async () => {
   await freshRun();
-  await g.page.evaluate(() => window.__mtb.start());
+  await g.page.evaluate(() => {
+    document.getElementById('siren-edge').classList.add('on');
+    document.getElementById('vignette').classList.add('on');
+    window.__mtb.start();
+  });
   await g.until(s => s.minigame === 'mtb', 'drive to start');
   await g.step(1, 1 / 60, true);
+  assert.ok(await g.page.evaluate(() => ['siren-edge', 'vignette'].every(id => document.getElementById(id).style.display === 'none')), 'siren and vignette hidden during MTB');
   await g.page.evaluate(() => window.__mtb._go('trail'));
   await g.step(1, 1 / 60, true);
+  // Pump track counts 3 full laps after the 3m rollout crossing, not 2 laps + 3m
+  const crossings = await g.page.evaluate(() => {
+    const m = window.__mtb;
+    m._go('pump');
+    const e = m._PE, o = m._PO, len = e.s + 3, dt = 1 / 60;
+    for (let i = 0; i < 240 && m._st.phase === 'count'; i++) m._pumpStep(dt);
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      e.s = o.s = len - 0.001; e.v = o.v = 6;
+      m._pumpStep(dt);
+      out.push({ lap: e.lap, laps: e.laps.length, finished: e.finished, oskarLap: o.lap, oskarFinished: o.finished });
+    }
+    return out;
+  });
+  assert.deepEqual(crossings, [
+    { lap: 0, laps: 0, finished: false, oskarLap: 0, oskarFinished: false },
+    { lap: 1, laps: 1, finished: false, oskarLap: 1, oskarFinished: false },
+    { lap: 2, laps: 2, finished: false, oskarLap: 2, oskarFinished: false },
+    { lap: 3, laps: 3, finished: true, oskarLap: 3, oskarFinished: true },
+  ]);
+  // Narrow HUD layout checks (no extra browser boot)
+  const origVp = g.page.viewportSize();
+  await g.page.setViewportSize({ width: 390, height: 760 });
+  const hudCheck = await g.page.evaluate(() => {
+    const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const rect = s => document.querySelector(s).getBoundingClientRect();
+    window.__mtb._go('menu');
+    const menuHomeHidden = getComputedStyle(document.getElementById('mh-home')).display === 'none';
+    window.__mtb._go('trail');
+    document.getElementById('mh-gap').textContent = 'Oskar före 12,3 s';
+    const trail = {
+      homeTop: hits(rect('#mh-home'), rect('#mh-top')),
+      topSpd: hits(rect('#mh-top'), rect('#mtb-hud .spd')),
+      spdProg: hits(rect('#mtb-hud .spd'), rect('#mh-prog')),
+    };
+    window.__mtb._go('pump');
+    const keys = rect('#mh-keys'), meter = rect('#mh-meter');
+    const desktopKeysFit = keys.left >= 0 && keys.right <= innerWidth && !hits(keys, meter);
+    document.body.classList.add('touch');
+    const touchPumpClear = !hits(rect('#mh-meter'), rect('#mh-p'));
+    document.body.classList.remove('touch');
+    return { menuHomeHidden, trail, desktopKeysFit, touchPumpClear };
+  });
+  await g.page.setViewportSize(origVp);
+  assert.equal(hudCheck.menuHomeHidden, true, 'duplicate Home button hidden on arrival menu');
+  assert.equal(hudCheck.trail.homeTop, false, '390px trail: Home clears Top');
+  assert.equal(hudCheck.trail.topSpd, false, '390px trail: Top clears Speed');
+  assert.equal(hudCheck.trail.spdProg, false, '390px trail: Speed clears Progress bar');
+  assert.equal(hudCheck.desktopKeysFit, true, '390px desktop pump: keys bar fits and clears meter');
+  assert.equal(hudCheck.touchPumpClear, true, '390px touch pump: PUMPA clears meter');
   await g.call('restart');
+  assert.ok(await g.page.evaluate(() => {
+    const ok = ['siren-edge', 'vignette'].every(id => document.getElementById(id).style.display !== 'none');
+    document.getElementById('siren-edge').classList.remove('on');
+    document.getElementById('vignette').classList.remove('on');
+    return ok;
+  }), 'siren and vignette restored after MTB restart');
   assert.deepEqual(g.errors, []);
 });
 

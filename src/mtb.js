@@ -26,11 +26,11 @@ const MTB = (() => {
     let seed = 7771;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const $ = id => document.getElementById(id);
-    const fmtT = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+    const fmtT = window.fmt;
     const fmtD = d => (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1).replace('.', ',') + ' s';
     const lsGet = k => { try { return +(localStorage.getItem(k) || 0) || 0; } catch (e) { return 0; } };   // private browsing can throw
-    const best = { trail: lsGet('mtbBestTrail'), pump: lsGet('mtbBestPump') };
-    function saveBest(k, t) { if (!best[k] || t < best[k]) { best[k] = t; try { localStorage.setItem(k === 'trail' ? 'mtbBestTrail' : 'mtbBestPump', t.toFixed(2)); } catch (e) {} return true; } return false; }
+    const best = { trail: lsGet('mtbBestTrail'), pump: lsGet('mtbBestPump3') };
+    function saveBest(k, t) { if (!best[k] || t < best[k]) { best[k] = t; try { localStorage.setItem(k === 'trail' ? 'mtbBestTrail' : 'mtbBestPump3', t.toFixed(2)); } catch (e) {} return true; } return false; }
 
     // A cylinder from point a to point b (radius r1 at a, r2 at b)
     function tube(g, a, b, r1, r2, seg, col) {
@@ -813,16 +813,16 @@ const MTB = (() => {
 #mtb-hud .spd{position:absolute;right:16px;top:10px;background:rgba(18,30,20,.74);padding:8px 12px;border-radius:12px;font-size:22px;font-weight:800;text-align:right}
 #mtb-hud .spd small{font-size:11px;font-weight:600;opacity:.85;display:block}
 #mtb-hud .home{position:absolute;left:12px;top:10px;pointer-events:auto;background:#2f4d2a;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px}
-#mtb-hud .prog{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:min(60vw,420px);height:8px;border-radius:4px;background:rgba(0,0,0,.45)}
+#mtb-hud .prog{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:min(60vw,420px);height:8px;border-radius:4px;background:rgba(0,0,0,.45)}
 #mtb-hud .prog i{position:absolute;top:-5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid #fff}
 #mtb-hud .warn{position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#c62;color:#fff;padding:6px 14px;border-radius:10px;font-weight:900;font-size:18px;display:none}
 #mtb-hud .big{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6);white-space:nowrap;text-align:center}
 #mtb-hud .big small{display:block;font-size:22px;font-weight:700}
-#mtb-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(18,30,20,.62);padding:5px 10px;border-radius:9px;font-size:12px;white-space:nowrap}
+#mtb-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(18,30,20,.62);padding:5px 10px;border-radius:9px;font-size:12px;width:max-content;max-width:calc(100vw - 16px);white-space:normal;text-align:center}
 #mtb-hud .meter{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:300px;height:78px;background:rgba(18,30,20,.62);border-radius:12px;display:none}
 #mtb-hud .tb{position:absolute;bottom:22px;width:78px;height:78px;border-radius:50%;background:rgba(18,30,20,.55);border:3px solid rgba(255,255,255,.75);pointer-events:auto;touch-action:none;font-weight:900;font-size:15px;display:none;align-items:center;justify-content:center;color:#fff}
 #mtb-hud .tb.on{background:rgba(255,210,58,.75);color:#222}
-#mtb-hud .panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(18,30,20,.92);padding:20px 24px;border-radius:16px;text-align:center;pointer-events:auto;display:none;width:min(88vw,430px);box-sizing:border-box}
+#mtb-hud .panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(18,30,20,.92);padding:20px 24px;border-radius:16px;text-align:center;pointer-events:auto;display:none;width:min(88vw,430px);max-height:calc(100dvh - 16px);overflow-y:auto;box-sizing:border-box}
 #mtb-hud .panel h2{margin:0 0 4px;font-size:22px}
 #mtb-hud .panel p{margin:6px 0 10px;font-size:14px;line-height:1.35;opacity:.92}
 #mtb-hud .panel button{display:block;width:100%;margin:8px 0 0;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:15px;background:#ffd23a;color:#222;text-align:left}
@@ -842,6 +842,18 @@ body.mtb-on #mp-chat{display:none!important}
 body.touch #mtb-hud .keys{display:none}
 body.touch #mtb-hud .tb{display:flex}
 body.touch #mtb-hud .meter{bottom:112px}
+@media (max-width:640px){
+  body:not(.touch) #mtb-hud .meter{bottom:76px}
+}
+@media (max-width:620px){
+  #mtb-hud .home{left:8px;top:8px;padding:8px 10px}
+  #mtb-hud .spd{right:8px;top:8px;font-size:18px;padding:6px 9px}
+  #mtb-hud .top{top:64px;font-size:14px;padding:6px 12px}
+  #mtb-hud .prog{top:120px}
+  #mtb-hud .warn{top:140px}
+  body.mtb-on #warn-stack{top:184px}
+  body.touch #mtb-hud .meter{bottom:154px}
+}
 </style>
 <button class="home" id="mh-home">⟵ Tillbaka till Bolmsö</button>
 <div class="top" id="mh-top"><span id="mh-title">Svarta SM-banan</span> · <span id="mh-time">0:00.0</span><small id="mh-sub"></small></div>
@@ -879,7 +891,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-p').style.visibility = p ? 'visible' : 'hidden';
       $('mh-meter').style.display = p ? 'block' : 'none';
       $('mh-prog').style.display = t ? 'block' : 'none';
-      for (const id of ['mh-top', 'mh-keys']) $(id).style.display = t || p ? '' : 'none';
+      for (const id of ['mh-home', 'mh-top', 'mh-keys']) $(id).style.display = t || p ? '' : 'none';
       document.querySelector('#mtb-hud .spd').style.display = t || p ? '' : 'none';
       $('mh-keys').textContent = t ? 'A/D eller ←/→ styr · S/↓ bromsar · Mellanslag hoppar (i hoppen blir det backflip!) · Esc hem'
         : 'Håll mellanslag (eller ↓) för att trycka ner i nedförslutet och i doseringarna, släpp i uppförslutet · Esc hem';
@@ -892,7 +904,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     const st = { active: false, mode: 'none', phase: '', leaving: false, onExit: null, t: 0 };
     let cam = null;
     function hideWorldUI(hide) {
-      for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) {
+      for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status', 'siren-edge', 'vignette']) {
         const el = $(id); if (!el) continue;
         if (hide) { el.dataset.mtbHide = el.style.display; el.style.display = 'none'; } else if (el.dataset.mtbHide !== undefined) el.style.display = el.dataset.mtbHide;
       }
@@ -909,7 +921,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       fadeTo(() => {
         st.active = true; st.starting = false; st.mode = 'drive'; drv.t = 0; drv.armed = false; hud.style.display = 'block'; hideWorldUI(true); showButtons('none'); document.body.classList.add('mtb-on');
-        $('mh-panel').style.display = 'none'; $('mh-home').style.display = 'none';
+        $('mh-panel').style.display = 'none';
       });
     }
     function toVarnamo() {
@@ -917,7 +929,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       fadeTo(() => { st.leaving = false; showMenu(true); }, 'En timme senare… Borgen Outdoor, Värnamo');
     }
     function showMenu(first) {
-      st.mode = 'menu'; st.phase = ''; cam = null; showButtons('none'); $('mh-home').style.display = ''; $('mh-cap').style.display = 'none'; $('mh-warn').style.display = 'none';
+      st.mode = 'menu'; st.phase = ''; cam = null; showButtons('none'); $('mh-cap').style.display = 'none'; $('mh-warn').style.display = 'none';
       if (!PT) buildPump();
       const b = (k, t) => best[k] ? ' · ditt rekord ' + fmtT(best[k]) : '';
       const P = $('mh-panel');
@@ -1206,8 +1218,8 @@ body.touch #mtb-hud .meter{bottom:112px}
       if (!PT) buildPump();
       st.mode = 'pump'; st.phase = 'count'; st.t = 0; st.count = 3.4; cam = null;
       $('mh-panel').style.display = 'none'; showButtons('pump'); $('mh-title').textContent = 'Pumptracken';
-      Object.assign(PE, { s: PT.L - 3, v: 0, p: 0, lap: 0, time: 0, lapT: 0, laps: [], finished: false, wheel: 0, good: 0, bad: 0, lastS: PT.L - 3, msgCd: 0, praise: 0 });
-      Object.assign(PO, { s: PT.L - 3, v: 0, p: 0, lap: 0, time: 0, finished: false, wheel: 0, crank: 0, lastS: PT.L - 3 });
+      Object.assign(PE, { s: PT.L - 3, v: 0, p: 0, lap: -1, time: 0, lapT: 0, laps: [], finished: false, wheel: 0, good: 0, bad: 0, lastS: PT.L - 3, msgCd: 0, praise: 0 });
+      Object.assign(PO, { s: PT.L - 3, v: 0, p: 0, lap: -1, time: 0, finished: false, wheel: 0, crank: 0, lastS: PT.L - 3 });
       say('Oskar: "På pumptracken trampar man inte. Tryck ner i nedförslutet efter varje vall och i doseringarna, och släpp upp i uppförslutet. Tre varv!"', 6500);
     }
     function lapCross(r, prevS) { return prevS > PT.L - 4 && r.s >= PT.L ? true : (prevS < 4 && prevS > r.s); }
@@ -1226,7 +1238,15 @@ body.touch #mtb-hud .meter{bottom:112px}
           const prev = PE.s;
           const sl = pumpStep(PE, inp.push ? 1 : 0, 1.0, h);
           PE.time += h;
-          if (PE.s >= PT.L) { PE.s -= PT.L; PE.lap++; PE.laps.push(PE.time - PE.lapT); PE.lapT = PE.time; if (PE.lap >= LAPS) finishPump(); else { big('VARV ' + (PE.lap + 1) + ' / ' + LAPS + '<small>' + fmtT(PE.laps[PE.laps.length - 1]) + '</small>', 1200); } }
+          if (PE.s >= PT.L) {
+            PE.s -= PT.L; PE.lap++;
+            if (PE.lap > 0) {
+              PE.laps.push(PE.time - PE.lapT);
+              if (PE.lap >= LAPS) finishPump();
+              else big('VARV ' + (PE.lap + 1) + ' / ' + LAPS + '<small>' + fmtT(PE.laps[PE.laps.length - 1]) + '</small>', 1200);
+            }
+            PE.lapT = PE.time;
+          }
           if (inp.push && Math.abs(sl) > 0.08) { if (sl < 0) PE.good += h; else PE.bad += h; }
         } else { pumpStep(PE, 0, 1, h); if (PE.s >= PT.L) PE.s -= PT.L; PE.v *= 1 - h * 0.6; }
         // Oskar: he has the rhythm in his body
@@ -1268,7 +1288,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     function hudPump() {
       $('mh-time').textContent = fmtT(PE.time);
       $('mh-kmh').textContent = Math.round(PE.v * 3.6);
-      $('mh-sub').textContent = 'Varv ' + Math.min(LAPS, PE.lap + 1) + ' / ' + LAPS + (best.pump ? ' · rekord ' + fmtT(best.pump) : '');
+      $('mh-sub').textContent = 'Varv ' + clamp(PE.lap + 1, 1, LAPS) + ' / ' + LAPS + (best.pump ? ' · rekord ' + fmtT(best.pump) : '');
       if (st.phase === 'run' || st.phase === 'done') {
         const dE = PE.lap * PT.L + PE.s, dO = PO.lap * PT.L + PO.s, gap = (dO - dE) / Math.max(2, PO.v);
         $('mh-gap').textContent = 'Oskar ' + (gap > 0 ? 'före ' : 'efter ') + Math.abs(gap).toFixed(1).replace('.', ',') + ' s';
