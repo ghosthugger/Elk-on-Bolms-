@@ -190,6 +190,8 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
       entry.game.quit();
       return true;
     },
+    // the big map can stay open during a minigame played out in the world with mouse look (kantarell picking)
+    allowsMap() { return !!current()?.mouseLook; },
     blocksMouseLook() {
       return room?.active || entries.some(({ game, mouseLook }) => !mouseLook && (game.active || game.starting));
     },

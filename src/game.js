@@ -1115,6 +1115,11 @@
       if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
       return;
     }
+    // Esc closes the big map first, also while picking kantareller (where Esc otherwise leaves the minigame)
+    if (e.code === 'Escape' && !e.repeat && mmBig && activities.allowsMap() && !session.paused && !CHOICES.asking) {
+      if (GUIDE.getMapTip()) GUIDE.closeMapTip(); else setMapBig(false);
+      return;
+    }
     if (activities.key(e)) return;
     const tgt = e.target;
     if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
@@ -2299,6 +2304,8 @@
   const mapImg = new Image();
   const guideAvailable = () => session.live && !ENG.contextLost() && !chatOpen && !activities.current() && !CHOICES.asking &&
     !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
+  // the big map is open whenever the guide could be, and while picking kantareller, where it shows the clusters left
+  const mapAvailable = () => guideAvailable() || (session.live && !ENG.contextLost() && !chatOpen && !CHOICES.asking && activities.allowsMap());
   GUIDE.init({
     elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
     wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
@@ -2334,7 +2341,7 @@
     const dt = frameTime.advance(rawDt);
     if (!session.paused) T += dt;
     netTick(dt);
-    if (mmBig && !guideAvailable()) setMapBig(false);
+    if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
     const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
     if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }

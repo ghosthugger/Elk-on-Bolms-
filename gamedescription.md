@@ -197,6 +197,8 @@ The people living around the start, as the owner described them. Their exact act
 - **The winner is the one who picked the most, measured in volume**, so bigger kantareller are better.
 - The kantareller **grow in clusters**. It is **fast to pick in the centre of a cluster**, but **slower once the easy ones in the middle are taken**.
 - The kantareller **vary in size**; the ones in a cluster are **typically of similar size**.
+- While picking, **M opens the big map** (as everywhere else on the island) to show where the clusters left are and where Lisa and Åsa are. **Esc closes the map first**; Esc with the map closed leaves the minigame.
+- **Lisa and Åsa never walk through the elk or pick right under it.** They step round it, leave the kantareller the elk is standing over or picking to the elk, and keep from standing inside each other.
 
 ### Minigame: bird watching with Urban
 - If you go onto the **terrace** of the start house and **walk through its door**, you come into a **room filled with cameras, binoculars and bird-watching tubes (spotting scopes)**.
