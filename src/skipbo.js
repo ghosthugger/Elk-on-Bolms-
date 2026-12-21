@@ -290,7 +290,7 @@ const SKIPBO = (() => {
         <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button><button id="sb-not">Inte nu</button>`;
       $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'), { esc: true });
       $('sb-not').onclick = () => exit();
-      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
+      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = ''; $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
     }
     function start(back) {
       returnSpot = back;
@@ -298,11 +298,13 @@ const SKIPBO = (() => {
       if (document.pointerLockElement) document.exitPointerLock();   // the cards are played with the mouse
       talk('Alva', 'Hej älgen! Kom och sätt dig, vi spelar Skip-Bo.');
       G = null; $('sb-opps').innerHTML = ''; $('sb-mid').innerHTML = ''; $('sb-me').innerHTML = ''; $('sb-help').textContent = '';
+      for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = 'hidden';   // the empty board stays hidden behind the invitation card
       chooseLength();
     }
     function reset() {
       timers.clear(); returnSpot = null;
       active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; G = null;
+      for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = '';
     }
     function exit() {
       const back = returnSpot;
