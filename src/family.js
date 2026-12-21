@@ -19,17 +19,8 @@ const FAMILY = (() => {
 
     // ---------- meshes ----------
     const SKIN = [0.93, 0.77, 0.65];
-    const SADDLE = { y: 0.885, z: -0.3 };   // top of the bikes' saddle, where the riders sit
-    const BB = { y: 0.31, z: -0.1, r: 0.16 };  // bottom bracket and crank length: the riders' feet follow the pedals
-    const crankMs = (() => {   // cranks and pedals, turned by HUMAN.pedalAt's angle (left pedal at the bottom at 0)
-      const g = new Geo(), BLK = [0.07, 0.07, 0.08];
-      g.cyl(M4.ch(M4.RZ(Math.PI / 2), M4.T(0, -0.08, 0)), 0.09, 0.09, 0.012, 16, [0.3, 0.3, 0.32]);   // chainring
-      for (const s of [-1, 1]) {
-        g.box(M4.T(s * 0.09, -s * BB.r / 2, 0), 0.02, BB.r, 0.03, BLK);
-        g.box(M4.T(s * 0.14, -s * BB.r, 0), 0.09, 0.02, 0.08, BLK);
-      }
-      return ENG.mesh(g);
-    })();
+    const CB = HUMAN.CITY_BIKE;   // the city bike's saddle and bottom bracket: the riders sit there and pedal
+    const SADDLE = { y: CB.seat[0], z: CB.seat[1] }, BB = { y: CB.bb[0], z: CB.bb[1], r: CB.r };
     function bikeGeo(frame, fat) {
       const g = new Geo(), BLK = [0.07, 0.07, 0.08];
       const tw = fat ? 0.07 : 0.04;
@@ -643,7 +634,7 @@ const FAMILY = (() => {
       if (riding) {
         const Mb = M4.ch(M4.T(a.x, gy, a.z), M4.RY(a.h));
         ENG.draw(a.ride || a.bike, Mb);
-        ENG.draw(crankMs, M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(now * 7)));   // same angle as the legs (animFor)
+        ENG.draw(HUMAN.cranks(), M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(now * 7)));   // same angle as the legs (animFor)
       }
       else if (toyDrive) y = gy + 0.3 - 0.5 * a.s;
       else if (inBoat) y = gy + 0.3 - 0.5 * a.s;
@@ -666,7 +657,9 @@ const FAMILY = (() => {
       drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
-        ENG.draw(b.mesh, M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0)));
+        const Mb = M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0));
+        ENG.draw(b.mesh, Mb);
+        ENG.draw(HUMAN.cranks(), M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(b.h)));   // lying on its side, the pedals wherever they stopped
       }
       if (Math.hypot(eye[0] - toy.x, eye[2] - toy.z) < far) ENG.draw(toyTractor, M4.ch(M4.T(toy.x, Math.max(0.2, hAt(toy.x, toy.z)), toy.z), M4.RY(toy.h)));
       const T = S.targets, R = S.range;

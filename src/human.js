@@ -225,5 +225,21 @@ const HUMAN = (() => {
     }
   }
 
-  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride, pedalAt };
+  // The ordinary city bike that the family (src/family.js) and Urban (src/barn.js) ride: the top of its saddle
+  // (seat, as given to seatAt and ride), its bottom bracket and its crank length, in the bike's own space
+  const CITY_BIKE = { seat: [0.885, -0.3], bb: [0.31, -0.1], r: 0.16 };
+  // Its cranks, pedals and chainring, drawn at the bottom bracket and turned by the same angle as ride()'s crank
+  let crankMs = null;
+  function cranks() {
+    if (crankMs) return crankMs;
+    const g = new Geo(), BLK = [0.07, 0.07, 0.08], r = CITY_BIKE.r;
+    g.cyl(M4.ch(M4.RZ(Math.PI / 2), M4.T(0, -0.08, 0)), 0.09, 0.09, 0.012, 16, [0.3, 0.3, 0.32]);   // chainring
+    for (const s of [-1, 1]) {
+      g.box(M4.T(s * 0.09, -s * r / 2, 0), 0.02, r, 0.03, BLK);
+      g.box(M4.T(s * 0.14, -s * r, 0), 0.09, 0.02, 0.08, BLK);
+    }
+    return (crankMs = ENG.mesh(g));
+  }
+
+  return { make, update, draw, handMat, rx, rz, ry, life, init, SEAT, seatAt, ride, pedalAt, CITY_BIKE, cranks };
 })();

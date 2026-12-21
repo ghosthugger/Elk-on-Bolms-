@@ -101,9 +101,12 @@ const BARN = (() => {
     }
     bg.box(M4.ch(M4.T(0, 0.55, -0.05), M4.RX(0.25)), 0.04, 0.04, 0.95, FR);
     bg.box(M4.ch(M4.T(0, 0.55, -0.28), M4.RX(-0.5)), 0.04, 0.5, 0.04, FR);
-    bg.box(M4.T(0, 0.86, -0.3), 0.16, 0.05, 0.24, BLK);        // saddle
+    // the same frame as the family's bikes (src/family.js bikeGeo), so he sits and pedals the same way
+    const CB = HUMAN.CITY_BIKE, SADDLE = { y: CB.seat[0], z: CB.seat[1] }, BB = { y: CB.bb[0], z: CB.bb[1], r: CB.r };
+    bg.box(M4.T(0, SADDLE.y - 0.025, SADDLE.z), 0.16, 0.05, 0.24, BLK);   // saddle
     bg.box(M4.ch(M4.T(0, 0.62, 0.42), M4.RX(0.3)), 0.04, 0.6, 0.04, FR);
     bg.box(M4.T(0, 0.95, 0.5), 0.52, 0.04, 0.04, BLK);         // handlebar
+    for (const sx of [-1, 1]) bg.box(M4.ch(M4.T(sx * 0.245, 0.962, 0.41), M4.RX(0.14)), 0.04, 0.04, 0.2, BLK);   // swept-back grips
     bg.box(M4.T(0, 0.7, 0.6), 0.28, 0.16, 0.2, [0.6, 0.45, 0.25]);   // basket
     const bike = ENG.mesh(bg);
 
@@ -392,11 +395,8 @@ const BARN = (() => {
         const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
         if (!shadow) {
           const dt = Math.min(0.1, now - (ur.lastAnim || now)); ur.lastAnim = now;
-          const rx = HUMAN.rx;
-          HUMAN.update(urbanH, ur.state === 'bike' ? { dt, clip: 'sit', fn: (P, J) => {
-            rx(P, J.spine_01, 0.25);
-            for (const [k, ph] of [['l', 0], ['r', Math.PI]]) { const c = Math.sin(ur.ph + ph); rx(P, J['thigh_' + k], -0.1 + c * 0.35); rx(P, J['calf_' + k], -0.15 - c * 0.35); rx(P, J['upperarm_' + k], 0.4); rx(P, J['lowerarm_' + k], 0.35); }
-          } } : ur.wait <= 0 && !moving ? (() => {
+          HUMAN.update(urbanH, ur.state === 'bike' ? { dt, clip: 'sit',
+            fn: (P, J) => HUMAN.ride(P, J, { h: urbanH, bar: 'city', crank: ur.ph, bike: { seat: [SADDLE.y, SADDLE.z], bb: [BB.y, BB.z], r: BB.r, s: 1 } }) } : ur.wait <= 0 && !moving ? (() => {
             // standing around: weight shifts, glances, fidgets, waves at the elk, steps back if it crowds him
             const lf = HUMAN.life(urbanH, { x: ur.x, z: ur.z, h: ur.h, ex: elkNow ? elkNow.x : undefined, ez: elkNow ? elkNow.z : undefined, now, seed: 11 });
             if (lf.back > 0 && elkNow) { const dx = ur.x - elkNow.x, dz = ur.z - elkNow.z, L = Math.hypot(dx, dz) || 1; const mx = dx / L * lf.back * dt, mz = dz / L * lf.back * dt; ur.x += mx; ur.z += mz; ur.tx += mx; ur.tz += mz; }
@@ -406,13 +406,18 @@ const BARN = (() => {
         if (ur.state === 'bike') {
           const Bm = M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h));
           ENG.draw(bike, Bm);
-          HUMAN.draw(urbanH, M4.ch(M4.T(ur.x, gy + 0.36, ur.z), M4.RY(ur.h), M4.T(0, 0, -0.22)), dist, shadow);
+          ENG.draw(HUMAN.cranks(), M4.ch(Bm, M4.T(0, BB.y, BB.z), M4.RX(ur.ph)));
+          // the seat of his trousers on top of the saddle
+          const M = M4.ch(Bm, HUMAN.seatAt(SADDLE.y, SADDLE.z, 1));
+          HUMAN.draw(urbanH, M, dist, shadow);
+          if (!shadow) ur.drawn = { Bm, M };   // for tests/riders.test.mjs
         } else {
           HUMAN.draw(urbanH, M4.ch(M4.T(ur.x, gy, ur.z), M4.RY(ur.h)), dist, shadow);
           // his bike leans against the house wall nearby
           const hs = U.homes[ur.home];
           const [bx, bz] = [(hs[0] + homeSpot(ur.home)[0]) / 2, (hs[1] + homeSpot(ur.home)[1]) / 2];
-          ENG.draw(bike, M4.ch(M4.T(bx, Math.max(0.2, hAt(bx, bz)), bz), M4.RY(0.7), M4.RZ(0.12)));
+          const Mp = M4.ch(M4.T(bx, Math.max(0.2, hAt(bx, bz)), bz), M4.RY(0.7), M4.RZ(0.12));
+          ENG.draw(bike, Mp); ENG.draw(HUMAN.cranks(), M4.ch(Mp, M4.T(0, BB.y, BB.z)));
         }
       }
     }
@@ -430,7 +435,7 @@ const BARN = (() => {
         mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    return { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, tractor: tr, get aboard() { return tr.aboard; } };
+    return { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; } };
   }
   return { create, doorW, doorH };
 })();

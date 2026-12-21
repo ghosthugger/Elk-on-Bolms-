@@ -2704,6 +2704,20 @@
       ferry: () => FERRYRUN && ({ ...FERRYRUN.st }),
       boat: () => BOATX && ({ ...BOATX.getSyncState(), aboard: BOATX.aboard, passenger: BOATX.state.passenger }),
       barn: () => BARNX?.getSyncState(),
+      // Urban gets on his bike at once (bike: true), or: where his hands, seat and feet were when he was last drawn on it
+      urbanBike(bike) {
+        const ur = BARNX && BARNX.urban;
+        if (!ur) return null;
+        if (bike) { ur.state = 'bike'; ur.drawn = null; ur.dir = ur.home === 0 ? 1 : -1; ur.d = ur.home === 0 ? 0 : 1; ur.wait = 0; return { x: ur.x, z: ur.z, h: ur.h }; }
+        if (!ur.drawn) return { state: ur.state, x: ur.x, z: ur.z, h: ur.h };
+        // in the bike's own space: x to the right, y up from the ground, z forward
+        const { Bm, M } = ur.drawn, toBike = W => {
+          const dx = W[12] - Bm[12], dy = W[13] - Bm[13], dz = W[14] - Bm[14];
+          return [dx * Bm[0] + dy * Bm[1] + dz * Bm[2], dx * Bm[4] + dy * Bm[5] + dz * Bm[6], dx * Bm[8] + dy * Bm[9] + dz * Bm[10]];
+        };
+        const hands = ['l', 'r'].map(s => toBike(HUMAN.handMat(BARNX.urbanPerson, M, s)));
+        return { state: ur.state, x: ur.x, z: ur.z, h: ur.h, origin: toBike(M), hands, frame: BARNX.bikeFrame };
+      },
       propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
       // The family: where each one is and what they are doing (mode 'bike' or 'mtb' while act is 'move' means riding)

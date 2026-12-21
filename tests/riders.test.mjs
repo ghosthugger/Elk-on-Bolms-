@@ -89,3 +89,44 @@ test('riders: people sit on the saddle, hold the handlebar and keep their feet o
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });
+
+test('riders: Urban sits on the saddle of his own bike, hands on the grips', async () => {
+  const g = await openGame();
+  try {
+    await g.start();
+    const ur = await g.call('urbanBike', true);
+    assert.ok(ur, 'Urban is in the game');
+    await g.seconds(3);
+    const at = await g.call('urbanBike');
+    // look at him from the side, the elk far enough away that he keeps riding
+    const sx = Math.cos(at.h), sz = -Math.sin(at.h), ex = at.x - sx * 9, ez = at.z - sz * 9;
+    const toUrban = Math.atan2(at.x - ex, at.z - ez);
+    await g.call('teleport', ex, ez, toUrban);
+    await g.page.evaluate(yaw => window.__cam({ yaw, pitch: 0.12, dist: 4 }), toUrban + Math.PI + 0.4);   // past the antlers
+    // draw frames until he has blended into the riding pose (the blend follows the real clock)
+    let r = null;
+    for (let i = 0, prev = null; i < 30; i++) {
+      await g.step(3, 1 / 60, true);
+      r = await g.call('urbanBike');
+      const k = JSON.stringify(r.hands && r.hands.map(h => h.map(v => v.toFixed(2))));
+      if (k === prev) break;
+      prev = k;
+    }
+    console.log('# Urban on his bike, hands (m, bike space):', JSON.stringify(r.hands.map(h => h.map(v => +v.toFixed(3)))));
+    assert.equal(r.state, 'bike', 'Urban is on his bike');
+    assert.ok(r.origin, 'Urban was drawn on his bike');
+    const { SADDLE } = r.frame;
+    // the seat of his trousers on the top of the saddle: the rig's origin sits HUMAN.SEAT below and behind it
+    const SEAT = await g.page.evaluate(() => HUMAN.SEAT);
+    const seat = [r.origin[0], r.origin[1] + SEAT.y, r.origin[2] + SEAT.z];
+    assert.ok(Math.abs(seat[0]) < 0.01 && Math.abs(seat[1] - SADDLE.y) < 0.01 && Math.abs(seat[2] - SADDLE.z) < 0.01,
+      `seat at ${seat.map(v => v.toFixed(2))}, saddle top at (0, ${SADDLE.y}, ${SADDLE.z})`);
+    // hands on the swept-back grips (x ±0.245, y 0.96, z 0.31..0.51)
+    for (const [i, h] of r.hands.entries()) {
+      const d = Math.hypot(Math.abs(h[0]) - 0.24, h[1] - (SADDLE.y + 0.085), h[2] - (SADDLE.z + 0.62));
+      assert.ok(d < 0.13, `Urban's ${i ? 'right' : 'left'} hand is ${d.toFixed(2)} m from the grip`);
+    }
+    await g.shot('urban-rider');
+    assert.deepEqual(g.errors, [], 'JavaScript errors');
+  } finally { await g.close(); }
+});
