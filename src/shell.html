@@ -65,6 +65,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 @keyframes edgeFlash{0%{box-shadow:inset 0 0 70px 6px #ff2d2044}100%{box-shadow:inset 0 0 70px 6px #1e7aff44}}
 
 #warn-stack{position:fixed;left:50%;top:14%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;z-index:12}
+/* while the bird contest covers the screen with its binocular mask (src/birds.js, z 55),
+   its messages must stay readable above the mask, still below the minigame fades (z 60) */
+body.birds-view #warn-stack{z-index:56}
 #arrest-box{display:none;background:#10151ee8;border:2px solid #ff3b30;border-radius:10px;padding:7px 14px;min-width:220px;text-align:center;box-shadow:0 4px 18px #0009}
 #arrest-box.on{display:block}
 #arrest-box .lbl{font-weight:800;font-size:13px;letter-spacing:1px;color:#ff6b6b;margin-bottom:4px}
@@ -72,7 +75,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 #arrest-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff3b30,#2b7fff)}
 #wolf-warn{display:none;background:#2a1111e8;border:2px solid #ff7b3b;border-radius:10px;padding:5px 14px;font-weight:800;font-size:13px;letter-spacing:.6px;color:#ffbe8a;box-shadow:0 4px 14px #0008}
 #wolf-warn.on{display:block}
-#msg{background:#fffffff2;color:#1b1d1b;padding:9px 18px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transform:translateY(-8px);transition:.22s;text-align:center;max-width:86vw;border-bottom:4px solid var(--red);box-shadow:0 6px 20px #0006}
+#msg{background:#ffffff;color:#1b1d1b;padding:9px 18px;border-radius:12px;font-weight:700;font-size:15px;opacity:0;transform:translateY(-8px);transition:.22s;text-align:center;max-width:86vw;border-bottom:4px solid var(--red);box-shadow:0 6px 20px #0006}
 #msg.on{opacity:1;transform:translateY(0)}
 
 /* Desktop keybind bar & Mobile touch controls */

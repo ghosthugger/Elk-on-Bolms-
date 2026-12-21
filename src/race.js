@@ -431,7 +431,7 @@ const RACE = (() => {
     hud.id = 'race-hud';
     hud.innerHTML = `
 <style>
-#race-hud{position:fixed;inset:0;pointer-events:none;z-index:40;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;display:none}
+#race-hud{position:fixed;inset:0;pointer-events:none;z-index:11;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;display:none}
 #race-hud .top{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,25,40,.72);padding:8px 16px;border-radius:12px;font-weight:700;font-size:16px;text-align:center;white-space:nowrap}
 #race-hud .top small{display:block;font-weight:500;font-size:12px;opacity:.85}
 #race-hud .arrow{position:absolute;top:74px;left:50%;width:46px;height:46px;margin-left:-23px;transition:transform .08s}
