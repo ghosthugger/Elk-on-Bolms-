@@ -10,6 +10,7 @@
 const FAMILY = (() => {
   function create(ENG, opts) {
     const { F, hAt, inBuilding, say, boat } = opts;
+    const ground = opts.footing || hAt;   // road-aware ground: riders and walkers stand on top of roads
     const U = opts.urban || null;   // Urban's state from barn.js (for his shopping trips in the Kia)
     const deckY = opts.deckY || (() => null);
     const S = F.spots;
@@ -620,7 +621,8 @@ const FAMILY = (() => {
       const inBoat = a.act === 'boat';
       const riding = a.act === 'move' && (a.mode === 'bike' || a.mode === 'mtb');
       const toyDrive = a.act === 'toy';
-      const gy = inBoat ? a.y : swim ? -1.02 * a.s : Math.max(0.2, hAt(a.x, a.z));
+      const gy = inBoat ? a.y : swim ? -1.02 * a.s : Math.max(0.2, ground(a.x, a.z));
+      a.drawnY = gy;
       const dist = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       const now = performance.now() / 1000;
       if (!shadow) {
@@ -657,7 +659,7 @@ const FAMILY = (() => {
       drawCars(eye, shadow ? 120 : 400);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
-        const Mb = M4.ch(M4.T(b.x, Math.max(0.2, hAt(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0));
+        const Mb = M4.ch(M4.T(b.x, Math.max(0.2, ground(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0));
         ENG.draw(b.mesh, Mb);
         ENG.draw(HUMAN.cranks(), M4.ch(Mb, M4.T(0, BB.y, BB.z), M4.RX(b.h)));   // lying on its side, the pedals wherever they stopped
       }

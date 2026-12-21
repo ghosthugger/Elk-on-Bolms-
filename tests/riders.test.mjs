@@ -130,3 +130,53 @@ test('riders: Urban sits on the saddle of his own bike, hands on the grips', asy
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });
+
+test('riders: bikes and their riders stand on top of the road surface, not sunk into it', async () => {
+  const g = await openGame();
+  try {
+    await g.start();
+    const roadTopAt = () => g.page.evaluate(() =>
+      window.__roadTopAt = window.__roadTopAt || MODELS.createRoadHeight(WORLD.roads || [], window.__hAt));
+    await roadTopAt();
+    const roadTop = (x, z) => g.page.evaluate(([x, z]) => window.__roadTopAt(x, z), [x, z]);
+
+    // Urban rides his bike along the road between the houses
+    await g.call('urbanBike', true);
+    let urban = 0;
+    for (let i = 0; i < 5 && urban < 2; i++) {
+      await g.seconds(2);
+      await g.step(1, 1 / 60, true);   // a drawn frame, so ur.drawn is fresh
+      const at = await g.call('urbanBike');
+      const bikeY = await g.page.evaluate(() => window.__barn && window.__barn.urban.drawn ? window.__barn.urban.drawn.Bm[13] : null);
+      const top = await roadTop(at.x, at.z);
+      if (bikeY !== null && top !== null) {
+        assert.ok(bikeY + 0.02 >= top,
+          `Urban's bike is ${(top - bikeY).toFixed(2)} m below the road surface at (${at.x.toFixed(0)}, ${at.z.toFixed(0)})`);
+        urban++;
+      }
+    }
+    assert.ok(urban >= 2, `Urban was drawn on the road ${urban} times (route left the road?)`);
+
+    // someone in the family out on their bike
+    let family = 0;
+    for (let i = 0; i < 8 && !family; i++) {
+      const fam = await g.call('family');
+      const rider = fam.find(f => f.mode === 'bike' && f.gy !== undefined);
+      if (rider) {
+        await g.call('teleport', rider.x + 8, rider.z + 8, Math.atan2(-8, -8));
+        await g.step(2, 1 / 60, true);
+        const fam2 = await g.call('family');
+        const r2 = fam2.find(f => f.name === rider.name);
+        const top = await roadTop(r2.x, r2.z);
+        if (top !== null) {
+          assert.ok(r2.gy + 0.02 >= top,
+            `${rider.name} rides ${(top - r2.gy).toFixed(2)} m below the road surface at (${r2.x.toFixed(0)}, ${r2.z.toFixed(0)})`);
+          family++;
+        }
+      }
+      if (!family) await g.seconds(2);
+    }
+    assert.ok(family >= 1, 'a family rider was checked on the road');
+    assert.deepEqual(g.errors, [], 'JavaScript errors');
+  } finally { await g.close(); }
+});

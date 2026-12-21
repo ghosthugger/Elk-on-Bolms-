@@ -10,6 +10,7 @@ const BARN = (() => {
 
   function create(ENG, opts) {
     const { U, B, hAt, inBuilding, say } = opts;
+    const ground = opts.footing || hAt;   // road-aware ground: standing on a road, not sunk into it
     const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
 
     // ---------- barn frame: u along the long side (towards the door), v across ----------
@@ -402,7 +403,7 @@ const BARN = (() => {
         }
         HUMAN.draw(urbanH, M4.ch(matrix(), HUMAN.seatAt(1.31, -0.25, 1)), Math.hypot(eye[0] - tr.x, eye[2] - tr.z), shadow);
       } else if (ur.state !== 'incar' && ur.state !== 'tractor' && Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
-        const gy = Math.max(0.2, hAt(ur.x, ur.z));
+        const gy = Math.max(0.2, ground(ur.x, ur.z));
         const dist = Math.hypot(eye[0] - ur.x, eye[2] - ur.z), now = performance.now() / 1000;
         const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
         if (!shadow) {
@@ -428,7 +429,7 @@ const BARN = (() => {
           // his bike leans against the house wall nearby
           const hs = U.homes[ur.home];
           const [bx, bz] = [(hs[0] + homeSpot(ur.home)[0]) / 2, (hs[1] + homeSpot(ur.home)[1]) / 2];
-          const Mp = M4.ch(M4.T(bx, Math.max(0.2, hAt(bx, bz)), bz), M4.RY(0.7), M4.RZ(0.12));
+          const Mp = M4.ch(M4.T(bx, Math.max(0.2, ground(bx, bz)), bz), M4.RY(0.7), M4.RZ(0.12));
           ENG.draw(bike, Mp); ENG.draw(HUMAN.cranks(), M4.ch(Mp, M4.T(0, BB.y, BB.z)));
         }
       }
