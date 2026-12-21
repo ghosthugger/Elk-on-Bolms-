@@ -2,6 +2,7 @@
 // Urban hangs around house 2 (the start house) and house 10 (Åsa and Oskar's house up at Hjärtstorp), and now and then bikes between them.
 // Now and then he drives the black Kia to ICA To Go in Tannåker to buy food (the trip itself is run by family.js,
 // which sets ur.state to 'tocar' and then 'incar'; while he is in the car he is not drawn here).
+// When the tractor has stood outside for an hour, tractor-fetch.js sets ur.state to 'tractor' and he drives it home.
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
 const BARN = (() => {
@@ -187,6 +188,8 @@ const BARN = (() => {
     function applyRemote(remote, dt) {
       if (remote.open) st.open = true;
       tr.remoteDriver = remote.driver || null;
+      // No position on the shared island means the tractor is back in the barn.
+      if (!tr.aboard && !remote.driver && remote.x == null && !home()) api.sentHome?.();
       if (tr.aboard || !Number.isFinite(remote.x) || !Number.isFinite(remote.z)) return;
       const { x, z, h } = tr;
       const f = MPSYNC.follow(tr, remote, dt);
@@ -197,7 +200,7 @@ const BARN = (() => {
     function update(dt, elk, started) {
       elkNow = elk;
       updateBarn(dt, elk, started);
-      if (ur.state === 'incar') return;   // off shopping in the Kia: family.js moves the car
+      if (ur.state === 'incar' || ur.state === 'tractor') return;   // in the Kia (family.js) or on the tractor (tractor-fetch.js)
       ur.talkCd = Math.max(0, ur.talkCd - dt);
       const ed = Math.hypot(elk.x - ur.x, elk.z - ur.z);
       // Urban notices the elk: stops, turns and talks
@@ -287,13 +290,14 @@ const BARN = (() => {
         if (tr.armed && reachable && td < (parkedInside ? 1.6 : 2.6)) {
           tr.armed = false;
           if (tr.remoteDriver) { say('En annan älg kör traktorn just nu!', 2400); return; }
+          if (ur.state === 'tractor') { say('Urban: "Nej du, nu kör jag hem den till ladan!"', 2400); return; }
           tr.aboard = true;
           say('Du sitter på traktorn! W/S kör, A/D styr, håll Shift för full gas. Hoppa för att kliva av.', 4500);
         }
       }
     }
 
-    function drive(dt, fwd, turn, fast) {
+    function drive(dt, fwd, turn, fast, quiet) {
       const vmax = fast ? 36 : 18, acc = fast ? 9 : 6;   // full throttle: twice the elk's gallop
       const target = fwd >= 0 ? fwd * vmax : fwd * 3.5;
       tr.v += Math.max(-acc * dt * 1.6, Math.min(acc * dt, target - tr.v));
@@ -311,7 +315,7 @@ const BARN = (() => {
         const fx = nx + sin * lead, fz = nz + cos * lead;
         if (!tractorFree(fx, fz) || !tractorFree(fx + cos * 0.8, fz - sin * 0.8) ||
             !tractorFree(fx - cos * 0.8, fz + sin * 0.8) || !tractorFree(nx, nz)) {
-          if (Math.abs(tr.v) > 4) say('Bonk!', 700);
+          if (Math.abs(tr.v) > 4 && !quiet) say('Bonk!', 700);
           tr.v = -tr.v * 0.2;
           break;
         }
@@ -332,6 +336,7 @@ const BARN = (() => {
       const g = Math.max(0.15, hAt(x, z)), d = deckY(x, z, (tr.y || g) + 2.5);
       return d !== null ? Math.max(d, g) : g;
     }
+    const home = () => insideBarn(tr.x, tr.z, 0);
     function groundY() { return insideBarn(tr.x, tr.z, 0) ? doorY : surfY(tr.x, tr.z); }
     function matrix() { return M4.ch(M4.T(tr.x, groundY(), tr.z), M4.RY(tr.h), M4.RX(tr.pitch), M4.RZ(tr.roll)); }
     function seat() {
@@ -389,7 +394,14 @@ const BARN = (() => {
         ENG.draw(tractorMs, Tm);
         ENG.draw(wheelMs, M4.ch(Tm, M4.T(...WHEEL_AT), M4.RX(WHEEL_TILT), M4.RY(-(tr.wheel || 0) * 1.4)));
       }
-      if (ur.state !== 'incar' && Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
+      if (ur.state === 'tractor' && Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < (shadow ? 90 : 260)) {
+        // Urban on the seat, driving the tractor home
+        if (!shadow) {
+          const now = performance.now() / 1000, dt = Math.min(0.1, now - (ur.lastAnim || now)); ur.lastAnim = now;
+          HUMAN.update(urbanH, { dt, clip: 'sit' });
+        }
+        HUMAN.draw(urbanH, M4.ch(matrix(), HUMAN.seatAt(1.31, -0.25, 1)), Math.hypot(eye[0] - tr.x, eye[2] - tr.z), shadow);
+      } else if (ur.state !== 'incar' && ur.state !== 'tractor' && Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
         const gy = Math.max(0.2, hAt(ur.x, ur.z));
         const dist = Math.hypot(eye[0] - ur.x, eye[2] - ur.z), now = performance.now() / 1000;
         const moving = Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.3 && ur.wait <= 0;
@@ -435,7 +447,9 @@ const BARN = (() => {
         mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    return { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; } };
+    const api = { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; },
+      park: parkTractor, home, sentHome: null };
+    return api;
   }
   return { create, doorW, doorH };
 })();

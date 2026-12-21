@@ -61,6 +61,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 
 ### Urban, the barn and the tractor
 - **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
+- **Urban fetches the tractor:** if the tractor stands outside the barn for **an hour** without anyone driving it, Urban goes and picks it up and drives it home to the barn. If your elk is close by, you see him climb on and drive off towards Hjärtstorp, and he won't let you take it from him on the way. Farther away, the tractor is simply back in the barn. Online, the shared island keeps the hour, so the tractor goes home for everyone at once.
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
 

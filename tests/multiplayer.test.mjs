@@ -269,3 +269,25 @@ test('two elks share Bolmsö, but each owns their police chase and saved run', a
     assert.deepEqual(rejoined.errors, []);
   } finally { await rejoined.close(); }
 });
+
+test('when the relay sends the shared tractor home, it is back in the barn for everyone', async () => {
+  const relay = island();
+  const a = await join(relay, 'Alice');
+  try {
+    const door = await a.page.evaluate(() => __barn.door);
+    Object.assign(relay.world.barn, { open: true, x: door.x + door.ux * 40, z: door.z + door.uz * 40, h: 0, v: 0, driver: null });
+    relay.broadcast({ t: 'w', k: 'barn', ...relay.world.barn, updatedMs: relay.time() });
+    await a.page.waitForTimeout(300);
+    await a.step(60);
+    assert.equal(await a.page.evaluate(() => __barn.home()), false);
+    assert.ok(distance(await a.call('barn'), relay.world.barn) < 0.1);
+    // An hour later the relay clears the position: Urban has driven it home.
+    Object.assign(relay.world.barn, { x: null, z: null });
+    relay.broadcast({ t: 'w', k: 'barn', ...relay.world.barn, updatedMs: relay.time() });
+    await a.page.waitForTimeout(300);
+    await a.step(2);
+    assert.ok(await a.page.evaluate(() => __barn.home()));
+    assert.match(await a.page.textContent('#msg'), /Urban/);
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});
