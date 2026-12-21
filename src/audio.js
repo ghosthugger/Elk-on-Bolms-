@@ -561,8 +561,16 @@ const AUDIO = (() => {
     o.start(now); o.stop(now + 0.22);
   }
 
+  // the bicycle wheel in the casino: a spoke snaps past the zip tie
+  function tick(vol = 1) {
+    noise(0.018, 3400, 2.2, 'bandpass', 0.2 * vol);
+    tone(1500, 900, 0.02, 'triangle', 0.05 * vol);
+  }
+  // for longer pieces of sound that build their own nodes (src/casino-music.js); null while sound can't play
+  function bus() { return ensureRunning() && ctx.state === 'running' ? { ctx, out: master, noise: whiteBuf } : null; }
+
   return {
-    boat, slam, quack, horn,
+    tick, bus, boat, slam, quack, horn,
     init, setMuted, isMuted, step, jump, land, apple, bellow,
     smash, dart, hit, starUp, escaped, busted, victory,
     wolfHowl, wolfGrowl, wolfBite, wolfYelp, fika, carAlarm, sanctuary, update,

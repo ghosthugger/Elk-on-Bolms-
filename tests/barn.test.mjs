@@ -72,6 +72,22 @@ test('Urban’s tractor is visible through the open gable and drives out without
       return __barn.getSyncState();
     }, { x, z, ux, uz, h });
     assert.ok(impact.v < 0 && (impact.x - x) * ux + (impact.z - z) * uz < -1.9);
+
+    // A wall halfway in keeps both the tractor and the elk out of the casino's half (the barn is 21.8 m long).
+    const deepest = await g.page.evaluate(({ x, z, ux, uz, h }) => {
+      const into = o => -((o.x - x) * ux + (o.z - z) * uz);
+      const out = {};
+      for (const [name, heading, fwd] of [['forwards', h + Math.PI, 1], ['reversing', h, -1]]) {
+        Object.assign(__barn.tractor, { x: x - ux * 4, z: z - uz * 4, h: heading, v: 0 });
+        out[name] = 0;
+        for (let i = 0; i < 300; i++) { __barn.drive(1 / 20, fwd, 0, true, true); out[name] = Math.max(out[name], into(__barn.tractor)); }
+      }
+      const elk = { x: x - ux * 4, z: z - uz * 4 };
+      for (let i = 0; i < 200; i++) { const p = __barn.walkInside(elk, elk.x - ux * 0.3, elk.z - uz * 0.3); [elk.x, elk.z] = p; }
+      out.elk = into(elk);
+      return out;
+    }, { x, z, ux, uz, h });
+    for (const [who, depth] of Object.entries(deepest)) assert.ok(depth > 6 && depth < 10.6, `${who}: ${depth.toFixed(2)} m in`);
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });

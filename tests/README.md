@@ -32,6 +32,8 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
   - **Wolves:** a pack can end the run, and wolves bring no police (rule 7).
   - **Restart:** a new run starts clean, so the same keys lead to the same place.
 
+- `casino.test.mjs`: Ladcasinot. The door is on the road side, a quarter in from the right. The sign goes up and villagers walk in, the bicycle wheel stops with the winning number at the zip tie, the cards lie on the box door, and the phone's music follows its button (screenshots `casino-sign`, `casino-stable`, `casino-wheel` and `casino-cards`). The bets, darts, poker and robbery are played too.
+- `barn.test.mjs`: Urban's tractor drives out through the gable, and the wall inside keeps the tractor and the elk out of the casino's half.
 - `riders.test.mjs`: people on bikes sit on the saddle, hold the handlebar and keep their feet on the pedals. The seat point `HUMAN.SEAT` matches the sitting body of both the man and the woman, `HUMAN.ride` puts both hands on the grips and both feet on the pedals all the way round, on the family's bikes and on Oskar's fat bike, and someone in the family gets on a bike and rides (screenshot `family-rider`). Urban sits on the saddle of his own bike with his hands on the grips (screenshot `urban-rider`).
 
 Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.

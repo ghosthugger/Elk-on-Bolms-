@@ -53,7 +53,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
   }
   const entries = [
     {
-      id: 'casino', game: casino, frame: dt => casino.frame(dt), key: e => casino.key(e),
+      id: 'casino', game: casino, frame: (...args) => casino.frame(...args), key: e => casino.key(e),
       approach(dt) { if (barn && onLand() && !family?.oskarTripOn()) casino.approach(elk, dt); },
     },
     { id: 'skipbo', game: skipbo, approach: knock },

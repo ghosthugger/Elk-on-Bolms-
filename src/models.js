@@ -673,6 +673,8 @@ const MODELS = (() => {
           if (Math.abs(u) > dw * 0.65) {
             addWindow(g, M4.mul(B, M4.T(u, wallBaseY + b.h * 0.64, b.d / 2)), 0.95, 0.90, trim);
           }
+          // the casino's door and sign take the place of one window in Urban's barn
+          if (tractorBarn && Math.abs(u - BARN.casinoAt(barn)) < 1.9) continue;
           addWindow(g, M4.ch(B, M4.T(u, wallBaseY + b.h * 0.64, -b.d / 2), M4.RY(PI)), 0.95, 0.90, trim);
         }
         // Upper hayloft hatch & projecting hoist beam on gable ends

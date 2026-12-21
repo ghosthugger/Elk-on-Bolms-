@@ -5,8 +5,11 @@
 // When the tractor has stood outside for an hour, tractor-fetch.js sets ur.state to 'tractor' and he drives it home.
 // Meet him and he hands over the keys to the long barn by house 10. With the keys, the double door at the
 // barn's northern end swings open; inside stands an old grey tractor the elk can drive anywhere on land.
+// A plank wall across the middle keeps the tractor's half apart from Ladcasinot, which has its own door on the road side.
 const BARN = (() => {
   const doorW = 3.9, doorH = 3.8;
+  const WALL = 0;   // where the wall towards the casino stands, along the barn (0 = halfway, + towards the tractor's door)
+  const casinoAt = B => -B.w / 4;   // the casino's door: a quarter in from the right, seen from the road
 
   function create(ENG, opts) {
     const { U, B, hAt, inBuilding, say } = opts;
@@ -46,15 +49,26 @@ const BARN = (() => {
     for (const s of [-1, 1]) og.box(M4.T(s * (doorW / 2 + 0.08), doorH / 2, 0.02), 0.16, doorH + 0.1, 0.06, WHITE);
     const opening = ENG.mesh(og);
 
-    // A single braced door on the opposite gable, with a small iron lantern.
-    const [x, z] = toWorld(-HL, 0);
-    const casinoDoor = { x, z, ux, uz, h: outward };
-    const south = leafGeo(1);
-    south.box(M4.T(0.98, 3.24, 0.18), 0.24, 0.44, 0.24, DARK);
-    south.box(M4.T(0.98, 3.24, 0.19), 0.26, 0.31, 0.26, [1, 0.76, 0.33]);
-    const southDoor = ENG.mesh(south);
-    const southFrame = M4.ch(M4.T(x, hAt(x, z), z), M4.RY(outward + Math.PI),
+    // The casino's single braced door on the long side facing the road, with a small iron lantern.
+    // Its ux, uz and h point into the barn.
+    const [x, z] = toWorld(casinoAt(B), -HW);
+    const casinoDoor = { x, z, ux: vx, uz: vz, h: Math.atan2(vx, vz) };
+    const cd = leafGeo(1);
+    cd.box(M4.T(2.3, 2.75, 0.18), 0.24, 0.44, 0.24, DARK);
+    cd.box(M4.T(2.3, 2.75, 0.19), 0.26, 0.31, 0.26, [1, 0.76, 0.33]);
+    const casinoDoorMs = ENG.mesh(cd);
+    const casinoFrame = M4.ch(M4.T(x, hAt(x, z), z), M4.RY(casinoDoor.h + Math.PI),
       M4.T(-doorW / 4, 0, 0.09), M4.S(1, 0.8, 1));
+
+    // The wall between the tractor and the casino, floor to loft, with a few old tools hung on the tractor's side
+    const wg = new Geo(), wallH = B.h + 0.9;
+    wg.mat = ENG.MAT.WOOD;
+    for (let k = 0; k < 40; k++) wg.box(M4.T(-HW + 0.2 + (k + 0.5) * (B.d - 0.4) / 40, wallH / 2 - 0.4, 0), (B.d - 0.4) / 40 - 0.012, wallH, 0.08, k % 2 ? [0.4, 0.29, 0.19] : [0.35, 0.25, 0.16]);
+    for (const y of [0.7, 2.4]) wg.box(M4.T(0, y, 0.07), B.d - 0.4, 0.16, 0.07, [0.28, 0.19, 0.12]);
+    wg.mat = -1;
+    for (const k of [-3, -2.4, 2.2, 2.8, 3.4]) { wg.box(M4.T(k, 1.7, 0.13), 0.04, 1.3, 0.04, [0.6, 0.46, 0.3]); wg.box(M4.T(k, 1.05, 0.13), k > 2.5 ? 0.4 : 0.2, 0.2, 0.03, [0.4, 0.41, 0.42]); }
+    const innerWall = ENG.mesh(wg);
+    const [wallX, wallZ] = toWorld(WALL, 0), wallAt = [wallX, doorY, wallZ];
 
     // the old grey tractor ("Gråtass" type): open seat, big rear wheels, +z forward, ground y = 0
     const GREY = [0.56, 0.58, 0.58], GREYDK = [0.40, 0.42, 0.42], BLK = [0.07, 0.07, 0.08], RED = [0.62, 0.12, 0.10];
@@ -125,7 +139,7 @@ const BARN = (() => {
     }
     const homeSpot = k => k === 0 ? P[0] : P[P.length - 1];
     const tips = { birds: 'Kom in genom altandörren nere vid sjön så ska jag visa dig fåglarna!',
-      casino: 'Sugen på att kasta pil? Gå in genom södra porten på långladan så hittar du Ladcasinot.' };
+      casino: 'Sugen på att kasta pil? Gå in genom dörren på långladans långsida, den mot vägen, så hittar du Ladcasinot.' };
     const ur = { name: 'Urban', home: 0, state: 'idle', t: 12, x: P[0][0], z: P[0][1], h: 0, d: 0, dir: 1, tx: P[0][0], tz: P[0][1], ph: 0, talkCd: 0, wait: 0 };
     ur.homes0 = P[0];   // where he potters about at house 2 (family.js sends him back here after shopping)
     const tr = { x: 0, z: 0, h: 0, v: 0, steer: 0, aboard: false, armed: true, pitch: 0, roll: 0 };
@@ -159,15 +173,15 @@ const BARN = (() => {
         if (!throughDoor || u > HL + 1) return null;
         return [x, z];
       }
-      if (fromU <= -HL || Math.abs(fromV) >= HW) return null;
-      return toWorld(Math.max(-HL + 0.65, throughDoor ? u : Math.min(u, HL - 0.65)),
+      if (fromU <= WALL || Math.abs(fromV) >= HW) return null;
+      return toWorld(Math.max(WALL + 0.7, throughDoor ? u : Math.min(u, HL - 0.65)),
         Math.max(-HW + 0.65, Math.min(HW - 0.65, v)));
     }
     function tractorFree(x, z) {
       const [u, v] = toLocal(x, z);
       // around the barn, decide here (the building's own collider is a little bigger than its walls)
       if (Math.abs(u) < HL + 1.6 && Math.abs(v) < HW + 1.6) {
-        const interior = Math.abs(u) < HL - 0.5 && Math.abs(v) < HW - 0.7;
+        const interior = u > WALL + 0.25 && u < HL - 0.5 && Math.abs(v) < HW - 0.7;
         const doorway = st.open && st.doorA > 0.7 && Math.abs(v) < doorW / 2 - 0.1 && u > HL - 1.2;
         const outside = Math.abs(u) > HL + 0.25 || Math.abs(v) > HW + 0.25;
         if (interior || doorway) return true;
@@ -282,6 +296,9 @@ const BARN = (() => {
       }
       st.doorA += ((st.open ? 1 : 0) - st.doorA) * Math.min(1, dt * 1.6);
 
+      // An older version of the game let the tractor park where the casino is now: put it back on its own side.
+      if (!tr.aboard && insideBarn(tr.x, tr.z, 0) && toLocal(tr.x, tr.z)[0] < WALL + 0.25) parkTractor();
+
       // climbing onto the tractor
       if (!tr.aboard && started) {
         const td = Math.hypot(elk.x - tr.x, elk.z - tr.z);
@@ -368,7 +385,7 @@ const BARN = (() => {
         if (!insideBarn(elkNow.x, elkNow.z, 0)) return null;
         const [u, v] = toLocal(elkNow.x + 4 * Math.sin(yaw), elkNow.z + 4 * Math.cos(yaw));
         const throughDoor = Math.abs(v) < doorW / 2 - 0.2;
-        const [x, z] = toWorld(Math.max(-HL + 0.4, throughDoor ? u : Math.min(u, HL - 0.4)),
+        const [x, z] = toWorld(Math.max(WALL + 0.4, throughDoor ? u : Math.min(u, HL - 0.4)),
           Math.max(-HW + 0.4, Math.min(HW - 0.4, v)));
         return { eye: [x, doorY + 3.4, z], tgt: [elkNow.x, elkNow.y + 1.8, elkNow.z] };
       }
@@ -383,7 +400,8 @@ const BARN = (() => {
       const far = shadow ? 140 : 500;
       // barn door
       if (Math.hypot(eye[0] - dcx, eye[2] - dcz) < far) {
-        ENG.draw(southDoor, southFrame);
+        ENG.draw(casinoDoorMs, casinoFrame);
+        ENG.draw(innerWall, M4.ch(M4.T(...wallAt), M4.RY(outward)));
         const D = M4.ch(M4.T(dcx, doorY, dcz), M4.RY(outward));
         if (st.doorA > 0.02) ENG.draw(opening, M4.ch(D, M4.T(0, 0, 0.02)));
         const a = st.doorA * 1.75;
@@ -452,5 +470,5 @@ const BARN = (() => {
       park: parkTractor, home, sentHome: null };
     return api;
   }
-  return { create, doorW, doorH };
+  return { create, doorW, doorH, casinoAt };
 })();
