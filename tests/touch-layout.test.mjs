@@ -38,32 +38,54 @@ test('phone: the pause menu speaks touch and the Coronet race screen fits the sc
     assert.equal(t.sens, 'Pekkänslighet', 'the sensitivity row is labelled for touch');
     await g.page.evaluate(() => [...document.querySelectorAll('#pause button')].find(b => /Fortsätt/i.test(b.textContent)).click());
 
-    // 2. Coronet race HUD fits the phone screen without overlapping controls
+    // 2. Coronet race HUD fits phone & narrow viewports without overlapping controls
     await startRace(g);
-    const hud = await g.page.evaluate(() => {
-      const vp = { w: innerWidth, h: innerHeight };
-      const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, text: el.textContent }; };
-      const q = s => document.querySelector(s);
-      const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-      const home = box(q('#race-hud .home')), top = box(q('#race-hud .top')), spd = box(q('#race-hud .spd')), arrow = box(q('#race-hud .arrow'));
-      return {
-        vp, home, top, spd, arrow, keys: box(q('#race-hud .keys')),
-        labels: [...document.querySelectorAll('#race-hud .lev b')].map(box),
-        homeTop: hits(home, top), topSpd: hits(top, spd), homeSpd: hits(home, spd), topArrow: hits(top, arrow),
-      };
-    });
-    const inside = b => b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= hud.vp.w + 0.5 && b.y + b.h <= hud.vp.h + 0.5;
-    // the help bar fits the screen and describes the touch controls, not the keyboard
-    assert.ok(inside(hud.keys), `the help bar is cut off the screen: ${JSON.stringify(hud.keys)}`);
-    assert.ok(!/Q\/Z|W\/S/.test(hud.keys.text), `keyboard hints on a touch screen: ${hud.keys.text}`);
-    assert.match(hud.keys.text, /ratt|reglag/i, 'the touch help says how to steer');
-    // the back button, start-line banner, speed panel and guiding arrow do not sit on each other
-    assert.ok(!hud.homeTop, 'the back button and the start banner overlap');
-    assert.ok(!hud.topSpd, 'the speed panel and the start banner overlap');
-    assert.ok(!hud.homeSpd, 'the back button and the speed panel overlap');
-    assert.ok(!hud.topArrow, `the start banner and the guiding arrow overlap: top=${JSON.stringify(hud.top)} arrow=${JSON.stringify(hud.arrow)}`);
-    // the throttle labels are on the screen
-    for (const l of hud.labels) assert.ok(inside(l), `the ${l.text} label is cut off the screen: ${JSON.stringify(l)}`);
+    for (const vp of [{ width: 390, height: 760 }, { width: 320, height: 568 }, { width: 667, height: 375 }, { width: 640, height: 480 }]) {
+      await g.page.setViewportSize(vp);
+      await g.step(2, 1 / 60, true);
+      const hud = await g.page.evaluate(() => {
+        const vp = { w: innerWidth, h: innerHeight };
+        const box = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, text: el.textContent }; };
+        const q = s => document.querySelector(s);
+        const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        const home = box(q('#race-hud .home')), top = box(q('#race-hud .top')), spd = box(q('#race-hud .spd')), arrow = box(q('#race-hud .arrow'));
+        const keys = box(q('#race-hud .keys')), wheel = box(q('#race-hud .wheel')), levers = box(q('#race-hud .levers'));
+        return {
+          vp, home, top, spd, arrow, keys, wheel, levers,
+          labels: [...document.querySelectorAll('#race-hud .lev b')].map(box),
+          homeTop: hits(home, top), topSpd: hits(top, spd), homeSpd: hits(home, spd), topArrow: hits(top, arrow),
+          keysWheel: hits(keys, wheel), keysLevers: hits(keys, levers), wheelLevers: hits(wheel, levers),
+        };
+      });
+      const tag = `${vp.width}x${vp.height}`;
+      const inside = b => b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= hud.vp.w + 0.5 && b.y + b.h <= hud.vp.h + 0.5;
+      assert.ok(hud.keys.w > 0 && hud.keys.h > 0, `${tag}: touch help is visible`);
+      assert.ok(inside(hud.keys), `${tag}: the help bar is cut off the screen: ${JSON.stringify(hud.keys)}`);
+      assert.ok(inside(hud.wheel), `${tag}: steering wheel fits the screen`);
+      assert.ok(inside(hud.levers), `${tag}: throttles fit the screen`);
+      assert.ok(!/Q\/Z|W\/S/.test(hud.keys.text), `${tag}: keyboard hints on a touch screen: ${hud.keys.text}`);
+      assert.match(hud.keys.text, /ratt|reglag/i, `${tag}: the touch help says how to steer`);
+      assert.ok(!hud.homeTop, `${tag}: the back button and the start banner overlap`);
+      assert.ok(!hud.topSpd, `${tag}: the speed panel and the start banner overlap`);
+      assert.ok(!hud.homeSpd, `${tag}: the back button and the speed panel overlap`);
+      assert.ok(!hud.topArrow, `${tag}: the start banner and the guiding arrow overlap`);
+      assert.ok(!hud.keysWheel, `${tag}: touch help overlaps steering wheel`);
+      assert.ok(!hud.keysLevers, `${tag}: touch help overlaps throttles`);
+      assert.ok(!hud.wheelLevers, `${tag}: steering wheel overlaps throttles`);
+      for (const l of hud.labels) assert.ok(inside(l), `${tag}: the ${l.text} label is cut off the screen`);
+    }
+    // 3. Lever hit zones match visible Babord (20..64), both (64..86), Styrbord (86..130)
+    await g.page.setViewportSize({ width: 320, height: 568 });
+    const levBox = await g.page.locator('#rh-levers').boundingBox();
+    for (const [rx, wantL, wantR] of [[62, true, false], [75, true, true], [88, false, true]]) {
+      await g.page.evaluate(() => { window.__race.state.thrL = 0; window.__race.state.thrR = 0; });
+      await g.page.mouse.move(levBox.x + rx, levBox.y + 40);
+      await g.page.mouse.down();
+      await g.page.mouse.up();
+      const thr = await g.page.evaluate(() => ({ L: window.__race.state.thrL, R: window.__race.state.thrR }));
+      assert.equal(thr.L > 0.2, wantL, `rx=${rx}: thrL=${thr.L}`);
+      assert.equal(thr.R > 0.2, wantR, `rx=${rx}: thrR=${thr.R}`);
+    }
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });

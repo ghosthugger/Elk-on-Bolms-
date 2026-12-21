@@ -90,14 +90,38 @@ test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö',
   }
   await approach();
   assert.equal(await g.page.evaluate(() => !!window.__race), false, 'an invitation does not build the course');
+  await g.page.evaluate(() => {
+    document.getElementById('siren-edge').classList.add('on');
+    document.getElementById('vignette').classList.add('on');
+  });
   await g.press('Digit1');
   await g.until(s => s.minigame === 'race', 'the race to start');   // it fades in on a real-time timer
+  await g.step(1, 1 / 60, true);
+  assert.equal(await g.page.textContent('#rh-big'), '3', 'countdown starts at 3, not 4');
+  const overlaysHidden = await g.page.evaluate(() =>
+    ['siren-edge', 'vignette'].every(id => document.getElementById(id).style.display === 'none'));
+  assert.ok(overlaysHidden, 'siren and vignette overlays are hidden during the race');
+  const rollovers = await g.page.evaluate(() => {
+    const r = window.__race.race, saved = r.time;
+    const out = [];
+    for (const t of [59.96, 599.96]) { r.time = t; window.__test.step(1); out.push(document.getElementById('rh-time').textContent); }
+    r.time = saved;
+    return out;
+  });
+  assert.deepEqual(rollovers, ['1:00.0', '10:00.0'], 'race timer formats minute rollovers without :60.0');
   await g.step(30, 1 / 60, true);
   await g.shot('coronet-race');
   const course = await g.page.evaluateHandle(() => window.__race);
   await g.press('Escape');
   const s = await g.until(s => s.minigame === null, 'the elk to be back on Bolmsö');
   assert.equal(s.ended, false);
+  const overlaysRestored = await g.page.evaluate(() => {
+    const ok = ['siren-edge', 'vignette'].every(id => document.getElementById(id).style.display !== 'none');
+    document.getElementById('siren-edge').classList.remove('on');
+    document.getElementById('vignette').classList.remove('on');
+    return ok;
+  });
+  assert.ok(overlaysRestored, 'siren and vignette overlays are restored on exit');
   await approach();
   await g.press('Digit1');
   await g.until(s => s.minigame === 'race', 'second race');
