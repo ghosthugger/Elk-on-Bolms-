@@ -168,6 +168,7 @@ const BIRDS = (() => {
         </div></div>`;
     }
     function showRoom() {
+      document.body.classList.remove('birds-view');
       loadPhotos();
       st.mode = 'room';
       if (o.room) {
