@@ -444,14 +444,20 @@ const RACE = (() => {
 #race-hud .lev .slot{position:absolute;left:19px;top:0;bottom:0;width:6px;border-radius:3px;background:#0a1420;box-shadow:inset 0 0 0 1px #456}
 #race-hud .lev .zero{position:absolute;left:4px;right:4px;height:2px;background:#ffd23a}
 #race-hud .lev .knob{position:absolute;left:2px;width:40px;height:26px;border-radius:8px;background:linear-gradient(#333,#111);border:2px solid #bbb}
-#race-hud .lev b{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px}
-#race-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(10,25,40,.6);padding:5px 10px;border-radius:9px;font-size:12px;white-space:nowrap}
+#race-hud .lev b{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px}
+#race-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(10,25,40,.6);padding:5px 10px;border-radius:9px;font-size:12px;max-width:calc(100vw - 16px);text-align:center;line-height:1.4;white-space:normal}
 #race-hud .big{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6)}
 #race-hud .panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,25,40,.9);padding:22px 26px;border-radius:16px;text-align:center;pointer-events:auto;display:none;min-width:260px}
 #race-hud .panel button{margin:8px 6px 0;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;background:#ffd23a;color:#222}
 #race-hud .panel button.sec{background:#2f4d2a;color:#fff}
 #race-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:60}
 @media (hover:hover) and (pointer:fine){#race-hud .wheel,#race-hud .levers{opacity:.85}}
+@media (max-width:540px){
+  #race-hud .home{padding:7px 9px;font-size:11px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #race-hud .spd{font-size:14px;padding:5px 8px}
+  #race-hud .spd small{font-size:9px}
+  #race-hud .top{top:78px;font-size:13px;padding:6px 10px}
+}
 </style>
 <button class="home" id="rh-home">⟵ Tillbaka till Bolmsö</button>
 <div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00.0</span><small id="rh-best"></small></div>
@@ -466,6 +472,9 @@ const RACE = (() => {
 <div class="big" id="rh-big"></div>
 <div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Kör igen</button><button class="sec" id="rh-home2">Tillbaka till Bolmsö</button></div>`;
     document.body.appendChild(hud);
+    // the help bar describes the controls this screen actually has
+    if (matchMedia('(pointer:coarse)').matches)
+      hud.querySelector('.keys').textContent = 'Dra i ratten för att styra · dra i reglagen för gas och broms · akta änderna!';
     const fade = document.createElement('div'); fade.id = 'race-fade'; document.body.appendChild(fade);
     const $ = id => document.getElementById(id);
     const LMIN = -0.4, LMAX = 1;

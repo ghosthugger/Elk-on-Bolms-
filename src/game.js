@@ -863,6 +863,12 @@
     }
   }
   if (isTouch && document.body && document.body.classList) document.body.classList.add('touch');
+  // The pause menu is shared by desktop and touch: on a phone there is no mouse pointer to free
+  if (isTouch) {
+    const pauseNote = document.getElementById('pause-note'), sensLabel = document.getElementById('sens-label');
+    if (pauseNote) pauseNote.textContent = 'Tryck på Fortsätt för att återvända till Bolmsö.';
+    if (sensLabel) sensLabel.textContent = 'Pekvänslighet';
+  }
 
   let msgTimer = 0;
   let sayGate = null; // while a minigame owns the screen, world messages are held back
