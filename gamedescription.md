@@ -151,7 +151,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Real place:** the tracks are based on **Borgen Outdoor** in Alandsryd, Värnamo (marked trails, the very technical black SM track, a pump track, Borgenstugan and the Alandsrydsbacken ski slope).
 - **Two tracks, chosen from a menu:**
   - **Svarta SM-banan:** an adventurous, technical **single track in the woods** (spruce, pine and birch, roots, logs, rock gardens, a boardwalk over a bog, banked berms). The elk **runs** it while Oskar rides his fat bike. You steer and brake; braking before sharp corners matters. **Pressing jump in a jump makes the elk do a backflip**, which gives a speed boost if it lands; landing upside down is a crash.
-  - **Pumptracken:** an asphalt pump track with rollers and berms. The elk rides a **big skateboard with fat-bike wheels** and gains speed only by **pumping**: pushing down on the downslopes after each roller and in the berms, and letting up on the upslopes. A meter shows when to push. Three laps.
+  - **Pumptracken:** an asphalt pump track with rollers and berms. The elk rides a **big skateboard with fat-bike wheels** and gains speed only by **pumping**: pushing down on the downslopes after each roller and in the berms, and letting up on the upslopes. A meter shows when to push. Three full laps after crossing the starting line.
 - **The competition:** beat Oskar. It should be **really hard**: on the single track you need clean lines and backflips, and on the pump track your pumping must be almost perfectly timed. Best times are saved.
 - Afterwards Oskar drives the elk back to Bolmsö.
 
