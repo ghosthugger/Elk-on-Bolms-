@@ -88,6 +88,9 @@ const MPSYNC = (() => {
       remoteBoat = m.k === 'boat' ? m : { ...remoteBoat, driver: m.driver };
       const wasPassenger = boat.state.passenger;
       boat.applyRemote(remoteBoat, 0);
+      // No position means Gösta has taken the boat back to its pole (boat-fetch.js). Only when the
+      // message arrives: remoteBoat is applied every frame and may be stale once we take the boat out again.
+      if (m.k === 'boat' && m.x == null && !m.driver && !boat.aboard && !boat.home()) boat.sentHome?.();
       if (wasPassenger && !boat.state.passenger && wasPlaying) {
         claimBoat();
         say('Nu kan du styra ekan! Hoppa för att kliva ur.', 3000);

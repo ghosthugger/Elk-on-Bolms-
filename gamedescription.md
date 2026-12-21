@@ -88,6 +88,7 @@ The people living around the start, as the owner described them. Their exact act
   - drive around with their **toy tractor**;
   - shoot at a **shooting range with a soft-air gun**.
 - **Gösta** hangs around the houses. Sometimes he **takes the boat out** for a while and then comes back.
+- **Gösta fetches the boat:** if the wooden boat is left somewhere other than tied up at its pole for **an hour** without anyone in it, Gösta goes and gets it and takes it back to the pole. If your elk is close by, you see him sit down at the motor and steer it home, and he won't let you climb in on the way. Farther away, the boat is simply moored at its pole again. Online, the shared island keeps the hour, so the boat goes home for everyone at once.
 - **Yvonne** **swims around the small island** outside (the actual island, not the rocks). Sometimes **Gösta swims with her**.
 - **Elin, Alva and Erik** mostly hang out with Vidar and Jonathan and do various things:
   - sometimes they **go fishing**;

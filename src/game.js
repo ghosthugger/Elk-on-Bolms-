@@ -577,6 +577,11 @@
     barn: Wd.barnTractor ? (() => { const B = Wd.barnTractor, u = B.w / 2; return [B.x + Math.cos(B.r) * B.door * u, B.z + Math.sin(B.r) * B.door * u]; })() : null,
   }) : null;
   window.__fam = FAMX;
+  // Gösta takes the wooden boat back to its pole when it has been left somewhere else for an hour
+  const BOATFETCHX = BOATX && typeof BOATFETCH !== 'undefined' ? BOATFETCH.create(BOATX,
+    () => FAMX?.people.find(a => a.name === 'Gösta') || null,
+    Wd.family?.spots?.fish || [BOATX.npcHome().x, BOATX.npcHome().z], (m, ms) => say(m, ms)) : null;
+  window.__boatFetch = BOATFETCHX;
   // Kantarellplockning at Haganäs: the elk against Lisa and Åsa (who leave home for the forest while it lasts)
   const SVX = FAMX && typeof SVAMP !== 'undefined' ? SVAMP.create(ENG, {
     onComplete: () => completed('svamp'),
@@ -1032,6 +1037,7 @@
     if (BOATX) BOATX.reset();
     if (BARNX) BARNX.reset();
     if (FETCHX) FETCHX.reset();
+    if (BOATFETCHX) BOATFETCHX.reset();
     if (FAMX) FAMX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
@@ -2363,6 +2369,7 @@
 
     if (BOATX && !session.paused) {
       BOATX.update(dt);
+      BOATFETCHX?.update(dt, elk, NET.online);
       if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         markDone('boat'); MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);

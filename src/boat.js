@@ -273,6 +273,8 @@ const BOAT = (() => {
       return d;
     }
     function npcHome() { return home; }
+    // At its pole, or drifting back into the mooring
+    function atHome() { return b.tied || b.tieBack; }
     function npcLeave(teleport) {
       b.npc = false; b.v = 0;
       if (teleport) { b.x = home.x; b.z = home.z; b.h = home.h; b.tied = true; b.tieBack = false; }
@@ -283,8 +285,9 @@ const BOAT = (() => {
       return { x: b.x - Math.sin(b.h) * 1.55, z: b.z - Math.cos(b.h) * 1.55, y: y + 0.12, h: b.h };
     }
     function blockedAt(x, z) { return blocked(x, z); }
-    return { state: b, getSyncState, applyRemote, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
-      get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
+    const api = { state: b, getSyncState, applyRemote, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
+      home: atHome, sentHome: null, get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
+    return api;
   }
   return { create };
 })();
