@@ -44,11 +44,30 @@ test('skipbo: the empty board is not shown behind the invitation card', async ()
     assert.equal((await g.state()).minigame, 'skipbo', 'the invitation is up');
     const choosing = await g.page.evaluate(() => ['sb-opps', 'sb-mid', 'sb-me'].map(id => getComputedStyle(document.getElementById(id)).visibility));
     assert.ok(choosing.every(v => v === 'hidden'), `the empty board shows behind the invitation: ${JSON.stringify(choosing)}`);
+    const exitBlocked = await g.page.evaluate(() => {
+      const exit = document.getElementById('sb-exit');
+      exit.focus();
+      return document.activeElement !== exit;
+    });
+    assert.ok(exitBlocked, 'the invitation blocks focus on the underlying exit button');
     await g.press('Digit1');   // Kort (10)
     await g.page.waitForTimeout(800);
     await g.step(5, 1 / 60, true);
     const playing = await g.page.evaluate(() => ['sb-opps', 'sb-mid', 'sb-me'].map(id => getComputedStyle(document.getElementById(id)).visibility));
     assert.ok(playing.every(v => v === 'visible'), `the board appears once the game starts: ${JSON.stringify(playing)}`);
+    const afterStart = await g.page.evaluate(() => {
+      const exit = document.getElementById('sb-exit');
+      exit.focus();
+      const tap = s => document.querySelector(s).dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }));
+      return {
+        exitFocusable: document.activeElement === exit,
+        overflow: document.getElementById('skipbo').scrollHeight - document.getElementById('skipbo').clientHeight,
+        taps: [tap('#sb-me [data-h="0"]'), tap('#sb-me [data-d="0"]')],
+      };
+    });
+    assert.ok(afterStart.exitFocusable, 'the exit button is focusable while playing');
+    assert.ok(afterStart.overflow <= 0, `board overflows 600px viewport by ${afterStart.overflow}px`);
+    assert.deepEqual(afterStart.taps, [true, true], 'rapid card and pile touch events are not cancelled');
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });

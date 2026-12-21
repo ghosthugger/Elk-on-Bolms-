@@ -1262,7 +1262,7 @@
   function isInteractiveTarget(t) {
     if (!t || !t.tagName) return false;
     if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SELECT' || t.tagName === 'LABEL') return true;
-    return typeof t.closest === 'function' && !!t.closest('button, input, textarea, a, select, #mp-chat, .mp-controls');
+    return typeof t.closest === 'function' && !!t.closest('button, input, textarea, a, select, #mp-chat, .mp-controls, #skipbo');
   }
   document.addEventListener('touchend', e => {
     if (isInteractiveTarget(e.target)) return;
@@ -2259,7 +2259,7 @@
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({
     onComplete: () => completed('skipbo'), say, onExit: sbBack => {
     if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
-    clearKeys();
+    clearKeys(); relockMouse();
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;

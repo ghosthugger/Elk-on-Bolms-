@@ -19,12 +19,13 @@ const SKIPBO = (() => {
 <style>
 #skipbo{position:fixed;inset:0;z-index:55;display:none;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#fff;
   background:radial-gradient(ellipse at 50% 40%,#9a6b3f 0%,#7a5230 55%,#4b301a 100%);overflow:auto;-webkit-user-select:none;user-select:none}
-#skipbo .wrap{max-width:760px;margin:0 auto;padding:10px 10px 18px;display:flex;flex-direction:column;gap:8px;min-height:100%;box-sizing:border-box}
+#skipbo .wrap{--cw:min(13vw,62px);--cs:min(8.5vw,38px);max-width:760px;margin:0 auto;padding:10px 10px 2px;display:flex;flex-direction:column;gap:8px;min-height:100%;box-sizing:border-box}
 #skipbo .bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #skipbo h1{font-size:18px;margin:0;font-weight:800;letter-spacing:.3px}
 #skipbo h1 small{font-weight:500;opacity:.8;font-size:12px;display:block}
 #skipbo button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px;background:#2f4d2a;color:#fff}
 #skipbo button.y{background:#ffd23a;color:#222}
+body.touch #skipbo button{min-height:44px}
 #skipbo .opps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #skipbo .opp{background:rgba(0,0,0,.22);border-radius:12px;padding:7px 8px}
 #skipbo .opp.turn{box-shadow:0 0 0 3px #ffd23a}
@@ -41,9 +42,10 @@ const SKIPBO = (() => {
 #skipbo .sbc.empty{background:rgba(255,255,255,.08);border:2px dashed rgba(255,255,255,.35);box-shadow:none;color:rgba(255,255,255,.5);font-size:calc(var(--cw)*.22)}
 #skipbo .sbc.sel{transform:translateY(-8px);border-color:#ffd23a;box-shadow:0 0 0 3px #ffd23a,0 6px 12px rgba(0,0,0,.35)}
 #skipbo .sbc.ok{box-shadow:0 0 0 3px #7CFC00,0 3px 8px rgba(0,0,0,.25);cursor:pointer}
-#skipbo .sbc .cnt{position:absolute;bottom:-7px;right:-7px;background:#222;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700}
+#skipbo .sbc .cnt{position:absolute;bottom:-4px;right:-7px;background:#222;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:700}
 #skipbo .sbc .nx{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10px;color:#555;font-weight:700}
 #skipbo .opp .sbc{--cw:var(--cs)}
+#skipbo .opp .sbc.w{font-size:max(9px,calc(var(--cw)*.28));line-height:1}
 @media (max-width:560px){#skipbo .opps{grid-template-columns:1fr}#skipbo .opp{display:flex;align-items:center;gap:8px}#skipbo .opp .who{flex-direction:column;margin:0;min-width:84px}}
 #skipbo .mid{background:rgba(0,0,0,.18);border-radius:14px;padding:8px;display:flex;gap:8px;justify-content:center;align-items:flex-end}
 #skipbo .talk{min-height:38px;background:rgba(255,255,255,.95);color:#222;border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600}
@@ -54,8 +56,14 @@ const SKIPBO = (() => {
 #skipbo .over{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:56}
 #skipbo .over div{background:#fff;color:#222;border-radius:16px;padding:20px 22px;text-align:center;max-width:320px}
 #skipbo .over button{margin:6px 4px 0}
+@media (min-width:561px) and (max-height:540px){
+  #skipbo .wrap{--cw:clamp(44px,10.5vh,54px);--cs:32px;padding:4px 8px;gap:4px}
+  #skipbo .opp,#skipbo .mid,#skipbo .me{padding:4px 6px}
+  #skipbo .talk{min-height:0;padding:4px 8px}
+  #skipbo .hand{margin-top:4px;min-height:calc(var(--cw)*1.42)}
+}
 </style>
-<div class="wrap" style="--cw:min(13vw,62px);--cs:min(8.5vw,38px)">
+<div class="wrap" id="sb-board">
   <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">⟵ Tillbaka till Bolmsö</button></div>
   <div class="opps" id="sb-opps"></div>
   <div class="mid" id="sb-mid"></div>
@@ -66,6 +74,10 @@ const SKIPBO = (() => {
 <div class="over" id="sb-over"><div id="sb-overbox"></div></div>`;
     document.body.appendChild(root);
     const $ = id => document.getElementById(id);
+    function showOverlay(show) {
+      $('sb-board').inert = show;
+      $('sb-over').style.display = show ? 'flex' : 'none';
+    }
 
     // ---------- cards ----------
     function newDeck() {
@@ -207,14 +219,13 @@ const SKIPBO = (() => {
       const me = P.me;
       if (me) o.onComplete?.();
       timers.after(() => {
-        const L = me ? null : LINES[P.name];
-        const other = me ? LINES[pick(['Alva', 'Jonathan'])] : null;
-        talk(me ? pick(['Alva', 'Jonathan']) : P.name, me ? other.lose : L.win);
+        const who = me ? pick(['Alva', 'Jonathan']) : P.name;
+        talk(who, me ? LINES[who].lose : LINES[who].win);
         $('sb-overbox').innerHTML = `<h2 style="margin:0 0 6px">${me ? 'Du vann!' : P.name + ' vann!'}</h2>
           <p style="margin:0 0 10px">${me ? 'Älgen blev av med sin Skip-Bo-hög först. Alva och Jonathan vill ha revansch.' : 'Bättre lycka nästa gång, korten blandas om.'}</p>
           <button class="y" id="sb-again">Spela igen</button><button id="sb-leave">Tillbaka till Bolmsö</button>`;
-        $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'));
-        $('sb-again').onclick = () => { $('sb-over').style.display = 'none'; deal(stockSize); };
+        showOverlay(true); CHOICES.mark($('sb-overbox'));
+        $('sb-again').onclick = () => { showOverlay(false); deal(stockSize); };
         $('sb-leave').onclick = () => exit();
       }, 500);
     }
@@ -267,14 +278,14 @@ const SKIPBO = (() => {
         if (!fits(c, G.build[b])) { talk('Jonathan', 'Den passar inte där, högen vill ha en ' + need(G.build[b]) + '.'); return; }
         const fromStock = sel.k === 'stock';
         const r = playTo(P, sel, b); sel = null;
-        if (fromStock && !G.over) talk(pick(['Alva', 'Jonathan']), pick(LINES[pick(['Alva', 'Jonathan'])].mine));
+        if (fromStock && !G.over) { const who = pick(['Alva', 'Jonathan']); talk(who, pick(LINES[who].mine)); }
         else if (r.done) talk('Alva', 'Tolv! Den högen är klar.');
         render();
         return;
       }
       if (el.dataset.d !== undefined) {
         const d = +el.dataset.d;
-        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; render(); timers.after(endTurn, 400); return; }
+        if (sel && sel.k === 'hand') { discard(P, sel.i, d); sel = null; busy = true; render(); timers.after(endTurn, 400); return; }
         if (P.disc[d].length) { sel = isSame(sel, { k: 'disc', i: d }) ? null : { k: 'disc', i: d }; render(); }
         return;
       }
@@ -288,9 +299,9 @@ const SKIPBO = (() => {
         <p style="margin:0 0 10px">Alva: "Ska vi köra Skip-Bo? Jag blandar!"<br>Jonathan: "Älgen börjar, det är bara rättvist."</p>
         <p style="margin:0 0 4px;font-size:13px">Antal kort i varje Skip-Bo-hög:</p>
         <button class="y" data-n="10">Kort (10)</button><button class="y" data-n="20">Normal (20)</button><button class="y" data-n="30">Långt (30)</button><button id="sb-not">Inte nu</button>`;
-      $('sb-over').style.display = 'flex'; CHOICES.mark($('sb-overbox'), { esc: true });
+      showOverlay(true); CHOICES.mark($('sb-overbox'), { esc: true });
       $('sb-not').onclick = () => exit();
-      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = ''; $('sb-over').style.display = 'none'; deal(+b.dataset.n); }; });
+      $('sb-overbox').querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = ''; showOverlay(false); deal(+b.dataset.n); }; });
     }
     function start(back) {
       returnSpot = back;
@@ -303,7 +314,7 @@ const SKIPBO = (() => {
     }
     function reset() {
       timers.clear(); returnSpot = null;
-      active = false; root.style.display = 'none'; $('sb-over').style.display = 'none'; G = null;
+      active = false; root.style.display = 'none'; showOverlay(false); G = null;
       for (const id of ['sb-opps', 'sb-mid', 'sb-me']) $(id).style.visibility = '';
     }
     function exit() {
