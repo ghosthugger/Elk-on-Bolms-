@@ -190,13 +190,14 @@ const BIRDS = (() => {
     function startGame() {
       st.mode = 'game'; st.round = 0; st.me = 0; st.urban = 0;
       root.style.display = 'block';
+      document.body.classList.add('birds-view');   // the message bubble must paint above the binocular mask (shell.html)
       order = SP.slice().sort(() => Math.random() - 0.5);
       root.innerHTML = `
         <svg id="bd-view" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
         <svg id="bd-mask" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
         <div id="bd-credit" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);text-align:center;font:10px system-ui;opacity:.65;padding:0 12px"></div>
         <div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
-          <span id="bd-round"></span> · Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
+          <span id="bd-round"></span>Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
         <div id="bd-msg" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;max-width:88%;text-align:center;display:none"></div>
         <div id="bd-opts" style="position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;max-width:520px;margin:0 auto"></div>
         <div id="bd-time" style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 118px);max-width:496px;margin:0 auto;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
@@ -238,7 +239,7 @@ const BIRDS = (() => {
         const other = SP.filter(x => x !== sp && x.t !== sp.t).sort(() => Math.random() - 0.5);
         const opts = same.slice(0, 2).concat(other.slice(0, 3)).slice(0, 3).concat([sp]).sort(() => Math.random() - 0.5);
         st.opts = opts;
-        root.querySelector('#bd-round').textContent = `Fågel ${st.round} av ${st.rounds}`;
+        root.querySelector('#bd-round').textContent = `Fågel ${st.round} av ${st.rounds} · `;
         root.querySelector('#bd-opts').innerHTML = opts.map((x, i) => `<button data-i="${i}" style="font:700 16px system-ui;padding:13px 6px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(25,40,30,.85);color:#fff;cursor:pointer">${x.n}</button>`).join('');
         root.querySelectorAll('#bd-opts button').forEach(b => b.addEventListener('click', () => answer(opts[+b.dataset.i], b)));
         CHOICES.mark(root.querySelector('#bd-opts'), { enter: false });   // 1-4 names the bird; Enter would just be a guess
@@ -288,6 +289,7 @@ const BIRDS = (() => {
       timers.clear(); clearTimeout(msg.tm);
       if (o.room && o.room.active) o.room.close();
       st.mode = null; st.bird = null; root.style.display = 'none'; root.innerHTML = '';
+      document.body.classList.remove('birds-view');
     }
     function exit() {
       reset();

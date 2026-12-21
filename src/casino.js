@@ -118,7 +118,7 @@ const CASINO = (() => {
       if (!armed || depth <= 0 || depth >= 2.6 || Math.abs(dx * door.uz - dz * door.ux) >= 1.25 ||
           Math.cos(elk.h - door.h) <= 0.5) return;
       armed = false;
-      askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela med Treebux?',
+      askStart({ title: 'Ladcasinot i Hjärtstorp', text: 'Det lyser i ladan. Vill du kliva in och spela om Treebux?',
         onYes: () => { root.style.display = 'block'; lobby(); onEnter?.(); } });
     }
     function exit(message = 'Ute på gården igen. Välkommen tillbaka!') {
