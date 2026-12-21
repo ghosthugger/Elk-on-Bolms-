@@ -127,13 +127,57 @@ const SVAMP = (() => {
       }
       st.elk = { name: 'Älgen', ml: 0, n: 0, pick: 0, tgt: null };
     }
-    function aiUpdate(p, dt) {
-      // keep the current mushroom while it is still there; otherwise choose a new one
-      if (p.tgt && p.tgt.gone) { p.tgt = null; p.pick = 0; }
+    // ---------- room for everyone: nobody walks through the elk or picks right under its nose ----------
+    const ELK_BACK = 1.4, ELK_FRONT = 1.7;      // the elk's body, as a line from rump to chest (m from its middle)
+    const ELK_CLEAR = 1.15;                     // how close a picker's middle comes to that line
+    const ELK_KEEP = 2.0;                       // mushrooms this close to the elk's body or mouth are left to the elk
+    const APART = 0.85;                         // Lisa and Åsa keep this far from each other
+    const SPOT = 0.75;                          // a picker stands this close to the mushroom they pick
+    // nearest point on the elk's body line to (x, z)
+    function elkNear(elk, x, z) {
+      const sx = Math.sin(elk.h), cz = Math.cos(elk.h);
+      const t = Math.max(-ELK_BACK, Math.min(ELK_FRONT, (x - elk.x) * sx + (z - elk.z) * cz));
+      return [elk.x + sx * t, elk.z + cz * t];
+    }
+    function elkDist(elk, x, z) {
+      const [nx, nz] = elkNear(elk, x, z);
+      return Math.hypot(x - nx, z - nz);
+    }
+    // a mushroom someone else has: the elk is picking it or standing over it, or the other picker is on it
+    function taken(m, p, elk) {
+      if (m === st.elk.tgt) return true;
+      if (elk && (elkDist(elk, m.x, m.z) < ELK_KEEP ||
+        Math.hypot(m.x - elk.x - Math.sin(elk.h) * 1.6, m.z - elk.z - Math.cos(elk.h) * 1.6) < REACH + 0.4)) return true;
+      return st.pickers.some(q => q !== p && q.tgt && (q.tgt === m || Math.hypot(q.tgt.x - m.x, q.tgt.z - m.z) < APART));
+    }
+    // step out of the elk's way and out of each other's
+    function keepClear(p, elk) {
+      if (elk && !elk.swim) {
+        const [nx, nz] = elkNear(elk, p.x, p.z);
+        let dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+        if (d < ELK_CLEAR) {
+          if (d < 1e-3) { dx = Math.cos(elk.h); dz = -Math.sin(elk.h); d = 1; }   // dead on the line: step to the side
+          p.x = nx + dx / d * ELK_CLEAR; p.z = nz + dz / d * ELK_CLEAR;
+        }
+      }
+      for (const q of st.pickers) {
+        if (q === p) continue;
+        let dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+        if (d >= APART) continue;
+        if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+        // the one who is walking makes way; if both are, they share it (two pickers already crouched stay put)
+        const share = p.moving ? (q.moving ? 0.5 : 1) : 0;
+        const push = (APART - d) * share;
+        p.x += dx / d * push; p.z += dz / d * push;
+      }
+    }
+    function aiUpdate(p, dt, elk) {
+      // keep the current mushroom while it is still there and nobody else has it; otherwise choose a new one
+      if (p.tgt && (p.tgt.gone || taken(p.tgt, p, elk))) { p.tgt = null; p.pick = 0; }
       if (!p.tgt) {
         let best = null, bs = -1;
         for (const m of st.M) {
-          if (m.gone) continue;
+          if (m.gone || taken(m, p, elk)) continue;
           const d = Math.hypot(m.x - p.x, m.z - p.z);
           // value: big ones, easy ones in the middle, close by; avoid one someone else is already picking at
           const busy = st.pickers.some(q => q !== p && q.tgt && q.tgt.c === m.c) ? 0.55 : 1;
@@ -144,12 +188,15 @@ const SVAMP = (() => {
         if (!best) return;
       }
       const m = p.tgt, dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
-      if (d > 0.55) {
-        const sp = Math.min(d, (d > 6 ? p.walk : 1.2) * dt);
+      if (d > SPOT) {
+        const sp = Math.min(d - SPOT * 0.8, (d > 6 ? p.walk : 1.2) * dt);
         p.x += dx / d * sp; p.z += dz / d * sp; p.h = Math.atan2(dx, dz); p.moving = d > 6 ? 'far' : 'near';
         p.pick = 0;
+        keepClear(p, elk);
       } else {
         p.moving = false;
+        p.h = Math.atan2(dx, dz);
+        keepClear(p, elk);
         p.pick += dt;
         if (p.pick >= pickTime(m) * p.skill + 0.15) { take(m, p); p.tgt = null; }
       }
@@ -276,7 +323,7 @@ const SVAMP = (() => {
       }
       st.t += dt;
       elkUpdate(elk, dt);
-      for (const p of st.pickers) aiUpdate(p, dt);
+      for (const p of st.pickers) aiUpdate(p, dt, elk);
       // the patch is picked clean (a few hidden stragglers are left for next year), or time has run out
       if (st.M.every(m => m.gone) || remaining() < st.total * 0.015 || st.t > 420) finish();
       // the elk wandered off: give up
@@ -330,7 +377,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, reset, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, elkDist, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();
