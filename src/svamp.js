@@ -190,15 +190,15 @@ const SVAMP = (() => {
     const fmtL = ml => (ml / 1000).toFixed(2).replace('.', ',') + ' l';
     const hud = document.createElement('div');
     hud.id = 'svamp-hud';
-    hud.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:40;display:none;' +
-      'background:rgba(30,24,12,0.82);color:#fff;border-radius:14px;padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center;min-width:220px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)';
-    document.body.appendChild(hud);
+    hud.style.cssText = 'display:none;background:rgba(30,24,12,0.82);color:#fff;border-radius:14px;' +
+      'font:600 13px system-ui,sans-serif;text-align:center;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)';
     const panel = document.createElement('div');
     panel.id = 'svamp-end';
     panel.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(10,8,4,0.55)';
-    panel.innerHTML = '<div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:22px 24px;max-width:340px;width:86%;text-align:center;font:15px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)">' +
+    panel.innerHTML = '<div style="background:#fbf5e6;color:#2b2112;border-radius:18px;padding:22px 24px;max-width:340px;width:86%;max-height:94%;overflow-y:auto;text-align:center;font:15px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)">' +
       '<h2 id="sv-title" style="margin:0 0 8px;font-size:22px">Kantarellerna är slut!</h2><div id="sv-res" style="text-align:left;margin:10px 0 16px;line-height:1.7"></div>' +
-      '<button id="sv-again" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#e0901c;color:#fff;margin:4px">Plocka igen</button>' +
+      '<div id="sv-quote" style="margin:0 0 12px;font-style:italic"></div>' +
+      '<button id="sv-again" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#ffd23a;color:#222;margin:4px">Plocka igen</button>' +
       '<button id="sv-done" style="font:700 15px system-ui;padding:10px 16px;border-radius:12px;border:0;background:#4a5a3a;color:#fff;margin:4px">Tillbaka till Bolmsö</button></div>';
     document.body.appendChild(panel);
     const stop = e => e.stopPropagation();
@@ -210,19 +210,21 @@ const SVAMP = (() => {
     // the way out while picking, as in the other minigames (Esc does the same on a computer)
     const back = document.createElement('button');
     back.id = 'svamp-back'; back.type = 'button'; back.textContent = '⟵ Tillbaka till Bolmsö';
-    back.style.cssText = 'position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:41;display:none;font:600 13px system-ui,sans-serif;' +
+    back.hidden = true;
+    back.style.cssText = 'align-self:flex-start;pointer-events:auto;font:600 13px system-ui,sans-serif;' +
       'padding:8px 12px;border-radius:10px;border:0;background:rgba(30,24,12,0.82);color:#fff;cursor:pointer';
     for (const ev of ['pointerdown', 'mousedown', 'touchstart']) back.addEventListener(ev, e => e.stopPropagation());
     back.addEventListener('click', e => { e.stopPropagation(); quit(); });
-    document.body.appendChild(back);
+    document.querySelector('.hud-left').prepend(back, hud);
     function reset() {
       if (st.active || st.ended) o.onClose?.();
       st.active = st.ended = false; st.cool = 0; st.armed = true;
-      panel.style.display = hud.style.display = back.style.display = 'none';
+      panel.style.display = hud.style.display = 'none';
+      back.hidden = true;
     }
     function quit(msg) {
       if (!st.active) return;
-      st.active = false; hud.style.display = 'none'; back.style.display = 'none'; st.cool = 20; st.armed = false;
+      st.active = false; hud.style.display = 'none'; back.hidden = true; st.cool = 20; st.armed = false;
       say(msg || 'Du slutade plocka. Lisa och Åsa plockar vidare utan dig.', 3000);
       if (o.onClose) o.onClose();
     }
@@ -238,21 +240,24 @@ const SVAMP = (() => {
     function start() {
       grow(); makePickers();
       st.active = true; st.ended = false; st.t = 0;
-      hud.style.display = 'block'; back.style.display = 'block';
+      hud.style.display = 'block'; back.hidden = false;
+      hudUpdate();
       if (o.onStart) o.onStart();
       say('Kantarellplockning med Lisa och Åsa! Stå still med mulen vid svamparna för att plocka. Stora kantareller är värda mest: den som plockar flest liter vinner!', 6500);
     }
     function finish() {
       st.active = false; st.ended = true;
-      hud.style.display = 'none'; back.style.display = 'none';
+      hud.style.display = 'none'; back.hidden = true;
       const all = [st.elk, ...st.pickers].sort((a, b) => b.ml - a.ml);
       const win = all[0];
       if (win === st.elk) o.onComplete?.();
       panel.querySelector('#sv-title').textContent = win === st.elk ? 'Älgen vann kantarelltävlingen!' : win.name + ' vann kantarelltävlingen!';
-      panel.querySelector('#sv-res').innerHTML = all.map((p, i) => `${['🥇', '🥈', '🥉'][i]} <b>${p.name}</b>: ${fmtL(p.ml)} <span style="opacity:.6">(${p.n} st)</span>`).join('<br>');
+      panel.querySelector('#sv-res').innerHTML = all.map((p, i) => `${['🥇', '🥈', '🥉'][i]} <b>${p.name}</b>: ${fmtL(p.ml)} <span style="opacity:.7">(${p.n} st)</span>`).join('<br>');
+      panel.querySelector('#sv-quote').textContent = win === st.elk
+        ? 'Åsa: "Vad?! Älgen plockade mest! Det är inte rättvist, den har fyra ben."'
+        : win.name + ': "Ha! Bättre lycka nästa år, älgen."';
       panel.style.display = 'flex';
       if (document.pointerLockElement) document.exitPointerLock();
-      say(win === st.elk ? 'Åsa: "Vad?! Älgen plockade mest! Det är inte rättvist, den har fyra ben."' : win.name + ': "Ha! Bättre lycka nästa år, älgen."', 4000);
     }
 
     function update(dt, elk, playing) {

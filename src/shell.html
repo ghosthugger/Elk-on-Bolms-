@@ -252,6 +252,18 @@ body:not(.touch):has(#mp-chat.on) #guide-prox{bottom:235px}
   body.touch #mp-chat:not(.open){display:none}
   body.touch #guide-prox{bottom:12px;max-width:45vw}
 }
+/* Mushroom picking stays in the world, including its map and health bars. */
+#svamp-back,#sv-again,#sv-done{min-height:44px}
+#svamp-end>div{touch-action:pan-y}
+#svamp-hud{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);min-width:220px;padding:8px 14px;z-index:40}
+body:has(#svamp-back:not([hidden])) #warn-stack{top:max(14%,calc(env(safe-area-inset-top) + 94px))}
+@media(max-width:740px){
+  .hud-left:has(#svamp-back:not([hidden])){width:min(220px,calc(100vw - 144px - env(safe-area-inset-left) - env(safe-area-inset-right)));gap:5px}
+  .hud-left:has(#svamp-back:not([hidden])) .pill-row{display:none}
+  #svamp-hud{position:static;transform:none;min-width:0;width:100%;padding:5px}
+  #svamp-hud span{display:block}
+  body:has(#svamp-back:not([hidden])) #warn-stack{top:max(43%,calc(env(safe-area-inset-top) + 210px));width:92vw}
+}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="vignette"></div>
