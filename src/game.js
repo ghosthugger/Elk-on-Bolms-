@@ -562,6 +562,9 @@
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
   window.__barn = BARNX;
+  // Urban drives the tractor home when it has stood outside for an hour
+  const FETCHX = BARNX ? TRACTORFETCH.create(BARNX, (m, ms) => say(m, ms)) : null;
+  window.__fetch = FETCHX;
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     ...guideTips,
@@ -1019,6 +1022,7 @@
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     if (BOATX) BOATX.reset();
     if (BARNX) BARNX.reset();
+    if (FETCHX) FETCHX.reset();
     if (FAMX) FAMX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
@@ -2352,6 +2356,7 @@
       const { keys, open } = BARNX.state;
       const wasAboard = BARNX.aboard;
       BARNX.update(dt, elk, session.live && !BOATX?.aboard);
+      FETCHX?.update(dt, elk, NET.online);
       if (!wasAboard && BARNX.aboard) camera.face(BARNX.tractor.h);
       if (session.live && BARNX.aboard) { markDone('tractor'); MPSYNC.claimTractor(); }
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }

@@ -75,3 +75,51 @@ test('Urban’s tractor is visible through the open gable and drives out without
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('Urban drives a tractor left outside for an hour back to the barn', async () => {
+  const g = await openGame();
+  try {
+    await g.start();
+    const door = await g.page.evaluate(() => __barn.door);
+    const urban = await g.page.evaluate(() => [__barn.urban.x, __barn.urban.z]);
+    await g.call('teleport', ...urban);
+    await g.step(5);
+    await g.call('teleport', door.x + door.ux * 6, door.z + door.uz * 6, door.h + Math.PI);
+    await g.seconds(2);
+    assert.ok((await g.call('barn')).open);
+    // Park the tractor out on the field in front of the door, with the elk watching from close by.
+    const parked = await g.page.evaluate(({ x, z, ux, uz, h }) => {
+      Object.assign(__barn.tractor, { x: x + ux * 40, z: z + uz * 40, h, v: 0, aboard: false });
+      return [__barn.tractor.x, __barn.tractor.z];
+    }, door);
+    await g.call('teleport', parked[0] + 8, parked[1] + 8);
+    await g.step(1);
+    assert.equal(await g.page.evaluate(() => __barn.home()), false);
+    await g.page.evaluate(() => { __fetch.state.idle = __fetch.WAIT - 1; });
+    await g.seconds(0.5);
+    assert.notEqual(await g.page.evaluate(() => __barn.urban.state), 'tractor', 'not before the hour is up');
+    await g.seconds(1);
+    assert.equal(await g.page.evaluate(() => __barn.urban.state), 'tractor');
+    assert.match(await g.page.textContent('#msg'), /Urban/);
+    // The elk cannot take the tractor from him.
+    const tr = await g.call('barn');
+    await g.call('teleport', tr.x + Math.sin(tr.h) * 4, tr.z + Math.cos(tr.h) * 4);
+    await g.step(1);
+    assert.equal((await g.call('barn')).aboard, false);
+    await g.shot('urban-fetches-tractor');
+    for (let i = 0; i < 120 && !(await g.page.evaluate(() => __barn.home())); i++) await g.seconds(1);
+    assert.ok(await g.page.evaluate(() => __barn.home()), 'Urban parked the tractor in the barn');
+    const after = await g.page.evaluate(() => ({ state: __barn.urban.state, x: __barn.urban.x, z: __barn.urban.z }));
+    assert.notEqual(after.state, 'tractor', 'Urban is back on foot');
+    assert.ok(Math.hypot(after.x - urban[0], after.z - urban[1]) < 30, 'and back where he was');
+
+    // Far from the elk the tractor is just back in the barn the next time you look.
+    await g.page.evaluate(({ x, z, ux, uz }) => Object.assign(__barn.tractor, { x: x + ux * 40, z: z + uz * 40 }), door);
+    await g.call('teleport', door.x + door.ux * 40 + door.uz * 300, door.z + door.uz * 40 - door.ux * 300);
+    await g.page.evaluate(() => { __fetch.state.idle = __fetch.WAIT; });
+    await g.step(2);
+    assert.ok(await g.page.evaluate(() => __barn.home()));
+    assert.match(await g.page.textContent('#msg'), /kört hem den till ladan/);
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});

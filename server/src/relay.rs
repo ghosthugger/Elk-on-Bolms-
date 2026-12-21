@@ -39,6 +39,7 @@ const SMASH_MIN_MS: u64 = 150;
 const SMASH_TTL_MS: u64 = 300_000;
 const MAX_SMASHED: usize = 256;
 const SAVE_MIN_MS: u64 = 500; // saved-state rate limit per player
+const TRACTOR_FETCH_MS: u64 = 60 * 60 * 1000; // Urban drives a tractor left this long back to the barn
 const SEND_QUEUE_CAP: usize = 64; // bounded outbound queue per player
 const VOICE_MIN_QUEUE_FREE: usize = 16; // drop voice frames if recipient queue is congested
 const SNAPSHOT_MIN_QUEUE_FREE: usize = 8; // keep headroom for reliable control frames
@@ -592,6 +593,9 @@ impl Relay {
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let ts = now_ms();
         inner.prune_smashed(ts);
+        if let Some(msg) = inner.barn.fetch_if_abandoned(ts, TRACTOR_FETCH_MS) {
+            broadcast_reliable_locked(&mut inner, msg, None);
+        }
         let mut stale_ids = Vec::new();
         let mut all_states: Vec<ElkState> = Vec::with_capacity(inner.players.len());
 
@@ -757,6 +761,21 @@ impl BarnState {
         self.wheel = 0.0;
         self.updated_ms = now_ms();
         world_message("barn", self)
+    }
+
+    /// Urban drives a tractor nobody has touched for `after_ms` back into the barn.
+    /// No position means the tractor stands in its place in the barn.
+    fn fetch_if_abandoned(&mut self, now: u64, after_ms: u64) -> Option<Message> {
+        if self.driver.is_some() || self.x.is_none() || now.saturating_sub(self.updated_ms) < after_ms {
+            return None;
+        }
+        self.x = None;
+        self.z = None;
+        self.h = 0.0;
+        self.v = 0.0;
+        self.wheel = 0.0;
+        self.updated_ms = now;
+        Some(world_message("barn", self))
     }
 }
 
@@ -1294,6 +1313,39 @@ mod tests {
             assert_eq!(inner.boat.as_ref().unwrap().x, expected);
             assert_eq!(inner.barn.x, Some(expected));
         }
+    }
+
+    #[tokio::test]
+    async fn urban_fetches_a_tractor_left_unused_for_an_hour() {
+        let relay = Relay::new(Config::default());
+        let (driver, _rx, _cancel) = relay.alloc_player().unwrap();
+        let (observer, mut events, _cancel) = relay.alloc_player().unwrap();
+        for id in [driver, observer] {
+            assert!(relay.handle_text(id, r#"{"t":"hello"}"#).await);
+        }
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"tractor_claim","x":5,"z":6,"h":1}"#).await);
+        relay.tick();
+        assert_eq!(relay.inner.lock().unwrap().barn.x, Some(5.0), "a driven tractor stays put");
+        assert!(relay.handle_text(driver, r#"{"t":"w","k":"tractor_leave","x":7,"z":8,"h":1}"#).await);
+        relay.inner.lock().unwrap().barn.updated_ms -= TRACTOR_FETCH_MS - 60_000;
+        relay.tick();
+        assert_eq!(relay.inner.lock().unwrap().barn.x, Some(7.0), "parked for 59 minutes");
+        while events.try_recv().is_ok() {}
+        relay.inner.lock().unwrap().barn.updated_ms -= 60_000;
+        relay.tick();
+        let msg = loop {
+            if let Message::Text(msg) = events.try_recv().unwrap() {
+                let msg = serde_json::from_str::<Value>(&msg).unwrap();
+                if msg["t"] == "w" {
+                    break msg;
+                }
+            }
+        };
+        assert_eq!(msg["k"], "barn");
+        assert!(msg["x"].is_null() && msg["z"].is_null() && msg["driver"].is_null());
+        assert_eq!(msg["open"], true, "the door stays open");
+        let barn = &relay.inner.lock().unwrap().barn;
+        assert_eq!((barn.x, barn.z), (None, None));
     }
 
     #[test]
