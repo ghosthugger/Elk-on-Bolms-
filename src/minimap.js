@@ -5,7 +5,7 @@ function createMinimap({
   return function drawMap(T, camYaw, mmBig, mmZoom, mmCenter) {
     const W = mm.width, H = mm.height;
     if (!mapImg.complete) return;
-    let P;
+    let P, labels = null, ex = 0, ey = 0;   // labels: the big map's label placement round (src/map-labels.js)
     if (Wd.stream) {
       // Whole Bolmsö is 18 km long: show a window around the elk (tap the map for a wider view)
       const viewW = mmBig ? mmZoom : 900, viewH = viewW * H / W;
@@ -16,7 +16,10 @@ function createMinimap({
       mx.fillRect(0, 0, W, H);
       mx.drawImage(mapImg, ((vx0 - ox) / WM) * iw, ((vz0 - oz) / HM) * ih, (viewW / WM) * iw, (viewH / HM) * ih, 0, 0, W, H);
       P = (x, z) => [((x - vx0) / viewW) * W, ((z - vz0) / viewH) * H];
-      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, W / Math.max(40, mm.clientWidth || W));
+      [ex, ey] = P(elk.x, elk.z);   // the player chevron, drawn last but always in the way of labels
+      const kAll = W / Math.max(40, mm.clientWidth || W);
+      if (mmBig) labels = MAP_LABELS.open(W, H, kAll, [{ x: ex, y: ey, r: 11 * kAll }]);
+      if (FARMX) FARMX.minimap(P, mx, mmBig, W, H, elk.x, elk.z, kAll, labels);
       if (FAMX) FAMX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (SVX) SVX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
       if (BARNX) BARNX.minimap(P, mx, mmBig, W / Math.max(40, mm.clientWidth || W));
@@ -24,38 +27,57 @@ function createMinimap({
         const [cx, cy] = P(COR_AT.x, COR_AT.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Coronetracet', cx + 8 * k, cy + 4 * k); }
+        if (labels) {
+          MAP_LABELS.marker(labels, cx, cy, 7 * k);
+          mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+          const p = MAP_LABELS.place(mx, 'Coronetracet', cx, cy, labels);
+          if (p) { mx.fillStyle = '#fff'; mx.fillText('Coronetracet', p.x, p.y); }
+        }
       }
       if (TANNX) {
         const [tx2, ty2] = P(TANNX.at[0], TANNX.at[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', tx2 + 7 * k, ty2 + 4 * k); }
+        if (labels) {
+          MAP_LABELS.marker(labels, tx2, ty2, 5.5 * k);
+          mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+          const p = MAP_LABELS.place(mx, 'ICA To Go · Qstar', tx2, ty2, labels);
+          if (p) { mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', p.x, p.y); }
+        }
       }
       if (FERRYRUN) {
         const [fx2, fy2] = P(FERRYRUN.st.x, FERRYRUN.st.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
         mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
-        if (mmBig) { mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', fx2 + 7 * k, fy2 + 4 * k); }
+        if (labels) {
+          MAP_LABELS.marker(labels, fx2, fy2, 6 * k);
+          mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+          const p = MAP_LABELS.place(mx, 'Färjan Bolmsöleden', fx2, fy2, labels);
+          if (p) { mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', p.x, p.y); }
+        }
       }
       if (BDX && TERRACE_INFO) {
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (labels) MAP_LABELS.marker(labels, bx, by, 5 * k);
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
+        if (labels) MAP_LABELS.marker(labels, hx, hy, 7 * k);
       }
       if (BARNX && BARNX.casinoDoor) {
         const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), k = W / Math.max(40, mm.clientWidth || W);
         mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
+        if (labels) MAP_LABELS.marker(labels, cx, cy, 5 * k);
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
       P = (x, z) => [((x - ox) / WM) * W, ((z - oz) / HM) * H];
+      [ex, ey] = P(elk.x, elk.z);
     }
 
     // Remaining apples (golden dots; orange ring for yard/orchard apples)
@@ -120,7 +142,13 @@ function createMinimap({
       mx.arc(sx, sy, r, 0, 7);
       mx.fill();
       mx.stroke();
-      if (mmBig) { const k = W / Math.max(40, mm.clientWidth || W); mx.font = `${Math.round(11 * k)}px system-ui`; mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', sx + 7 * k, sy + 4 * k); }
+      if (labels) {
+        const k = W / Math.max(40, mm.clientWidth || W);
+        MAP_LABELS.marker(labels, sx, sy, r + 1.5);
+        mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+        const p = MAP_LABELS.place(mx, 'Skeppsättning', sx, sy, labels);
+        if (p) { mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', p.x, p.y); }
+      }
     }
 
     // Dynamic loot drops (bright pulsing gold/cyan blips!)
@@ -149,10 +177,15 @@ function createMinimap({
       mx.fill();
       mx.stroke();
       if (mmBig) {
-        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.strokeText(o.name, ox2 + 7, oy2 + 4);
-        mx.fillStyle = '#fff'; mx.fillText(o.name, ox2 + 7, oy2 + 4);
+        if (labels) MAP_LABELS.marker(labels, ox2, oy2, 6);
+        mx.font = '600 12px system-ui'; mx.lineWidth = 3; mx.strokeStyle = '#000a'; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+        const p = labels ? MAP_LABELS.place(mx, o.name, ox2, oy2, labels) : { x: ox2 + 7, y: oy2 + 4 };
+        if (p) { mx.strokeText(o.name, p.x, p.y); mx.fillStyle = '#fff'; mx.fillText(o.name, p.x, p.y); }
         const travel = MPSYNC.travel(o);
-        if (travel) { mx.strokeText(travel, ox2 + 7, oy2 + 18); mx.fillText(travel, ox2 + 7, oy2 + 18); }
+        if (travel && p) {
+          const tp = labels ? MAP_LABELS.place(mx, travel, ox2, oy2, labels, 8, 18) : { x: p.x, y: p.y + 14 };
+          if (tp) { mx.strokeText(travel, tp.x, tp.y); mx.fillStyle = '#fff'; mx.fillText(travel, tp.x, tp.y); }
+        }
       }
     }
 
@@ -241,10 +274,9 @@ function createMinimap({
       mx.fill(); mx.stroke();
     }
 
-    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T);
+    GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T, labels);
 
     // Elk player chevron + subtle camera view cone
-    const [ex, ey] = P(elk.x, elk.z);
     mx.save();
     mx.translate(ex, ey);
     // Camera cone

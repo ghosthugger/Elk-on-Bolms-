@@ -240,7 +240,7 @@ const GUIDE = (() => {
     mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
     mx.restore();
   }
-  function drawMapOverlay(P, mx, W, H, big, T) {
+  function drawMapOverlay(P, mx, W, H, big, T, mapLabels = null) {
     if (!waypoint && !big) return;
     mx.save();
     const k = W / Math.max(40, mx.canvas.clientWidth);
@@ -255,24 +255,24 @@ const GUIDE = (() => {
       const focus = mapTip?.id || waypoint;
       const labels = { boat: 'Ekan', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
         casino: 'Ladcasinot', skipbo: 'Åsa & Oskar', birds: 'Fågelrummet' };
-      const placed = [];
-      mx.font = 'bold ' + 11 * k + 'px system-ui'; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+      const round = mapLabels || MAP_LABELS.open(W, H, k);
+      const visible = [];
       for (const id of Object.keys(labels).sort((a, b) => (b === focus) - (a === focus))) {
         const p = id === 'skipbo' ? ctx.house : target(id), [x, y] = P(p.x, p.z);
         if (x < 0 || x > W || y < 0 || y > H) continue;
         if (id !== 'skipbo' && id !== 'casino' && id !== 'birds') {
           mx.beginPath(); mx.arc(x, y, 4 * k, 0, 7);
           mx.fillStyle = '#107553'; mx.fill(); mx.lineWidth = 1.5 * k; mx.strokeStyle = '#fff'; mx.stroke();
+          MAP_LABELS.marker(round, x, y, 5 * k);
         }
-        const label = labels[id], width = mx.measureText(label).width, gap = (id === focus ? 15 : 8) * k;
-        for (const left of [x + gap, x - gap - width]) {
-          const right = left + width;
-          if (left < 0 || right > W || placed.some(r => Math.abs(r.y - y) < 14 * k && left < r.right && right > r.left)) continue;
-          placed.push({ left, right, y });
-          mx.fillStyle = 'white'; mx.strokeStyle = '#153529'; mx.lineWidth = 3 * k;
-          mx.strokeText(label, left, y); mx.fillText(label, left, y);
-          break;
-        }
+        visible.push({ id, x, y });
+      }
+      mx.font = 'bold ' + 11 * k + 'px system-ui'; mx.textAlign = 'left'; mx.textBaseline = 'middle';
+      for (const { id, x, y } of visible) {
+        const label = labels[id], pos = MAP_LABELS.place(mx, label, x, y, round, id === focus ? 15 : 8, 0);
+        if (!pos) continue;
+        mx.fillStyle = 'white'; mx.strokeStyle = '#153529'; mx.lineWidth = 3 * k;
+        mx.strokeText(label, pos.x, pos.y); mx.fillText(label, pos.x, pos.y);
       }
       if (mapTip) ring(mapTip.point);
     }
