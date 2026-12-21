@@ -445,7 +445,7 @@ const RACE = (() => {
 #race-hud .lev .zero{position:absolute;left:4px;right:4px;height:2px;background:#ffd23a}
 #race-hud .lev .knob{position:absolute;left:2px;width:40px;height:26px;border-radius:8px;background:linear-gradient(#333,#111);border:2px solid #bbb}
 #race-hud .lev b{position:absolute;top:-20px;left:0;right:0;text-align:center;font-size:11px}
-#race-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(10,25,40,.6);padding:5px 10px;border-radius:9px;font-size:12px;max-width:calc(100vw - 16px);text-align:center;line-height:1.4;white-space:normal}
+#race-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(10,25,40,.6);padding:5px 10px;border-radius:9px;font-size:12px;max-width:calc(100vw - 360px);text-align:center;line-height:1.4;white-space:normal}
 #race-hud .big{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6)}
 #race-hud .panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,25,40,.9);padding:22px 26px;border-radius:16px;text-align:center;pointer-events:auto;display:none;min-width:260px}
 #race-hud .panel button{margin:8px 6px 0;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;background:#ffd23a;color:#222}
@@ -457,7 +457,12 @@ const RACE = (() => {
   #race-hud .spd{font-size:14px;padding:5px 8px}
   #race-hud .spd small{font-size:9px}
   #race-hud .top{top:78px;font-size:13px;padding:6px 10px}
-  #race-hud .arrow{top:128px}
+  #race-hud .arrow{top:140px}
+  #race-hud .keys{bottom:216px;width:calc(100vw - 16px);max-width:none}
+}
+@media (max-width:360px){
+  #race-hud .wheel{left:6px}
+  #race-hud .levers{right:6px}
 }
 </style>
 <button class="home" id="rh-home">⟵ Tillbaka till Bolmsö</button>
@@ -489,7 +494,7 @@ const RACE = (() => {
     const levDrag = new Map();
     $('rh-levers').addEventListener('pointerdown', e => {
       const r = $('rh-levers').getBoundingClientRect(), x = e.clientX - r.left;
-      levDrag.set(e.pointerId, x < 60 ? 'L' : x > 90 ? 'R' : 'B');
+      levDrag.set(e.pointerId, x < 64 ? 'L' : x >= 86 ? 'R' : 'B');
       $('rh-levers').setPointerCapture(e.pointerId); levMove(e); e.preventDefault();
     });
     function levMove(e) {
@@ -520,13 +525,14 @@ const RACE = (() => {
     $('rh-home').onclick = () => exit(); $('rh-home2').onclick = () => exit(); $('rh-again').onclick = () => reset();
     CHOICES.mark($('rh-panel'));   // 1 / Enter: race again · 2: back to Bolmsö (the mouse is locked while you steer)
 
-    const fmt = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+    const fmt = window.fmt;
+    const worldHudIds = ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status', 'vignette', 'siren-edge'];
     function reset() {
       timers.clear();
       const g0 = GATES[0], d = gateDir[0];
       b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
       Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
-      Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3.2 });
+      Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3 });
       wake.length = 0; st.ducks = 0; resetFlocks();
       $('rh-panel').style.display = 'none';
       cam = null;
@@ -539,7 +545,7 @@ const RACE = (() => {
       timers.after(() => {
         st.active = true; st.starting = false; reset();
         hud.style.display = 'block';
-        for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
+        for (const id of worldHudIds) { const el = $(id); if (el) { el.dataset.raceHide = el.style.display; el.style.display = 'none'; } }
         document.querySelectorAll('.hud-left, #stop').forEach(el => { el.dataset.raceHide = el.style.display; el.style.display = 'none'; });
         fade.style.opacity = 0;
         say('Stockholms skärgård! Följ bojarna runt öarna, genom varje port och tillbaka över mållinjen. Styr runt ankfamiljerna!', 6000);
@@ -553,7 +559,7 @@ const RACE = (() => {
       st.active = false; hud.style.display = 'none';
       levDrag.clear(); wheelDrag = null;
       AUDIO.boat({ on: false }); ENG.setChop(0, true);
-      for (const id of ['mm', 'touch-ui', 'keys-bar', 'stars', 'chase-status']) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
+      for (const id of worldHudIds) { const el = $(id); if (el && el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; }
       document.querySelectorAll('.hud-left, #stop').forEach(el => { if (el.dataset.raceHide !== undefined) el.style.display = el.dataset.raceHide; });
     }
     function exit() {
