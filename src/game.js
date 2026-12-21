@@ -858,13 +858,20 @@
   const mm = document.getElementById('mm');
   const mx = mm.getContext('2d');
   let isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && (navigator.maxTouchPoints || 0) > 0);
+  // The pause menu is shared by desktop and touch: on a phone there is no mouse pointer to free
+  function applyTouchUI() {
+    if (document.body && document.body.classList) document.body.classList.add('touch');
+    const pauseNote = document.getElementById('pause-note'), sensLabel = document.getElementById('sens-label');
+    if (pauseNote) pauseNote.textContent = 'Tryck på Fortsätt för att återvända till Bolmsö.';
+    if (sensLabel) sensLabel.textContent = 'Pekkänslighet';
+  }
   function enableTouchMode() {
     if (!isTouch) {
       isTouch = true;
-      if (document.body && document.body.classList) document.body.classList.add('touch');
+      applyTouchUI();
     }
   }
-  if (isTouch && document.body && document.body.classList) document.body.classList.add('touch');
+  if (isTouch) applyTouchUI();
 
   let msgTimer = 0;
   let sayGate = null; // while a minigame owns the screen, world messages are held back
