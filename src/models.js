@@ -785,7 +785,7 @@ const MODELS = (() => {
   }
 
   // =========================================================================
-  // 4. ROADS & LANDMARKS (Walkable Jetty, Moored Rowboat, 4 Log Piles)
+  // 4. ROADS & LANDMARKS (Walkable Jetties, 4 Log Piles)
   // =========================================================================
 
   function addUpQuad(g, p0L, p0R, p1R, p1L, col) {
@@ -947,7 +947,7 @@ const MODELS = (() => {
     const deckY = 0.52;
     const jettyDecks = [];
     const JETTIES = (WORLD.jetties && WORLD.jetties.length) ? WORLD.jetties
-      : [{ p: [((WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[0] : -72) + 0.9, (WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[1] : 29], r: PI, len: 15.2, w: 2.6, main: 1 }];
+      : [{ p: [((WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[0] : -72) + 0.9, (WORLD.jetty && WORLD.jetty.p) ? WORLD.jetty.p[1] : 29], r: PI, len: 15.2, w: 2.6 }];
 
     const plankCols = [
       [0.54, 0.42, 0.31],
@@ -960,12 +960,10 @@ const MODELS = (() => {
     const bollardTop = [0.44, 0.35, 0.26];
     const cleatCol = [0.20, 0.22, 0.24];
 
-    let mainJ = null;
     for (const J of JETTIES) {
       const jc = Math.cos(J.r), js = Math.sin(J.r);
       const F = M4.ch(M4.T(J.p[0], 0, J.p[1]), M4.RY(-J.r));
       const L = J.len, jettyW = J.w;
-      if (J.main && !mainJ) mainJ = { J, F, jc, js };
 
       // Longitudinal timber stringers beneath the planks
       for (const sz of [-0.37, 0, 0.37]) {
@@ -1004,43 +1002,6 @@ const MODELS = (() => {
       jettyDecks.push({ startX: J.p[0], startZ: J.p[1], dirX: jc, dirZ: js, len: L, halfW: jettyW / 2,
         yStart: deckY, yEnd: deckY, surface: 'wood' });
     }
-
-    // --- White-and-Blue Wooden Swedish Rowboat (eka) moored alongside jetty ---
-    // moored alongside the main jetty, off the start house, about 12 m out
-    const mj = mainJ || { J: JETTIES[0], F: M4.ch(M4.T(JETTIES[0].p[0], 0, JETTIES[0].p[1]), M4.RY(-JETTIES[0].r)), jc: Math.cos(JETTIES[0].r), js: Math.sin(JETTIES[0].r) };
-    const bOut = Math.min(12.3, mj.J.len - 2.0), bSide = mj.J.w / 2 + 1.35;
-    const bx = mj.J.p[0] + mj.jc * bOut - mj.js * bSide;
-    const bz = mj.J.p[1] + mj.js * bOut + mj.jc * bSide;
-    const BM = M4.ch(mj.F, M4.T(bOut, 0.08, bSide), M4.RY(0.32));
-    const hullW = [0.94, 0.94, 0.91];
-    const hullBlue = [0.14, 0.38, 0.70];
-    const boatWood = [0.64, 0.48, 0.32];
-    const floorWood = [0.54, 0.42, 0.30];
-
-    // Hull bottom & tapered bow/stern
-    g.box(M4.mul(BM, M4.T(0, 0.0, 0)), 1.38, 0.14, 2.75, hullW);
-    g.box(M4.ch(BM, M4.T(0, 0.14, 1.65), M4.RY(PI / 4)), 0.96, 0.46, 0.96, hullW);
-    g.box(M4.ch(BM, M4.T(0, 0.14, -1.55)), 1.18, 0.48, 0.20, hullW);
-    // Hull sides (white lower + blue gunwale stripe)
-    for (const sx of [-1, 1]) {
-      g.box(M4.ch(BM, M4.T(sx * 0.72, 0.22, 0), M4.RZ(sx * -0.14)), 0.12, 0.46, 3.05, hullW);
-      g.box(M4.ch(BM, M4.T(sx * 0.76, 0.44, 0), M4.RZ(sx * -0.14)), 0.14, 0.12, 3.15, hullBlue);
-    }
-    // Blue bow trim
-    g.box(M4.ch(BM, M4.T(0, 0.40, 1.72), M4.RY(PI / 4)), 0.92, 0.11, 0.92, hullBlue);
-    // Inner floor grating + 2 wooden rowing thwarts (benches)
-    g.box(M4.mul(BM, M4.T(0, 0.09, 0)), 1.15, 0.05, 2.5, floorWood);
-    g.box(M4.mul(BM, M4.T(0, 0.34, 0.25)), 1.42, 0.07, 0.36, boatWood);
-    g.box(M4.mul(BM, M4.T(0, 0.34, -0.95)), 1.32, 0.07, 0.34, boatWood);
-    // Pair of wooden oars resting across thwarts
-    for (const ox of [-0.26, 0.26]) {
-      g.cyl(M4.ch(BM, M4.T(ox, 0.42, -1.1), M4.RX(PI / 2)), 0.025, 0.022, 2.2, 5, [0.76, 0.62, 0.42], true);
-      g.box(M4.mul(BM, M4.T(ox, 0.42, -1.15)), 0.14, 0.03, 0.55, [0.78, 0.64, 0.44]);
-    }
-    // Mooring rope from bow toward jetty bollard
-    g.cyl(M4.ch(mj.F, M4.T(bOut - 0.5, 0.50, bSide - 1.35), M4.RX(1.22), M4.RZ(-0.35)), 0.02, 0.02, 1.55, 5, [0.72, 0.66, 0.54], false);
-
-    logColliders.push({ x: bx, z: bz, r: 2.2 });
 
     // --- 4 Timber Log Piles (timmervälta) near (1..28, 267.5) ---
     const logBarkA = [0.44, 0.31, 0.20];

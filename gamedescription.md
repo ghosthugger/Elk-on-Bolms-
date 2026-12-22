@@ -35,7 +35,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 - **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta.
 - **Heights and roofs** come from Lantmäteriet's laser scanning (Laserdata skog): each building's wall height, roof height and which way the ridge runs, measured for about 1,650 of the buildings. Tall houses get a row of windows on each floor. Where trees hide a roof, the usual roof is kept.
 - The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3), including their heights and roofs; they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
-- **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. In the bay below the start house there are three: the long pier where the rowboat is moored, a second pier just north of it, and a jetty further along the shore.
+- **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. The piers in the bay by the start house are placed by hand instead, see the next section.
 
 ### The road from Hjärtstorp/Haga to the main road
 - **From the intersection to the main road** where the tractors pass, trees and other details should **match Google Street View as closely as possible**.
@@ -47,16 +47,27 @@ It deliberately leaves out choices made during implementation (engines, numbers,
   - Then a **farmyard** with big broad-leaved trees.
   - Finally **open pastures with a wire fence** and solitary trees, up to the main road.
 
+### The bay by the start house (Hjärtstorpsviken)
+Placed after an aerial view and a sketch map the owner corrected (`assets/lm/traced/hjartsvik_bay.json`).
+- **The shoreline** follows the owner's line, and the water is shallow close to the shore.
+- **Stone piers:** the piers in the bay are built of big stones. The one in the middle ends in a concrete platform, and some of the others have wooden decks. The elk can walk on all of them. Small boats lie moored beside them.
+- **The public beach:** a small road goes down behind the small red shed to the stone pier and a little beach. It is the only public beach here. **Villagers sometimes come there to swim**: they walk down the road, swim a round, stand on the beach and go home again. They don't mind a calm elk.
+- **Other beaches:** there are more small sandy beaches along the bay.
+- **Flat rock (häll):** the grey areas by the water below the start house, and at the south side of the bay, are flat stone.
+- **Stones under the surface:** besides the rocks that stick up (see Lake and shore) there are many stones that almost reach the surface. They are hard to see, and **a boat runs onto them**.
+- **By the start house:** a hedge towards the road (the elk can jump it), and **one flagpole** with the Swedish flag, between the house and the hedge and close to the hedge. A small red shed stands by the road.
+- **Dense spruce** grows north of the road, east of the start house.
+
 ### Hjärtsvik, Hjärtstorp and Haga
 - The houses and outbuildings around Hjärtsvik, Hjärtstorp and Haga follow a Lantmäteriet map the owner supplied (Min karta).
-- **House 2 and house 10 on that map, and the buildings around them, are Falu red.** House 2 is the start house.
+- **House 2 and house 10 on that map, and the buildings around them, are Falu red.** House 2 is the start house. It has a **red tile roof**.
 - **The old stone wall.** It runs along the road through Hjärtstorp, on the north-east side of the road. It is shown as a blue line on the owner's map, from the bend above Hjärtstorp down towards the junction.
   - It was built about 200 years ago and has grown into a beautiful wall.
   - It is made of rounded stones about 2–5 dm across.
   - It stands about 1 m from the side of the road and follows the road.
   - Flowers and grass grow beside it, and sometimes on top of it.
 - **Broad-leaved woods.** The areas the owner circled on the map should be mainly birch and other broad-leaved trees:
-  - north of the road loop at Hjärtsvik, either side of the forest track;
+  - north of the road loop at Hjärtsvik, by the forest track (but the spruce east of the start house is dense spruce);
   - inside the road bend west of Hjärtstorp.
 
 ### Urban, the barn and the tractor
@@ -115,8 +126,8 @@ The people living around the start, as the owner described them. Their exact act
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
 - **Four rocks** stick clearly up out of the water in the lake just off the start, as the owner marked on a satellite image:
-  - Two further out are small, roundish rocks, at about 56.95392 N, 13.71377 E and 56.95350 N, 13.71320 E.
-  - Two closer to the shore are **longer than they are wide**: one at about 56.95314 N, 13.71457 E (running roughly north-north-west), and one at about 56.95316 N, 13.71541 E (running north–south).
+  - Two further out are small, roundish rocks, at about 56.95377 N, 13.71370 E and 56.95340 N, 13.71312 E.
+  - Two closer to the shore are **longer than they are wide**: one at about 56.95306 N, 13.71448 E (running roughly north-north-west), and one at about 56.95311 N, 13.71520 E (running east–west).
 - **Inland ponds** stay as ponds at their own level, but **shallow**, not as deep as the lake.
 
 ### Realism
