@@ -6,7 +6,7 @@ const GUIDE = (() => {
     ['skipbo', 'Skip-Bo', 'Gå upp på verandan till Åsas och Oskars hus på Hjärtstorp.'],
     ['svamp', 'Plocka kantareller', 'Hitta svampkorgen i skogen vid Haganäs.'],
     ['birds', 'Fågelskådning med Urban', 'Gå upp på altanen vid huset nere vid sjön och in genom altandörren.'],
-    ['casino', 'Ladcasinot', 'Gå in genom södra gaveln på Urbans långlada uppe på Hjärtstorp.'],
+    ['casino', 'Ladcasinot', 'Gå in genom dörren mot vägen på Urbans långlada uppe på Hjärtstorp.'],
     ['boat', 'Lilla gula ekan', 'Vada ut till ekan vid pålen strax utanför stranden nedanför huset.'],
     ['tractor', 'Urbans grå traktor', 'Leta upp Urban för ladnycklarna och lås upp norra ladporten på Hjärtstorp.'],
     ['wagon', 'Lifta med hövagn', 'Hoppa upp bak på en bondes hövagn längs stora vägen.'],
@@ -18,7 +18,7 @@ const GUIDE = (() => {
   const prompts = {
     birds: 'Altandörren — Gå in i Urbans fågelrum',
     skipbo: 'Åsas och Oskars veranda — Gå in för Skip-Bo',
-    casino: 'Södra ladporten — Gå in i Ladcasinot',
+    casino: 'Dörren mot vägen — Gå in i Ladcasinot',
     boat: 'Lilla gula ekan — Vada ut för att kliva i',
     svamp: 'Svampkorgen vid Haganäs — Plocka kantareller med Lisa och Åsa',
     race: 'Coronet 32:an Cheri — Simma ut för Coronetracet',

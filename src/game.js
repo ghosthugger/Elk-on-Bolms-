@@ -1036,6 +1036,7 @@
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     if (BOATX) BOATX.reset();
     if (BARNX) BARNX.reset();
+    if (NIGHTX) NIGHTX.reset();
     if (FETCHX) FETCHX.reset();
     if (BOATFETCHX) BOATFETCHX.reset();
     if (FAMX) FAMX.reset();
@@ -2274,12 +2275,16 @@
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
   window.__skipbo = SBX;
+  // The casino's sign and visitors out on the road, and the old stable inside (built the first time the elk goes in)
+  const NIGHTX = BARNX ? CASINONIGHT.create(ENG, { door: BARNX.casinoDoor, say: (m, ms) => say(m, ms),
+    footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity) }) : null;
   const CASINOX = CASINO.create(BARNX && BARNX.casinoDoor, askStart, (door, message) => {
     elk.x = door.x - 3 * door.ux; elk.z = door.z - 3 * door.uz;
     elk.y = elk.gy = hAt(elk.x, elk.z); elk.vy = elk.sp = 0;
     elk.h = door.h + Math.PI; camera.face(elk.h);
     clearKeys(); relockMouse(); say(message, 3200); SAVE.requestSave('activity');
-  }, () => NET.milestone('casino_win'), () => markDone('casino'));
+  }, () => NET.milestone('casino_win'), () => markDone('casino'),
+    { night: NIGHTX, stable: rules => CASINOSTABLE.create(ENG, rules), skipDraw: () => TEST.noDraw });
   // The front door, where src/models.js draws it: on the +v long wall, at the middle window bay, under the porch.
   // Skip-Bo starts only there, so an elk that just brushes past a wall of the house is left alone.
   const H10_DOOR = H10 ? (() => {
@@ -2385,6 +2390,7 @@
       if (!open && BARNX.state.open) { NET.world('barn_open'); NET.milestone('barn_open'); }
       if (keys !== BARNX.state.keys || open !== BARNX.state.open) SAVE.requestSave('barn');
     }
+    if (NIGHTX && session.playing) NIGHTX.update(dt, elk, worldSeconds);
     if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
     if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
@@ -2473,6 +2479,7 @@
       if (BOATX) BOATX.draw(tgt, true);
       drawMoored(tgt);
       if (BARNX) BARNX.draw(tgt, true);
+      if (NIGHTX) NIGHTX.draw(tgt, true);
       if (FAMX) FAMX.draw(tgt, true);
       if (SVX) SVX.draw(tgt, true);
       drawElk();
@@ -2534,6 +2541,7 @@
     if (BOATX) BOATX.draw(eye, false);
     drawMoored(eye);
     if (BARNX) BARNX.draw(eye, false);
+    if (NIGHTX) NIGHTX.draw(eye, false);
     if (FAMX) FAMX.draw(eye, false);
     if (SVX) SVX.draw(eye, false);
     if (island && island.landmarksMesh) {
@@ -2761,6 +2769,7 @@
       ground: (x, z) => hAt(x, z),
       // Åsa and Oskar's house: its centre, half-sizes and axes (u along c,s; v along -s,c), and the front door
       casinoDoor: () => ({ ...BARNX.casinoDoor }),
+      casinoNight: () => ({ open: NIGHTX.open, walking: NIGHTX.walking, inside: NIGHTX.inside }),
       skipboHouse: () => H10 && ({ x: H10.x, z: H10.z, hw: H10.hw, hd: H10.hd, c: H10.c, s: H10.s, door: { ...H10_DOOR } }),
     };
   }
