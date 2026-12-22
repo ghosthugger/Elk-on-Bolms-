@@ -12,7 +12,7 @@ The build job also tests placeholder counts, module coverage and the UTF-8 size 
 
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
-The **Play-test in Chromium** job opens `game.html` and plays it:
+The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:
 
 - `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
@@ -46,7 +46,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 - `minigame-visuals.test.mjs`: bird heads stay inside the eyepiece with all three kinds of gear, Oskar fits in the car with his hands by the wheel, HOPP! and BROMSA! keep off the message, the pump track has no holes and boards lean with the banked curves, race buoys are red to port, and the Santa belt keeps off the ferry's lettering.
 - `flyover.test.mjs`: the intro film. The button plays it through every shot and both rooms, and all its graphics are freed afterwards. It starts by itself only on Wi-Fi and before the game has started. Keys, taps and "Spela" leave it, a paused run is unchanged, and it plays even if its files can't be fetched (screenshots `film-*`).
 
-Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
+Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots-1` and `play-test-screenshots-2`.
 
 ## Running them yourself
 
