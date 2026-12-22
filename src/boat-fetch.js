@@ -34,14 +34,14 @@ const BOATFETCH = (() => {
       // Not while he is out in the Volvo, swimming with Yvonne or away on a minigame.
       if (!seen || !g || g.inCar || g.away || g.mode === 'swim' || g.fetching) {
         finish(false);
-        say('Gösta har hämtat ekan som låg ute och förtöjt den vid pålen igen.', 4200);
+        say('Gösta har hämtat Titanic som låg ute och förtöjt den vid pålen igen.', 4200);
         return;
       }
       f.before = { x: g.x, z: g.z, y: g.y, h: g.h, act: g.act, mode: g.mode, q: g.q };
       f.driving = true; f.t = 0; f.stuck = 0; f.lastX = b.x; f.lastZ = b.z;
       boat.npcBoard();
       g.fetching = true; g.q = []; g.act = 'boat'; g.waitElk = 0;
-      say('Gösta: "Har ekan legat här ute i en timme nu? Jag tar hem den till pålen."', 4500);
+      say('Gösta: "Har Titanic legat här ute i en timme nu? Jag tar hem den till pålen."', 4500);
     }
     boat.sentHome = () => start(lastElk);
 
@@ -63,7 +63,7 @@ const BOATFETCH = (() => {
       f.nagCd = Math.max(0, f.nagCd - dt);
       if (elk && f.nagCd <= 0 && Math.hypot(elk.x - b.x, elk.z - b.z) < 2.6) {
         f.nagCd = 5;
-        say('Gösta: "Nej du, nu tar jag hem ekan till pålen!"', 2400);
+        say('Gösta: "Nej du, nu tar jag hem Titanic till pålen!"', 2400);
       }
       // Out of sight, at the pole, stuck on a shore or a rock, or taking too long: he made it home.
       if (d < 4) return finish(true);

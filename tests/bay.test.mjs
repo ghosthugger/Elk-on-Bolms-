@@ -24,6 +24,21 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     const roof = await g.page.evaluate(() => WORLD.bld.find(b => b.type === 'house' && Math.hypot(b.p[0], b.p[1]) < 12).roof);
     assert.ok(roof[0] > 1.8 * roof[1], `red roof, got ${roof}`);
 
+    // Trees hide the public beach from the start house: every line of sight passes through at least two spruces
+    const open = await g.page.evaluate(() => {
+      const spruces = WORLD.extraTrees.filter(t => t[2] === 1), out = [];
+      for (const [ax, az] of [[-10, 4], [-9, -3], [-4, 10]]) for (const [bx, bz] of WORLD.bay.bathers.beach) {
+        const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+        const n = spruces.filter(([x, z]) => {
+          const along = (x - ax) * ux + (z - az) * uz;
+          return along > 0 && along < L && Math.abs((x - ax) * uz - (z - az) * ux) < 1.5;
+        }).length;
+        if (n < 2) out.push([ax, az, bx, bz, n]);
+      }
+      return out;
+    });
+    assert.deepEqual(open, [], 'the beach can be seen from the house');
+
     // The elk stands on the stone pier and on the platform beyond the other one, above the water
     for (const [x, z] of [[-70, 18.1], [-92, 35]]) {
       await g.call('teleport', x, z);
@@ -48,8 +63,18 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     await g.call('teleport', pole.x, pole.z);
     await g.step(2);
     assert.ok((await g.call('boat')).aboard);
+    assert.match(await g.page.textContent('#msg'), /Titanic/);
     const free = await row(g, -120, 0, Math.PI, 6);
     assert.ok(free > 6, `open water: ${free} m`);
+    // No shoals out in the bay: the bottom is deep everywhere well away from land (a hidden bar once lay across it at z = -64)
+    const shoals = await g.page.evaluate(() => {
+      const out = [];
+      for (let x = -250; x <= -45; x += 3) for (let z = -90; z <= 30; z += 1) if (x < -75 || z < -45) if (__hAt(x, z) > -0.9) out.push([x, z]);
+      return out;
+    });
+    assert.deepEqual(shoals, []);
+    const across = await row(g, -120, -55, Math.PI, 12);
+    assert.ok(across > 15, `out over the old bar: ${across} m`);
     const hit = await row(g, -70.5, -7, Math.PI, 6);
     assert.ok(hit < 5, `stopped by the stone: ${hit} m`);
     assert.match(await g.page.textContent('#msg'), /sten/);

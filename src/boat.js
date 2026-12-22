@@ -1,4 +1,4 @@
-// The little wooden boat off Bollstad: a light, varnished yellow rowing boat for two or three people with
+// Titanic, the little wooden boat off Bollstad: a light, varnished yellow rowing boat for two or three people with
 // two oars and a small electric outboard. It lies tied to a pole in the water between the shore and the
 // innermost rock. The elk can climb in and row (default) or use the motor (Shift / push the stick far).
 // Just for fun: no score or mission attached.
@@ -69,13 +69,15 @@ const BOAT = (() => {
       };
       for (const z of [-1.55, -0.05, 1.25]) {
         const [w] = beam(z);
-        g.box(M4.T(0, 0.27, z), w * 1.86, 0.035, 0.24, SEAT);
+        g.box(M4.T(0, 0.27, z), w * (z > 1 ? 1.4 : 1.7), 0.035, 0.24, SEAT);
         g.box(M4.T(0, 0.08, z), 0.05, 0.34, 0.05, SEAT);
       }
       g.box(M4.T(0, -0.1, -0.1), 0.62, 0.025, 2.7, SEAT);
       for (const z of [-0.9, 0.6]) for (const s of [1, -1]) {
         const [w, ys] = beam(z);
-        g.box(M4.T(s * w * 0.9, (ys + 0.02) / 2, z), 0.04, ys + 0.12, 0.05, SEAT);  // frames
+        // frames, leaning outwards along the inside of the planks
+        const x0 = w * CH - 0.05, x1 = w * 0.95 - 0.04, y0 = -0.12, y1 = ys - 0.02;
+        g.box(M4.ch(M4.T(s * (x0 + x1) / 2, (y0 + y1) / 2, z), M4.RZ(-s * Math.atan2(x1 - x0, y1 - y0))), 0.04, Math.hypot(x1 - x0, y1 - y0), 0.05, SEAT);
       }
       // oarlocks
       for (const s of [1, -1]) {
@@ -90,6 +92,29 @@ const BOAT = (() => {
       g.sph(M4.ch(M4.T(0, -0.58, ZS[0] - 0.13), M4.S(0.07, 0.07, 0.2)), 1, 8, 5, BLACK); // pod
       g.box(M4.ch(M4.T(0, YS[0] + 0.24, ZS[0] + 0.25), M4.RX(0.25)), 0.05, 0.05, 0.62, BLACK); // tiller
       g.box(M4.T(0.22, -0.02, -1.15), 0.3, 0.22, 0.2, BLACK);                          // battery
+      return g;
+    }
+    // Her name on a painted board on each side of the bow, flat against the planks
+    function nameTex() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = '#f6f1e2'; x.fillRect(0, 0, 512, 128);
+      x.strokeStyle = '#1f3557'; x.lineWidth = 8; x.strokeRect(8, 8, 496, 112);
+      x.fillStyle = '#1f3557'; x.font = '700 84px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('TITANIC', 256, 68, 460);
+      return ENG.modelTex(c);
+    }
+    function nameGeo() {
+      const g = new Geo(), W = [1, 1, 1], i = 3;   // the strake between ZS[3] and ZS[4]
+      // a point on the outside planks: u along the boat, t from the chine up to the amber band
+      const at = (s, u, t) => {
+        const mix = A => A[i] + (A[i + 1] - A[i]) * u, yb = mix(YB);
+        return [s * (mix(WG) * (CH + (0.97 - CH) * t) + 0.012), yb + (mix(YS) - 0.09 - yb) * t, mix(ZS)];
+      };
+      for (const s of [1, -1]) {
+        const [a, b] = s > 0 ? [0.97, 0.03] : [0.03, 0.97];   // the text starts at the bow on port, at the stern on starboard
+        g.quad(at(s, a, 0.55), at(s, b, 0.55), at(s, b, 0.93), at(s, a, 0.93), W, [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      }
       return g;
     }
     function oarGeo() {
@@ -115,6 +140,7 @@ const BOAT = (() => {
       return g;
     }
     const hull = ENG.mesh(hullGeo()), oar = ENG.mesh(oarGeo()), prop = ENG.mesh(propGeo()), poleM = ENG.mesh(poleGeo());
+    const nameM = ENG.mesh(nameGeo()), nameT = nameTex();
     const ropeG = new Geo();
     ropeG.box(M4.T(0, 0, 0.5), 0.025, 0.025, 1, [0.78, 0.72, 0.58]);
     const rope = ENG.mesh(ropeG);
@@ -229,6 +255,7 @@ const BOAT = (() => {
       if (eye && Math.hypot(eye[0] - b.x, eye[2] - b.z) > 600) return;
       const B = matrix();
       ENG.draw(hull, B);
+      if (!shadow) { ENG.bindModelTex(nameT); ENG.draw(nameM, B, 6); }
       // oars: shipped along the boat when idle or motoring, sweeping when rowing
       const rowing = (b.aboard || b.remoteDriver) && !b.motor;
       for (const s of [1, -1]) {

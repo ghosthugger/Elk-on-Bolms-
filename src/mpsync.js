@@ -3,7 +3,7 @@
 const MPSYNC = (() => {
   const activities = new Map([
     ['race', 'Kör Coronetracet'], ['mtb', 'Cyklar i Värnamo'], ['skipbo', 'Spelar Skip-Bo'],
-    ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I ekan'],
+    ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I Titanic'],
     ['tractor', 'Kör traktorn'], ['ferry', 'På färjan'], ['casino', 'På Ladcasinot']
   ]);
   const messages = new Map([
@@ -83,7 +83,7 @@ const MPSYNC = (() => {
       if (!boat || m.driver === NET.me) return;
       if (m.driver) {
         drivingBoat = false;
-        if (boat.aboard && !boat.state.passenger) say('Du åker med i ekan! Hoppa för att kliva ur.', 3200);
+        if (boat.aboard && !boat.state.passenger) say('Du åker med i Titanic! Hoppa för att kliva ur.', 3200);
       } else if (drivingBoat) return; // still waiting for our claim
       remoteBoat = m.k === 'boat' ? m : { ...remoteBoat, driver: m.driver };
       const wasPassenger = boat.state.passenger;
@@ -93,7 +93,7 @@ const MPSYNC = (() => {
       if (m.k === 'boat' && m.x == null && !m.driver && !boat.aboard && !boat.home()) boat.sentHome?.();
       if (wasPassenger && !boat.state.passenger && wasPlaying) {
         claimBoat();
-        say('Nu kan du styra ekan! Hoppa för att kliva ur.', 3000);
+        say('Nu kan du styra Titanic! Hoppa för att kliva ur.', 3000);
       }
     } else if (m.k === 'barn' || m.k === 'tractor_denied') {
       if (!barn || m.driver === NET.me) return;
