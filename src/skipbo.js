@@ -57,7 +57,11 @@ body.touch #skipbo button{min-height:44px}
 #skipbo .over div{background:#fff;color:#222;border-radius:16px;padding:20px 22px;text-align:center;max-width:320px}
 #skipbo .over button{margin:6px 4px 0}
 @media (min-width:561px) and (max-height:540px){
-  #skipbo .wrap{--cw:clamp(44px,10.5vh,54px);--cs:32px;padding:4px 8px;gap:4px}
+  /* a phone held sideways: the opponents and the talk to the left, the piles and your own cards to the right */
+  #skipbo .wrap{--cw:clamp(38px,12.5vh,60px);--cs:clamp(28px,9vh,38px);padding:4px 8px;gap:4px 8px;display:grid;
+    grid-template:"bar bar" auto "opps mid" auto "opps me" auto "talk me" 1fr "help help" auto / minmax(0,1fr) minmax(0,1.15fr);align-content:start}
+  #skipbo .bar{grid-area:bar}#skipbo .opps{grid-area:opps;grid-template-columns:1fr;align-content:start}
+  #skipbo .mid{grid-area:mid}#skipbo .talk{grid-area:talk;align-self:end}#skipbo .me{grid-area:me}#skipbo .help{grid-area:help;font-size:11px}
   #skipbo .opp,#skipbo .mid,#skipbo .me{padding:4px 6px}
   #skipbo .talk{min-height:0;padding:4px 8px}
   #skipbo .hand{margin-top:4px;min-height:calc(var(--cw)*1.42)}
