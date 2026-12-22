@@ -12,6 +12,7 @@ const BOAT = (() => {
     const YS = [0.50, 0.48, 0.47, 0.48, 0.52, 0.58, 0.64, 0.70];    // sheer (gunwale height)
     const YB = [-0.10, -0.16, -0.18, -0.18, -0.16, -0.08, 0.06, 0.26]; // bottom
     const CH = 0.62;                                                  // chine width as a share of the beam
+    const FLOOR = 0.12, BILGE = [0.52, 0.42, 0.28];
     const YEL = [0.93, 0.66, 0.16], BAND = [0.70, 0.38, 0.08], TAR = [0.24, 0.17, 0.11];
     const WOODIN = [0.86, 0.73, 0.50], RAIL = [0.62, 0.40, 0.16], SEAT = [0.80, 0.66, 0.44];
     const BLACK = [0.08, 0.08, 0.09], GREY = [0.35, 0.36, 0.38];
@@ -52,6 +53,13 @@ const BOAT = (() => {
         const c = [-b[0], b[1], b[2]], d = [-a[0], a[1], a[2]];
         face(g, a, b, c, d, TAR, [0, -1, 0]);                                         // bottom
         face(g, [a[0] * 0.95, a[1] + 0.03, a[2]], [b[0] * 0.95, b[1] + 0.03, b[2]], [c[0] * 0.95, c[1] + 0.03, c[2]], [d[0] * 0.95, d[1] + 0.03, d[2]], WOODIN, [0, 1, 0]);
+        // the floor lies above the waterline, or the lake would be drawn inside her: as wide as the planks are at that height
+        const at = k => {
+          const y0 = YB[k] + 0.03, y1 = YS[k] - 0.01, f = Math.max(0, (FLOOR - y0) / (y1 - y0));
+          return [WG[k] * (CH - 0.04 + (0.99 - CH) * f) + 0.01, Math.max(FLOOR, y0), ZS[k]];
+        };
+        const p = at(i), q = at(i + 1);
+        face(g, p, q, [-q[0], q[1], q[2]], [-p[0], p[1], p[2]], BILGE, [0, 1, 0]);
       }
       // transom
       const t = [[WG[0] * CH, YB[0], ZS[0]], [WG[0], YS[0], ZS[0]], [-WG[0], YS[0], ZS[0]], [-WG[0] * CH, YB[0], ZS[0]]];
@@ -72,7 +80,7 @@ const BOAT = (() => {
         g.box(M4.T(0, 0.27, z), w * (z > 1 ? 1.4 : 1.7), 0.035, 0.24, SEAT);
         g.box(M4.T(0, 0.08, z), 0.05, 0.34, 0.05, SEAT);
       }
-      g.box(M4.T(0, -0.1, -0.1), 0.62, 0.025, 2.7, SEAT);
+      g.box(M4.T(0, FLOOR + 0.02, -0.1), 0.62, 0.025, 2.7, SEAT);
       for (const z of [-0.9, 0.6]) for (const s of [1, -1]) {
         const [w, ys] = beam(z);
         // frames, leaning outwards along the inside of the planks
@@ -91,7 +99,7 @@ const BOAT = (() => {
       g.cyl(M4.T(0, -0.55, ZS[0] - 0.16), 0.035, 0.035, 0.85, 6, GREY);                // shaft
       g.sph(M4.ch(M4.T(0, -0.58, ZS[0] - 0.13), M4.S(0.07, 0.07, 0.2)), 1, 8, 5, BLACK); // pod
       g.box(M4.ch(M4.T(0, YS[0] + 0.24, ZS[0] + 0.25), M4.RX(0.25)), 0.05, 0.05, 0.62, BLACK); // tiller
-      g.box(M4.T(0.22, -0.02, -1.15), 0.3, 0.22, 0.2, BLACK);                          // battery
+      g.box(M4.T(0.22, FLOOR + 0.1, -1.15), 0.3, 0.2, 0.2, BLACK);                          // battery
       return g;
     }
     // Her name on a painted board on each side of the bow, flat against the planks

@@ -77,6 +77,7 @@ const BAY = (() => {
       const stone = (x, y, z, r, flat = 0.75) => {
         g.mat = ENG.MAT.ROCK;
         g.sph(M4.ch(M4.T(x, y, z), M4.RY(rnd() * 6.28), M4.S(r * between(0.9, 1.25), r * flat, r * between(0.8, 1.05))), 1, 7, 4, GRANITE[Math.floor(rnd() * GRANITE.length)]);
+        g.mat = -1;
       };
       // A patch of sand or flat rock lying on the ground; its rim is moved in to the outline so it isn't jagged
       const drape = (P, col, mat, lift, bumps) => {
