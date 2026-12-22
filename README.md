@@ -13,6 +13,7 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **`M` / `Tab`** enlarges the map. Tap a landmark for details and **Visa väg**, or an empty spot to close it.
   - **Minigames** (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot in the barn, through the door facing the road, chanterelle picking, bird watching) all work the same way: walking up to one shows a start card (`1` / `Enter` = yes, `2` / `Esc` = not now), `Esc` or the **⟵ Tillbaka till Bolmsö** button always leaves, and on end screens the first button plays again and the last one goes back to Bolmsö.
   - **`1`–`9` / `Enter`** on minigame choice screens: press the button with that number badge; `Enter` picks the first one. The badges are hidden on touch screens.
+  - **Back to the start screen**: pause (**Esc**, or **❚❚** on a phone) and choose **Till startskärmen** to change the graphics. Your run stays paused; **Fortsätt spela** takes you back.
   - **Christmas mode**: switch it on the start screen or in the pause menu.
   - **`T` / `Enter`** *(multiplayer only)*: Open text chat (`Esc` closes)
   - **`P`** or tap the online count to see activities, locate an elk on the map or mute a player. Approach a driven boat to ride along and jump to get out.
@@ -46,7 +47,7 @@ Original base imagery derived from a Google Maps satellite screenshot (© Google
 
 
 ## Realistic graphics (default)
-The start screen has a **Graphics** switch:
+The start screen has a **Graphics** switch. You can also reach it during a run, from the pause menu:
 - **Realistic** uses photo-scanned ground, wood, roof, stone and bark textures with surface detail. It adds real-time sun shadows, rounded needle and leaf shading, and filmic colour grading.
 - **Classic** keeps the original stylised look and runs faster on old phones.
 
