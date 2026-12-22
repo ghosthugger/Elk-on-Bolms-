@@ -10,7 +10,7 @@ const SVAMP = (() => {
     const START = { x: -458, z: -1530 };                // basket on a stump at the forest edge: walk up to it to start
     const REACH = 1.5;                                  // how far the elk's mouth reaches (m)
     const VIS = 2.7;                                    // mushrooms are drawn a bit larger than life so they can be seen
-    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, cool: 0, armed: true, dirty: true, panel: null };
+    const st = { active: false, ended: false, M: [], C: [], pickers: [], t: 0, armed: true, dirty: true, panel: null };
 
     // ---------- meshes: one chanterelle (unit cap diameter 1) copied into a dynamic buffer for every mushroom ----------
     const tmpl = (() => {
@@ -253,7 +253,7 @@ const SVAMP = (() => {
     const stop = e => e.stopPropagation();
     for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'click']) panel.addEventListener(ev, stop);
     panel.querySelector('#sv-again').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; start(); if (o.relock) o.relock(); });
-    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.cool = 12; st.armed = false; if (o.onClose) o.onClose(); if (o.relock) o.relock(); });
+    panel.querySelector('#sv-done').addEventListener('click', e => { e.stopPropagation(); panel.style.display = 'none'; st.ended = false; st.armed = false; if (o.onClose) o.onClose(); if (o.relock) o.relock(); });
     CHOICES.mark(panel.firstElementChild, { esc: true });   // 1 / Enter: pick again · 2 / Esc: back to Bolmsö
 
     // the way out while picking, as in the other minigames (Esc does the same on a computer)
@@ -267,13 +267,13 @@ const SVAMP = (() => {
     document.querySelector('.hud-left').prepend(back, hud);
     function reset() {
       if (st.active || st.ended) o.onClose?.();
-      st.active = st.ended = false; st.cool = 0; st.armed = true;
+      st.active = st.ended = false; st.armed = true;
       panel.style.display = hud.style.display = 'none';
       back.hidden = true;
     }
     function quit(msg) {
       if (!st.active) return;
-      st.active = false; hud.style.display = 'none'; back.hidden = true; st.cool = 20; st.armed = false;
+      st.active = false; hud.style.display = 'none'; back.hidden = true; st.armed = false;
       say(msg || 'Du slutade plocka. Lisa och Åsa plockar vidare utan dig.', 3000);
       if (o.onClose) o.onClose();
     }
@@ -310,12 +310,11 @@ const SVAMP = (() => {
     }
 
     function update(dt, elk, playing) {
-      st.cool = Math.max(0, st.cool - dt);
       if (!st.active) {
         // walk up to the basket and you are asked if you want to pick; walk away a bit before you are asked again
         const d = Math.hypot(elk.x - START.x, elk.z - START.z);
-        if (d > 8) st.armed = true;
-        if (playing && st.armed && !st.ended && st.cool <= 0 && d < 3.2) {
+        if (d > 5) st.armed = true;
+        if (playing && st.armed && !st.ended && d < 3.2) {
           st.armed = false;
           if (o.ask) o.ask({ title: 'Kantarellplockning', text: 'Lisa och Åsa ska plocka kantareller här i skogen vid Haganäs. Vill du tävla om vem som plockar flest liter?',
             yes: 'Ja, vi plockar!', no: 'Inte nu', onYes: start });
@@ -380,7 +379,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, reset, elkDist, ELK_CLEAR, mushroom: tmpl, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, elkDist, ELK_CLEAR, mushroom: tmpl, get active() { return st.active; }, get armed() { return st.armed; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();

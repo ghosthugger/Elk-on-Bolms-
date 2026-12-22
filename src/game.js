@@ -2345,7 +2345,7 @@
     elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
     wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
     coronet: COR_AT, terrace: TERRACE_INFO.door, porch: H10_DOOR, house: H10,
-    available: guideAvailable, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
+    available: guideAvailable, ready: activities.ready, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
     playing: () => !session.paused && !MPSYNC.playersOpen && guideAvailable(),
     walking: () => !BOATX.aboard && !BARNX.aboard && !wagon.riding && !FERRYRUN.st.onDeck,
     enter() {
