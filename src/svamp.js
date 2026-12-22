@@ -53,7 +53,7 @@ const SVAMP = (() => {
     let seed = 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     function grow() {
-      seed = (Date.now() % 100000) + 7;
+      seed = 7 + Math.floor(Math.random() * 100000);   // a new forest every time; ?test=SEED makes it the same every run
       st.M = []; st.C = [];
       let tries = 0;
       while (st.C.length < 24 && tries++ < 600) {
@@ -150,25 +150,29 @@ const SVAMP = (() => {
         Math.hypot(m.x - elk.x - Math.sin(elk.h) * 1.6, m.z - elk.z - Math.cos(elk.h) * 1.6) < REACH + 0.4)) return true;
       return st.pickers.some(q => q !== p && q.tgt && (q.tgt === m || Math.hypot(q.tgt.x - m.x, q.tgt.z - m.z) < APART));
     }
-    // step out of the elk's way and out of each other's
-    function keepClear(p, elk) {
-      if (elk && !elk.swim) {
-        const [nx, nz] = elkNear(elk, p.x, p.z);
-        let dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
-        if (d < ELK_CLEAR) {
-          if (d < 1e-3) { dx = Math.cos(elk.h); dz = -Math.sin(elk.h); d = 1; }   // dead on the line: step to the side
-          p.x = nx + dx / d * ELK_CLEAR; p.z = nz + dz / d * ELK_CLEAR;
+    // step out of each other's way, then out of the elk's. This runs for every picker every frame, after they have all
+    // moved, also for one who has nothing left to pick, and the elk comes last so that nudging each other can never
+    // push anyone into it.
+    function keepClear(elk) {
+      for (const p of st.pickers) {
+        for (const q of st.pickers) {
+          if (q === p) continue;
+          let dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+          if (d >= APART) continue;
+          if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
+          // the one who is walking makes way; if both are, they share it (two pickers already crouched stay put)
+          const share = p.moving ? (q.moving ? 0.5 : 1) : 0;
+          const push = (APART - d) * share;
+          p.x += dx / d * push; p.z += dz / d * push;
         }
       }
-      for (const q of st.pickers) {
-        if (q === p) continue;
-        let dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
-        if (d >= APART) continue;
-        if (d < 1e-3) { dx = 1; dz = 0; d = 1; }
-        // the one who is walking makes way; if both are, they share it (two pickers already crouched stay put)
-        const share = p.moving ? (q.moving ? 0.5 : 1) : 0;
-        const push = (APART - d) * share;
-        p.x += dx / d * push; p.z += dz / d * push;
+      if (!elk || elk.swim) return;
+      for (const p of st.pickers) {
+        const [nx, nz] = elkNear(elk, p.x, p.z);
+        let dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+        if (d >= ELK_CLEAR) continue;
+        if (d < 1e-3) { dx = Math.cos(elk.h); dz = -Math.sin(elk.h); d = 1; }   // dead on the line: step to the side
+        p.x = nx + dx / d * ELK_CLEAR; p.z = nz + dz / d * ELK_CLEAR;
       }
     }
     function aiUpdate(p, dt, elk) {
@@ -185,18 +189,16 @@ const SVAMP = (() => {
           if (sc > bs) { bs = sc; best = m; }
         }
         p.tgt = best; p.pick = 0;
-        if (!best) return;
+        if (!best) { p.moving = false; return; }
       }
       const m = p.tgt, dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz);
       if (d > SPOT) {
         const sp = Math.min(d - SPOT * 0.8, (d > 6 ? p.walk : 1.2) * dt);
         p.x += dx / d * sp; p.z += dz / d * sp; p.h = Math.atan2(dx, dz); p.moving = d > 6 ? 'far' : 'near';
         p.pick = 0;
-        keepClear(p, elk);
       } else {
         p.moving = false;
         p.h = Math.atan2(dx, dz);
-        keepClear(p, elk);
         p.pick += dt;
         if (p.pick >= pickTime(m) * p.skill + 0.15) { take(m, p); p.tgt = null; }
       }
@@ -324,6 +326,7 @@ const SVAMP = (() => {
       st.t += dt;
       elkUpdate(elk, dt);
       for (const p of st.pickers) aiUpdate(p, dt, elk);
+      keepClear(elk);
       // the patch is picked clean (a few hidden stragglers are left for next year), or time has run out
       if (st.M.every(m => m.gone) || remaining() < st.total * 0.015 || st.t > 420) finish();
       // the elk wandered off: give up
@@ -377,7 +380,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, reset, elkDist, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, elkDist, ELK_CLEAR, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();
