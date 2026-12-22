@@ -277,7 +277,7 @@ These came from options the owner was offered for getting around faster without 
 - Players need help **finding a ride**.
 
 ### The boat
-- On the shore right below the house where the game starts, a **small wooden boat** is moored. It looks like the owner's photo:
+- On the shore right below the house where the game starts, a **small wooden boat** is moored. The boat is called **Titanic**. It looks like the owner's photo:
   - light, varnished yellow wood;
   - room for 2–3 people;
   - two oars;
