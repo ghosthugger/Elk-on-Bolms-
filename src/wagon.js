@@ -23,12 +23,25 @@ function createWagonPassenger({ farm, elk, rotateCamera, say }) {
     }
   }
 
-  function update(moves, live) {
+  let leaving = null;   // the wagon the elk is jumping off
+
+  function update(moves, live, dt = 0) {
     const previous = farm.tractors.find(t => t.rider);
     if (previous) previous.rider = false;
-    if (!live) return;
+    if (!live) { leaving = null; return; }
 
-    let deck = standingDeck();
+    if (previous && elk.vy > 0) {
+      // Don't pull the elk straight back onto the wagon after jumping off.
+      previous.boardCd = 2.5;
+      leaving = previous;
+    }
+    if (leaving) {
+      if (farm.hopOff(leaving, elk, dt)) return;
+      leaving = null;
+    }
+    // The boards round the bed keep the elk aboard: only a jump takes it off
+    let deck = previous ? farm.keepOnBed(previous, elk, moves.find(m => m.t === previous)) : standingDeck();
+    if (previous && !deck) previous.boardCd = 2.5;
     if (!deck && farm.tryBoard(elk)) deck = standingDeck();
     if (deck) {
       const move = moves.find(m => m.t === deck.tractor);
@@ -36,8 +49,6 @@ function createWagonPassenger({ farm, elk, rotateCamera, say }) {
       return;
     }
 
-    // Don't pull the elk straight back onto the wagon after jumping off.
-    if (previous) previous.boardCd = 2.5;
     const [nearest, distance] = farm.nearest(elk.x, elk.z);
     if (nearest && distance < 14 && !nearest.promptShown) {
       nearest.promptShown = true;

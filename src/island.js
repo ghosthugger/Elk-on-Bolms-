@@ -861,6 +861,20 @@ const ISLAND = (() => {
     }
     g.box(fMat(0, deckY + 0.038, blockDist - 2.2), 6.5, 0.014, 0.42, white);
 
+    // The ramp from the road down (or up) to the pier. The pier starts out in the water, so without it the elk would
+    // wade in under the asphalt.
+    let rampT = pierStart;
+    while (rampT > pierStart - 30 && hAt(cfg.x + dx * rampT, cfg.z + dz * rampT) < deckY) rampT -= 0.5;
+    if (rampT < pierStart) {
+      rampT -= 1;
+      const y0 = hAt(cfg.x + dx * rampT, cfg.z + dz * rampT) + 0.03, y1 = deckY + 0.03;
+      const run = pierStart + 0.3 - rampT, mid = rampT + run / 2, tilt = Math.atan2(y1 - y0, run), rl = Math.hypot(run, y1 - y0);
+      const RM = M4.mul(fMat(0, (y0 + y1) / 2, mid), M4.RX(-tilt));
+      g.box(M4.mul(RM, M4.T(0, -0.62, 0)), 8.4, 1.2, rl, concrete);
+      g.box(M4.mul(RM, M4.T(0, -0.01, 0)), 6.9, 0.03, rl, asphalt);
+      walkableDecks.push(makeWalkableDeck('Bolmsöledens ramp', 'asphalt', cfg.x + dx * rampT, cfg.z + dz * rampT, dx, dz, run + 2, 4.1, y0, y0 + (y1 - y0) * (run + 2) / run));
+    }
+
     // Yellow-and-black hazard curb edges + steel side railings up to pier end
     for (const sd of [-1, 1]) {
       for (let t = 0; t < pierLen - 1; t += 2.2) {
@@ -916,39 +930,22 @@ const ISLAND = (() => {
     g.box(M4.mul(TBM, M4.T(0, 2.52, -0.045)), 1.12, 0.20, 0.02, ferryYellow);
     g.box(M4.mul(TBM, M4.T(0, 2.18, -0.045)), 1.02, 0.26, 0.02, white);
 
-    // 3C. Closed Red-and-Yellow Boom Barrier Gate across the pier at t = blockDist
+    // 3C. The boom gate, open: the elk walks aboard past a raised boom and a green light
     {
       const GM = fMat(0, deckY, blockDist);
       // Heavy yellow-and-grey mechanical pedestal on right side + rest cradle on left
       g.box(M4.mul(GM, M4.T(3.55, 0.65, 0)), 0.58, 1.30, 0.58, ferryYellow);
       g.box(M4.mul(GM, M4.T(3.55, 1.38, 0)), 0.64, 0.18, 0.64, hullDark);
       g.box(M4.mul(GM, M4.T(-3.65, 0.52, 0)), 0.22, 1.04, 0.22, steel);
-      // Red-and-yellow striped boom arm spanning the full pier width (7.2 m)
-      const nSeg = 10;
-      const armW = 7.2;
-      const segW = armW / nSeg;
-      for (let i = 0; i < nSeg; i++) {
-        const ax = -armW * 0.5 + (i + 0.5) * segW;
-        const sc = (i % 2 === 0) ? redCol : ferryYellow;
-        g.box(M4.mul(GM, M4.T(ax, 1.02, 0)), segW + 0.01, 0.16, 0.09, sc);
-        // Hanging vertical skirt bars so the gate looks unmistakable & impassable
-        if (i > 0 && i < nSeg - 1) {
-          g.box(M4.mul(GM, M4.T(ax, 0.62, 0)), 0.06, 0.68, 0.04, (i % 2 === 0) ? white : redCol);
-        }
-      }
-      // Twin red ferry traffic-light signal pole right beside the boom gate
+      // Red-and-yellow striped boom arm, standing almost straight up from the pedestal
+      const nSeg = 10, segW = 0.72, ARM = M4.ch(GM, M4.T(3.55, 1.38, 0), M4.RZ(-0.12));
+      for (let i = 0; i < nSeg; i++) g.box(M4.mul(ARM, M4.T(0, (i + 0.5) * segW, 0)), 0.16, segW + 0.01, 0.09, (i % 2 === 0) ? redCol : ferryYellow);
+      // Traffic-light pole beside the gate: dark red lamp, lit green lamp
       const SIG = M4.mul(GM, M4.T(-3.72, 0, -0.6));
       g.cyl(SIG, 0.06, 0.06, 3.1, 6, steel, true);
       g.box(M4.mul(SIG, M4.T(0, 2.75, 0)), 0.36, 0.85, 0.22, hullDark);
-      g.box(M4.mul(SIG, M4.T(0, 2.95, -0.12)), 0.20, 0.20, 0.04, redCol);
-      g.box(M4.mul(SIG, M4.T(0, 2.58, -0.12)), 0.20, 0.20, 0.04, [0.95, 0.25, 0.15]);
-
-      // 3 traffic cones in front of boom
-      for (const cx of [-2.2, 0.0, 2.2]) {
-        const CM = fMat(cx, deckY, blockDist - 1.6);
-        g.box(M4.mul(CM, M4.T(0, 0.03, 0)), 0.42, 0.06, 0.42, hullDark);
-        g.cyl(M4.mul(CM, M4.T(0, 0.06, 0)), 0.16, 0.04, 0.62, 6, [0.96, 0.38, 0.06], true);
-      }
+      g.box(M4.mul(SIG, M4.T(0, 2.95, -0.12)), 0.20, 0.20, 0.04, [0.28, 0.07, 0.06]);
+      g.box(M4.mul(SIG, M4.T(0, 2.58, -0.12)), 0.20, 0.20, 0.04, [0.16, 0.92, 0.35]);
     }
 
     // 3D. Docked Iconic Yellow-and-Blue Swedish Car Ferry ("Bolmsöleden")
@@ -983,13 +980,12 @@ const ISLAND = (() => {
         gF.box(M4.mul(FM, M4.T(sd * (hullW * 0.5 - 0.22), 2.34, 0)), 0.12, 0.10, hullL - 0.6, white);
       }
 
-      // Raised steel loading ramps at both ends!
-      // Pier-facing ramp (-Z): lowered slightly toward the slipway
-      gF.box(M4.ch(FM, M4.T(0, 1.52, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.2, 0.22, 3.8, deckSteel);
-      gF.box(M4.ch(FM, M4.T(0, 1.66, -(hullL * 0.5 + 2.4)), M4.RX(-0.34)), 7.35, 0.12, 0.35, ferryYellow);
-      // Outer-facing ramp (+Z): raised steeply upright in yellow-and-black stripes
-      gF.box(M4.ch(FM, M4.T(0, 2.65, hullL * 0.5 + 1.85), M4.RX(1.18)), 7.2, 0.22, 3.6, deckSteel);
-      gF.box(M4.ch(FM, M4.T(0, 3.85, hullL * 0.5 + 2.45), M4.RX(1.18)), 7.35, 0.26, 0.55, ferryYellow);
+      // Steel loading ramps at both ends, lowered towards the landings: elks walk on and off over them
+      for (const sd of [-1, 1]) {
+        const RP = M4.ch(FM, M4.T(0, 1.13, sd * (hullL * 0.5 + 2.4)), M4.RX(sd * 0.06));
+        gF.box(RP, 7.2, 0.22, 3.8, deckSteel);
+        gF.box(M4.mul(RP, M4.T(0, 0.12, sd * 1.7)), 7.2, 0.03, 0.35, ferryYellow);
+      }
 
       // Side-mounted Trafikverket Ferry Superstructure & Twin-Window Wheelhouse Cabin (on starboard +X side)
       const cabX = hullW * 0.5 - 1.35;
@@ -1061,7 +1057,8 @@ const ISLAND = (() => {
     );
 
     // (the boom gate and the ferry no longer keep elks off: Bolmsöleden takes you across to the mainland)
-    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz, ry, ferryGeo: gF, dock: [cfg.x + dx * ferryCenterT, cfg.z + dz * ferryCenterT] };
+    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz, ry, ferryGeo: gF, dock: [cfg.x + dx * ferryCenterT, cfg.z + dz * ferryCenterT],
+      wait: [cfg.x + dx * (blockDist - 8), cfg.z + dz * (blockDist - 8)] };
   }
 
   // =========================================================================
@@ -1371,7 +1368,7 @@ const ISLAND = (() => {
       if (tm) {
         const mx = fx + dx * (tm - 1), mz = fz + dz * (tm - 1);
         const mInfo = buildFerry(landmarksGeo, { ferry: { x: mx, z: mz, dirX: -dx, dirZ: -dz } }, heightFn, walkableDecks, colliders, { mainland: true });
-        ferry = { mesh: eng.mesh(ferryInfo.ferryGeo), ry: ferryInfo.ry, a: ferryInfo.dock, b: mInfo.dock, deckY: 1.24, landingA: [fx, fz], landingB: [mx, mz] };
+        ferry = { mesh: eng.mesh(ferryInfo.ferryGeo), ry: ferryInfo.ry, a: ferryInfo.dock, b: mInfo.dock, deckY: 1.24, landingA: [fx, fz], landingB: [mx, mz], waitA: ferryInfo.wait, waitB: mInfo.wait };
       }
     }
     buildChurch(landmarksGeo, W, heightFn, colliders);
