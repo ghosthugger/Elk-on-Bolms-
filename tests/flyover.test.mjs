@@ -78,14 +78,12 @@ test('a key, a tap and "Spela" leave the film', async () => {
     await g.until(s => s.started, 'the game to start');
     assert.equal(await film(p), null);
     assert.equal(await p.locator('#go').isVisible(), false, '"Spela" starts the game');
-    await step(g, 400);
-    assert.equal(await film(p), null, 'the film never starts by itself during a run');
     assert.deepEqual(real(g.errors), []);
   } finally { await g.close(); }
 });
 
 test('the film leaves a paused run exactly as it was', async () => {
-  const g = await openGame();
+  const g = await openGame({ query: '&film' });   // the film may start by itself, as it does for players
   const p = g.page;
   try {
     await g.start();
@@ -95,7 +93,10 @@ test('the film leaves a paused run exactly as it was', async () => {
     assert.ok((await g.state()).paused);
     const keep = s => JSON.stringify([s.elk.x, s.elk.z, s.elk.h, s.runT, s.got, s.police]);
     const before = keep(await g.state());
-    await p.evaluate(() => __test.film.start());
+    await p.click('#to-start');
+    await step(g, 600);
+    assert.equal(await film(p), null, 'the film does not start by itself during a run');
+    await p.click('#film-btn');
     for (const id of ['barn', 'casino', 'elk']) {
       await p.evaluate(id => __test.film.seek(id), id);
       await step(g, 60);
@@ -106,6 +107,14 @@ test('the film leaves a paused run exactly as it was', async () => {
     await step(g, 60);
     assert.equal(keep(await g.state()), before, 'the run waits');
     assert.ok((await g.state()).paused);
+    assert.equal(await p.locator('#go').textContent(), 'Fortsätt spela', 'back on the start screen, not in the pause menu');
+    // "Spela" in the film goes on with the same run
+    await p.click('#film-btn');
+    await p.click('#film-play');
+    assert.equal(await film(p), null);
+    const on = await g.state();
+    assert.equal(keep(on), before, 'the same run goes on');
+    assert.ok(!on.paused);
     assert.deepEqual(real(g.errors), []);
   } finally { await g.close(); }
 });

@@ -901,6 +901,8 @@
     onReset: () => activities.reset(),
   });
   let got = 0, runT = 0, lastSec = -1;
+  const startScreen = createStartScreen({ session,
+    status: () => 'Din runda är pausad med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' });
   const tmEl = document.getElementById('tm');
   const stopBtn = document.getElementById('stop');
   const stopPauseBtn = document.getElementById('stop-pause');
@@ -1122,6 +1124,10 @@
       if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
       return;
     }
+    if (startScreen.isOpen()) {   // opened from the pause menu, so Esc goes back there
+      if (e.code === 'Escape' && !e.repeat) startScreen.backToPause();
+      return;
+    }
     // Esc closes the big map first, also while picking kantareller (where Esc otherwise leaves the minigame)
     if (e.code === 'Escape' && !e.repeat && mmBig && activities.allowsMap() && !session.paused && !CHOICES.asking) {
       if (GUIDE.getMapTip()) GUIDE.closeMapTip(); else setMapBig(false);
@@ -1195,7 +1201,7 @@
     reticle.classList.toggle('on', isLocked);
     if (!isLocked && !wasLocked) return;
     if (isLocked) {
-      if (GUIDE.isOpen() || MPSYNC.playersOpen || mmBig || MTBX.inviteOpen) { releaseMouse(); return; }
+      if (startScreen.isOpen() || GUIDE.isOpen() || MPSYNC.playersOpen || mmBig || MTBX.inviteOpen) { releaseMouse(); return; }
       ignoreUnlockUntil = 0;
       if (chatOpen) closeChat(false);
       session.resume();
@@ -1423,7 +1429,15 @@
   }, { passive: false });
 
   // UI Buttons
+  function continueRun() {
+    AUDIO.init();
+    session.resume();
+    introOv.classList.remove('on');
+    pauseOv.classList.remove('on');
+    relockMouse();
+  }
   document.getElementById('go').addEventListener('click', () => {
+    if (startScreen.isOpen()) { continueRun(); return; }
     AUDIO.init();
     session.start();
     const resumed = startMultiplayer();
@@ -1437,12 +1451,7 @@
       : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
-  document.getElementById('resume').addEventListener('click', () => {
-    AUDIO.init();
-    session.resume();
-    pauseOv.classList.remove('on');
-    relockMouse();
-  });
+  document.getElementById('resume').addEventListener('click', continueRun);
   document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   if (stopBtn) {
@@ -1901,6 +1910,7 @@
       'Du fortsätter automatiskt din sparade runda med ' + st.got + ' av ' + APPLE_GOAL + ' äpplen.';
   }
   document.getElementById('save-new').onclick = () => {
+    if (startScreen.isOpen()) { AUDIO.init(); resetGame(true); return; }
     freshName = currentName().toLowerCase();
     SAVE.clearLocal(currentName());
     showResume();

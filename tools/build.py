@@ -50,6 +50,7 @@ MODULES = [
     "src/save.js",
     "src/mpsync.js",
     "src/session.js",
+    "src/start-screen.js",
     "src/map-labels.js",
     "src/activities.js",
     "src/minimap.js",

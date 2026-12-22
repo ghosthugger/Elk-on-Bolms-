@@ -70,12 +70,12 @@ export async function openPage({ phone = false, relay = null, relayPort = null, 
   return { page, errors, base, mp, close: () => ctx.close() };
 }
 
-export async function openGame({ phone = false, seed = 1, manual = true, relay = null, relayPort = null, testSave = false } = {}) {
+export async function openGame({ phone = false, seed = 1, manual = true, relay = null, relayPort = null, testSave = false, query = '' } = {}) {
   const { page, errors, base, mp, close } = await openPage({ phone, relay, relayPort, testSave });
   // Take over the clock before the first animation frame for scripted minigame inputs.
   if (manual) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => window.__test.step(0)));
   const t0 = Date.now();
-  await page.goto(`${base}game.html?test=${seed}&mp=${mp}${testSave ? '&testSave' : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}game.html?test=${seed}&mp=${mp}${testSave ? '&testSave' : ''}${query}`, { waitUntil: 'domcontentloaded' });
   await waitForGame(page);
   console.log(`# game loaded in ${((Date.now() - t0) / 1000).toFixed(1)} s (${phone ? 'phone' : 'desktop'})`);
   const game = {
