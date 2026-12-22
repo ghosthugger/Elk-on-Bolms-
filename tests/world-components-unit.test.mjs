@@ -48,6 +48,18 @@ test('camera pulls in at a trunk and eases back even under a fixed view', () => 
   close(view.compute(0).eye[2], 5.2 + (14 - 5.2) * 0.45);
 });
 
+test('camera stays outside a wall right behind the elk and looks down from above instead', () => {
+  const elk = { x: 0, y: 0, z: 0, h: -Math.PI, sp: 0 };
+  const wall = 1.8;   // metres behind the elk
+  const view = createCamera({ elk, trees: new Map(), hAt: () => 0, buildings: ['house'], landmarks: [],
+    SOLID: { hit: (list, x, z, pad) => list.length && z > wall - pad ? 0 : -1 } });
+  view.set({ yaw: 0, pitch: 0.28, dist: 10.5 });
+  let r;
+  for (let i = 0; i < 120; i++) r = view.compute(1 / 60);
+  assert.ok(r.eye[2] < wall - 0.2, `the camera is ${r.eye[2].toFixed(2)} m back, the wall at ${wall} m`);
+  assert.ok(Math.hypot(...r.eye.map((v, i) => v - r.tgt[i])) > 2.6, 'far enough away to see the elk');
+});
+
 test('touch follow waits after a drag then takes the short turn across zero', () => {
   const view = camera();
   view.rotate(2 * Math.PI);

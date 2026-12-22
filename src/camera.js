@@ -1,4 +1,5 @@
 function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
+  const NEAR = 3.0, TRUNK_MIN = 4.5;   // metres from the elk
   let yaw, pitch, dist, arm, lastManualLook = 0;
   reset();
 
@@ -25,6 +26,9 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
     yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 1.4);
   }
 
+  const blocked = (x, y, z) => SOLID.hit(buildings, x, z, 0.45, b => y < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
+    SOLID.hit(landmarks, x, z, 0.45, b => (b.h || 0) >= 2.5 && y < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+
   // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
   function compute(dt, override) {
     const tgt = [elk.x, elk.y + 2.35, elk.z];
@@ -49,12 +53,19 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
       }
 
       // Building & tall landmark OBB check
-      let hitSolid = SOLID.hit(buildings, px, pz, 0.45, b => py < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
-        SOLID.hit(landmarks, px, pz, 0.45, b => (b.h || 0) >= 2.5 && py < hAt(b.x, b.z) + b.h + 2.0) >= 0;
-      if (hitSolid) maxD = Math.min(maxD, Math.max(3.0, d - 0.9));
-      if (hitSolid) break;
+      let hitSolid = blocked(px, py, pz);
+      if (hitSolid) {
+        // find the wall itself between the last two samples, and stop in front of it
+        let free = d - dist / steps, wall = d;
+        for (let i = 0; i < 5; i++) {
+          const m = (free + wall) / 2;
+          if (blocked(tgt[0] + dirX * m, tgt[1] + dirY * m, tgt[2] + dirZ * m)) wall = m; else free = m;
+        }
+        maxD = Math.max(0.9, free - 0.3);
+        break;
+      }
 
-      // Tree trunk spring-arm pull-in (trees STAY visible, camera gently pulls closer if directly blocked by a trunk!)
+      // Tree trunk spring-arm pull-in, but never right on top of the elk: the engine makes trees see-through there
       const kx = Math.floor(px / 6), kz = Math.floor(pz / 6);
       for (let a = -1; a <= 1 && !hitSolid; a++) {
         for (let c = -1; c <= 1 && !hitSolid; c++) {
@@ -63,7 +74,7 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
           for (let i = 0; i < L.length; i++) {
             const t = L[i];
             if (Math.hypot(px - t[0], pz - t[1]) < 0.85) {
-              maxD = Math.min(maxD, Math.max(3.6, d - 0.8));
+              maxD = Math.min(maxD, Math.max(TRUNK_MIN, d - 0.8));
               hitSolid = true;
               break;
             }
@@ -76,9 +87,12 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
     const rate = maxD < arm ? 14.0 : 4.5;
     arm += (maxD - arm) * Math.min(1, dt * rate);
 
+    // With less room than NEAR behind the elk the camera rises along the wall instead of going into it
+    const flat = arm * Math.cos(pitch);
+    const up = arm < NEAR ? Math.sqrt(NEAR * NEAR - flat * flat) : dirY * arm;
     const eye = [
       tgt[0] + dirX * arm,
-      Math.max(tgt[1] + dirY * arm, Math.max(hAt(tgt[0] + dirX * arm, tgt[2] + dirZ * arm), 0) + 0.75),
+      Math.max(tgt[1] + up, Math.max(hAt(tgt[0] + dirX * arm, tgt[2] + dirZ * arm), 0) + 0.75),
       tgt[2] + dirZ * arm,
     ];
     if (override) return { tgt: override.tgt.slice(), eye: override.eye.slice() };

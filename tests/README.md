@@ -12,7 +12,7 @@ The build job also tests placeholder counts, module coverage and the UTF-8 size 
 
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
-The **Play-test in Chromium** job opens `game.html` and plays it:
+The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:
 
 - `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
@@ -40,13 +40,14 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 - `drawing.test.mjs`: Titanic's floor lies above the waterline, the moored boats are not made of stone, the page never shines through the picture, the noise in the ground is as fine 9 km north as at home, and lights under the lake are dimmed by the water.
 - `bay.test.mjs`: the bay by the start house. Trees hide the public beach from the house. The elk stands dry on the stone pier and the platform, the hedge and flagpole are solid, a boat moves freely in open water but runs onto a hidden stone, and villagers walk to the public beach, swim and go home without a calm elk getting any police heat (screenshots `bay-*`).
 - `solid-things.test.mjs`: the elk stands on the porch, the terrace and Qstar's tarmac, and guardrails, the terrace railing and table and the petrol pump stop it.
+- `camera.test.mjs`: a spruce between the camera and the elk is see-through right in front of the elk, and still there beside it (screenshot `elk-behind-tree`).
 - `barn.test.mjs`: Urban's tractor drives out through the gable, and the wall inside keeps the tractor and the elk out of the casino's half.
 - `touch-layout.test.mjs`: the pause menu and the Coronet race on a phone. On a phone held sideways the big map fills the height with no touch buttons sticking out, and the Skip-Bo board fits (screenshots `map-landscape`, `skipbo-landscape`).
 - `map-labels.test.mjs` (no browser): labels on the maps stay inside the panel. Place names, landmark labels and the arrows at the edge never cover each other or the elk's arrow, at any zoom.
 - `riders.test.mjs`: people on bikes sit on the saddle, hold the handlebar and keep their feet on the pedals. The seat point `HUMAN.SEAT` matches the sitting body of both the man and the woman, `HUMAN.ride` puts both hands on the grips and both feet on the pedals all the way round, on the family's bikes and on Oskar's fat bike, and someone in the family gets on a bike and rides (screenshot `family-rider`). Urban sits on the saddle of his own bike with his hands on the grips (screenshot `urban-rider`).
 - `flyover.test.mjs`: the intro film. The button plays it through every shot and both rooms, and all its graphics are freed afterwards. It starts by itself only on Wi-Fi and before the game has started. Keys, taps and "Spela" leave it, a paused run is unchanged, and it plays even if its files can't be fetched (screenshots `film-*`).
 
-Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
+Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots-1` and `play-test-screenshots-2`.
 
 ## Running them yourself
 
