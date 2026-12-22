@@ -437,10 +437,11 @@ const MTB = (() => {
         if (!inside) drawFord(CM, true, eye, shadow, s); else ENG.draw(cabinMs, CM);
         // Oskar driving, on the left; the elk in the passenger seat with its head up through the sunroof
         // (from outside he sits lower and the elk higher and further back, to fit under the Kuga's roof and in its sunroof)
-        HUMAN.draw(oskCar, M4.ch(CM, M4.T(0.37, (inside ? 0.55 : 0.3) - 0.5 * OSK.s, 0.08), M4.S(OSK.s, OSK.s, OSK.s)), 2, shadow);
+        HUMAN.draw(oskCar, M4.ch(CM, inside ? M4.mul(M4.T(0.37, 0, 0), HUMAN.seatAt(0.56, 0.2, OSK.s)) : M4.T(0.37, 0.3 - 0.5 * OSK.s, 0.08), M4.S(OSK.s, OSK.s, OSK.s)), 2, shadow);
         o.drawElkSeated(M4.ch(CM, M4.T(-0.36, inside ? 0.5 : 0.72, inside ? 0 : -0.62), M4.S(0.74, 0.74, 0.74)), 0, !elkSkinned); elkSkinned = true;
       };
-      HUMAN.update(oskCar, { dt, clip: 'sit', fn: (P, J) => { for (const sd of ['l', 'r']) { HUMAN.rx(P, J['upperarm_' + sd], 1.0); HUMAN.rx(P, J['lowerarm_' + sd], 0.55); } HUMAN.ry(P, J.head || J.neck_01, Math.sin(t * 0.7) * 0.25 - 0.1); } });
+      HUMAN.update(oskCar, { dt, clip: 'sit', fn: (P, J) => { for (const [sd, sg] of [['l', 1], ['r', -1]]) { HUMAN.rx(P, J['upperarm_' + sd], 1.4); HUMAN.rz(P, J['upperarm_' + sd], sg * 0.2); HUMAN.rx(P, J['lowerarm_' + sd], -0.95); }   // hands on the wheel
+         HUMAN.ry(P, J.head || J.neck_01, Math.sin(t * 0.7) * 0.25 - 0.1); } });
       if (ENG.shadowsEnabled() && ENG.beginShadow([cx, cy, cz])) { scene(true); for (const tb of DRV.trees) ENG.drawInstanced(tb, eye, 0, 1, 200, 0, false); ENG.endShadow(); }
       ENG.beginFrame(w, h, eye, tgt, T, { elkPos: [cx, cy + 1, cz], spotOn: 0, fogNear: 160, fogFar: 900, fov: inside ? 1.2 : 0.75 });
       ENG.setBlend(false, false, false); ENG.setCull(false); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3); ENG.setCull(true); ENG.setBlend(false, false, true);
@@ -718,7 +719,7 @@ const MTB = (() => {
       const ph = pathHash(p), dist = distRaster(p, -260, -230, 290, 260, 6);
       const field = (x, z) => { const d = dist(x, z); let y = 0; if (d > 55) y += (d - 55) * 0.06; if (z > 70) y += (z - 70) * 0.28 * sstep(70, 110, z); return y + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2 * sstep(30, 70, d); };
       const g = new Geo();
-      terrainGeo(g, -260, -230, 290, 260, 4, field, (x, z) => dist(x, z) > 3 && dist(x, z) < 250, (x, z, y, sl) => {
+      terrainGeo(g, -260, -230, 290, 260, 4, field, (x, z) => dist(x, z) < 250, (x, z, y, sl) => {   // on under the track too, so no gap opens beside it
         const n1 = fbm(x * 0.06, z * 0.06), d = dist(x, z);
         if (d < 45 || (x > -28 && x < 18 && z > 60)) return [[0.36 + n1 * 0.08, 0.5 + n1 * 0.08, 0.22], ENG.MAT.GRASS];
         return [[0.36 + n1 * 0.06, 0.33 + n1 * 0.05, 0.22], ENG.MAT.FOREST];
@@ -838,7 +839,7 @@ const MTB = (() => {
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
 body.touch #mtb-ask .ck-tip{display:none}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
-body.mtb-on #warn-stack{top:122px}
+body.mtb-on #warn-stack{top:142px} /* below HOPP! and BROMSA! */
 body.mtb-on #mp-chat{display:none!important}
 body.touch #mtb-hud .keys{display:none}
 body.touch #mtb-hud .tb{display:flex}
@@ -1313,7 +1314,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     function pumpPose(r, lat) {
       const A = at(PT.p, r.s), x = A.x + Math.cos(A.h) * lat, z = A.z - Math.sin(A.h) * lat, y = PT.topY(r.s, lat);
       const pitch = Math.atan(arrAt(PT.p, PT.slope, r.s));
-      const i = Math.round(r.s / PT.p.ds), sg = PT.p.K[PT.p.idx(i)] >= 0 ? 1 : -1, roll = Math.atan(arrAt(PT.p, PT.bank, r.s)) * sg;
+      const i = Math.round(r.s / PT.p.ds), sg = PT.p.K[PT.p.idx(i)] >= 0 ? 1 : -1, roll = -Math.atan(arrAt(PT.p, PT.bank, r.s)) * sg;   // topY rises towards the outside of the curve
       return { x, y, z, h: A.h, pitch, roll };
     }
     function pumpFrame(dt, w, h, T) {

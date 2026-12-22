@@ -1095,8 +1095,8 @@ void main() {
   }
   function updateMesh(ms, data, n) {
     gl.bindBuffer(gl.ARRAY_BUFFER, ms.buf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, (n || data.length / 11) * 11);
-    ms.n = n || data.length / 11;
+    ms.n = n ?? data.length / 11;   // 0 empties it
+    if (ms.n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, ms.n * 11);
   }
   // Albedo texture for mode 6 (drawn with bindModelTex before draw)
   function modelTex(img) {

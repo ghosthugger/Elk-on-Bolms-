@@ -844,7 +844,7 @@ const RACE = (() => {
       for (const [x, z] of TSS_BUOYS) if (Math.abs(x - eye[0]) < 1500 && Math.abs(z - eye[2]) < 1500) ENG.draw(tssBuoyMs, M4.T(x, Math.sin(b.t * 1.3 + x) * 0.12 + waveH(x, z, b.t) * 0.3, z), 0);
       GATES.forEach((g, i) => {
         if (Math.hypot(g[0] - eye[0], g[1] - eye[2]) > 1500) return;
-        const d = gateDir[i], r = [d[1], -d[0]];   // right of the course direction
+        const d = gateDir[i], r = [-d[1], d[0]];   // to starboard of the course: red to port, green to starboard
         const bob = Math.sin(b.t * 1.5 + i) * 0.08;
         ENG.draw(buoyMs.red, M4.T(g[0] - r[0] * GW, bob - 0.3, g[1] - r[1] * GW));
         ENG.draw(buoyMs.green, M4.T(g[0] + r[0] * GW, bob - 0.3, g[1] + r[1] * GW));
