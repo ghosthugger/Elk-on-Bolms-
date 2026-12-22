@@ -34,7 +34,7 @@ async function visit(phone, play) {
   } finally { if (phone) await g.close(); }
 }
 
-test('southern door requires facing, rearms after declining, and returns the elk to the yard', () =>
+test('the door on the road side requires facing, rearms after declining, and returns the elk to the yard', () =>
   visit(false, async (g, { place, knock, outside, d }) => {
     await place(1.7, 3);
     assert.equal((await g.state()).asking, false);
@@ -103,14 +103,14 @@ test('peaceful games pay from the same purse, then a successful raid and a faile
     assert.equal(await g.page.textContent('#casino header strong'), '500 Treebux');
     await g.press('Digit1'); await g.press('Enter');
     assert.equal((await state()).spinning, true);
-    await g.seconds(2);
+    await g.seconds(5);
     const r = await state();
     const reds = [1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
     assert.ok(r.last >= 0 && r.last <= 36);
     assert.equal(r.treebux, reds.includes(r.last) ? 525 : 475);
     await g.press('Digit3'); await g.press('Digit8');
     await g.page.locator('#casino select').selectOption('36');
-    await g.press('Enter'); await g.seconds(2);
+    await g.press('Enter'); await g.seconds(5);
     const exact = await state();
     assert.equal(exact.treebux, r.treebux - 25 + (exact.last === 36 ? 900 : 0));
     await g.press('Digit4'); await g.press('Digit2'); await g.press('Enter');
@@ -189,6 +189,71 @@ test('phone touch controls, three darts and both exits', () =>
     assert.equal((await g.state()).police.heat, 0);
   }));
 
+test('the casino is an old stable: bike-wheel roulette, cards on the box door, sign and villagers', () =>
+  visit(false, async (g, { place, knock, outside, d, state }) => {
+    // The door is a quarter in from the right on the long side, seen from the road.
+    const barn = (await g.call('buildings', d.x, d.z, 20)).find(b => b.hw > 10);
+    const right = [-d.uz, d.ux];   // to the right when you face the door
+    const along = (d.x - barn.x) * right[0] + (d.z - barn.z) * right[1];
+    assert.ok(Math.abs(along - barn.hw / 2) < 0.6, `door ${along.toFixed(1)} m right of the middle`);
+    // The road runs on the side the door is on.
+    const road = await g.page.evaluate(d => Math.min(...WORLD.roads.flatMap(r => r.p.map(([x, z]) => Math.hypot(x - d.x + 13 * d.ux, z - d.z + 13 * d.uz)))), d);
+    assert.ok(road < 10, `nearest road point ${road.toFixed(1)} m from the yard in front of the door`);
+
+    // It opens by itself after a while: the sign goes up, and villagers walk over and go in.
+    await place(30, 25);
+    const night = () => g.call('casinoNight');
+    assert.deepEqual(await night(), { open: false, walking: 0, inside: 0 });
+    await g.seconds(100);
+    assert.equal((await night()).open, true);
+    assert.ok((await night()).walking > 0);
+    await g.shot('casino-sign');
+    await g.seconds(70);
+    assert.equal((await night()).inside, 3);
+    await g.seconds(200);
+    const closed = await night();
+    assert.equal(closed.open, false); assert.equal(closed.inside, 0);
+
+    // With the sign off, the elk going in opens it.
+    await knock(); await g.press('Enter');
+    assert.equal((await night()).open, true);
+    const stable = async () => (await state()).stable;
+    assert.equal((await stable()).guests, 0);
+    await g.seconds(1); await g.shot('casino-stable');
+    await g.press('Digit1'); await g.press('Enter'); await g.seconds(1);
+    assert.equal((await stable()).view, 'wheel'); assert.ok((await stable()).ball > 0);
+    await g.seconds(4);
+    const s = await state(), order = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+    assert.equal(s.stable.ball, 0);
+    // The pocket that stands at the upright zip tie is the number that won.
+    const pocket = ((Math.round(-s.stable.angle * 37 / (2 * Math.PI)) % 37) + 37) % 37;
+    assert.equal(order[pocket], s.last);
+    assert.match(await g.page.textContent('#casino section strong'), s.last ? /rött|grönt/ : /Ventilen/);
+    await g.shot('casino-wheel');
+    await g.press('Digit4'); await g.press('Digit3'); await g.press('Digit1');
+    assert.equal((await stable()).view, 'cards'); assert.equal((await stable()).cards, true);
+    await g.shot('casino-cards');
+    await g.seconds(60);
+    assert.equal((await stable()).guests, 3, 'villagers dropped in');
+
+    // The phone plays while you are there, can be switched off, and is silent out on the island.
+    await g.page.evaluate(async () => { AUDIO.init(); AUDIO.setMuted(false); const t = Date.now(); while (!AUDIO.bus() && Date.now() - t < 5000) await new Promise(r => setTimeout(r, 50)); });
+    await g.step(2);
+    assert.equal((await stable()).music, true);
+    await g.press('Digit4'); await g.press('Digit2');
+    assert.equal((await state()).tab, 'lobby');
+    await g.seconds(2);   // the view glides back to the hall
+    await g.step(1, 1 / 60, true);
+    await g.page.getByText('♪ Stäng av').click(); await g.step(1);
+    assert.equal((await stable()).music, false);
+    await g.step(1, 1 / 60, true);
+    await g.page.getByText('♪ Spela').click(); await g.step(1);
+    assert.equal((await stable()).music, true);
+    await g.press('Escape');
+    assert.equal((await stable()).music, false);
+    await outside();
+  }));
+
 // Exercise the actual seed script and table modules without loading the island or
 // consuming random numbers for villagers, weather and sound between bets.
 test('seeded casino replay, empty purse, board boundaries and hand rankings', async () => {
@@ -207,7 +272,7 @@ test('seeded casino replay, empty purse, board boundaries and hand rankings', as
         const pick = i => document.querySelector('#casino [data-ck="' + i + '"]').click();
         pick(1); pick(2); pick(2); pick(2); // 25 → 50 → 100 → all-in
         pick(3); pick(7); pick(1); // green zero
-        casino.frame(2);
+        casino.frame(5);
         const spin = casino.state();
         const stakeBtn = document.querySelector('#casino [data-ck="2"]');
         const emptyStake = { disabled: stakeBtn.disabled, label: stakeBtn.lastChild.textContent };

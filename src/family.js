@@ -468,9 +468,9 @@ const FAMILY = (() => {
         wagon: 'Vet du vad som är kul? Att hoppa upp på en hövagn ute vid stora vägen!' },
       Yvonne: { ferry: 'Ta färjan i nordväst till Sunnaryd någon dag. Det är så fint att stå på däck!' },
       Elin: { sanctuary: 'Har du busat? Bland stenarna i en grön skeppsättning kan du gömma dig.',
-        casino: 'Har du sett lyktan på södra gaveln av långladan? Där inne kan du kasta pil!' },
+        casino: 'Har du sett lyktan på långladan, på sidan mot vägen? Där inne kan du kasta pil!' },
       Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppsättning så tappar polisen spåret.',
-        casino: 'Kan du träffa mitt i prick? Prova pilkastningen innanför södra ladporten!' }
+        casino: 'Kan du träffa mitt i prick? Prova pilkastningen i gamla stallet i långladan!' }
     };
     let gTalk = 0;
     let elkNow = null;

@@ -164,11 +164,16 @@ The people living around the start, as the owner described them. Their exact act
 - Play a card by selecting it and then a pile. Discarding one hand card ends your turn immediately, then Alva and Jonathan take their turns.
 
 ### Minigame: Ladcasinot in the barn at Hjärtstorp
-- Walk up to the lantern on the **southern gable** facing the door. Urban's tractor entrance remains at the north end. The casino waits while Oskar is picking you up.
+- The entrance is on the barn's **long side facing the road**, a quarter of the way in from the right as you see it from the road, with a lantern beside the door. Urban's tractor entrance is on the northern gable. The casino waits while Oskar is picking you up.
+- **A wall across the middle of the barn** separates the tractor's half from the casino. Neither the tractor nor the elk can get from one to the other inside the barn.
+- **The sign:** when the casino is open, a big lit **CASINO** sign hangs over the door. It opens for four minutes now and then, and always when the elk goes in (and stays open for three minutes afterwards). It never turns the elk away.
+- **It is a local event:** while it is open, villagers walk over from the road and go in, and some drop in while the elk is playing.
+- **Inside is an old stable**, seen through the elk's eyes. There are horse boxes to the left and right of the aisle, now full of lawn mowers, rakes, spades and other tools. Drag to look around, and tap things or use the buttons to walk up to them.
+- **The music** is casino music from a phone somebody left on a hay bale. Tap the phone to switch it off or on.
 - The elk starts each run with **500 Treebux**. The balance stays with the elk between visits during the run. At zero, take 100 Treebux for free from the house bowl. Leaving a round forfeits the stake.
-- **Roulette** has one zero. Even-money bets return twice the stake, a single number returns 36 times the stake, and zero wins only on a direct bet.
+- **Roulette** is played on an **old bicycle wheel** mounted so that it spins. **Red and green zip ties** on the rim show the colours, with the numbers on bits of tape. A zip tie that sticks up through the spokes decides where the ball falls. The wheel has one zero, the **valve**. Even-money bets return twice the stake, a single number returns 36 times the stake, and zero wins only on a direct bet.
 - **Pilkastning** gives the elk three darts. Tap the board or time the moving sight with Enter or Space. A total of 60, 90 or 120 points returns 1.5, 2.5 or 4 times the stake, rounded down.
-- **Texas hold’em** pits the elk against Bonde-Berra and Kort-Kerstin. Everyone starts with the same stack and antes 10 TB or their remaining balance. Check or call, raise, go all-in or fold. The best five of seven cards win, with tied winners sharing the pot.
+- **Texas hold’em** is played on **the door of one of the horse boxes**. The dealer stands inside the box and the players stand outside. It pits the elk against Bonde-Berra and Kort-Kerstin. Everyone starts with the same stack and antes 10 TB or their remaining balance. Check or call, raise, go all-in or fold. The best five of seven cards win, with tied winners sharing the pot.
 - Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 TB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
 
 ### Christmas mode
@@ -235,7 +240,7 @@ The people living around the start, as the owner described them. Their exact act
 
 ### Minigames work the same way
 All minigames (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot, kantarell picking and bird watching) are entered and left in the same way:
-- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the southern barn door, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
+- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the casino door on the barn's road side, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
 - **Leaving:** **Esc**, or the **"⟵ Tillbaka till Bolmsö"** button on screen (for phones), always leaves the minigame straight away and puts the elk back where it came in.
 - **End screens:** the first button plays again (worded to fit the game, such as "Spela igen" or "Kör igen"), and the last button is always **"Tillbaka till Bolmsö"**.
 

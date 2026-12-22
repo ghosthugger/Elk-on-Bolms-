@@ -84,7 +84,7 @@ for (const phone of [false, true]) test((phone ? 'phone' : 'desktop') + ': famil
     await g.call('teleport', d.x - 12 * d.ux, d.z - 12 * d.uz, d.h);
     await g.hold(['KeyW'], 0.3);
     assert.equal((await guide()).waypoint, null);
-    assert.match((await guide()).prox, /Södra ladporten/);
+    assert.match((await guide()).prox, /Dörren mot vägen/);
     assert.ok(await p.isVisible('#guide-prox'));
     await tap('#guide-btn');
     assert.equal(await p.isVisible('#guide-prox'), false);
