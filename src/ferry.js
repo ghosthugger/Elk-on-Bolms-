@@ -48,10 +48,11 @@ const FERRY = (() => {
       extrude(g, inset(OUT, 0.1, -HL, HL), 2.4, 15.5, hullCol, true, DECK);
       if (santa) {
         // black belt with a gold buckle, white fur trim along the top of the hull (and round the stern)
-        extrude(g, inset(OUT, -0.25, -HL - 0.25, HL), 6.2, 9.0, [0.05, 0.05, 0.05], false);
+        // (below the lettering, which sits between the belt and the fur)
+        extrude(g, inset(OUT, -0.25, -HL - 0.25, HL), 2.6, 5.2, [0.05, 0.05, 0.05], false);
         for (const s of [1, -1]) {
-          g.box(M4.T(s * (HB + 0.5), 7.6, -10), 0.6, 4.4, 7.5, [0.95, 0.75, 0.15]);
-          g.box(M4.T(s * (HB + 0.6), 7.6, -10), 0.6, 2.4, 4.6, [0.05, 0.05, 0.05]);
+          g.box(M4.T(s * (HB + 0.5), 3.9, -10), 0.6, 4.4, 7.5, [0.95, 0.75, 0.15]);
+          g.box(M4.T(s * (HB + 0.6), 3.9, -10), 0.6, 2.4, 4.6, [0.05, 0.05, 0.05]);
         }
         extrude(g, inset(OUT, -0.7, -HL - 0.7, HL + 0.4), 14.3, 17.2, [0.98, 0.98, 0.97], true, [0.98, 0.98, 0.97]);
         for (let z = -HL + 3; z < 95; z += 4.5) for (const s of [1, -1]) g.sph(M4.T(s * (HB + 0.4), 15.8, z), 1.9, 6, 4, [0.97, 0.97, 0.96]);
@@ -112,13 +113,14 @@ const FERRY = (() => {
       x.fillText(santa ? 'GOD JUL  ·  VIKING LINE' : 'VIKING LINE', c.width / 2, c.height / 2 + 6);
       return ENG.modelTex(c);
     }
-    const sideMs = (() => {
+    const side = (y0, y1, zA, zB) => {
       // two quads on the hull sides, text reading from bow to stern on both sides is fine: like on the real ship
-      const g = new Geo(), y0 = 4.0, y1 = 13.2, zA = -66, zB = 34, x = HB + 0.12;
+      const g = new Geo(), x = HB + 0.12;
       g.quad([x, y0, zB], [x, y0, zA], [x, y1, zA], [x, y1, zB], [1, 1, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
       g.quad([-x, y0, zA], [-x, y0, zB], [-x, y1, zB], [-x, y1, zA], [1, 1, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
       return ENG.mesh(g);
-    })();
+    };
+    const sideMs = { plain: side(4.0, 13.2, -66, 34), santa: side(6.4, 13.8, -56, 24) };
     const M = { plain: ship(false), santa: ship(true) };
     const TX = { plain: null, santa: null };
     // the lights: windows at night and, at Christmas, strings of coloured bulbs along the decks
@@ -144,7 +146,7 @@ const FERRY = (() => {
       const k = santa ? 'santa' : 'plain';
       if (!TX[k]) TX[k] = letters(santa);
       ENG.bindModelTex(TX[k]);
-      ENG.draw(sideMs, Mx, 6);
+      ENG.draw(sideMs[k], Mx, 6);
       if (santa) ENG.xmasNow(null);
       if (!santa || eyeDist > 2600) return;
       // night: lit windows and the Christmas lights

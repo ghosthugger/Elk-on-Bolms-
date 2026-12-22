@@ -116,6 +116,17 @@ const BIRDS = (() => {
     'Fiskmås': ['fiskmas', 'Andreas Trepte', 'CC BY-SA 2.5'],
     'Ladusvala': ['ladusvala', 'Andreas Trepte', 'CC BY-SA 2.5']
   };
+  // Where the bird's head is in its photo (part of the width, part of the height)
+  const HEADS = { 'Knölsvan': [0.68, 0.2], 'Sångsvan': [0.35, 0.22], 'Gräsand': [0.68, 0.36], 'Knipa': [0.67, 0.42], 'Storskrake': [0.72, 0.36],
+    'Storlom': [0.7, 0.18], 'Skäggdopping': [0.42, 0.38], 'Sothöna': [0.7, 0.22], 'Kanadagås': [0.72, 0.62], 'Gråhäger': [0.25, 0.15],
+    'Strandskata': [0.36, 0.24], 'Tofsvipa': [0.34, 0.33], 'Trana': [0.28, 0.17], 'Fiskgjuse': [0.28, 0.22], 'Havsörn': [0.45, 0.55],
+    'Fiskmås': [0.29, 0.26], 'Ladusvala': [0.24, 0.25] };
+  // How far to move a photo of size size so that the head (at: part of it) is within want of the middle, without moving
+  // more than spare, or the edge of the photo would show
+  const aim = (at, size, want, spare) => {
+    const head = (at - 0.5) * size, move = Math.max(-want, Math.min(want, head)) - head;
+    return Math.max(-spare, Math.min(spare, move));
+  };
   const PHOTO = {};             // species name -> { url, img, ok, credit }
   let photosAsked = false;
   function loadPhotos() {
@@ -336,9 +347,11 @@ const BIRDS = (() => {
         const w = Math.max(st.holeW * k, st.holeH * k * asp, coverW, coverH * asp);
         const h = w / asp;
         const dx = Math.sin(b.t * 0.4) * st.viewR * 0.06;
+        const head = HEADS[b.sp.n] || [0.5, 0.5];
+        const ax = aim(head[0], w, st.holeW * 0.15, (w - coverW) / 2), ay = aim(head[1], h, st.holeH * 0.2, (h - coverH) / 2);
         if (v.dataset.sp !== b.sp.n) { v.dataset.sp = b.sp.n; v.innerHTML = `<image id="bd-img" href="${ph.url}" preserveAspectRatio="xMidYMid slice"/>`; const c = root.querySelector('#bd-credit'); if (c) c.textContent = ph.credit; }
         const im = v.querySelector('#bd-img');
-        if (im) { im.setAttribute('x', st.cx - w / 2 + sx + dx); im.setAttribute('y', st.cy - h / 2 + sy); im.setAttribute('width', w); im.setAttribute('height', h); }
+        if (im) { im.setAttribute('x', st.cx - w / 2 + sx + dx + ax); im.setAttribute('y', st.cy - h / 2 + sy + ay); im.setAttribute('width', w); im.setAttribute('height', h); }
         return;
       }
       if (v) v.dataset.sp = '';
