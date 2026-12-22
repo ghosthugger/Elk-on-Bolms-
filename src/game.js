@@ -2437,7 +2437,7 @@
       if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
       const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
-      wagon.update(moves, session.live);
+      wagon.update(moves, session.live, dt);
       if (wagon.riding) markDone('wagon');
     }
     // the island is built round the elk, or a little ahead of the film's camera

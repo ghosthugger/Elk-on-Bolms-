@@ -22,12 +22,13 @@ const GUIDE = (() => {
     boat: 'Titanic, lilla gula ekan — Vada ut för att kliva i',
     svamp: 'Svampkorgen vid Haganäs — Plocka kantareller med Lisa och Åsa',
     race: 'Coronet 32:an Cheri — Simma ut för Coronetracet',
-    ferry: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Sunnaryd'
+    ferry: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Sunnaryd',
+    ferryBack: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Bolmsö'
   };
   const $ = id => document.getElementById('guide-' + id);
   const panel = $('panel'), btn = $('btn'), wp = $('wp'), prox = $('prox'), card = $('map-tip');
   const tips = new Map(), rows = new Map(), byId = new Map(items.map(item => [item.id, item]));
-  let arrivalRadius, ctx, points, oskar, meet, waypoint = null, selected = null, mapTip = null, refreshIn = 0;
+  let arrivalRadius, ctx, points, hints, oskar, meet, waypoint = null, selected = null, mapTip = null, refreshIn = 0;
   const isOpen = () => panel.open;
   const distance = p => Math.hypot(p.x - ctx.elk.x, p.z - ctx.elk.z);
   function bearing(p) {
@@ -84,6 +85,8 @@ const GUIDE = (() => {
     meet = point(ctx.family.meetSpot);
     points = { race: ctx.coronet, skipbo: ctx.porch, svamp: ctx.basket, birds: point(ctx.terrace),
       boat: ctx.boat.state, casino: ctx.barn.casinoDoor, tractor: ctx.barn.door, ferry: point(ctx.ferry.F.a) };
+    // hints belong where the elk waits: out on the pier, not in the middle of the ferry
+    hints = { ...points, ferry: point(ctx.ferry.F.waitA), ferryBack: point(ctx.ferry.F.waitB) };
     for (const { id, title, description } of items) {
       if (sections[id]) add(panel, 'h3', sections[id]);
       const row = add(panel, 'article');
@@ -166,8 +169,8 @@ const GUIDE = (() => {
   }
   function nearby() {
     let closest = 16, hint = '';
-    for (const id in points) {
-      const d = distance(points[id]);
+    for (const id in hints) {
+      const d = distance(hints[id]);
       if (d >= closest || !ctx.ready(id)) continue;
       if (id === 'tractor' && ctx.barn.state.open) continue;
       if (id === 'boat' && ctx.boat.npc) continue;   // Gösta is out in it

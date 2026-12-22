@@ -63,7 +63,7 @@ function passenger() {
   const tractor = { name: 'A', hold: 1, wx: 10, wz: 20 };
   const farm = {
     tractors: [tractor], deckAt: () => ({ tractor, y: 2.2 }),
-    tryBoard: () => null, nearest: () => [tractor, 3],
+    tryBoard: () => null, keepOnBed: () => elk.y < 2.5 ? { tractor, y: 2.2 } : null, hopOff: () => false, nearest: () => [tractor, 3],
   };
   const turns = [], messages = [];
   const wagon = createWagonPassenger({ farm, elk, rotateCamera: d => turns.push(d), say: m => messages.push(m) });

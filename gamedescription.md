@@ -241,6 +241,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 
 ### The ferry to the mainland
 - You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
+- The road leads **down a ramp onto the pier** on both sides, so the elk walks aboard without wading or jumping. The boom at the end of the pier stands open.
 
 ### Leaving the island
 - The elk **can leave Bolmsö** in two ways: **over the bridges** in the east (to Tannåker) and **with the ferry** in the north-west (to Sunnaryd).
@@ -273,7 +274,8 @@ These came from options the owner was offered for getting around faster without 
 ### Tractors
 - **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
 - **About 10 tractors.**
-- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**.
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard.
+- Once aboard the elk **stays on the wagon until it jumps off**.
 - Players need help **finding a ride**.
 
 ### The boat

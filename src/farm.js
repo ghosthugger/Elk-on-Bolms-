@@ -254,13 +254,44 @@ const FARM = (() => {
       return moves;
     }
 
+    // Where on the bed an elk can stand: inside the side boards, behind the hay bales
+    const BED = { u: WAG_W / 2 - 0.15, v0: -WAG_L / 2 + 0.2, v1: 0.6 };
+    // The boards round the bed stop a riding elk that walks into them. The elk has not been carried along
+    // yet, so it is measured against where the wagon stood before this frame's move.
+    // Returns the bed as a deck, or null when the elk is no longer on it.
+    function keepOnBed(t, elk, move) {
+      if (!move || Math.abs(elk.y - Math.max(hAt(move.ox, move.oz), 0) - DECK) > 0.6) return null;
+      const dx = elk.x - move.ox, dz = elk.z - move.oz, h = t.wh - move.dh;
+      const c = Math.cos(h), s = Math.sin(h), pad = 0.05;
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      if (Math.abs(u) > BED.u + 0.6 || v < BED.v0 - 0.6 || v > BED.v1 + 0.6) return null;   // moved away some other way
+      const ku = Math.max(-BED.u + pad, Math.min(BED.u - pad, u)), kv = Math.max(BED.v0 + pad, Math.min(BED.v1 - pad, v));
+      if (ku !== u || kv !== v) {
+        elk.x = move.ox + ku * c + kv * s;
+        elk.z = move.oz - ku * s + kv * c;
+        elk.sp = 0;
+      }
+      return { y: Math.max(hAt(t.wx, t.wz), 0) + DECK, surf: 'wood', tractor: t };
+    }
+    // Carry a jumping elk out over the side of the wagon (the verge side from the middle). True while it is still over it.
+    function hopOff(t, elk, dt) {
+      const dx = elk.x - t.wx, dz = elk.z - t.wz;
+      const c = Math.cos(t.wh), s = Math.sin(t.wh);
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      if (Math.abs(u) > WAG_W / 2 + 0.7 || Math.abs(v) > WAG_L / 2 + 0.7) return false;
+      const step = (u > 0.3 ? 5.5 : -5.5) * dt;
+      elk.x += step * c;
+      elk.z -= step * s;
+      return true;
+    }
+
     // wagon bed as a walkable deck (local frame: u across, v along)
     function deckAt(x, z, curY) {
       for (const t of tractors) {
         const dx = x - t.wx, dz = z - t.wz;
         const c = Math.cos(t.wh), s = Math.sin(t.wh);
         const u = dx * c - dz * s, v = dx * s + dz * c;
-        if (Math.abs(u) < WAG_W / 2 - 0.15 && v > -WAG_L / 2 + 0.2 && v < 0.6) {
+        if (Math.abs(u) < BED.u && v > BED.v0 && v < BED.v1) {
           const y = Math.max(hAt(t.wx, t.wz), 0) + DECK;
           if (curY >= y - 1.0) return { y, surf: 'wood', tractor: t };
         }
@@ -278,13 +309,14 @@ const FARM = (() => {
         const deckY = Math.max(hAt(t.wx, t.wz), 0) + DECK;
         const airborne = elk.y > elk.gy + 0.25;
         const stopped = t.wait > 0 || t.hold > 0;
-        const reach = airborne ? 4.5 : (stopped ? 2.6 : 0);
+        const reach = airborne ? 4.5 : (stopped && elk.sp < 4.5 ? 2.6 : 0);   // trotting or galloping past isn't walking up to it
         if (reach && Math.abs(u) < WAG_W / 2 + reach && v > -WAG_L / 2 - reach && v < WAG_L / 2 + 0.5 && elk.y > deckY - 2.2) {
           const bv = -1.6;               // back of the bed, behind the hay bales
           elk.x = t.wx + bv * s;
           elk.z = t.wz + bv * c;
           elk.y = deckY;
           elk.vy = 0;
+          elk.sp = 0;                    // or it would run straight off the back
           return t;
         }
       }
@@ -353,7 +385,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
+    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
   }
 
   return { create };
