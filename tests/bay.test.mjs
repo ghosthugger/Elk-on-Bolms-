@@ -65,6 +65,15 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     assert.ok((await g.call('boat')).aboard);
     const free = await row(g, -120, 0, Math.PI, 6);
     assert.ok(free > 6, `open water: ${free} m`);
+    // No shoals out in the bay: the bottom is deep everywhere well away from land (a hidden bar once lay across it at z = -64)
+    const shoals = await g.page.evaluate(() => {
+      const out = [];
+      for (let x = -250; x <= -45; x += 3) for (let z = -90; z <= 30; z += 1) if (x < -75 || z < -45) if (__hAt(x, z) > -0.9) out.push([x, z]);
+      return out;
+    });
+    assert.deepEqual(shoals, []);
+    const across = await row(g, -120, -55, Math.PI, 12);
+    assert.ok(across > 15, `out over the old bar: ${across} m`);
     const hit = await row(g, -70.5, -7, Math.PI, 6);
     assert.ok(hit < 5, `stopped by the stone: ${hit} m`);
     assert.match(await g.page.textContent('#msg'), /sten/);

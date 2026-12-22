@@ -132,7 +132,8 @@ def _bay_mask(polys, x0, z0, m, w, h):
     for q in polys:
         cv2.fillPoly(out, [np.round(np.array([[(x - x0) / m, (z - z0) / m] for x, z in q]) * 16).astype(np.int32)], 1, shift=4)
     return out > 0
-_BAY_LAND = BAY["shore"] + [[-300, 400], [400, 400], [400, -64]]
+# the land behind the shoreline; it must close over land, because a side drawn across the lake becomes a shoal
+_BAY_LAND = BAY["shore"] + [[-300, 400], [400, 400], [400, -110], [-4, -110]]
 _bz0, _bz1, _bz2, _bz3 = BAY["zone"]
 _lcm = lambda polys: _bay_mask(polys, OX + MKR / 2, OZ + MKR / 2, MKR, BW, BH)
 _bzone = _lcm([[[_bz0, _bz1], [_bz2, _bz1], [_bz2, _bz3], [_bz0, _bz3]]])
