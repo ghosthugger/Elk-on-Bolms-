@@ -24,7 +24,7 @@ test('Gösta takes the wooden boat back to its pole when it has been left out fo
     await g.call('teleport', out[0] + 8, out[1]);
     await g.step(1);
     assert.equal(await home(g), false);
-    await g.page.evaluate(() => { __boatFetch.state.idle = __boatFetch.WAIT - 1; });
+    await g.page.evaluate(() => { __boatFetch.leftFor(__boatFetch.WAIT - 1); });
     await g.seconds(0.5);
     assert.equal((await gosta(g)).fetching, false, 'not before the hour is up');
     await g.seconds(1);
@@ -49,7 +49,7 @@ test('Gösta takes the wooden boat back to its pole when it has been left out fo
     await g.seconds(8);
     await leaveOut(g);
     await g.call('teleport', out[0] + 300, out[1] + 300);
-    await g.page.evaluate(() => { __boatFetch.state.idle = __boatFetch.WAIT; });
+    await g.page.evaluate(() => { __boatFetch.leftFor(__boatFetch.WAIT); });
     await g.step(2);
     assert.ok(await g.page.evaluate(() => __boat.state.tied));
     assert.equal((await gosta(g)).fetching, false);
