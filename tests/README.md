@@ -12,7 +12,7 @@ The build job also tests placeholder counts, module coverage and the UTF-8 size 
 
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
-The **Play-test in Chromium** job opens `game.html` and plays it:
+The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:
 
 - `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
@@ -40,7 +40,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 - `riders.test.mjs`: people on bikes sit on the saddle, hold the handlebar and keep their feet on the pedals. The seat point `HUMAN.SEAT` matches the sitting body of both the man and the woman, `HUMAN.ride` puts both hands on the grips and both feet on the pedals all the way round, on the family's bikes and on Oskar's fat bike, and someone in the family gets on a bike and rides (screenshot `family-rider`). Urban sits on the saddle of his own bike with his hands on the grips (screenshot `urban-rider`).
 - `flyover.test.mjs`: the intro film. The button plays it through every shot and both rooms, and all its graphics are freed afterwards. It starts by itself only on Wi-Fi and before the game has started. Keys, taps and "Spela" leave it, a paused run is unchanged, and it plays even if its files can't be fetched (screenshots `film-*`).
 
-Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
+Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots-1` and `play-test-screenshots-2`.
 
 ## Running them yourself
 
