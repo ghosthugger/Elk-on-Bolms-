@@ -168,7 +168,7 @@ const GUIDE = (() => {
     let closest = 16, hint = '';
     for (const id in points) {
       const d = distance(points[id]);
-      if (d >= closest) continue;
+      if (d >= closest || !ctx.ready(id)) continue;
       if (id === 'tractor' && ctx.barn.state.open) continue;
       if (id === 'boat' && ctx.boat.npc) continue;   // Gösta is out in it
       closest = d;

@@ -141,7 +141,7 @@ const CASINO = (() => {
       if (!door) return;
       cooldown = Math.max(0, cooldown - dt);
       const dx = door.x - elk.x, dz = door.z - elk.z;
-      if (Math.hypot(dx, dz) > 6) armed = true;
+      if (Math.hypot(dx, dz) > 3.6) armed = true;   // just outside the doorway it reacts in
       const depth = dx * door.ux + dz * door.uz;
       if (!armed || depth <= 0 || depth >= 2.6 || Math.abs(dx * door.uz - dz * door.ux) >= 1.25 ||
           Math.cos(elk.h - door.h) <= 0.5) return;
@@ -413,7 +413,7 @@ const CASINO = (() => {
         poker: hand && { count: hand.count, pot: hand.pot(), result: hand.result, prize: hand.prize, paid: hand.seats[0].paid },
         heist: raid && { ...raid }, stable: stage && stage.state() };
     }
-    return { get active() { return !!tab; }, reset, approach, frame, key, state };
+    return { get active() { return !!tab; }, get armed() { return armed; }, reset, approach, frame, key, state };
   }
   return { create, payout, hit, WHEEL: { order: wheel, red } };
 })();

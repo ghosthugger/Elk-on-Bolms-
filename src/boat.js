@@ -181,7 +181,7 @@ const BOAT = (() => {
     function tryBoard(elk) {
       if (b.aboard || b.npc) return false;
       const d = Math.hypot(elk.x - b.x, elk.z - b.z);
-      if (d > 6) b.armed = true;
+      if (d > 3.5) b.armed = true;   // a couple of strokes away is enough to turn round and climb back in
       if (!b.armed || d > (b.remoteDriver ? 2.8 : 2.3) || elk.y > 2.2) return false;
       b.aboard = true; b.armed = false; b.passenger = !!b.remoteDriver;
       if (!b.passenger) { b.tied = b.tieBack = false; b.v = 0; }
