@@ -1,0 +1,66 @@
+// Railings, furniture and floors that look solid are solid: the elk stands on the porch, the terrace and the
+// forecourt instead of wading through them, and railings stop it. It may still jump over a low rail.
+import { test, before, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { openGame, shutdown } from './harness.mjs';
+
+let g;
+before(async () => { g = await openGame(); await g.start(); await g.seconds(0.5); });
+beforeEach(async () => { await g.call('restart'); await g.step(5); });   // out of any minigame a test walked into
+after(async () => { if (g) await g.close(); await shutdown(); });
+const elk = async () => (await g.state()).elk;
+const put = async (x, z, h, y) => { await g.call('teleport', x, z, h); if (y != null) await g.page.evaluate(y => { window.__elk.y = y; }, y); await g.step(3); };
+
+test('bridge: the guardrail keeps the elk on the bridge, on both sides', async () => {
+  const d = await g.page.evaluate(() => { const D = window.__farm.decks; return D[Math.floor(D.length / 4)]; });
+  for (const side of [1, -1]) {
+    const h = Math.atan2(side * d.dirZ, -side * d.dirX), x = d.startX + d.dirX * 2, z = d.startZ + d.dirZ * 2;
+    await put(x, z, h, d.yStart);
+    await g.hold(['ShiftLeft', 'KeyW'], 2);
+    const e = await elk(), off = (e.x - x) * Math.sin(h) + (e.z - z) * Math.cos(h);
+    assert.ok(off > 1.5 && off < d.halfW + 0.2, `stopped by the rail (${off.toFixed(1)} m from the middle)`);
+    assert.equal(e.swim, false);
+  }
+});
+
+test('terrace: the railing and the table stop the elk, but the stairs are open', async () => {
+  const at = (x, z) => g.page.evaluate(([x, z]) => window.__terrace.W(x, z), [x, z]);
+  const { floor, wall } = await g.page.evaluate(() => { const t = window.__terrace.info(); return { floor: t.y, wall: t.wallZ }; });
+  const heading = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+  const run = async (from, to, y) => { const a = await at(...from), b = await at(...to); await put(...a, heading(a, b), y); await g.hold(['KeyW'], 2); return elk(); };
+  const outward = await run([0.5, wall - 2], [0.5, wall - 9], floor);
+  assert.ok(Math.abs(outward.y - floor) < 0.1, 'still on the terrace after walking into the railing');
+  const table = await at(-1.8, wall - 2.1);
+  const e = await run([1.2, wall - 2.1], [-1.8, wall - 2.1], floor);
+  assert.ok(Math.hypot(e.x - table[0], e.z - table[1]) > 0.9, 'the elk stops at the table');
+  const up = await run([2.9, wall - 7.5], [2.9, wall - 2], null);
+  assert.ok(Math.abs(up.y - floor) < 0.1, 'walks up the stairs onto the terrace');
+});
+
+test("porch: the elk stands on Åsa and Oskar's porch floor at the door", async () => {
+  const H = await g.call('skipboHouse');
+  const at = (u, v) => [H.x + u * H.c - v * H.s, H.z + u * H.s + v * H.c];
+  const into = Math.atan2(H.s, -H.c);
+  const ground = await g.call('ground', ...at(H.door.u, H.door.v + 1));
+  await put(...at(H.door.u, H.door.v + 6), into);
+  await g.hold(['AltLeft', 'KeyW'], 3.2);
+  const e = await elk();
+  const v = -(e.x - H.x) * H.s + (e.z - H.z) * H.c - H.door.v;
+  assert.ok(v < 1.6, `reached the porch (${v.toFixed(2)} m out)`);
+  assert.ok(e.y > ground + 0.15, `stands on the floor (${(e.y - ground).toFixed(2)} m up)`);
+});
+
+test('Qstar: the elk stands on the tarmac, and the petrol pump stops it', async () => {
+  const p = await g.page.evaluate(() => {
+    const [x, z] = window.__tann.at, b = window.__tann.colliders[0], W = (u, v) => [x + b.c * u - b.s * v, z + b.s * u + b.c * v];
+    return { free: W(0, 9.6), side: W(2, 7.8), pump: W(6.5, 7.8) };
+  });
+  await put(...p.free);
+  const e = await elk();
+  const drawn = await g.page.evaluate(() => window.__tann.decks[0].yStart);
+  assert.ok(Math.abs(e.y - drawn) < 0.02, `hooves on the tarmac (${(e.y - drawn).toFixed(2)} m)`);
+  await put(...p.side, Math.atan2(p.pump[0] - p.side[0], p.pump[1] - p.side[1]));
+  await g.hold(['KeyW'], 2);
+  const s = await elk();
+  assert.ok(Math.hypot(s.x - p.pump[0], s.z - p.pump[1]) > 0.8, 'stopped beside the pump');
+});
