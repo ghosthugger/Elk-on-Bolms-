@@ -2354,7 +2354,7 @@
   let t0 = performance.now(), T = 0;
   let lastPolState = { spotOn: false, spotPos: [0, 30, 0], spotDir: [0, -1, 0], nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false };
 
-  const mix2 = (a, b, k) => a[k] + (b[k] - a[k]) * 1.5;   // 1.5 times the way from a to b
+  const ahead = (a, b, k) => a[k] + (b[k] - a[k]) * 1.5;   // 1.5 times the way from a to b
   function nextFrame() { if (!TEST.manual) requestAnimationFrame(frame); }
 
   function frame(now) {
@@ -2389,7 +2389,7 @@
       if (wagon.riding) markDone('wagon');
     }
     // the island is built round the elk, or a little ahead of the film's camera
-    if (STR) { if (film) STR.update(mix2(film.eye, film.focus, 0), mix2(film.eye, film.focus, 2)); else STR.update(elk.x, elk.z); }
+    if (STR) { if (film) STR.update(ahead(film.eye, film.focus, 0), ahead(film.eye, film.focus, 2)); else STR.update(elk.x, elk.z); }
     window.__farm = FARMX; window.__str = STR;
 
     const { tgt, eye } = camera.compute(dt, film || window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO));
