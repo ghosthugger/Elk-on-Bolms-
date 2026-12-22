@@ -124,6 +124,25 @@ for st in ROADSIDE["strips"]:
             LC[sel] = _KIND[st["kind"]]
         d = e
 
+# The bay by the start house, after the owner's aerial view: shoreline, woods, open ground and the spruce plantation
+BAY = json.load(open(ROOT / "assets" / "lm" / "traced" / "hjartsvik_bay.json"))
+def _bay_mask(polys, x0, z0, m, w, h):
+    """Raster of polygons in game metres: cell (0, 0) is centred on (x0, z0), cells m metres apart."""
+    out = np.zeros((h, w), np.uint8)
+    for q in polys:
+        cv2.fillPoly(out, [np.round(np.array([[(x - x0) / m, (z - z0) / m] for x, z in q]) * 16).astype(np.int32)], 1, shift=4)
+    return out > 0
+_BAY_LAND = BAY["shore"] + [[-300, 400], [400, 400], [400, -64]]
+_bz0, _bz1, _bz2, _bz3 = BAY["zone"]
+_lcm = lambda polys: _bay_mask(polys, OX + MKR / 2, OZ + MKR / 2, MKR, BW, BH)
+_bzone = _lcm([[[_bz0, _bz1], [_bz2, _bz1], [_bz2, _bz3], [_bz0, _bz3]]])
+_bland = _lcm([_BAY_LAND])
+LC[_bzone & ~_bland] = 1
+LC[_bzone & _bland & (LC == 1)] = 5
+LC[_lcm(BAY["woods"]) & (LC != 1)] = 3
+LC[_lcm([BAY["spruce"]]) & (LC != 1)] = 2
+LC[_lcm(BAY["open"]) & (LC != 1)] = 5
+
 # Land-cover "Sjö" also marks small inland ponds and pits lying well above Lake Bolmen. The game has one water
 # level (Bolmen's), so treating those as lake dug 10-20 m deep holes into the land. Lake surface in the
 # elevation model sits at Bolmen's level, so anything clearly higher becomes wet marsh at its real height.
@@ -179,6 +198,17 @@ _gz = (_zs - OZ) / CELL
 _Hup = cv2.remap(H.astype(np.float32), *np.meshgrid(_gx.astype(np.float32), _gz.astype(np.float32)), cv2.INTER_LINEAR)
 _Dp = _D4[_pj0:_pj0 + _ph, _pi0:_pi0 + _pw]
 _patch = np.where(_Hup < 0, _Hup, np.maximum(_Dp, 0.18))
+# the bay's own shoreline, traced more finely than the land cover: the ground rises gently from it on the land side
+# and the lake bed slopes slowly away on the other (it is shallow there)
+_bm = 0.5
+_bw, _bh = int((_bz2 - _bz0 + 80) / _bm), int((_bz3 - _bz1 + 80) / _bm)
+_bl = _bay_mask([_BAY_LAND], _bz0 - 40, _bz1 - 40, _bm, _bw, _bh).astype(np.uint8)
+_bsd = (cv2.distanceTransform(_bl, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - _bl, cv2.DIST_L2, 5)) * _bm
+for _j, _z in enumerate(_zs):
+    for _i, _x in enumerate(_xs):
+        if _bz0 <= _x <= _bz2 and _bz1 <= _z <= _bz3:
+            _s = float(_bsd[int((_z - _bz1 + 40) / _bm), int((_x - _bz0 + 40) / _bm)])
+            _patch[_j, _i] = max(float(_Dp[_j, _i]), min(0.6, 0.12 + 0.1 * _s)) if _s > 0 else max(-4.75, -0.12 + 0.065 * _s)
 _bx = np.minimum(np.arange(_pw), np.arange(_pw)[::-1])[None, :] * 4
 _bz = np.minimum(np.arange(_ph), np.arange(_ph)[::-1])[:, None] * 4
 _wb = np.clip(np.minimum(_bx, _bz) / 40.0, 0, 1)
@@ -188,9 +218,7 @@ HPATCH = {"x0": round(float(_px0), 2), "z0": round(float(_pz0), 2), "cell": 4, "
 print(f"height patch {_pw}x{_ph} at 4 m")
 
 # Granite rocks showing above the water off Bollstad (placed from a satellite view the user marked up)
-LAKE_ROCKS = [{"x": -140.8, "z": -122.6, "l": 3.6, "w": 3.0, "r": 0.6, "top": 1.0}, {"x": -176.4, "z": -77.0, "l": 3.2, "w": 2.7, "r": 0.6, "top": 0.9}, {"x": -93.8, "z": -35.4, "l": 13.3, "w": 3.6, "r": -0.513, "top": 1.2}, {"x": -42.3, "z": -36.1, "l": 10.3, "w": 3.4, "r": 0.0, "top": 1.1}]
-for _r in LAKE_ROCKS:   # placed from a satellite view lined up with the hand-traced roads
-    _r["x"], _r["z"] = W2(_r["x"], _r["z"])
+LAKE_ROCKS = [dict(r) for r in BAY["rocks"]]
 # Inland ponds: water surface at the pond's own height (median of the elevation model over it, which
 # measures the water surface), bed shallow: 0.4 m at the edge sloping to at most 1.2 m
 _pg = cv2.resize(_pond.astype(np.float32), (GW, GH), interpolation=cv2.INTER_AREA) > 0.45
@@ -456,6 +484,9 @@ for r in roads:
 # The short access road the owner drew by house 2: from the road loop up to the forest track north through Hjärtsvik
 roads.append({"n": f"t{len(roads)}", "w": 3.2, "p": [list(W2(48.9, 5.5)), list(W2(48.2, -2.0)), list(W2(47.0, -9.5))]})
 
+# The small road the owner drew from the road loop down to the public beach by the stone pier
+roads.append({"n": f"t{len(roads)}", "w": BAY["beachRoad"]["w"], "p": [list(q) for q in BAY["beachRoad"]["p"]]})
+
 # The old stone wall at Hjärtstorp: the owner's line snapped to run 1 m outside the edge of the road it follows
 _wl = [list(W2(*q)) for q in json.load(open(ROOT / "assets" / "lm" / "traced" / "stonewall.json"))["line"]]
 def _nearest_road_seg(x, z):
@@ -534,6 +565,27 @@ for st in ROADSIDE["strips"]:
             EXTRA_TREES.append([round(x, 1), round(z, 1), sp, round(_rs.uniform(0.75, 1.15), 2)])
         dd += _rs.uniform(3.0, 4.6)
 print(f"roadside trees {len(EXTRA_TREES)}")
+# the dense spruce plantation north of the road by the start house, in rows about 5 m apart
+_sr = random.Random(1222)
+_sx = [q[0] for q in BAY["spruce"]]; _sz = [q[1] for q in BAY["spruce"]]
+_sm = _bay_mask([BAY["spruce"]], min(_sx), min(_sz), 1.0, int(max(_sx) - min(_sx)) + 2, int(max(_sz) - min(_sz)) + 2)
+_paths = [(a, b, r["w"]) for r in roads + trails for a, b in zip(r["p"], r["p"][1:])
+          if min(math.dist(a, (100, -10)), math.dist(b, (100, -10))) < 160]
+def _off_paths(x, z, pad):
+    for a, b, w in _paths:
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz or 1e-9)))
+        if math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < w / 2 + pad:
+            return False
+    return True
+_nspruce = 0
+for _r in range(0, _sm.shape[0], 5):
+    for _c in range(0, _sm.shape[1], 5):
+        x, z = min(_sx) + _c + _sr.uniform(-0.9, 0.9), min(_sz) + _r + _sr.uniform(-0.9, 0.9)
+        if _sm[_r, _c] and _off_paths(x, z, 2.4):
+            EXTRA_TREES.append([round(x, 1), round(z, 1), 1, round(_sr.uniform(0.8, 1.05), 2)])
+            _nspruce += 1
+print(f"spruce plantation: {_nspruce} trees")
 FENCES = [{"p": [[round(v, 2) for v in _along(ROADSIDE["route"], dd, f["side"], f["off"])] for dd in np.arange(f["d"][0], f["d"][1] + 0.1, 4.0)]} for f in ROADSIDE.get("fences", [])]
 print(f"stone wall {sum(math.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(_ws, _ws[1:])):.0f} m")
 
@@ -801,6 +853,8 @@ for o in bld:
         # the laser shows the ridge across the long side: roofs are drawn with the ridge along w
         o["w"], o["d"] = o["d"], o["w"]
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
+# the small red shed by the road, which isn't in Lantmäteriet's data (owner: "en liten bod")
+bld.append(dict(BAY["shed"], roof=[0.56, 0.25, 0.17], wall=[0.52, 0.14, 0.10], type="shed"))
 # small hand-traced driveways ("t" roads) must not run through a building: cut them there
 def _in_any_bld(x, z, pad):
     for o in bld:
@@ -841,6 +895,8 @@ houses = [b for b in bld if b["type"] in ("house", "shop")]
 HOUSE2, HOUSE10 = W2(6.6, -1.2), W2(265.2, 212.7)
 # the centre of the real building there (the terrace and the family's spots are built around it)
 HOUSE2, HOUSE10 = (tuple(min((b for b in bld if b["type"] == "house"), key=lambda b: math.dist(b["p"], q))["p"]) for q in (HOUSE2, HOUSE10))
+# the start house has a red tile roof (the owner asked for it, 2026-12-22)
+next(b for b in bld if tuple(b["p"]) == HOUSE2)["roof"] = [0.56, 0.25, 0.17]
 def _road_graph():
     nodes, adj = [], {}
     def nid(x, z):
@@ -1314,6 +1370,8 @@ md = ImageDraw.Draw(mimg)
 P = lambda x, z: ((x - OX) * S, (z - OZ) * S)
 for r in trails:
     md.line([P(x, z) for x, z in r["p"]], fill=(190, 175, 140), width=1)
+for q in BAY["piers"]:
+    md.line([P(x, z) for x, z in q["p"]], fill=(150, 148, 142), width=1)
 for r in roads:
     md.line([P(x, z) for x, z in r["p"]], fill=(250, 246, 235), width=3 if r["n"] in ("main", "paved") else 2)
 for b in bridges:
@@ -1405,12 +1463,13 @@ for r in _ALL:
 print(f"path and road ends trimmed back to the edge of the road they join: {_trimmed}")
 
 # ---------------- jetties and piers (Lantmäteriet hydroanläggning, assets/lm/island/byggnader.json) ----------------
-# Each one is laid out from where the shore drops below the deck into the lake. The one off the start house,
-# where the rowboat is moored, is marked main.
+# Each one is laid out from where the shore drops below the deck into the lake.
 JETTIES = []
 if _REAL.exists():
     for jt in json.load(open(_REAL)).get("jetties", []):
         L = jt["line"]
+        if _bz0 < L[0][0] < _bz2 and _bz1 < L[0][1] < _bz3:
+            continue                           # the bay's stone piers and decks are in hjartsvik_bay.json
         if h_at(*L[0]) < h_at(*L[-1]):
             L = L[::-1]                        # from the shore end out into the lake
         (ax, az), (bx_, bz_) = L[0], L[-1]
@@ -1427,11 +1486,7 @@ if _REAL.exists():
         t0 -= 1.2                              # rest the inner end on the bank
         JETTIES.append({"p": [round(ax + ux * t0, 2), round(az + uz * t0, 2)], "r": round(math.atan2(uz, ux), 3),
                         "len": round(ln - t0, 1), "w": 2.4 if jt["t"] == "pir" else 1.8, "t": jt["t"]})
-    if JETTIES:
-        _mj = min(JETTIES, key=lambda j: math.dist(j["p"], (-55, 25)))
-        if math.dist(_mj["p"], (-55, 25)) < 30:
-            _mj["main"] = 1
-    print(f"jetties: {len(JETTIES)} ({sum(1 for j in JETTIES if math.hypot(*j['p']) < 400)} near the start house)")
+    print(f"jetties: {len(JETTIES)}")
 
 data = {
     "S": 0.3, "W": WM, "H": HM, "ox": OX, "oz": OZ, "cell": CELL, "gw": GW, "gh": GH,
@@ -1447,7 +1502,9 @@ data = {
     "ponds": PONDS,
     "stoneWalls": STONE_WALLS,
     "hpatch": HPATCH,
-    "boatPole": list(W2(-22, -34)),
+    "boatPole": BAY["boatPole"],
+    "bay": {k: BAY[k] for k in ("piers", "decks", "sand", "slabs", "reeds", "reef", "reefField", "boats", "hedge", "flagpole")}
+           | {"bathers": dict(BAY["bathers"], road=BAY["beachRoad"]["p"])},
     "urban": URBAN,
     "barnTractor": BARN_T,
     "family": FAMILY,

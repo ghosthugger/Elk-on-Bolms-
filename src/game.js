@@ -311,6 +311,9 @@
     });
     lakeRockMesh = ENG.mesh(rg);
   }
+  // The bay by the start house: stone piers, decks, beaches, hidden stones, hedge, flagpole and the villagers who swim
+  const BAYX = Wd.bay ? BAY.create(ENG, Wd.bay, { hAt, groundAt: terrainAt, footAt: (x, z) => roadTopAt(x, z) ?? hAt(x, z), rocks: LAKE_ROCKS, say: (m, ms) => say(m, ms) }) : null;
+  window.__bay = BAYX;
   // The 200-year-old stone wall along the road at Hjärtstorp: rounded field stones (2-5 dm) piled about
   // 0.85 m high, grown over with grass and flowers beside it and here and there on top
   const STONE_WALLS = Wd.stoneWalls || [];
@@ -545,10 +548,14 @@
   // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
   const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
     pole: { x: (Wd.boatPole || [-22, -34])[0], z: (Wd.boatPole || [-22, -34])[1], h: -Math.PI / 2 },
-    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null ||
+    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) ||
       x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
     bed: (x, z) => hAt(x, z),
-    bump: () => { try { AUDIO.land(); } catch (_) {} },
+    bump: () => {
+      try { AUDIO.land(); } catch (_) {}
+      const b = BOATX.state;
+      if (b.aboard && BAYX?.reefAt(b.x, b.z, 3)) say('Duns! En sten precis under ytan.', 2600);
+    },
   }) : null;
   window.__boat = BOATX;
 
@@ -646,6 +653,8 @@
     if (wy !== null && curY >= wy - 1.15) return { y: wy, surf: 'asphalt' };
     const ry = lakeRockAt(x, z);
     if (ry !== null && ry > 0.05 && curY >= ry - 2.4) return { y: ry, surf: 'asphalt' };
+    const by = BAYX ? BAYX.topAt(x, z) : null;
+    if (by !== null && by > hAt(x, z) && curY >= by - 2.4) return { y: by, surf: BAYX.deckAt(x, z) ? 'wood' : 'asphalt' };
     if (FARMX) {
       const wd = FARMX.deckAt(x, z, curY);
       if (wd) return { y: wd.y, surf: wd.surf };
@@ -1042,6 +1051,7 @@
     if (FETCHX) FETCHX.reset();
     if (BOATFETCHX) BOATFETCHX.reset();
     if (FAMX) FAMX.reset();
+    if (BAYX) BAYX.reset();
     elk.ramT = 0; elk.ramCd = 0; elk.bellowCd = 0; elk.fikaT = 0; elk.tranqSlow = 1;
     if (fikaPill) fikaPill.classList.remove('on');
     if (chaseStatus) chaseStatus.className = '';
@@ -1587,6 +1597,7 @@
 
     // Tree trunk collisions
     if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
+    if (BAYX) [nx, nz] = BAYX.pushOut(nx, nz, elk.y);
     const trP = collideTrees(nx, nz, 0.55);
     nx = trP[0]; nz = trP[1];
 
@@ -2426,6 +2437,7 @@
     if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
     if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
+    if (BAYX && !session.paused) BAYX.update(dt, elk, session.live);
     activities.update(dt);
     if (session.playing) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
@@ -2505,6 +2517,7 @@
       if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
       if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
       if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
+      if (BAYX) BAYX.draw(casters, true);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FERRYRUN) FERRYRUN.draw();
       if (TANNX) TANNX.draw(casters, true, models.kanelbulle);
@@ -2573,6 +2586,7 @@
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
     if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
     if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
+    if (BAYX) BAYX.draw(eye, false);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     drawMoored(eye);
