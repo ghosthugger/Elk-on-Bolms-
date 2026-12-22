@@ -7,7 +7,7 @@ const GUIDE = (() => {
     ['svamp', 'Plocka kantareller', 'Hitta svampkorgen i skogen vid Haganäs.'],
     ['birds', 'Fågelskådning med Urban', 'Gå upp på altanen vid huset nere vid sjön och in genom altandörren.'],
     ['casino', 'Ladcasinot', 'Gå in genom dörren mot vägen på Urbans långlada uppe på Hjärtstorp.'],
-    ['boat', 'Lilla gula ekan', 'Vada ut till ekan vid pålen strax utanför stranden nedanför huset.'],
+    ['boat', 'Titanic, lilla gula ekan', 'Vada ut till ekan vid pålen strax utanför stranden nedanför huset.'],
     ['tractor', 'Urbans grå traktor', 'Leta upp Urban för ladnycklarna och lås upp norra ladporten på Hjärtstorp.'],
     ['wagon', 'Lifta med hövagn', 'Hoppa upp bak på en bondes hövagn längs stora vägen.'],
     ['ferry', 'Färjan Bolmsöleden', 'Gå ombord på gula bilfärjan i nordväst för att åka över till Sunnaryd.'],
@@ -19,7 +19,7 @@ const GUIDE = (() => {
     birds: 'Altandörren — Gå in i Urbans fågelrum',
     skipbo: 'Åsas och Oskars veranda — Gå in för Skip-Bo',
     casino: 'Dörren mot vägen — Gå in i Ladcasinot',
-    boat: 'Lilla gula ekan — Vada ut för att kliva i',
+    boat: 'Titanic, lilla gula ekan — Vada ut för att kliva i',
     svamp: 'Svampkorgen vid Haganäs — Plocka kantareller med Lisa och Åsa',
     race: 'Coronet 32:an Cheri — Simma ut för Coronetracet',
     ferry: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Sunnaryd'
@@ -254,7 +254,7 @@ const GUIDE = (() => {
     if (big) {
       // In the two crowded yards, give the focused destination first choice of label space.
       const focus = mapTip?.id || waypoint;
-      const labels = { boat: 'Ekan', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
+      const labels = { boat: 'Titanic', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
         casino: 'Ladcasinot', skipbo: 'Åsa & Oskar', birds: 'Fågelrummet' };
       const round = mapLabels || MAP_LABELS.open(W, H, k);
       const visible = [];

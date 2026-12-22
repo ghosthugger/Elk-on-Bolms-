@@ -1082,7 +1082,7 @@
     if (BOATX && BOATX.aboard) {
       BOATX.leave(elk);
       MPSYNC.release(); SAVE.requestSave('activity');
-      say(BOATX.state.tieBack ? 'Båten är förtöjd vid sin påle igen.' : 'Du klev ur båten.', 1800);
+      say(BOATX.state.tieBack ? 'Titanic är förtöjd vid sin påle igen.' : 'Du klev ur Titanic.', 1800);
       return;
     }
     if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
@@ -2420,7 +2420,7 @@
       BOATFETCHX?.update(dt, elk, NET.online);
       if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         markDone('boat'); MPSYNC.claimBoat();
-        say(BOATX.state.passenger ? 'Du åker med i ekan! Hoppa för att kliva ur.' : 'I båten! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
+        say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : 'Ombord på Titanic! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
     if (BARNX && !session.paused) {

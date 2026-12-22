@@ -63,6 +63,7 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     await g.call('teleport', pole.x, pole.z);
     await g.step(2);
     assert.ok((await g.call('boat')).aboard);
+    assert.match(await g.page.textContent('#msg'), /Titanic/);
     const free = await row(g, -120, 0, Math.PI, 6);
     assert.ok(free > 6, `open water: ${free} m`);
     // No shoals out in the bay: the bottom is deep everywhere well away from land (a hidden bar once lay across it at z = -64)
