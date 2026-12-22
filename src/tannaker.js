@@ -185,6 +185,25 @@ const TANNAKER = (() => {
     };
     col(-16, 14, -5, 5, 5.7); col(-18, -8, -5, 7, 6); col(14, 23, -6, 4, 7.4); col(-9, 1, -17, -9, 7.6, 'house');
 
+    // Floors to stand on: the forecourt, the ramp along the front and the deck by the entrance
+    const flat = (u0, u1, v0, v1, y) => {
+      const [startX, startZ] = W(u0, (v0 + v1) / 2);
+      return { name: 'Tannåker', surface: 'asphalt', startX, startZ, dirX: c, dirZ: s, len: u1 - u0, halfW: (v1 - v0) / 2, yStart: Y0 + y, yEnd: Y0 + y };
+    };
+    const decks = [flat(-21, 23, 5.7, 10.7, 0.05), flat(-8, 2, 5, 6.3, 0.3), Object.assign(flat(-15, -8.5, 7, 9.2, 0.55), { surface: 'wood' }), flat(4.5, 8.5, 7.2, 8.4, 0.25)];
+    // Things standing on it that stop the elk: [x, z, hw, hd, c, s, base, height]
+    const solid = (u0, u1, v0, v1, h) => [...W((u0 + u1) / 2, (v0 + v1) / 2), (u1 - u0) / 2, (v1 - v0) / 2, c, s, Y0, h];
+    const boxes = [
+      solid(5.9, 7.1, 7.5, 8.1, 9),                                              // petrol pump
+      solid(3.18, 3.42, 8.6, 8.84, 9), solid(9.58, 9.82, 8.6, 8.84, 9),           // canopy posts
+      solid(-22, -20, 9.4, 9.8, 9),                                               // price sign
+      ...flags.map(([u, v]) => solid(u - 0.07, u + 0.07, v - 0.07, v + 0.07, 9)), // flagpoles
+      solid(10.6, 13.2, 5.05, 5.75, 2.1),                                         // parcel lockers
+      solid(-6, -2, 5.4, 6.2, 1), solid(-7.65, -6.75, 8.25, 8.95, 0.8),           // soil bags, fika table
+      ...[0, 1, 2].map(k => solid(26.1 + k * 3.2, 27.9 + k * 3.2, 2.2 + (k % 2) * 1.6, 3.8 + (k % 2) * 1.6, 0.8)),
+    ];
+    const rails = [[...W(-11.2, 9.15), ...W(-8.42, 9.15), Y0 + 0.55, 0.95, 0.4]];  // the X railing by the entrance
+
     const FIKA = W(-7.2, 8.6);
     const st = { fikaCd: 0 };
     function update(dt, elk, say, AUD) {
@@ -209,7 +228,7 @@ const TANNAKER = (() => {
       if (bun && st.fikaCd <= 0) ENG.draw(bun, M4.ch(L(-7.2, 0.8, 8.6), M4.RY(tt * 0.6), M4.S(0.6, 0.6, 0.6)), 0);
       if (Math.hypot(eye[0] - X, eye[2] - Z) < 300) for (const p of bulbs) ENG.glow(p[0], p[1], p[2], ENG.xmas ? 0.22 : 0.12, 1, 0.8, 0.45);
     }
-    return { draw, update, colliders, at: [X, Z], fika: FIKA };
+    return { draw, update, colliders, decks, boxes, rails, at: [X, Z], fika: FIKA };
   }
   return { build };
 })();

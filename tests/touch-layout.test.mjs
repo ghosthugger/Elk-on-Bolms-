@@ -97,3 +97,42 @@ test('desktop: the pause menu default copy still mentions the mouse pointer', ()
   assert.ok(note && /Muspekaren/.test(note[1]), 'the desktop note still explains the freed mouse pointer');
   assert.equal(sens && sens[1], 'Muskänslighet', 'the desktop row is still called mouse sensitivity');
 });
+
+test('phone held sideways: the big map fills the height, the touch buttons step aside and Skip-Bo fits', async () => {
+  const g = await openGame({ phone: true });
+  try {
+    await g.start();
+    const vp = { width: 760, height: 390 };
+    await g.page.setViewportSize(vp);
+    await g.step(2, 1 / 60, true);
+    const hint = await g.page.evaluate(() => getComputedStyle(document.getElementById('touch-hint')).backgroundColor);
+    assert.ok(!/^(transparent|rgba\(.*, 0\))$/.test(hint), 'the steering hint has a background, to be read on snow');
+
+    await g.page.evaluate(() => { document.exitFullscreen?.().catch(() => {}); });
+    await g.page.locator('#mm').tap();
+    await g.step(2, 1 / 60, true);
+    const map = await g.page.evaluate(() => {
+      const mm = document.getElementById('mm'), r = mm.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height, shape: mm.width / mm.height / (mm.clientWidth / mm.clientHeight),
+        buttons: getComputedStyle(document.getElementById('jump')).visibility };
+    });
+    await g.shot('map-landscape');
+    assert.ok(map.h > 340 && map.w > 500, `the big map is ${Math.round(map.w)}x${Math.round(map.h)} on ${vp.width}x${vp.height}`);
+    assert.ok(map.x >= 0 && map.y >= 0 && map.x + map.w <= vp.width && map.y + map.h <= vp.height, 'and inside the screen');
+    assert.ok(Math.abs(map.shape - 1) < 0.02, `the picture is not stretched (${map.shape})`);
+    assert.equal(map.buttons, 'hidden', 'no touch buttons stick out from under it');
+    await g.page.keyboard.press('Escape');
+
+    await g.page.evaluate(() => window.__skipbo.start());
+    await g.page.locator('#sb-overbox [data-n="10"]').tap();
+    await g.page.waitForTimeout(300);
+    const board = await g.page.evaluate(() => {
+      const el = document.getElementById('skipbo'), b = s => document.querySelector(s).getBoundingClientRect().bottom;
+      return { scroll: el.scrollHeight, hand: b('#skipbo .hand'), help: b('#sb-help'), parts: [...document.getElementById('sb-board').children].map(c => [c.id || c.className, Math.round(c.getBoundingClientRect().height)]) };
+    });
+    await g.shot('skipbo-landscape');
+    console.log('#', JSON.stringify(board));
+    assert.ok(board.hand <= vp.height, `the hand is cut off at ${board.hand}`);
+    assert.ok(board.help <= vp.height, `the help line ends at ${board.help}`);
+  } finally { await g.close(); }
+});

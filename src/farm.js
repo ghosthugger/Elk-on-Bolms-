@@ -7,7 +7,7 @@ const FARM = (() => {
 
   function create(ENG, Wd, hAt) {
     // ---------- bridges ----------
-    const decks = [];
+    const decks = [], rails = [];
     const bg = new Geo();
     const concrete = [0.62, 0.62, 0.60], rail = [0.78, 0.79, 0.80], asphalt = [0.30, 0.31, 0.33];
     for (const b of (Wd.realBridges || [])) {
@@ -53,6 +53,10 @@ const FARM = (() => {
         const t0 = (k / seg) * L, t1 = ((k + 1) / seg) * L;
         decks.push({ name: 'Tannåkerbron', surface: 'asphalt', startX: ax + dx * t0, startZ: az + dz * t0, dirX: dx, dirZ: dz,
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
+        for (const sd of [-1, 1]) {
+          const ex = sd * (half + 0.15) * dz, ez = -sd * (half + 0.15) * dx;
+          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65]);
+        }
       }
     }
     const bridgeMesh = bg.d.length ? ENG.mesh(bg) : null;
@@ -356,7 +360,7 @@ const FARM = (() => {
       }
     }
 
-    function minimap(P, mx, big, W, H, ex, ez, k = 1, labels = null) {   // k = canvas pixels per screen pixel; labels: big-map label round (src/map-labels.js)
+    function minimap(P, mx, big, W, H, ex, ez, k = 1, round) {   // k = canvas pixels per screen pixel; round: label round (src/map-labels.js)
       // arrow at the map edge towards the nearest tractor when none is on the map
       if (!GUIDE.getWaypoint()) {
         const [near, nd] = nearest(ex, ez);
@@ -364,7 +368,7 @@ const FARM = (() => {
           const [x, y] = P(near.x, near.z);
           if (x < 0 || y < 0 || x > W || y > H) {
             const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
-            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a');
+            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a', round);
           }
         }
       }
@@ -374,14 +378,14 @@ const FARM = (() => {
         mx.strokeStyle = '#fff';
         mx.lineWidth = 1.5;
         const r = (big ? 4 : 3.5) * k;
-        if (labels) MAP_LABELS.marker(labels, x, y, r + 1.5);   // keep labels off the tractors
+        if (round) MAP_LABELS.marker(round, x, y, r + 1.5);   // keep labels off the tractors
         mx.lineWidth = 1.5 * k;
         mx.fillRect(x - r, y - r, r * 2, r * 2);
         mx.strokeRect(x - r, y - r, r * 2, r * 2);
       }
     }
 
-    return { decks, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
+    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
   }
 
   return { create };
