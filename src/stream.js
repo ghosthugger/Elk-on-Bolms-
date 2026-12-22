@@ -266,6 +266,7 @@ const STREAM = (() => {
 
     // ---------- per-frame streaming ----------
     let warm = 120; // build generously during the first frames
+    let missing = 0;   // tiles within sight still waiting to be built
     function update(cx, cz) {
       const R = TERRAIN_R + C;
       const ci = Math.floor(cx / C), cj = Math.floor(cz / C);
@@ -293,6 +294,7 @@ const STREAM = (() => {
         if (bio && !t.trees && d < TREE_R + C && tBudget > 0) { buildTrees(t); tBudget--; }
         if (bio && !t.fol && d < FOL_R + C && fBudget > 0) { buildFoliage(t); fBudget--; }
       }
+      missing = want.reduce((n, [d, i, j]) => { const t = tiles.get(key(i, j)); return n + (d < 380 && (!t.terrain || (bio && d < TREE_R && !t.trees)) ? 1 : 0); }, 0);
       for (const [k, t] of tiles) {
         const d = Math.hypot(t.cx - cx, t.cz - cz);
         if (t.fol && d > FOL_R + C * 2) freeFol(t);
@@ -351,7 +353,7 @@ const STREAM = (() => {
       return out;
     }
 
-    return { update, drawTerrain, drawTrees, drawFoliage, drawStatic, treesNear, colliders, decodeBiome, biomeAt, TH,
+    return { update, get missing() { return missing; }, drawTerrain, drawTrees, drawFoliage, drawStatic, treesNear, colliders, decodeBiome, biomeAt, TH,
              terrainAt, roadTopAt: MODELS.createRoadHeight(roadPieces, hAt),
              stats: () => ({ tiles: tiles.size, withTrees: [...tiles.values()].filter(t => t.trees).length }) };
   }

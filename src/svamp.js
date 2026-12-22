@@ -380,7 +380,7 @@ const SVAMP = (() => {
         mx.beginPath(); mx.arc(px, py, big ? 3.5 : 2.8, 0, 7); mx.fill(); mx.stroke();
       }
     }
-    return { update, draw, minimap, start, quit, reset, elkDist, ELK_CLEAR, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
+    return { update, draw, minimap, start, quit, reset, elkDist, ELK_CLEAR, mushroom: tmpl, get active() { return st.active; }, get resultOpen() { return st.ended; }, st, AREA, START };
   }
   return { create };
 })();

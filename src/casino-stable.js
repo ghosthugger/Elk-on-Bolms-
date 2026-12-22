@@ -415,7 +415,7 @@ const CASINOSTABLE = (() => {
       });
     }
     function drawPerson(p, i, eye, dt, now) {
-      p.h ??= HUMAN.make(p.look);
+      p.h ??= HUMAN.make(p.look, ENG);
       const x = O[0] + p.x, z = O[2] + p.z, dist = Math.hypot(eye[0] - x, eye[2] - z);
       const st = p.walk ? { dt, clip: 'walk', speed: 1.15 } : { dt, clip: p === staff[0] && view === 'cards' ? 'talk' : 'idle',
         fn: HUMAN.life(p.h, { x, z, h: p.face, now, seed: 3 + i * 7, talk: p === staff[0] }).fn };
@@ -453,7 +453,9 @@ const CASINOSTABLE = (() => {
       music?.update();
     }
     let lastDraw = 0;
-    function draw(w, h, T) {
+    // film: a camera of the intro film's own, in room coordinates, and what else it wants drawn (src/flyover.js)
+    function draw(w, h, T, film) {
+      if (film) { cam = { ...film, lamp: mix(film.eye, film.tgt, 0.5) }; cam.lamp[1] = 2.4; }
       cam ??= goal();
       const now = performance.now() / 1000, dt = Math.min(0.1, Math.max(0.001, now - lastDraw)); lastDraw = now;
       const eye = [O[0] + cam.eye[0], O[1] + cam.eye[1], O[2] + cam.eye[2]];
@@ -476,6 +478,7 @@ const CASINOSTABLE = (() => {
       const r = RIM - drop * 0.05;
       ENG.draw(ballMs, ch(Wm, RY(b * tau * 6), MT(-0.012 * drop, 0.026 - drop * 0.052 + bounce, -r)), 0);
       drawCards();
+      film?.props(O);
       const P = ch(at(...PHONE), RY(0.35));
       ENG.draw(phoneMs, P, 0); ENG.draw(screenMs, P, 5, 1);
       if (music?.playing) for (let k = 0; k < 6; k++) ENG.draw(barMs, ch(P, MT(-0.022 + k * 0.009, 0.0098, 0.055), S(1, 1, 0.012 + 0.03 * Math.abs(Math.sin(now * (3 + k * 1.3) + k)))), 5);
@@ -509,6 +512,8 @@ const CASINOSTABLE = (() => {
       turn(angle, ball) { wheel.angle = angle; wheel.ball = ball; },
       flick() { wheel.flick = 1; },
       update, draw,
+      shoot(film, dt, w, h, T) { update(dt); draw(w, h, T, film); },
+      dispose() { music?.stop(); },
       // where the labels go on the screen, as fractions of its size
       labels() {
         if (!VP || view !== 'hall') return [];

@@ -35,6 +35,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 - `casino.test.mjs`: Ladcasinot. The door is on the road side, a quarter in from the right. The sign goes up and villagers walk in, the bicycle wheel stops with the winning number at the zip tie, the cards lie on the box door, and the phone's music follows its button (screenshots `casino-sign`, `casino-stable`, `casino-wheel` and `casino-cards`). The bets, darts, poker and robbery are played too.
 - `barn.test.mjs`: Urban's tractor drives out through the gable, and the wall inside keeps the tractor and the elk out of the casino's half.
 - `riders.test.mjs`: people on bikes sit on the saddle, hold the handlebar and keep their feet on the pedals. The seat point `HUMAN.SEAT` matches the sitting body of both the man and the woman, `HUMAN.ride` puts both hands on the grips and both feet on the pedals all the way round, on the family's bikes and on Oskar's fat bike, and someone in the family gets on a bike and rides (screenshot `family-rider`). Urban sits on the saddle of his own bike with his hands on the grips (screenshot `urban-rider`).
+- `flyover.test.mjs`: the intro film. The button plays it through every shot and both rooms, and all its graphics are freed afterwards. It starts by itself only on Wi-Fi and before the game has started. Keys, taps and "Spela" leave it, a paused run is unchanged, and it plays even if its files can't be fetched (screenshots `film-*`).
 
 Screenshots are saved in `tests/output/` and uploaded with the workflow run as `play-test-screenshots`.
 
@@ -86,6 +87,7 @@ Opening `game.html?test` turns on test mode. Nothing changes for players, who ne
 | `villagers()`, `apples()`, `props(type)`, `coronet()` | Where things are in the world. |
 | `buildings(x, z, r)` | Building colliders within `r` m: centre, half-sizes `hw`/`hd` and axis `c`/`s`. |
 | `wolves()` | Where each wolf lives (`x`, `z`) and how far it patrols (`r`). |
+| `film` | The intro film: `start()`, `stop()`, `state()` and `seek(shot, t)`. It only starts by itself in test mode if the address also has `&film`. |
 | `ground(x, z)` | Ground height at a point. Below about -1.3 the elk swims. |
 
 The harness (`harness.mjs`) keeps the tests offline. No high scores are read or saved, and no multiplayer server is joined.

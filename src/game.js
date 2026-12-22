@@ -2337,11 +2337,24 @@
     FARMX, FAMX, SVX, BARNX, corB, COR_AT, TANNX, FERRYRUN, BDX, TERRACE_INFO, SBX, H10,
   });
 
+  // ---------- The intro film: a drone flight over the island while the start screen waits (src/flyover.js) ----------
+  const FILM = FLYOVER.create(ENG, {
+    hAt, elk, terrace: TERRACE_INFO, coronet: COR_AT, stones: SANCTUARIES[0], phone: gfxMobile,
+    auto: !TEST.on || /[?&]film(=|&|$)/.test(location.search),
+    barn: { door: BARNX.door, casinoDoor: BARNX.casinoDoor, halfLength: BARNX.halfLength,
+      show(a, sign) { BARNX.showDoor(a); NIGHTX.showSign(sign); } },
+    wagon: () => FARMX.tractors[0], basket: SVX.START, chanterelle: SVX.mushroom, shop: { x: TANNX.at[0], z: TANNX.at[1] }, church: Wd.church, ferry: { x: FERRYRUN.F.a[0], z: FERRYRUN.F.a[1] },
+    elkOnFoot: () => onFoot() && !elk.swim && !inAnyBuilding(elk.x, elk.z),
+    clear: (x, z, r) => !SOLID.inside(BLD, x, z, r) && !SOLID.inside(ISLAND_COLS, x, z, r) && collideTrees(x, z, r)[0] === x,
+    play() { document.getElementById('go').click(); },
+  });
+
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
   const frameTime = createFrameTime();
   let t0 = performance.now(), T = 0;
   let lastPolState = { spotOn: false, spotPos: [0, 30, 0], spotDir: [0, -1, 0], nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false };
 
+  const mix2 = (a, b, k) => a[k] + (b[k] - a[k]) * 1.5;   // 1.5 times the way from a to b
   function nextFrame() { if (!TEST.manual) requestAnimationFrame(frame); }
 
   function frame(now) {
@@ -2350,12 +2363,20 @@
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = frameTime.advance(rawDt);
-    if (!session.paused) T += dt;
+    if (!session.paused || FILM.active) T += dt;
     netTick(dt);
     if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
     const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
     if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }
+    FILM.rest(dt, !session.started && introOv.classList.contains('on') && !document.getElementById('go').disabled);
+    const film = FILM.update(dt, STR ? STR.missing : 0);
+    if (film?.room) {
+      if (TEST.noDraw) return;
+      FILM.drawRoom(film, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
+      nextFrame();
+      return;
+    }
 
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
@@ -2367,10 +2388,11 @@
       wagon.update(moves, session.live);
       if (wagon.riding) markDone('wagon');
     }
-    if (STR) STR.update(elk.x, elk.z);
+    // the island is built round the elk, or a little ahead of the film's camera
+    if (STR) { if (film) STR.update(mix2(film.eye, film.focus, 0), mix2(film.eye, film.focus, 2)); else STR.update(elk.x, elk.z); }
     window.__farm = FARMX; window.__str = STR;
 
-    const { tgt, eye } = camera.compute(dt, window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO));
+    const { tgt, eye } = camera.compute(dt, film || window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO));
 
     if (BOATX && !session.paused) {
       BOATX.update(dt);
@@ -2455,12 +2477,13 @@
     const w = Math.max(1, Math.round(cv.clientWidth * dpr));
     const h = Math.max(1, Math.round(cv.clientHeight * dpr));
 
+    const casters = film ? film.focus : tgt;   // what the sun shadows are centred on
     // Sun shadow pass (Realistic graphics): everything solid near the elk casts a real shadow
     shadowTick = (shadowTick + 1) % (gfxMobile ? 2 : 1); // phones refresh the shadow map every other frame
-    if (ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(tgt)) {
+    if (ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(casters, film?.sun)) {
       if (STR) {
-        STR.drawTerrain(eye, true, tgt);
-        STR.drawStatic(eye, true, tgt);
+        STR.drawTerrain(eye, true, casters);
+        STR.drawStatic(eye, true, casters);
         STR.drawTrees(eye, 0, 0, 0.75, false);
       } else {
         ENG.draw(terrainMesh, M4.id(), 1);
@@ -2474,26 +2497,28 @@
       if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
       if (island && island.landmarksMesh) ENG.draw(island.landmarksMesh, M4.id(), 0);
       if (FERRYRUN) FERRYRUN.draw();
-      if (TANNX) TANNX.draw(tgt, true, models.kanelbulle);
-      if (FARMX) FARMX.draw(tgt, true);
-      if (BOATX) BOATX.draw(tgt, true);
-      drawMoored(tgt);
-      if (BARNX) BARNX.draw(tgt, true);
-      if (NIGHTX) NIGHTX.draw(tgt, true);
-      if (FAMX) FAMX.draw(tgt, true);
-      if (SVX) SVX.draw(tgt, true);
+      if (TANNX) TANNX.draw(casters, true, models.kanelbulle);
+      if (FARMX) FARMX.draw(casters, true);
+      if (BOATX) BOATX.draw(casters, true);
+      drawMoored(casters);
+      if (BARNX) BARNX.draw(casters, true);
+      if (NIGHTX) NIGHTX.draw(casters, true);
+      if (FAMX) FAMX.draw(casters, true);
+      if (SVX) SVX.draw(casters, true);
+      FILM.draw(true);
       drawElk();
-      drawOtherElks(tgt);
+      drawOtherElks(casters);
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
       ENG.endShadow();
     }
 
     ENG.beginFrame(w, h, eye, tgt, T, {
-      elkPos: tgt,
-      spotPos: lastPolState.spotPos,
-      spotDir: lastPolState.spotDir,
-      spotOn: lastPolState.spotOn ? 1 : 0,
+      elkPos: film ? [elk.x, elk.y + 2.35, elk.z] : tgt,
+      fov: film?.fov, sunDir: film?.sun, fogColor: film?.sun && film.haze,
+      spotPos: film?.lamp || lastPolState.spotPos,
+      spotDir: film?.lamp ? [0, -1, 0] : lastPolState.spotDir,
+      spotOn: film ? film.lampOn : lastPolState.spotOn ? 1 : 0,
       fogNear: Wd.stream ? 170 : 140,
       fogFar: Wd.stream ? 1500 : 420,
     });
@@ -2502,7 +2527,8 @@
     // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
     ENG.setBlend(false, false, false);
     ENG.setCull(false);
-    ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
+    if (film && FILM.sky) { ENG.setPhotoSky(FILM.sky, film.skyTurn); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 12); }
+    else ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
     ENG.setCull(true);
     ENG.setBlend(false, false, true);
 
@@ -2553,7 +2579,9 @@
     if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
-    const fwdX = -Math.sin(camera.yaw), fwdZ = -Math.cos(camera.yaw);
+    const yaw = film ? Math.atan2(eye[0] - tgt[0], eye[2] - tgt[2]) : camera.yaw;
+    const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
+    FILM.draw(false);
     if (models.border) {
       if (models.border.barrier) {
         for (let i = 0; i < BARRIERS.length; i++) {
@@ -2633,7 +2661,7 @@
 
     // Floating home Bollstad pin
     const py = hAt(0, 0) + 17 + Math.sin(T * 1.5) * 0.6;
-    ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
+    if (!film) ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
 
     WOLVES.draw(ENG, T);
     POLICE.draw(ENG, T);
@@ -2649,6 +2677,7 @@
       const alpha = Math.max(0.12, 0.45 - alt * 0.14);
       ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
     }
+    if (film && FILM.sky) ENG.setPhotoSky(FILM.sky, film.skyTurn);
     ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
     if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
     ENG.setBlend(false, false, true);
@@ -2656,7 +2685,7 @@
     ENG.flushGlow();
     NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
-    drawMap(T, camera.yaw, mmBig, mmZoom, mmCenter);
+    if (!film) drawMap(T, camera.yaw, mmBig, mmZoom, mmCenter);
     nextFrame();
   }
 
@@ -2666,6 +2695,7 @@
     loadedCount++;
     if (loadedCount >= 2) {
       const goBtn = document.getElementById('go');
+      document.getElementById('film-btn').disabled = false;
       goBtn.disabled = false;
       goBtn.textContent = isTouch ? 'Börja springa' : 'Klicka för att börja och låsa muspekaren';
       const resumeBtn = document.getElementById('resume');
@@ -2734,6 +2764,7 @@
         done: [...done], count: GUIDE.items.length, mapTip: GUIDE.getMapTip() }),
       family: () => FAMX.people.map(({ name, x, z }) => ({ name, x, z })),
       saveState: SAVE.getState,
+      film: FILM,
       mp: () => ({ online: NET.online, count: NET.count, worldTime: NET.worldTime(),
         others: [...NET.others].map(([id, o]) => ({ id, name: o.name, act: o.act, st: o.st })) }),
       worldClock(seconds) { TEST.worldSeconds = seconds; },

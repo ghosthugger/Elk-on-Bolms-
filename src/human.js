@@ -18,7 +18,7 @@ const HUMAN = (() => {
   }
 
   // Hair pieces / hats in the rig's rest space (head bbox from the bake)
-  function extras(look, R) {
+  function extras(look, R, eng) {
     const H = R.D.head, g = new Geo(), hc = look.hair;
     const cy = (H.y0 + H.y1) / 2 + 0.03, cz = (H.z0 + H.z1) / 2 - 0.005, top = H.y1;
     if (look.hairStyle === 'long') {
@@ -46,15 +46,15 @@ const HUMAN = (() => {
       g.sph(M4.ch(M4.T(0, top - 0.055, cz - 0.005), M4.S(1.08, 0.7, 1.12)), H.xw * 1.12, 10, 6, look.cap);
       g.box(M4.T(0, top - 0.06, H.z1 + 0.03), H.xw * 1.6, 0.012, 0.1, look.cap);
     }
-    return g.d.length ? ENG.mesh(g) : null;
+    return g.d.length ? eng.mesh(g) : null;
   }
 
-  function make(look) {
+  function make(look, eng = ENG) {
     init();
     const R = look.female ? WOMAN : MAN;
     const col = colours(look);
-    const inst = SKIN.instance(R, v => col[R.reg[v]] || SKINC);
-    return { R, inst, P: SKIN.pose(R), look, head: extras(look, R), clip: 'idle', prev: null, blend: 1, t: 0, tPrev: 0, skinT: -1, J: R.ji };
+    const inst = SKIN.instance(R, v => col[R.reg[v]] || SKINC, eng);
+    return { R, inst, P: SKIN.pose(R), look, head: extras(look, R, eng), clip: 'idle', prev: null, blend: 1, t: 0, tPrev: 0, skinT: -1, J: R.ji };
   }
 
   // st: { clip, speed (clip playback rate), dt, fn(P, J) extra joint rotations }

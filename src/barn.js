@@ -396,15 +396,17 @@ const BARN = (() => {
       return { eye: [x, doorY + 3.35, z], tgt: [tr.x, doorY + 1.75, tr.z] };
     }
 
+    let shown = null;   // the intro film holds the door open for its camera without unlocking it
     function draw(eye, shadow) {
+      const doorA = shown ?? st.doorA;
       const far = shadow ? 140 : 500;
       // barn door
       if (Math.hypot(eye[0] - dcx, eye[2] - dcz) < far) {
         ENG.draw(casinoDoorMs, casinoFrame);
         ENG.draw(innerWall, M4.ch(M4.T(...wallAt), M4.RY(outward)));
         const D = M4.ch(M4.T(dcx, doorY, dcz), M4.RY(outward));
-        if (st.doorA > 0.02) ENG.draw(opening, M4.ch(D, M4.T(0, 0, 0.02)));
-        const a = st.doorA * 1.75;
+        if (doorA > 0.02) ENG.draw(opening, M4.ch(D, M4.T(0, 0, 0.02)));
+        const a = doorA * 1.75;
         ENG.draw(leafL, M4.ch(D, M4.T(-doorW / 2, 0, 0.07), M4.RY(-a)));
         ENG.draw(leafR, M4.ch(D, M4.T(doorW / 2, 0, 0.07), M4.RY(a)));
       }
@@ -466,7 +468,7 @@ const BARN = (() => {
         mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    const api = { door: { x: dcx, z: dcz, ux, uz, h: outward }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; },
+    const api = { door: { x: dcx, z: dcz, ux, uz, h: outward }, halfLength: HL, showDoor(a) { shown = a; }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; },
       park: parkTractor, home, sentHome: null };
     return api;
   }

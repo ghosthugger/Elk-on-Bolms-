@@ -267,6 +267,22 @@ body:has(#svamp-back:not([hidden])) #warn-stack{top:max(14%,calc(env(safe-area-i
   #svamp-hud span{display:block}
   body:has(#svamp-back:not([hidden])) #warn-stack{top:max(43%,calc(env(safe-area-inset-top) + 210px));width:92vw}
 }
+/* The intro film (src/flyover.js) */
+body.film>*:not(#c):not(#film):not(#err):not(#gl-lost){visibility:hidden!important}
+/* the camera sees a little more of the Christmas night than the elk does (not in the last shot, where the elk itself shines) */
+body.film-night #c{filter:brightness(1.6)}
+#film{position:fixed;inset:0;z-index:58;color:#fff;cursor:pointer;touch-action:manipulation}
+#film .bar{position:absolute;left:0;right:0;top:0;height:max(7dvh,env(safe-area-inset-top));background:#000}
+#film .bar.low{top:auto;bottom:0;height:calc(max(7dvh,60px) + env(safe-area-inset-bottom))}
+#film-cut{position:absolute;inset:0;opacity:0;pointer-events:none}
+#film-title{position:absolute;left:max(5vw,env(safe-area-inset-left));right:5vw;bottom:calc(max(7dvh,60px) + env(safe-area-inset-bottom) + 3.5dvh);opacity:0;pointer-events:none;text-shadow:0 2px 14px #000c,0 1px 3px #000a}
+#film-title b{display:block;font-size:clamp(25px,4.6vw,50px);line-height:1.1}
+#film-title span{display:block;font-size:clamp(15px,1.9vw,21px);margin-top:5px}
+#film-buttons{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:8px}
+#film-buttons button{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid #ffffff66;background:#0009;color:#fff;font:700 15px system-ui;cursor:pointer}
+#film-buttons #film-play{background:var(--red);border-color:var(--red)}
+#film-note{display:block;text-align:center;font-size:12px;color:#666;margin-top:6px}
+#film-note:empty{display:none}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="vignette"></div>
@@ -358,6 +374,7 @@ body:has(#svamp-back:not([hidden])) #warn-stack{top:max(14%,calc(env(safe-area-i
   <div id="mp-row" style="display:none;margin:4px 0 10px"><div class="save-row" style="margin:0"><input id="mp-name" maxlength="16" placeholder="Din älgs namn (syns för andra)…" aria-label="Din älgs namn"></div><em id="mp-note" style="font-style:normal;font-size:13px;opacity:.75"></em></div>
   <div class="save-info" id="save-resume-row" hidden><span id="save-resume-text"></span><button id="save-new" type="button">Börja ny runda</button></div>
   <button class="cta" id="go" disabled>Laddar Bolmsö…</button>
+  <button class="cta sec" id="film-btn" type="button" disabled>Visa introfilmen</button><small id="film-note"></small>
   <div class="gfx" role="group" aria-label="Grafikkvalitet"><span>Grafik</span><button id="gfxHigh" class="seg" type="button">Realistisk</button><button id="gfxLow" class="seg" type="button">Klassisk</button><em id="gfxNote"></em></div>
   <div class="gfx" role="group" aria-label="Julläge"><span>Julläge</span><button id="xmasOn" class="seg" type="button">På</button><button id="xmasOff" class="seg" type="button">Av</button><em>Vinternatt, snö och en ljusälg (går också att byta i pausmenyn)</em></div>
   <p class="credit" style="font-size:12px;opacity:.75;margin:8px 0 0">Hela Bolmsö i verklig skala 1:1 (18 km). Höjddata, marktäcke och ortnamn © Lantmäteriet; vägar © OpenStreetMaps bidragsgivare. Älgmodell: ”Low Poly: Moose” av Ulrik Langvandsbråten (CC BY 4.0); människor: Quaternius / Mesh2Motion (CC0).</p>

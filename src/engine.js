@@ -464,6 +464,7 @@ uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
 uniform float uA, uT, uSpotOn, uXmas, uChop, uRoom;
+uniform vec2 uSky;   // x: 1 when a photographed sky is bound to uMt, y: its turn
 uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
 
@@ -529,6 +530,12 @@ float shadowAt(vec3 wp, vec3 nrm) {
 
 vec3 matD(float l, vec2 uv) { return texture(uDiff, vec3(uv, l)).rgb; }
 vec3 matN(float l, vec2 uv) { return texture(uNor, vec3(uv, l)).xyz * 2.0 - 1.0; }
+
+// the photographed sky in a direction; lod blurs it
+vec3 photoSky(vec3 d, float lod) {
+  vec3 c = textureLod(uMt, vec2(atan(d.z, d.x) / 6.2831853 + uSky.y, 1.0 - asin(clamp(d.y, 0.004, 1.0)) / 1.5707963), lod).rgb;
+  return c * mix(vec3(1.0), vec3(0.30, 0.33, 0.42), uXmas);
+}
 
 vec3 filmic(vec3 c) {
   if (uTone < 0.5) return c;
@@ -752,6 +759,15 @@ void main() {
     return;
   }
 
+  if (uMd == 12) {
+    // Photographed sky (the intro film): the upper half of a panorama bound with setPhotoSky.
+    // It is already graded, so it skips the tone mapping; towards the horizon it melts into the fog.
+    vec3 dir = -V;
+    vec3 sky = photoSky(dir, 0.0);
+    o = vec4(mix(filmic(uFC), sky, smoothstep(0.0, 0.10, dir.y)), 1.0);
+    return;
+  }
+
   if (uMd == 4) {
     // Soft radial contact shadow blob
     float d = length(vU - 0.5) * 2.0;
@@ -891,6 +907,19 @@ void main() {
     float sw = sin(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95);
     wx = wx * (1.0 + uChop * 2.0) + uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.14 + w3 * 0.05);
     wz = wz * (1.0 + uChop * 2.0) - uChop * (cos(wp.x * 0.11 - wp.y * 0.13 + uT * 0.95) * 0.15 - sin(wp.y * 0.17 + wp.x * 0.04 - uT * 1.15) * 0.06);
+    if (uSky.x > 0.5) {
+      // under the photographed sky: small wind waves in four sizes, each fading out before it is too fine to see
+      wx = wz = 0.0;
+      float f = 0.21, a = 0.17;
+      for (int i = 0; i < 4; i++) {
+        vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * wp * f + vec2(uT * 0.35, -uT * 0.27) * float(i + 1);
+        float seen = 1.0 - smoothstep(0.25, 1.0, f * camDist * 0.006);
+        float n0 = vnoise(q);
+        wx += (vnoise(q + vec2(0.35, 0.0)) - n0) * a * seen;
+        wz += (vnoise(q + vec2(0.0, 0.35)) - n0) * a * seen;
+        f *= 2.7; a *= 0.85;
+      }
+    }
     vec3 nn = normalize(vec3(wx, 1.0, wz));
 
     float ndv = clamp(dot(V, nn), 0.0, 1.0);
@@ -902,6 +931,7 @@ void main() {
     vec3 reflSky = mix(uFC, vec3(0.24, 0.48, 0.78), pow(rElev, 0.65));
     float reflSun = max(dot(refl, L), 0.0);
     reflSky += vec3(1.0, 0.88, 0.66) * pow(reflSun, 8.0) * 0.35;
+    if (uSky.x > 0.5) reflSky = photoSky(normalize(vec3(refl.x, rElev + 0.02, refl.z)), 2.0);
 
     // Deep Nordic lake blue-green with subtle ripple depth tint
     float depthVar = fbm(wp * 0.04 + vec2(uT * 0.02, 0.0));
@@ -919,6 +949,7 @@ void main() {
 
     col = mix(lakeCol, reflSky, clamp(fr * 0.88 + 0.10, 0.0, 1.0));
     col += vec3(1.0, 0.96, 0.86) * (spSharp + spBroad);
+    if (uSky.x > 0.5) foam *= 0.12;
     col = mix(col, vec3(0.88, 0.93, 0.95), foam * (0.32 + uChop * 0.3));
     col = mix(col, col * vec3(0.8, 0.88, 0.92), uChop * 0.25);   // greyer, wind-whipped sea
     col = mix(col, col * vec3(0.16, 0.18, 0.26) + xmasGlow(vW, nn) * 0.25, uXmas);
@@ -1086,6 +1117,16 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.activeTexture(gl.TEXTURE0);
   }
+
+  // The intro film's photographed sky (a modelTex): draw the dome with mode 12, and the water mirrors it.
+  // turn: how far round it is turned, in full circles. Call it again before the water if other textures were bound since.
+  function setPhotoSky(t, turn) {
+    if (!gl) return;
+    bindModelTex(t);
+    gl.uniform2f(U.uSky, 1, turn);
+  }
+
+  function freeTex(t) { if (gl && t) gl.deleteTexture(t); }
 
   function setHole(r) {
     if (gl) gl.uniform1f(U.uHole, r || 0);
@@ -1261,7 +1302,7 @@ void main() {
       'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
       'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
       'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop', 'uRoom'
+      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop', 'uRoom', 'uSky'
     ];
     for (let i = 0; i < names.length; i++) {
       U[names[i]] = gl.getUniformLocation(prog, names[i]);
@@ -1568,6 +1609,7 @@ void main() {
     gl.uniform1f(U.uXmas, xmas);
     gl.uniform1f(U.uChop, chop);
     gl.uniform1f(U.uRoom, room);
+    gl.uniform2f(U.uSky, 0, 0);
   }
 
   // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
@@ -1782,6 +1824,8 @@ void main() {
     particles,
     MAT,
     freeMesh,
+    freeTex,
+    setPhotoSky,
     setHole,
     dynMesh,
     updateMesh,
