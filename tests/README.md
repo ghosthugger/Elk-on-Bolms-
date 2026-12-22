@@ -34,7 +34,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it:
 
 - `start-screen.test.mjs`: the pause menu opens the start screen on a computer and a phone. The graphics can be switched there, the same run goes on afterwards, Esc goes back to the pause menu, and a new round starts clean.
 - `entrances.test.mjs`: the prompts at the casino, the mushroom basket and Titanic only show while the entrance reacts, and Oskar picks up an elk that waits exactly on the meeting point.
-- `world-data-unit.test.mjs`: checks of `src/world.js` without a browser: no building stands on a stone ship.
+- `world-data-unit.test.mjs`: checks of `src/world.js` without a browser: no building stands on a stone ship, and no bins stand under the terrace of the start house.
 - `casino.test.mjs`: Ladcasinot. The door is on the road side, a quarter in from the right. The sign goes up and villagers walk in, the bicycle wheel stops with the winning number at the zip tie, the cards lie on the box door, and the phone's music follows its button (screenshots `casino-sign`, `casino-stable`, `casino-wheel` and `casino-cards`). The bets, darts, poker and robbery are played too.
 - `bay.test.mjs`: the bay by the start house. Trees hide the public beach from the house. The elk stands dry on the stone pier and the platform, the hedge and flagpole are solid, a boat moves freely in open water but runs onto a hidden stone, and villagers walk to the public beach, swim and go home without a calm elk getting any police heat (screenshots `bay-*`).
 - `barn.test.mjs`: Urban's tractor drives out through the gable, and the wall inside keeps the tractor and the elk out of the casino's half.
