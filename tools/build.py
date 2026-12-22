@@ -59,6 +59,9 @@ MODULES = [
     "src/wagon.js",
     "src/frame-time.js",
     "src/guide.js",
+    "src/flyover-assets.js",
+    "src/flyover-music.js",
+    "src/flyover.js",
     "src/game.js",
 ]
 

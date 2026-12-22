@@ -71,14 +71,14 @@ const SKIN = (() => {
 
   // ---------- instance ----------
   // colour(i) -> [r,g,b] per vertex (people), or null for white (textured elk)
-  function instance(R, colour) {
+  function instance(R, colour, eng = ENG) {   // eng: who owns the mesh (a scene that is thrown away brings its own)
     const n = R.nI, buf = new Float32Array(n * 11);
     for (let k = 0; k < n; k++) {
       const v = R.idx[k], o = k * 11, c = colour ? colour(v) : null;
       buf[o + 6] = c ? c[0] : 1; buf[o + 7] = c ? c[1] : 1; buf[o + 8] = c ? c[2] : 1;
       buf[o + 9] = R.uv[v * 2] / 65535; buf[o + 10] = R.uv[v * 2 + 1] / 65535;
     }
-    const inst = { R, buf, ms: ENG.dynMesh(n), W: new Float32Array(R.nJ * 16), K: new Float32Array(R.nJ * 16),
+    const inst = { R, buf, ms: eng.dynMesh(n), W: new Float32Array(R.nJ * 16), K: new Float32Array(R.nJ * 16),
       sp: new Float32Array(R.nV * 3), sn: new Float32Array(R.nV * 3), fresh: false };
     return inst;
   }

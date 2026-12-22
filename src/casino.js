@@ -415,5 +415,5 @@ const CASINO = (() => {
     }
     return { get active() { return !!tab; }, reset, approach, frame, key, state };
   }
-  return { create, payout, hit };
+  return { create, payout, hit, WHEEL: { order: wheel, red } };
 })();

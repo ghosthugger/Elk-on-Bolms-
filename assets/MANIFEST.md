@@ -20,3 +20,10 @@ Elevation: Copernicus DEM GLO-30. Map data: (c) OpenStreetMap contributors, ODbL
 - texture bark_pine: pine_bark (diff, nor)
 - dem: 96x76 cells, 137.5-178.2 m
 - osm: {'other': 7, 'highway': 37, 'landuse': 5, 'natural': 5} via https://overpass-api.de/api/interpreter
+
+## The intro film (`textures/film/`)
+
+Fetched and packed by `tools/fetch_film_assets.py`. All from [Poly Haven](https://polyhaven.com) (CC0).
+
+- skies: kloppenheim_06_puresky (day), qwantani_moonrise_puresky (night)
+- scanned objects: garden_gnome, rock_moss_set_01, rusted_spade_01, tree_stump_01, vintage_binocular, vintage_video_camera, watering_can_metal_01, wicker_basket_01, wine_barrel_01, wooden_bucket_02, wooden_crate_01

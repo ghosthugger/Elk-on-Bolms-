@@ -67,9 +67,10 @@ const CASINONIGHT = (() => {
       });
     }
     const outside = (v, i) => v.s > 0.01 && v.s < spot(v, i).L - 0.01;
+    let lit = false;   // the intro film shows the sign without opening the casino
     function draw(eye, shadow) {
       const dist = Math.hypot(eye[0] - door.x, eye[2] - door.z);
-      if (open && dist < (shadow ? 90 : 420)) {
+      if ((open || lit) && dist < (shadow ? 90 : 420)) {
         sign ??= buildSign();
         ENG.draw(sign.board, base);
         ENG.draw(sign.letters, base, 5);
@@ -93,6 +94,7 @@ const CASINONIGHT = (() => {
       visitors.forEach((v, i) => { v.s = 0; v.wait = 6 + i * 26; v.moving = false; });
     }
     return { update, draw, reset,
+      showSign(on) { lit = on; },
       get open() { return open; },
       get inside() { return visitors.filter((v, i) => v.s >= spot(v, i).L).length; },
       get walking() { return visitors.filter(outside).length; },

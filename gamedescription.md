@@ -216,6 +216,14 @@ The people living around the start, as the owner described them. Their exact act
 ### People feel alive
 - People who are standing around should not look stiff: they get small idle animations, like shifting their weight, looking around, waving at the elk and stepping back when it comes too close.
 
+### The intro film
+While the game is loaded but not started, the start screen can show a film of about two minutes: a drone flies over the island and past its attractions.
+- **What it shows:** in over the lake to Hjärtstorp and through the terrace door into the bird room, out over the shore, into the barn past Urban's tractor, through the casino door into Ladcasinot, then the road through the forest, the kantareller at Haganäs, the Coronet, the stones, a hay wagon, Tannåker, the church and the ferry, and last the elk itself. Doors swing open and light spills out. In Christmas mode the same flight goes over the snowy night.
+- **When it starts:** by itself when nobody has touched the start screen for 10 seconds, once per visit, **only on Wi-Fi or on a computer**, and never once a run has started. Never by itself on mobile data, with data saving on, for players who ask for less motion, or on phones that don't tell the game which connection they use (iPhones and Firefox).
+- **Watching it on purpose:** **Visa introfilmen** on the start screen works on every device. It says how much it downloads when the connection is unknown, and on mobile data it plays without the extra download.
+- **Leaving it:** any key, a tap, or **Till startskärmen** goes back to the start screen, and **Spela** starts the game. A paused run is left exactly as it was.
+- **More detail than the game:** the film has photographed skies and photo-scanned objects (about 9 MB in all). They are separate files on the game's own site, downloaded one at a time while the film is already playing and freed from memory when it ends, so the game itself stays small and fast. If they can't be fetched, or graphics is set to Classic, the film plays with the game's own graphics.
+
 ### Tannåker (mainland, over the Bolmsö bridges)
 - Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
 

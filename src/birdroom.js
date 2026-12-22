@@ -341,12 +341,13 @@ const BIRDROOM = (() => {
     function close() { st.active = false; ui.style.display = 'none'; ptrs.clear(); document.body.classList.remove('br-hide'); }
 
     // ---------- draw ----------
-    function frame(dt, w, h, Tm) {
+    // film: a camera of the intro film's own, in room coordinates, and what else it wants drawn (src/flyover.js)
+    function frame(dt, w, h, Tm, film) {
       st.t += dt;
-      const { eye, tgt } = view();
+      const { eye, tgt } = film ? { eye: film.eye.map((v, i) => v + O[i]), tgt: film.tgt.map((v, i) => v + O[i]) } : view();
       const wasX = ENG.xmas;
       ENG.setXmas(false); ENG.setRoom(true);
-      const opts = { fov: st.fov, sunDir: SUN, fogNear: 400, fogFar: 900, fogColor: [0.2, 0.16, 0.12], spotPos: LAMP, spotDir: [0, -1, 0], spotOn: 1, elkPos: eye };
+      const opts = { fov: film ? film.fov : st.fov, sunDir: SUN, fogNear: 400, fogFar: 900, fogColor: [0.2, 0.16, 0.12], spotPos: LAMP, spotDir: [0, -1, 0], spotOn: 1, elkPos: eye };
       if (ENG.shadowsEnabled() && ENG.beginShadow([O[0], 1.0, O[2] - 0.5], SUN)) {
         ENG.draw(shell, M4.id(), 0); ENG.draw(deco, T(0, 0, 0), 10);
         for (const id of ['kikare', 'tub', 'kamera']) ENG.draw(gear[id], gearM(id), 10);
@@ -358,6 +359,7 @@ const BIRDROOM = (() => {
       for (const p of posters) if (p.ms) { ENG.bindModelTex(p.tex); ENG.draw(p.ms, M4.id(), 6); }
       ENG.draw(deco, T(0, 0, 0), 10);   // Urban's treasures are built in room coordinates
       ENG.draw(glowMs, M4.id(), 5, 1, [1, 1, 1]);
+      film?.props(O);
       for (const id of ['kikare', 'tub', 'kamera']) {
         // the chosen gear turns slowly on the spot so it catches the light
         const sel = st.sel === id, it = ITEMS.find(i => i.id === id);
@@ -370,6 +372,7 @@ const BIRDROOM = (() => {
       if (si) ENG.glow(si.w[0], si.w[1] + 0.05, si.w[2], 0.22 + Math.sin(st.t * 3) * 0.03, 0.25, 0.3, 0.12);
       ENG.flushGlow();
       ENG.setRoom(false); ENG.setXmas(wasX);
+      if (film) return;
       // labels over the things you can tap
       const aspect = w / h;
       VP = M4.mul(M4.persp(st.fov, aspect, 0.3, 3600), M4.look(eye, tgt, [0, 1, 0]));
@@ -383,7 +386,7 @@ const BIRDROOM = (() => {
       }
       $('br-labels').innerHTML = html;
     }
-    return { open, close, frame, get active() { return st.active; }, st };
+    return { open, close, frame, shoot(film, dt, w, h, Tm) { frame(dt, w, h, Tm, film); }, dispose() { ui.remove(); }, get active() { return st.active; }, st };
   }
   return { create };
 })();
