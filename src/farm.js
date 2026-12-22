@@ -7,7 +7,7 @@ const FARM = (() => {
 
   function create(ENG, Wd, hAt) {
     // ---------- bridges ----------
-    const decks = [];
+    const decks = [], rails = [];
     const bg = new Geo();
     const concrete = [0.62, 0.62, 0.60], rail = [0.78, 0.79, 0.80], asphalt = [0.30, 0.31, 0.33];
     for (const b of (Wd.realBridges || [])) {
@@ -53,6 +53,10 @@ const FARM = (() => {
         const t0 = (k / seg) * L, t1 = ((k + 1) / seg) * L;
         decks.push({ name: 'Tannåkerbron', surface: 'asphalt', startX: ax + dx * t0, startZ: az + dz * t0, dirX: dx, dirZ: dz,
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
+        for (const sd of [-1, 1]) {
+          const ex = sd * (half + 0.15) * dz, ez = -sd * (half + 0.15) * dx;
+          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65]);
+        }
       }
     }
     const bridgeMesh = bg.d.length ? ENG.mesh(bg) : null;
@@ -349,7 +353,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
+    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, nearest };
   }
 
   return { create };
