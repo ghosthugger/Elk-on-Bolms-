@@ -236,6 +236,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Phone:** touch controls.
 - **Desktop:** keyboard and mouse.
 - **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys pick it. Enter activates the focused choice-screen button, or the first available choice if no such button has focus. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap. Answers use numbers, never letters such as Y/N, so they work the same in Swedish.
+- **Back to the start screen:** the pause menu (Esc, or ❚❚ on a phone) has a **Till startskärmen** button. The start screen opens without reloading and the run stays paused behind it, so you can switch graphics and then press **Fortsätt spela**. Esc goes back to the pause menu, **Börja ny runda** restarts at once, and the elk's name can't be changed until the page is reloaded.
 - **Christmas mode** is switched on the start screen or in the pause menu. There is no key for it during play.
 
 ### Minigames work the same way
