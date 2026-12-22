@@ -111,7 +111,7 @@ test('Urban drives a tractor left outside for an hour back to the barn', async (
     await g.call('teleport', parked[0] + 8, parked[1] + 8);
     await g.step(1);
     assert.equal(await g.page.evaluate(() => __barn.home()), false);
-    await g.page.evaluate(() => { __fetch.state.idle = __fetch.WAIT - 1; });
+    await g.page.evaluate(() => { __fetch.leftFor(__fetch.WAIT - 1); });
     await g.seconds(0.5);
     assert.notEqual(await g.page.evaluate(() => __barn.urban.state), 'tractor', 'not before the hour is up');
     await g.seconds(1);
@@ -132,7 +132,7 @@ test('Urban drives a tractor left outside for an hour back to the barn', async (
     // Far from the elk the tractor is just back in the barn the next time you look.
     await g.page.evaluate(({ x, z, ux, uz }) => Object.assign(__barn.tractor, { x: x + ux * 40, z: z + uz * 40 }), door);
     await g.call('teleport', door.x + door.ux * 40 + door.uz * 300, door.z + door.uz * 40 - door.ux * 300);
-    await g.page.evaluate(() => { __fetch.state.idle = __fetch.WAIT; });
+    await g.page.evaluate(() => { __fetch.leftFor(__fetch.WAIT); });
     await g.step(2);
     assert.ok(await g.page.evaluate(() => __barn.home()));
     assert.match(await g.page.textContent('#msg'), /kört hem den till ladan/);

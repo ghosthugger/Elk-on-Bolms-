@@ -1,6 +1,7 @@
 // Gösta fetches the little wooden boat when an elk leaves it somewhere else than at its pole for an hour.
 // Online the relay keeps the hour for the shared boat and sends it home (boat.js calls sentHome);
-// offline this module counts the hour itself. If the elk is close enough to see the boat, Gösta turns up,
+// offline this module counts the hour itself, by the clock on the wall: it keeps going while the game
+// is paused or in the background, and Gösta comes as soon as the game runs again after the hour. If the elk is close enough to see the boat, Gösta turns up,
 // climbs in and takes it back to the pole on the electric motor; out of sight it is simply moored again.
 const BOATFETCH = (() => {
   const WAIT = 3600;      // seconds left out before Gösta comes for it
@@ -9,9 +10,10 @@ const BOATFETCH = (() => {
   const MAX_DRIVE = 150;  // seconds of driving before he is assumed to have made it home
 
   // boat: BOAT.create(). gosta(): Gösta's person in family.js (or null). shore: where he steps ashore.
-  function create(boat, gosta, shore, say) {
+  // clock(): seconds by the wall clock (game.js passes the game clock in test mode).
+  function create(boat, gosta, shore, say, clock = () => Date.now() / 1000) {
     const b = boat.state;
-    const f = { idle: 0, driving: false, t: 0, stuck: 0, lastX: 0, lastZ: 0, before: null, nagCd: 0 };
+    const f = { since: null, driving: false, t: 0, stuck: 0, lastX: 0, lastZ: 0, before: null, nagCd: 0 };
 
     function finish(moored) {
       const g = gosta();
@@ -23,12 +25,12 @@ const BOATFETCH = (() => {
           g.fetching = false;
         }
       } else boat.npcLeave(true);
-      f.driving = false; f.before = null; f.idle = 0;
+      f.driving = false; f.before = null; f.since = null;
     }
     // The boat goes home. elk: where the player is now.
     function start(elk) {
       if (f.driving || b.aboard || b.npc || boat.home()) return;
-      f.idle = 0;
+      f.since = null;
       const g = gosta();
       const seen = elk && Math.hypot(elk.x - b.x, elk.z - b.z) < SEEN;
       // Not while he is out in the Volvo, swimming with Yvonne or away on a minigame.
@@ -49,10 +51,9 @@ const BOATFETCH = (() => {
     function update(dt, elk, online) {
       lastElk = elk;
       if (f.driving) return drive(dt, elk);
-      if (b.aboard || b.remoteDriver || b.npc || boat.home()) { f.idle = 0; return; }
-      if (online) return;   // the relay keeps the time for the shared boat
-      f.idle += dt;
-      if (f.idle >= WAIT) start(elk);
+      if (b.aboard || b.remoteDriver || b.npc || boat.home() || online) { f.since = null; return; }   // online the relay keeps the time
+      f.since ??= clock();
+      if (clock() - f.since >= WAIT) start(elk);
     }
     function drive(dt, elk) {
       if (b.remoteDriver || !b.npc) return giveUp();   // another elk took it on the way
@@ -78,9 +79,11 @@ const BOATFETCH = (() => {
     function giveUp() {
       const g = gosta();
       if (f.driving && g) { Object.assign(g, f.before); g.fetching = false; }
-      f.driving = false; f.before = null; f.idle = 0;
+      f.driving = false; f.before = null; f.since = null;
     }
-    return { update, start, reset: giveUp, state: f, WAIT };
+    // Tests: pretend the boat has been left out for this many seconds.
+    const leftFor = s => { f.since = clock() - s; };
+    return { update, start, reset: giveUp, leftFor, state: f, WAIT };
   }
   return { create };
 })();

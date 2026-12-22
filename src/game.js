@@ -571,7 +571,10 @@
   }) : null;
   window.__barn = BARNX;
   // Urban drives the tractor home when it has stood outside for an hour
-  const FETCHX = BARNX ? TRACTORFETCH.create(BARNX, (m, ms) => say(m, ms)) : null;
+  // Offline, Urban and Gösta count their hour by the wall clock, so it passes while the game is paused or
+  // in the background too. Test mode uses the game clock instead, so stepped tests are repeatable.
+  const fetchClock = () => TEST.on ? T : Date.now() / 1000;
+  const FETCHX = BARNX ? TRACTORFETCH.create(BARNX, (m, ms) => say(m, ms), fetchClock) : null;
   window.__fetch = FETCHX;
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
@@ -587,7 +590,7 @@
   // Gösta takes the wooden boat back to its pole when it has been left somewhere else for an hour
   const BOATFETCHX = BOATX && typeof BOATFETCH !== 'undefined' ? BOATFETCH.create(BOATX,
     () => FAMX?.people.find(a => a.name === 'Gösta') || null,
-    Wd.family?.spots?.fish || [BOATX.npcHome().x, BOATX.npcHome().z], (m, ms) => say(m, ms)) : null;
+    Wd.family?.spots?.fish || [BOATX.npcHome().x, BOATX.npcHome().z], (m, ms) => say(m, ms), fetchClock) : null;
   window.__boatFetch = BOATFETCHX;
   // Kantarellplockning at Haganäs: the elk against Lisa and Åsa (who leave home for the forest while it lasts)
   const SVX = FAMX && typeof SVAMP !== 'undefined' ? SVAMP.create(ENG, {

@@ -73,7 +73,7 @@ Placed after an aerial view and a sketch map the owner corrected (`assets/lm/tra
 
 ### Urban, the barn and the tractor
 - **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
-- **Urban fetches the tractor:** if the tractor stands outside the barn for **an hour** without anyone driving it, Urban goes and picks it up and drives it home to the barn. If your elk is close by, you see him climb on and drive off towards Hjärtstorp, and he won't let you take it from him on the way. Farther away, the tractor is simply back in the barn. Online, the shared island keeps the hour, so the tractor goes home for everyone at once.
+- **Urban fetches the tractor:** if the tractor stands outside the barn for **an hour** without anyone driving it, Urban goes and picks it up and drives it home to the barn. If your elk is close by, you see him climb on and drive off towards Hjärtstorp, and he won't let you take it from him on the way. Farther away, the tractor is simply back in the barn. Online, the shared island keeps the hour, so the tractor goes home for everyone at once. The hour is real time, not game time: offline it keeps passing while the game is paused or in the background, and online it passes on the server even when nobody is playing.
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
 
@@ -100,7 +100,7 @@ The people living around the start, as the owner described them. Their exact act
   - drive around with their **toy tractor**;
   - shoot at a **shooting range with a soft-air gun**.
 - **Gösta** hangs around the houses. Sometimes he **takes the boat out** for a while and then comes back.
-- **Gösta fetches the boat:** if the wooden boat is left somewhere other than tied up at its pole for **an hour** without anyone in it, Gösta goes and gets it and takes it back to the pole. If your elk is close by, you see him sit down at the motor and steer it home, and he won't let you climb in on the way. Farther away, the boat is simply moored at its pole again. Online, the shared island keeps the hour, so the boat goes home for everyone at once.
+- **Gösta fetches the boat:** if the wooden boat is left somewhere other than tied up at its pole for **an hour** without anyone in it, Gösta goes and gets it and takes it back to the pole. If your elk is close by, you see him sit down at the motor and steer it home, and he won't let you climb in on the way. Farther away, the boat is simply moored at its pole again. Online, the shared island keeps the hour, so the boat goes home for everyone at once. The hour is real time, not game time: offline it keeps passing while the game is paused or in the background, and online it passes on the server even when nobody is playing.
 - **Yvonne** **swims around the small island** outside (the actual island, not the rocks). Sometimes **Gösta swims with her**.
 - **Elin, Alva and Erik** mostly hang out with Vidar and Jonathan and do various things:
   - sometimes they **go fishing**;
