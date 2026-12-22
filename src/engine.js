@@ -483,20 +483,22 @@ float bayer4x4(vec2 fc) {
   return (BAYER[y * 4 + x] + 0.5) / 16.0;
 }
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+// Whole-number hashing: with fractions, 32-bit floats run out of digits a few km from the start and the ground turns to stripes
+float hashCell(ivec2 c) {
+  uvec2 q = uvec2(c) * uvec2(1597334673U, 3812015801U);
+  uint n = (q.x ^ q.y) * 1597334673U;
+  return float(n >> 8U) / 16777216.0;
 }
+float hash21(vec2 p) { return hashCell(ivec2(floor(p * 64.0))); }
 
 float vnoise(vec2 p) {
-  vec2 i = floor(p);
+  ivec2 i = ivec2(floor(p));
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
+  float a = hashCell(i);
+  float b = hashCell(i + ivec2(1, 0));
+  float c = hashCell(i + ivec2(0, 1));
+  float d = hashCell(i + ivec2(1, 1));
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
@@ -1264,7 +1266,8 @@ void main() {
 
   function init(cv) {
     canvas = cv;
-    gl = cv.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+    // alpha: false, or the page's background shines through wherever something see-through is drawn
+    gl = cv.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' });
     if (!gl) return { gl: null, ok: false };
 
     // Phones can take the GPU back (the tab was in the background, or memory ran low). Every mesh, texture and
@@ -1619,9 +1622,18 @@ void main() {
     glowBuf[o] = x; glowBuf[o + 1] = y; glowBuf[o + 2] = z; glowBuf[o + 3] = r;
     glowBuf[o + 4] = cr; glowBuf[o + 5] = cg; glowBuf[o + 6] = cb; glowBuf[o + 7] = 0;
   }
-  // Draw every queued glow additively on top of the finished scene (depth-tested, no depth write)
-  function flushGlow() {
-    if (!gl || !glowN || inShadowPass) { glowN = 0; return; }
+  // Draw every queued glow additively on top of the finished scene (depth-tested, no depth write).
+  // With below, only those lower than that height: called before the lake is drawn, which then dims them.
+  function flushGlow(below = Infinity) {
+    if (!gl || inShadowPass) { glowN = 0; return; }
+    const all = glowN;
+    let n = 0;
+    for (let i = 0; i < all; i++) if (glowBuf[i * 8 + 1] < below) {   // move them to the front of the queue
+      if (i !== n) for (let k = 0; k < 8; k++) { const a = i * 8 + k, b = n * 8 + k, t = glowBuf[a]; glowBuf[a] = glowBuf[b]; glowBuf[b] = t; }
+      n++;
+    }
+    if (!n) return;
+    glowN = n;
     gl.bindVertexArray(glowMesh.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, glowIb);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, glowBuf.subarray(0, glowN * 8));
@@ -1631,7 +1643,8 @@ void main() {
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, glowN);
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE);
-    glowN = 0;
+    glowBuf.copyWithin(0, n * 8, all * 8);
+    glowN = all - n;
   }
 
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
@@ -1678,13 +1691,11 @@ void main() {
     gl.uniform1f(U.uFade, 0);
   }
 
-  // solid: leave the canvas opaque where this is drawn, so the page behind it does not shine through
-  function setBlend(enabled, additive = false, depthWrite = true, solid = false) {
+  function setBlend(enabled, additive = false, depthWrite = true) {
     if (!gl || inShadowPass) return;
     if (enabled) {
       gl.enable(gl.BLEND);
-      if (solid) gl.blendFuncSeparate(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-      else gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFunc(gl.SRC_ALPHA, additive ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
     } else {
       gl.disable(gl.BLEND);
     }
