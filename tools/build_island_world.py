@@ -586,6 +586,19 @@ for _r in range(0, _sm.shape[0], 5):
             EXTRA_TREES.append([round(x, 1), round(z, 1), 1, round(_sr.uniform(0.8, 1.05), 2)])
             _nspruce += 1
 print(f"spruce plantation: {_nspruce} trees")
+# the thick strip of trees between the start house and the public beach, from the red shed down to the shore: mostly
+# spruce, whose branches reach the ground, with birch and other broad-leaved trees among them
+_bx = [q[0] for q in BAY["screen"]]; _bz = [q[1] for q in BAY["screen"]]
+_bm = _bay_mask([BAY["screen"]], min(_bx), min(_bz), 0.5, int((max(_bx) - min(_bx)) * 2) + 2, int((max(_bz) - min(_bz)) * 2) + 2)
+_shx, _shz = BAY["shed"]["p"]
+_nscreen = 0
+for _r in range(0, _bm.shape[0], 6):
+    for _c in range(3 * (_r // 6 % 2), _bm.shape[1], 6):
+        x, z = min(_bx) + _c / 2 + _sr.uniform(-0.5, 0.5), min(_bz) + _r / 2 + _sr.uniform(-0.5, 0.5)
+        if _bm[_r, _c] and _off_paths(x, z, 1.6) and math.hypot(x - _shx, z - _shz) > 3.4:
+            EXTRA_TREES.append([round(x, 1), round(z, 1), 1 if _nscreen % 4 else _sr.choice([0, 3]), round(_sr.uniform(0.7, 1.0), 2)])
+            _nscreen += 1
+print(f"trees between the start house and the public beach: {_nscreen}")
 FENCES = [{"p": [[round(v, 2) for v in _along(ROADSIDE["route"], dd, f["side"], f["off"])] for dd in np.arange(f["d"][0], f["d"][1] + 0.1, 4.0)]} for f in ROADSIDE.get("fences", [])]
 print(f"stone wall {sum(math.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(_ws, _ws[1:])):.0f} m")
 

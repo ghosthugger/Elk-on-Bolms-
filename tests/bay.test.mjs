@@ -24,6 +24,21 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     const roof = await g.page.evaluate(() => WORLD.bld.find(b => b.type === 'house' && Math.hypot(b.p[0], b.p[1]) < 12).roof);
     assert.ok(roof[0] > 1.8 * roof[1], `red roof, got ${roof}`);
 
+    // Trees hide the public beach from the start house: every line of sight passes through at least two spruces
+    const open = await g.page.evaluate(() => {
+      const spruces = WORLD.extraTrees.filter(t => t[2] === 1), out = [];
+      for (const [ax, az] of [[-10, 4], [-9, -3], [-4, 10]]) for (const [bx, bz] of WORLD.bay.bathers.beach) {
+        const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+        const n = spruces.filter(([x, z]) => {
+          const along = (x - ax) * ux + (z - az) * uz;
+          return along > 0 && along < L && Math.abs((x - ax) * uz - (z - az) * ux) < 1.5;
+        }).length;
+        if (n < 2) out.push([ax, az, bx, bz, n]);
+      }
+      return out;
+    });
+    assert.deepEqual(open, [], 'the beach can be seen from the house');
+
     // The elk stands on the stone pier and on the platform beyond the other one, above the water
     for (const [x, z] of [[-70, 18.1], [-92, 35]]) {
       await g.call('teleport', x, z);

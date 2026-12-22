@@ -52,6 +52,7 @@ Placed after an aerial view and a sketch map the owner corrected (`assets/lm/tra
 - **The shoreline** follows the owner's line, and the water is shallow close to the shore.
 - **Stone piers:** the piers in the bay are built of big stones. The one in the middle ends in a concrete platform, and some of the others have wooden decks. The elk can walk on all of them. Small boats lie moored beside them.
 - **The public beach:** a small road goes down behind the small red shed to the stone pier and a little beach. It is the only public beach here. **Villagers sometimes come there to swim**: they walk down the road, swim a round, stand on the beach and go home again. They don't mind a calm elk.
+- **Trees between the house and the beach:** dense trees, mostly spruce, grow from behind the small red shed down to the shore. The public beach can't be seen from the start house, and the house can't be seen from the beach.
 - **Other beaches:** there are more small sandy beaches along the bay.
 - **Flat rock (häll):** the grey areas by the water below the start house, and at the south side of the bay, are flat stone.
 - **Stones under the surface:** besides the rocks that stick up (see Lake and shore) there are many stones that almost reach the surface. They are hard to see, and **a boat runs onto them**.
