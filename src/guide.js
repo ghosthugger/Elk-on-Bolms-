@@ -97,12 +97,12 @@ const GUIDE = (() => {
       rows.set(id, { dist, status, follow });
       follow.onclick = () => {
         if (waypoint === id) clearWaypoint(); else setWaypoint(id);
-        close();
+        close(true);
       };
-      map.onclick = () => { setWaypoint(id); ctx.showMap(target(id)); close(); };
+      map.onclick = () => { setWaypoint(id); ctx.showMap(target(id)); close(true); };
     }
     btn.onclick = $('pause-btn').onclick = toggle;
-    $('close').onclick = close;
+    $('close').onclick = () => close();
     panel.oncancel = e => { e.preventDefault(); close(); };
     wp.onclick = clearWaypoint;
     $('dismiss').onclick = closeMapTip;
@@ -120,11 +120,11 @@ const GUIDE = (() => {
     btn.setAttribute('aria-expanded', 'true');
     update(0, true);
   }
-  function close() {
+  function close(chose) {
     if (!isOpen()) return;
     panel.close();
     btn.setAttribute('aria-expanded', 'false');
-    ctx.leave();
+    ctx.leave(chose);
     update(0, true);
   }
   function refresh() {
@@ -196,7 +196,7 @@ const GUIDE = (() => {
     }
   }
   function reset() {
-    close(); clearWaypoint(); closeMapTip();
+    close(true); clearWaypoint(); closeMapTip();
     tips.clear(); btn.classList.remove('news');
     visible(prox, false);
     refreshIn = 0;

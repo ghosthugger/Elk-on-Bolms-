@@ -129,7 +129,6 @@ function showWin(t, a, all) {
   nm.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') save(); };
   nm.onkeyup = e => e.stopPropagation();
 }
-document.getElementById('again').addEventListener('click', () => location.reload());
 window.showWin = showWin;
 window.fmt = fmt;
 }
