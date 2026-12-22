@@ -53,7 +53,7 @@ const SVAMP = (() => {
     let seed = 1;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     function grow() {
-      seed = (Date.now() % 100000) + 7;
+      seed = 7 + Math.floor(Math.random() * 100000);   // a new forest every time; ?test=SEED makes it the same every run
       st.M = []; st.C = [];
       let tries = 0;
       while (st.C.length < 24 && tries++ < 600) {
