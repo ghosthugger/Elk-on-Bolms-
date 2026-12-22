@@ -337,6 +337,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Controls and camera (PR #1)
 - On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
+- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
 - The camera does not clip through trees or let them vanish.
 
 ### Nature (PR #1)

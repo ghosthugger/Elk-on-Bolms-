@@ -324,7 +324,7 @@ const FARM = (() => {
       }
     }
 
-    function minimap(P, mx, big, W, H, ex, ez, k = 1, labels = null) {   // k = canvas pixels per screen pixel; labels: big-map label round (src/map-labels.js)
+    function minimap(P, mx, big, W, H, ex, ez, k = 1, round) {   // k = canvas pixels per screen pixel; round: label round (src/map-labels.js)
       // arrow at the map edge towards the nearest tractor when none is on the map
       if (!GUIDE.getWaypoint()) {
         const [near, nd] = nearest(ex, ez);
@@ -332,7 +332,7 @@ const FARM = (() => {
           const [x, y] = P(near.x, near.z);
           if (x < 0 || y < 0 || x > W || y > H) {
             const label = 'Traktor ' + (nd / 1000).toFixed(1).replace('.', ',') + ' km';
-            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a');
+            GUIDE.edgeArrow(mx, W, H, k, x, y, label, '#2f8f3a', round);
           }
         }
       }
@@ -342,7 +342,7 @@ const FARM = (() => {
         mx.strokeStyle = '#fff';
         mx.lineWidth = 1.5;
         const r = (big ? 4 : 3.5) * k;
-        if (labels) MAP_LABELS.marker(labels, x, y, r + 1.5);   // keep labels off the tractors
+        if (round) MAP_LABELS.marker(round, x, y, r + 1.5);   // keep labels off the tractors
         mx.lineWidth = 1.5 * k;
         mx.fillRect(x - r, y - r, r * 2, r * 2);
         mx.strokeRect(x - r, y - r, r * 2, r * 2);

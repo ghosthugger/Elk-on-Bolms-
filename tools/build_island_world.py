@@ -14,7 +14,7 @@ Run:  python3 tools/build_island_world.py   (then python3 tools/build.py to try 
 import base64, heapq, io, json, math, pathlib, random, sys
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -1396,16 +1396,7 @@ for b in bld:
     hw, hd = b["w"] / 2, b["d"] / 2
     md.polygon([P(b["p"][0] + c_ * u * hw - s_ * v * hd, b["p"][1] + s_ * u * hw + c_ * v * hd) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
                fill=(176, 64, 48) if b["type"] in ("house", "shop") else (150, 120, 100))
-try:
-    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 11)
-except Exception:
-    font = ImageFont.load_default()
-for nm in names:
-    if nm["t"] not in ("BEBTX", "TRAKTTX", "KYRKATX", "TERRTX"):
-        continue
-    x, y = P(nm["x"], nm["z"])
-    md.text((x + 1, y + 1), nm["n"], fill=(20, 30, 20), font=font)
-    md.text((x, y), nm["n"], fill=(255, 255, 250), font=font)
+# place names are written by the game (src/map-labels.js), sharp at every zoom and without covering each other
 buf = io.BytesIO()
 mimg.save(buf, "JPEG", quality=82)
 MAP_B64 = base64.b64encode(buf.getvalue()).decode()

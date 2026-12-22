@@ -152,7 +152,7 @@ body.touch #mp-chat-send{height:42px}
 #bellow{right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#3a4f7a;box-shadow:0 4px 0 #1f2c48}
 #zoom{right:calc(env(safe-area-inset-right) + 82px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
 #pause-btn{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 20px);width:48px;height:48px;font-size:15px;background:#1b2620d8;border-width:2px;box-shadow:0 3px 0 #0c120f}
-#touch-hint{position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:12px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:10;max-width:44vw;opacity:.85;transition:opacity .5s}
+#touch-hint{position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:12px;color:#fff;background:#12201acc;border-radius:10px;padding:6px 10px;pointer-events:none;z-index:10;max-width:44vw;transition:opacity .5s}
 #touch-hint.hide{opacity:0}
 @media (max-width:520px){
   .bars{width:136px}
@@ -250,6 +250,11 @@ body:not(.touch):has(#mp-chat.on) #guide-prox{bottom:235px}
   body:has(#mm.big) #guide-wp{visibility:visible;position:fixed;bottom:calc(env(safe-area-inset-bottom) + 14px);max-width:92vw}
   #mm.big{position:fixed;top:calc(12px + env(safe-area-inset-top));right:7vw}
   #guide-map-tip{top:calc(20px + env(safe-area-inset-top));right:10vw;width:80vw}
+}
+body.touch:has(#mm.big) #touch-ui{visibility:hidden}
+/* a low, wide screen: the big map lies down and fills it (setMapBig gives the canvas the same shape) */
+@media(max-height:600px) and (orientation:landscape){
+  #mm.big{position:fixed;top:12px;right:calc(12px + env(safe-area-inset-right));height:calc(100dvh - 24px);width:min(70vw,calc((100dvh - 24px)*1.6))}
 }
 @media(max-height:600px){
   body.touch #mp-chat:not(.open){display:none}
