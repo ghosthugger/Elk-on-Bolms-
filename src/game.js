@@ -2636,10 +2636,10 @@
       }
     }
 
-    // 5. Instanced Trees (fadeCam = false -> trees NEVER vanish!)
-    if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, false);
+    // 5. Instanced Trees (they never vanish, but are see-through right in front of the elk)
+    if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, !film);
     for (let i = 0; i < treeBatches.length; i++) {
-      ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, false);
+      ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, !film);
     }
 
     // 6. Instanced Classified Foliage (grass, wildflowers, ferns, bilberry bushes, boulders, reeds)

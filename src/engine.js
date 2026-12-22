@@ -377,13 +377,12 @@ layout(location=4) in vec4 iP; // xyz = world offset, w = uniform scale
 layout(location=5) in vec4 iT; // rgb = tint, w = rotY (radians)
 
 uniform mat4 uVP, uM;
-uniform float uT, uSw, uFade, uHole;
+uniform float uT, uSw, uHole;
 uniform vec3 uCam, uEl;
 uniform mediump int uMd;
 
 out vec3 vC, vN, vW, vO;
 out vec2 vU;
-out float vCamFade;
 
 void main() {
   if (uMd == 9) {
@@ -392,7 +391,7 @@ void main() {
     vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
     vec3 u = cross(r, f);
     vec3 wp = iP.xyz + (r * aP.x + u * aP.y) * iP.w;
-    vW = wp; vN = -f; vC = iT.rgb; vU = aP.xy; vO = iP.xyz; vCamFade = 1.0;
+    vW = wp; vN = -f; vC = iT.rgb; vU = aP.xy; vO = iP.xyz;
     gl_Position = uVP * vec4(wp, 1.0);
     return;
   }
@@ -412,24 +411,6 @@ void main() {
     p.x += sin(ph) * amt * gust;
     p.z += cos(ph * 0.87 + iP.z * 0.17) * amt * 0.85 * gust;
   }
-
-  float fade = 1.0;
-  if (uFade > 0.5) {
-    vec2 cp = iP.xz - uCam.xz;
-    vec2 ce = uEl.xz - uCam.xz;
-    float dCam = length(cp);
-    float ce2 = max(dot(ce, ce), 0.001);
-    float t = clamp(dot(cp, ce) / ce2, 0.0, 1.0);
-    float dSeg = length(cp - ce * t);
-
-    float fCam = smoothstep(3.0, 7.0, dCam);
-    float rad = 1.55 + 1.25 * iP.w;
-    float segMask = smoothstep(rad * 0.6, rad * 1.55, dSeg);
-    float behindElk = smoothstep(0.88, 1.02, t);
-    float fLine = mix(segMask, 1.0, behindElk);
-    fade = min(fCam, fLine);
-  }
-  vCamFade = fade;
 
   vec4 w = uM * vec4(p + iP.xyz, 1.0);
   if (uHole > 0.5) {
@@ -451,7 +432,6 @@ precision highp float;
 
 in vec3 vC, vN, vW, vO;
 in vec2 vU;
-in float vCamFade;
 
 uniform sampler2D uTx;
 uniform sampler2D uMt;
@@ -463,7 +443,7 @@ uniform sampler2DArray uDiff, uNor;
 uniform sampler2DShadow uShadowMap;
 uniform mat4 uLightVP;
 uniform float uMatOn, uShadowOn, uShadowPass, uShadowTexel, uTone;
-uniform float uA, uT, uSpotOn, uXmas, uChop, uRoom;
+uniform float uA, uT, uFade, uSpotOn, uXmas, uChop, uRoom;
 uniform vec2 uSky;   // x: 1 when a photographed sky is bound to uMt, y: its turn
 uniform vec3 uL, uFC, uCam, uSpotPos, uSpotDir, uEl;
 uniform vec2 uF;
@@ -575,8 +555,14 @@ vec3 evalSpotlight(vec3 wpos, vec3 nrm) {
 
 void main() {
   // Smooth Bayer-dithered camera occlusion fade
-  if (vCamFade < 0.999) {
-    if (vCamFade <= 0.001 || vCamFade < bayer4x4(gl_FragCoord.xy)) discard;
+  if (uFade > 0.5) {
+    // Trees between the camera and the elk are see-through in a window around the elk, and only there
+    vec3 los = uEl - uCam, fromCam = vW - uCam;
+    float t = dot(fromCam, los) / max(dot(los, los), 0.001);
+    if (t < 0.93) {
+      float off = length(fromCam - los * t) / (0.5 + 2.1 * max(t, 0.0));
+      if (mix(0.1, 1.0, smoothstep(0.75, 1.15, off)) < bayer4x4(gl_FragCoord.xy)) discard;
+    }
   }
   if (uShadowPass > 0.5) { o = vec4(1.0); return; }
 
@@ -1657,7 +1643,7 @@ void main() {
     gl.uniform1i(U.uMd, 0);
     gl.uniform1f(U.uA, 1);
     gl.uniform1f(U.uSw, sway);
-    gl.uniform1f(U.uFade, fadeCam ? 1 : 0);
+    gl.uniform1f(U.uFade, fadeCam && !inShadowPass ? 1 : 0);
 
     const list = instObj.list;
     const ex = inShadowPass ? shadowCenter[0] : eye[0], ez = inShadowPass ? shadowCenter[2] : eye[2];

@@ -337,7 +337,8 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Controls and camera (PR #1)
 - On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
-- The camera does not clip through trees or let them vanish.
+- The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
+- The camera stays outside walls. With a wall right behind the elk it rises and looks down instead.
 
 ### Nature (PR #1)
 - Rich Swedish nature: spruce, birch and pine; grass, wildflowers, ferns, bushes, mossy boulders, reeds; forest trails ("skogsstigar").
