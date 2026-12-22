@@ -408,8 +408,8 @@ const MTB = (() => {
       g.box(M4.T(0, 0.85, -2.72), 0.05, 0.8, 0.05, BLK);
       return ENG.mesh(g);
     })();
-    function drawFord(M, bike, eye) {
-      if (o.fordMesh) ENG.draw(o.fordMesh, M);
+    function drawFord(M, bike, eye, shadow = false, roll = 0) {
+      if (o.ford) FAMILY_CARS.draw(ENG, o.ford, M, eye, roll, shadow);
       ENG.draw(rackMs, M);
       if (bike) drawBike(M4.ch(M, M4.T(0, 0.47, -2.72), M4.RY(Math.PI / 2)), 0, 0.7, eye);
     }
@@ -434,10 +434,11 @@ const MTB = (() => {
       elkSkinned = false;
       const scene = shadow => {
         ENG.draw(DRV.mesh, M4.id(), 0);
-        if (!inside) drawFord(CM, true, eye); else ENG.draw(cabinMs, CM);
+        if (!inside) drawFord(CM, true, eye, shadow, s); else ENG.draw(cabinMs, CM);
         // Oskar driving, on the left; the elk in the passenger seat with its head up through the sunroof
-        HUMAN.draw(oskCar, M4.ch(CM, M4.T(0.37, 0.55 - 0.5 * OSK.s, 0.08), M4.S(OSK.s, OSK.s, OSK.s)), 2, shadow);
-        o.drawElkSeated(M4.ch(CM, M4.T(-0.36, 0.5, 0.0), M4.S(0.74, 0.74, 0.74)), 0, !elkSkinned); elkSkinned = true;
+        // (from outside he sits lower and the elk higher and further back, to fit under the Kuga's roof and in its sunroof)
+        HUMAN.draw(oskCar, M4.ch(CM, M4.T(0.37, (inside ? 0.55 : 0.3) - 0.5 * OSK.s, 0.08), M4.S(OSK.s, OSK.s, OSK.s)), 2, shadow);
+        o.drawElkSeated(M4.ch(CM, M4.T(-0.36, inside ? 0.5 : 0.72, inside ? 0 : -0.62), M4.S(0.74, 0.74, 0.74)), 0, !elkSkinned); elkSkinned = true;
       };
       HUMAN.update(oskCar, { dt, clip: 'sit', fn: (P, J) => { for (const sd of ['l', 'r']) { HUMAN.rx(P, J['upperarm_' + sd], 1.0); HUMAN.rx(P, J['lowerarm_' + sd], 0.55); } HUMAN.ry(P, J.head || J.neck_01, Math.sin(t * 0.7) * 0.25 - 0.1); } });
       if (ENG.shadowsEnabled() && ENG.beginShadow([cx, cy, cz])) { scene(true); for (const tb of DRV.trees) ENG.drawInstanced(tb, eye, 0, 1, 200, 0, false); ENG.endShadow(); }
@@ -1186,7 +1187,7 @@ body.touch #mtb-hud .meter{bottom:112px}
         M4.T(0, piv, 0), M4.RX(-E.flip), M4.T(0, -piv, 0), M4.RX(E.stumble > 0 ? Math.sin(E.stumble * 18) * 0.08 : 0));
       const scene = shadow => {
         ENG.draw(TR.mesh, M4.id(), 0);
-        if (o.fordMesh) drawFord(M4.ch(M4.T(TR.fordAt.x, TR.fordAt.y, TR.fordAt.z), M4.RY(TR.fordAt.h)), false, eye);
+        if (o.ford) drawFord(M4.ch(M4.T(TR.fordAt.x, TR.fordAt.y, TR.fordAt.z), M4.RY(TR.fordAt.h)), false, eye, shadow);
         drawElkAt(EM, elkSt);
         drawOskarOnBike({ x: OS.x, y: OS.y, z: OS.z, h: OS.h, pitch: OS.pitch, wheel: OS.wheel, crank: OS.crank, lean: 0.5, stand: OS.air ? 0.8 : 0.35, dt }, eye, shadow);
       };
@@ -1332,7 +1333,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       const BM = M4.ch(M4.T(e.x, e.y, e.z), M4.RY(e.h), M4.RX(-e.pitch), M4.RZ(e.roll));
       const scene = shadow => {
         ENG.draw(PT.mesh, M4.id(), 0);
-        if (o.fordMesh) drawFord(M4.ch(M4.T(PT.fordAt.x, PT.fordAt.y, PT.fordAt.z), M4.RY(PT.fordAt.h)), false, eye);
+        if (o.ford) drawFord(M4.ch(M4.T(PT.fordAt.x, PT.fordAt.y, PT.fordAt.z), M4.RY(PT.fordAt.h)), false, eye, shadow);
         drawBoard(BM, PE.wheel);
         drawElkAt(M4.ch(BM, M4.T(0, BOARD_Y - crouch * 0.22, -0.05)), elkSt);
         drawOskarOnBike({ x: q.x, y: q.y, z: q.z, h: q.h, pitch: q.pitch, roll: q.roll, wheel: PO.wheel, crank: 0.4, lean: 0.55, stand: 0.6 + PO.p * 0.4, dt }, eye, shadow);
@@ -1358,7 +1359,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       ENG.beginFrame(w, h, eye, tgt, T, { elkPos: tgt, spotOn: 0, fogNear: 120, fogFar: 700 });
       ENG.setBlend(false, false, false); ENG.setCull(false); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3); ENG.setCull(true); ENG.setBlend(false, false, true);
       ENG.draw(PT.mesh, M4.id(), 0);
-      if (o.fordMesh) drawFord(M4.ch(M4.T(PT.fordAt.x, PT.fordAt.y, PT.fordAt.z), M4.RY(PT.fordAt.h)), true, eye);
+      if (o.ford) drawFord(M4.ch(M4.T(PT.fordAt.x, PT.fordAt.y, PT.fordAt.z), M4.RY(PT.fordAt.h)), true, eye);
       ENG.bindModelTex(signTexture()); ENG.draw(PT.signMs, M4.id(), 6);
       const f = [tgt[0] - eye[0], tgt[2] - eye[2]], fl = Math.hypot(f[0], f[1]);
       for (const tb of PT.trees) ENG.drawInstanced(tb, eye, f[0] / fl, f[1] / fl, 600, 0.35, false);

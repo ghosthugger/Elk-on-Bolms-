@@ -102,9 +102,10 @@ The people living around the start, as the owner described them. Their exact act
 ### The family's cars
 - **The access road:** a short access road, about 30 m, runs near house 2, from the road loop up to the forest track going north through Hjärtsvik.
 - **Three cars park there**, in the spots the owner marked:
-  - a **red Ford**, owned by Åsa and Oskar;
-  - an **ocean-race blue Volvo XC90**, owned by Gösta;
+  - a **red Ford Kuga**, owned by Åsa and Oskar;
+  - an **ocean-race blue Volvo XC90 from 2006**, owned by Gösta;
   - a **black Kia EV6**, owned by Urban and Lisa.
+- **They look like the real cars:** right size and shape, rounded bodies, shiny paint and glass that mirror the sky, the forest and the sun, proper lamps and grilles, and **aluminium wheels with spokes** that turn when the car drives. In Christmas mode they wear **studded winter tyres** and a dusting of snow.
 - **No other cars** should be around these houses: the only parked cars near house 2 and house 10 are the family's three.
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
 - **Food shopping:** sometimes **Urban** drives away in the Kia to **buy food at ICA To Go in Tannåker**, and then drives back home.

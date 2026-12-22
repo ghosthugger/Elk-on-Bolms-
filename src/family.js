@@ -259,38 +259,7 @@ const FAMILY = (() => {
     }
 
     // ---------- the family's cars ----------
-    // Ford (red, Åsa & Oskar), Volvo XC90 in ocean-race blue (Gösta), Kia EV6 in black (Urban & Lisa).
-    function carMesh(kind) {
-      const g = new Geo();
-      const GLASS = [0.10, 0.13, 0.16], TYRE = [0.06, 0.06, 0.06], RIM = [0.62, 0.63, 0.65], CHROME = [0.75, 0.76, 0.78];
-      const spec = {
-        ford:  { col: [0.68, 0.07, 0.06], L: 4.6, W: 1.82, bodyH: 0.72, y0: 0.32, cab: [-1.7, 0.8], cabH: 0.62, slope: 0.25 },
-        volvo: { col: [0.17, 0.31, 0.42], L: 4.95, W: 1.96, bodyH: 0.86, y0: 0.42, cab: [-2.15, 0.95], cabH: 0.72, slope: 0.12, rails: true },
-        kia:   { col: [0.05, 0.05, 0.06], L: 4.68, W: 1.88, bodyH: 0.66, y0: 0.36, cab: [-1.55, 0.75], cabH: 0.58, slope: 0.55, strip: true },
-      }[kind];
-      const { col, L, W, bodyH, y0, cab, cabH, slope } = spec;
-      g.box(M4.T(0, y0 + bodyH / 2, 0), W, bodyH, L, col);                               // body
-      g.box(M4.T(0, y0 + 0.08, L / 2 - 0.05), W * 0.96, 0.18, 0.12, [0.12, 0.12, 0.13]);  // front bumper
-      g.box(M4.T(0, y0 + 0.08, -L / 2 + 0.05), W * 0.96, 0.18, 0.12, [0.12, 0.12, 0.13]);
-      const cl = cab[1] - cab[0], cz = (cab[0] + cab[1]) / 2, cy = y0 + bodyH + cabH / 2;
-      g.box(M4.T(0, cy, cz), W * 0.9, cabH, cl, col);                                     // cabin
-      g.box(M4.T(0, cy + 0.02, cz), W * 0.92, cabH * 0.7, cl * 0.96, GLASS);              // side windows band
-      g.box(M4.ch(M4.T(0, cy, cab[1] + 0.25), M4.RX(0.9)), W * 0.86, 0.05, cabH * 1.25, GLASS);   // windscreen
-      g.box(M4.ch(M4.T(0, cy - 0.02, cab[0] - 0.12 * (1 + slope * 3)), M4.RX(-0.4 - slope)), W * 0.84, 0.05, cabH * 1.1, GLASS); // rear window
-      g.box(M4.T(0, y0 + bodyH + cabH + 0.01, cz), W * 0.86, 0.04, cl * 0.9, col);        // roof
-      if (spec.rails) for (const sx of [-1, 1]) g.box(M4.T(sx * W * 0.38, y0 + bodyH + cabH + 0.07, cz), 0.05, 0.05, cl * 0.85, CHROME);
-      for (const sx of [-1, 1]) {
-        g.box(M4.T(sx * W * 0.33, y0 + bodyH - 0.12, L / 2 + 0.005), 0.36, 0.1, 0.02, [0.95, 0.95, 0.9]);      // headlights
-        if (!spec.strip) g.box(M4.T(sx * W * 0.38, y0 + bodyH - 0.1, -L / 2 - 0.005), 0.26, 0.14, 0.02, [0.8, 0.08, 0.06]);
-        for (const wz of [L * 0.32, -L * 0.32]) {
-          g.cyl(M4.ch(M4.T(sx * (W / 2 - 0.1), 0.36, wz), M4.RZ(Math.PI / 2)), 0.36, 0.36, 0.24, 12, TYRE);
-          g.cyl(M4.ch(M4.T(sx * (W / 2 - 0.09), 0.36, wz), M4.RZ(Math.PI / 2)), 0.22, 0.22, 0.26, 8, RIM);
-        }
-      }
-      if (spec.strip) g.box(M4.T(0, y0 + bodyH - 0.1, -L / 2 - 0.005), W * 0.9, 0.06, 0.02, [0.85, 0.06, 0.06]);   // EV6 light bar
-      if (kind === 'volvo') g.box(M4.T(0, y0 + bodyH - 0.25, L / 2 + 0.01), 0.9, 0.3, 0.02, [0.1, 0.1, 0.12]);   // big grille
-      return ENG.mesh(g);
-    }
+    // Ford Kuga (red, Åsa & Oskar), Volvo XC90 in ocean-race blue (Gösta), Kia EV6 in black (Urban & Lisa): family-cars.js
     const sbg = new Geo();
     sbg.sph(M4.S(0.28, 0.04, 1.15), 1, 10, 4, [0.96, 0.94, 0.86]);
     sbg.box(M4.T(0, 0.04, 0), 0.03, 0.01, 2.1, [0.95, 0.55, 0.1]);
@@ -298,7 +267,7 @@ const FAMILY = (() => {
     const SURF_AT = F.surfStop || S.upperYard;
     const CARS = ['ford', 'volvo', 'kia'].map(k => {
       const c = F.cars[k];
-      return { kind: k, mesh: carMesh(k), park: c, x: c.x, z: c.z, h: c.h, y: Math.max(0.2, hAt(c.x, c.z)), state: 'parked', t: 120 + rnd() * 400,
+      return { kind: k, model: FAMILY_CARS.build(ENG, k), park: c, x: c.x, z: c.z, h: c.h, y: Math.max(0.2, hAt(c.x, c.z)), state: 'parked', t: 120 + rnd() * 400,
         drivers: { ford: ['Åsa', 'Oskar'], volvo: ['Gösta'], kia: ['Lisa'] }[k], board: false, label: { ford: 'den röda Forden', volvo: 'den blå Volvo XC90:n', kia: 'den svarta Kia EV6:an' }[k] };
     });
     let boardHome = true;   // the surfboard leans against house 10 unless it is out on a roof
@@ -457,16 +426,25 @@ const FAMILY = (() => {
         if (Math.abs(car.ox) + Math.abs(car.oz) < 0.02) { car.ox = 0; car.oz = 0; car.oh = 0; }
       }
     }
-    const hazMs = (() => { const g = new Geo(); for (const sx of [-0.82, 0.82]) for (const sz of [-2.15, 2.15]) g.box(M4.T(sx, 0.78, sz), 0.16, 0.1, 0.06, [1, 0.6, 0.05]); return ENG.mesh(g); })();
+    // all four wheels on the ground: lean with the slope (not on a ferry or a bridge)
+    function standing(car) {
+      const s = Math.sin(car.h), c = Math.cos(car.h), at = (f, l) => hAt(car.x + s * f + c * l, car.z + c * f - s * l);
+      const y0 = hAt(car.x, car.z);
+      if (Math.abs(car.y - y0) > 0.05) return M4.id();
+      const f = [at(1.45, 0.8), at(1.45, -0.8)], r = [at(-1.45, 0.8), at(-1.45, -0.8)];
+      const pitch = Math.atan2((f[0] + f[1] - r[0] - r[1]) / 2, 2.9), roll = Math.atan2((f[0] + r[0] - f[1] - r[1]) / 2, 1.6);
+      return M4.ch(M4.T(0, (f[0] + f[1] + r[0] + r[1]) / 4 - y0, 0), M4.RX(-clamp(pitch)), M4.RZ(clamp(roll)));
+    }
+    const clamp = a => Math.max(-0.3, Math.min(0.3, a));
 
-    function drawCars(eye, far) {
+    function drawCars(eye, far, shadow) {
       for (const car of CARS) {
         if ((car.state === 'away' && car.errand !== 'food') || car.state === 'trip') continue;
         if (Math.hypot(eye[0] - car.x, eye[2] - car.z) > far) continue;
         const dn = car.dents || 0, wob = Math.sin(performance.now() / 60) * (car.wob || 0) * 0.4;
-        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
-        ENG.draw(car.mesh, dn ? M4.ch(Mc, M4.S(1 + dn * 0.012, 1 - dn * 0.03, 1 - dn * 0.02)) : Mc);
-        if (car.hazard > 0 && Math.floor(performance.now() / 420) % 2 === 0) ENG.draw(hazMs, Mc, 5, 1, [1, 0.6, 0.05]);
+        const Mc = M4.ch(M4.T(car.x, car.y, car.z), M4.RY(car.h), standing(car), M4.RZ(dn * 0.018 * (car.kind === 'kia' ? -1 : 1) + wob), M4.RX(dn * 0.01));
+        FAMILY_CARS.draw(ENG, car.model, dn ? M4.ch(Mc, M4.S(1 + dn * 0.012, 1 - dn * 0.03, 1 - dn * 0.02)) : Mc, eye, (car.d || 0) * (car.dir || 1), shadow);
+        if (car.hazard > 0 && Math.floor(performance.now() / 420) % 2 === 0) ENG.draw(car.model.hazard, Mc, 5, 1, [1, 0.6, 0.05]);
         if (car.board) ENG.draw(surfboard, M4.ch(Mc, M4.T(0, car.kind === 'volvo' ? 2.1 : 1.85, -0.2)));
         if (car.bikeOn && opts.drawRack) opts.drawRack(Mc, eye);
       }
@@ -656,7 +634,7 @@ const FAMILY = (() => {
     function draw(eye, shadow) {
       const far = shadow ? 90 : 260;
       for (const a of P) if (!a.inCar && !a.away && Math.hypot(eye[0] - a.x, eye[2] - a.z) < far) drawPerson(a, eye, shadow);
-      drawCars(eye, shadow ? 120 : 400);
+      drawCars(eye, shadow ? 120 : 400, shadow);
       for (const b of dropped) {
         if (Math.hypot(eye[0] - b.x, eye[2] - b.z) > far) continue;
         const Mb = M4.ch(M4.T(b.x, Math.max(0.2, ground(b.x, b.z)) + 0.04, b.z), M4.RY(b.h), M4.RZ(b.side * 1.5), M4.T(0, -0.02, 0));
@@ -747,7 +725,7 @@ const FAMILY = (() => {
       } else if (byName('Oskar').q.some(s => s.t === 'fn') && FORD.t > 1e8) { byName('Oskar').q = []; FORD.t = 300; }
     }
     return { people: P, cars: CARS, update, draw, minimap, reset, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
-      oskar: { c: byName('Oskar').c, s: byName('Oskar').s }, fordMesh: CARS[0].mesh };
+      oskar: { c: byName('Oskar').c, s: byName('Oskar').s }, ford: CARS[0].model };
   }
   return { create };
 })();
