@@ -15,6 +15,8 @@ const MAP_LABELS = (() => {
     ctx.avoid.push({ x, y, r });
   }
   const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const free = (ctx, box) => !ctx.placed.some(p => overlaps(box, p)) &&
+    !ctx.avoid.some(m => overlaps(box, { left: m.x - m.r, right: m.x + m.r, top: m.y - m.r, bottom: m.y + m.r }));
   // Try to the right of the point (x, y), then to the left of it.  Returns the
   // { x, y } to draw the text at with textAlign 'left' and textBaseline
   // 'middle', or null when there is no room anywhere: then the label is
@@ -26,12 +28,48 @@ const MAP_LABELS = (() => {
     for (const left of [x + gap * k, x - gap * k - w]) {
       const box = { left, right: left + w, top: ty - h / 2 - k, bottom: ty + h / 2 + k };
       if (box.left < pad || box.right > ctx.W - pad) continue;
-      if (ctx.placed.some(p => overlaps(box, p))) continue;
-      if (ctx.avoid.some(m => overlaps(box, { left: m.x - m.r, right: m.x + m.r, top: m.y - m.r, bottom: m.y + m.r }))) continue;
+      if (!free(ctx, box)) continue;
       ctx.placed.push(box);
       return { x: left, y: ty };
     }
     return null;
   }
-  return { open, marker, place };
+  // A line of text centred on (x, y), or on the first of the heights ys that is free.  Returns the y to draw at,
+  // with textAlign 'center' and textBaseline 'middle', or null when there is no room.
+  function centred(mx, text, x, ys, ctx, h = 12, pad = 2) {
+    const k = ctx.k, w = mx.measureText(text).width / 2 + pad * k;
+    if (x - w < 0 || x + w > ctx.W) return null;
+    for (const y of ys) {
+      const box = { left: x - w, right: x + w, top: y - h * k / 2, bottom: y + h * k / 2 };
+      if (box.top < 0 || box.bottom > ctx.H || !free(ctx, box)) continue;
+      ctx.placed.push(box);
+      return y;
+    }
+    return null;
+  }
+  // Place names, villages before farms before fields and headlands.  They are written last, where there is room.
+  const RANK = { KYRKATX: 0, TRAKTTX: 1, BEBTX: 2, TERRTX: 3 };
+  let ranked = null, rankedFrom = null;
+  function names(mx, list, P, ctx) {
+    if (rankedFrom !== list) {
+      rankedFrom = list;
+      ranked = list.filter(n => n.t in RANK).sort((a, b) => RANK[a.t] - RANK[b.t]);
+    }
+    const k = ctx.k, seen = new Set();
+    mx.save();
+    mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.lineJoin = 'round';
+    mx.strokeStyle = '#14281ecc'; mx.lineWidth = 2.5 * k; mx.fillStyle = '#fffffa';
+    let rank = -1;
+    for (const n of ranked) {
+      const [x, y] = P(n.x, n.z);
+      if (x < 0 || y < 0 || x > ctx.W || y > ctx.H || seen.has(n.n)) continue;   // the same name is often both a village and a farm
+      if (rank !== RANK[n.t]) { rank = RANK[n.t]; mx.font = `${rank < 2 ? 700 : 600} ${(rank < 2 ? 11 : 10) * k}px system-ui,sans-serif`; }
+      const ty = centred(mx, n.n, x, [y, y - 13 * k, y + 13 * k], ctx, 14, 4);
+      if (ty === null) continue;
+      seen.add(n.n);
+      mx.strokeText(n.n, x, ty); mx.fillText(n.n, x, ty);
+    }
+    mx.restore();
+  }
+  return { open, marker, place, centred, names };
 })();

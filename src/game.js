@@ -1378,8 +1378,16 @@
     return [{ id: 'in', x, y: H - r * 5.4 - 12, r }, { id: 'out', x, y: H - r * 3.2 - 12, r }, { id: 'me', x, y: H - r - 12, r }];
   }
   function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
+  // On a phone held sideways the big map is wide instead of tall: give the canvas the shape of its box
+  function fitMap() {
+    const wide = mmBig && mm.clientWidth > mm.clientHeight;
+    const w = wide ? Math.round(mm.height * mm.clientWidth / mm.clientHeight) : 360;
+    if (mm.width !== w) mm.width = w;
+  }
+  addEventListener('resize', fitMap);
   function setMapBig(b) {
     mmBig = b; mm.classList.toggle('big', b);
+    fitMap();
     GUIDE.closeMapTip();
     if (b) { releaseMouse(); clearKeys(); }
     else { mmCenter = null; mmPtrs.clear(); }
