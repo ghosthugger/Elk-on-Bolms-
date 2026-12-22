@@ -2724,6 +2724,7 @@
     // 8. Particles
     ENG.particles.draw();
 
+    ENG.flushGlow(0);   // lights under the lake first, so the water covers them
     // 9. Transparent pass: altitude-scaled elk blob shadow + Lake Bolmen water
     ENG.setBlend(true, false, false);
     if (!elk.swim) {

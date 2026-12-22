@@ -567,7 +567,7 @@ const FAMILY_CARS = (() => {
       if (near && ENG.xmas) ENG.draw(car.studs, W, MODE);
     }
     if (!shadow && d < 90) {   // soft shade on the ground under the car
-      ENG.setBlend(true, false, false, true);
+      ENG.setBlend(true, false, false);
       ENG.draw(car.shade, M4.ch(M, M4.T(0, 0.05, 0)), 4, 0.6);
       ENG.setBlend(false);
     }
