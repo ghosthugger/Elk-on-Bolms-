@@ -222,7 +222,10 @@
   if (TANNX) BLD.push(...TANNX.colliders);
   window.__tann = TANNX;
   const ISLAND_COLS = island && island.colliders ? island.colliders : [];
-  const WALK_DECKS = (island && island.walkableDecks ? island.walkableDecks : []).concat(FARMX ? FARMX.decks : []);
+  const RAILINGS = createRailings();
+  for (const r of (FARMX ? FARMX.rails : []).concat(TANNX ? TANNX.rails : [])) RAILINGS.rail(...r);
+  for (const b of TANNX ? TANNX.boxes : []) RAILINGS.box(...b);
+  const WALK_DECKS = (island && island.walkableDecks ? island.walkableDecks : []).concat(FARMX ? FARMX.decks : [], TANNX ? TANNX.decks : []);
   // ---------- Bolmsöleden: the yellow car ferry between Bolmsö and Sunnaryd on the mainland in the northwest ----------
   // She shuttles back and forth all day: waits at a landing, sails across (about a kilometre), waits at the other.
   // Her vehicle deck is a walkable deck that moves with her, and an elk standing on it is carried across.
@@ -447,6 +450,7 @@
       }
       // railing (white, with balusters) round the open sides, with a gap at the stairs
       const rail = (ax, az, bx, bz) => {
+        RAILINGS.rail(...W(ax, az), ...W(bx, bz), y1 + FL, 1.0, 0.3);
         const L = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, alongX = Math.abs(bx - ax) > Math.abs(bz - az);
         g.box(M4.mul(B, M4.T(mx, FL + 0.95, mz)), alongX ? L : 0.09, 0.07, alongX ? 0.09 : L, white);
         g.box(M4.mul(B, M4.T(mx, FL + 0.1, mz)), alongX ? L : 0.07, 0.06, alongX ? 0.07 : L, white);
@@ -470,6 +474,7 @@
       g.box(M4.mul(dm, M4.T(0, -0.02, 0.2)), 1.2, 0.05, 0.3, white);                    // threshold
       // an outdoor table with two chairs, and Lisa's pelargoner in pots along the railing
       const tm = M4.mul(B, M4.T(-1.8, FL, zc - 0.2));
+      RAILINGS.box(...W(-1.8, zc - 0.2), 1.25, 0.4, cr, sr, y1 + FL, 0.8);   // the table with its chairs
       g.box(M4.mul(tm, M4.T(0, 0.72, 0)), 1.4, 0.05, 0.8, [0.6, 0.48, 0.34]);
       for (const [lx, lz] of [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]]) g.box(M4.mul(tm, M4.T(lx, 0.36, lz)), 0.06, 0.72, 0.06, [0.5, 0.4, 0.3]);
       for (const s of [-1, 1]) {
@@ -1373,8 +1378,16 @@
     return [{ id: 'in', x, y: H - r * 5.4 - 12, r }, { id: 'out', x, y: H - r * 3.2 - 12, r }, { id: 'me', x, y: H - r - 12, r }];
   }
   function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
+  // On a phone held sideways the big map is wide instead of tall: give the canvas the shape of its box
+  function fitMap() {
+    const wide = mmBig && mm.clientWidth > mm.clientHeight;
+    const w = wide ? Math.round(mm.height * mm.clientWidth / mm.clientHeight) : 360;
+    if (mm.width !== w) mm.width = w;
+  }
+  addEventListener('resize', fitMap);
   function setMapBig(b) {
     mmBig = b; mm.classList.toggle('big', b);
+    fitMap();
     GUIDE.closeMapTip();
     if (b) { releaseMouse(); clearKeys(); }
     else { mmCenter = null; mmPtrs.clear(); }
@@ -1626,6 +1639,8 @@
     // Police cruisers & intact parked cars / props collision
     const polP = POLICE.collide(nx, nz);
     nx = polP[0]; nz = polP[1];
+
+    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y);
 
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
@@ -2316,6 +2331,19 @@
     const u = w > 6.0 ? ((Math.floor(nw / 2) + 0.5) / nw) * w - w / 2 : 0, v = H10.d / 2;
     return { u, v, x: H10.x + H10.c * u - H10.s * v, z: H10.z + H10.s * u + H10.c * v };
   })() : null;
+  // The porch: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
+  if (H10 && H10.w > 6) {
+    const at = (u, v) => [H10.x + H10.c * u - H10.s * v, H10.z + H10.s * u + H10.c * v];
+    const base = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => hAt(...at(u * H10.w / 2, v * H10.d / 2))));
+    const { u, v } = H10_DOOR, floor = base + 0.37, dirX = -H10.s, dirZ = H10.c;
+    const deck = (v0, len, halfW, yStart, yEnd) => {
+      const [startX, startZ] = at(u, v0);
+      WALK_DECKS.push({ name: 'Verandan', surface: 'wood', startX, startZ, dirX, dirZ, len, halfW, yStart, yEnd });
+    };
+    deck(v, 1.45, 1.05, floor, floor);
+    deck(v + 1.45, 0.8, 0.75, floor, base);
+    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
+  }
   const activities = createActivities({
     casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
     session, choices: CHOICES, elk, boat: BOATX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
@@ -2332,7 +2360,7 @@
   function atH10Door(x, z, h) {
     const b = H10, D = H10_DOOR, dx = x - b.x, dz = z - b.z, u = dx * b.c + dz * b.s, v = -dx * b.s + dz * b.c;
     const facing = Math.sin(h) * b.s - Math.cos(h) * b.c;   // the elk's forward direction against the wall's inward normal
-    return Math.abs(u - D.u) < 1.3 && v > D.v && v < D.v + 2.6 && facing > 0.5;
+    return Math.abs(u - D.u) < 1.3 && v > D.v && v < D.v + 1.4 && facing > 0.5;
   }
 
   // ---------- Stylized GTA Minimap ----------
@@ -2345,7 +2373,7 @@
     elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
     wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
     coronet: COR_AT, terrace: TERRACE_INFO.door, porch: H10_DOOR, house: H10,
-    available: guideAvailable, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
+    available: guideAvailable, ready: activities.ready, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
     playing: () => !session.paused && !MPSYNC.playersOpen && guideAvailable(),
     walking: () => !BOATX.aboard && !BARNX.aboard && !wagon.riding && !FERRYRUN.st.onDeck,
     enter() {

@@ -136,6 +136,19 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
       birds.showRoom();
     }
   }
+  // Would walking up to this entrance do anything right now? Right after a visit (or "Inte nu") it sleeps until
+  // the elk has walked away a bit, and the prompt to go in must not show meanwhile.
+  function ready(id) {
+    switch (id) {
+      case 'casino': return !!casino?.armed;
+      case 'skipbo': return houseArmed;
+      case 'race': return raceArmed;
+      case 'birds': return birdsArmed;
+      case 'svamp': return !!mushrooms?.armed;
+      case 'boat': return !!boat?.state.armed;
+      default: return true;
+    }
+  }
   function dismissPrompts() {
     timers.clear(); knocking = false;
     choices.cancel();
@@ -146,7 +159,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
     for (const { game } of entries) if (game.starting) game.exit();
   }
   return {
-    current, cancelEntry,
+    current, cancelEntry, ready,
     reset() {
       dismissPrompts();
       clearKeys();
