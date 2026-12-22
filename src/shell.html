@@ -84,6 +84,9 @@ body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
 /* Desktop keybind bar & Mobile touch controls */
 #keys-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#0f1713bf;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:12.5px;color:#e6eee8;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;align-items:center;pointer-events:none;z-index:9;max-width:calc(100vw - 24px);backdrop-filter:blur(4px)}
 #keys-bar b{color:#ffd65a}
+/* data-on: what the elk is on (walk, tractor, boat, passenger); only the keys for that are shown */
+#keys-bar:not([data-on=walk]) .walk,#keys-bar:not([data-on=tractor]) .tractor,
+#keys-bar:not([data-on=boat]) .boat:not(.passenger),#keys-bar:not([data-on=boat]):not([data-on=passenger]) .passenger{display:none}
 #touch-ui{display:none}
 #mp-pill{align-self:flex-start;border:1px solid #ffffff55;cursor:pointer;pointer-events:auto;padding:7px 10px;border-radius:10px;background:#141e18de;color:white;font:700 13px system-ui}
 #mp-players{position:fixed;z-index:26;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 10px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(350px,calc(100vw - 24px - env(safe-area-inset-left)));overflow:auto;overscroll-behavior:contain;background:#112319f5;border:1px solid #ffffff55;border-radius:14px;box-shadow:0 6px 24px #0006;padding:0 12px;color:#fff}
@@ -346,11 +349,19 @@ body.film-night #c{filter:brightness(1.6)}
   <h2 id="guide-title"></h2><p id="guide-description"></p><span id="guide-status"></span>
   <div><button id="guide-route">Visa väg</button><button id="guide-dismiss">Stäng</button></div>
 </section>
-<div id="keys-bar">
-  <span><b>WASD</b> Trava</span>
-  <span><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
-  <span><b>Mellanslag</b> Hoppa</span>
-  <span><b>Klick / F</b> Stånga</span>
+<div id="keys-bar" data-on="walk">
+  <span class="walk"><b>WASD</b> Trava</span>
+  <span class="walk"><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
+  <span class="walk"><b>Mellanslag</b> Hoppa</span>
+  <span class="walk"><b>Klick / F</b> Stånga</span>
+  <span class="tractor"><b>W/S</b> Kör</span>
+  <span class="tractor"><b>A/D</b> Styr</span>
+  <span class="tractor"><b>Shift</b> Full gas</span>
+  <span class="tractor"><b>Mellanslag</b> Kliv av</span>
+  <span class="boat"><b>W/S</b> Ro</span>
+  <span class="boat"><b>A/D</b> Styr</span>
+  <span class="boat"><b>Shift</b> Elmotor</span>
+  <span class="boat passenger"><b>Mellanslag</b> Kliv ur</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>
   <span><b>G</b> Att göra</span>

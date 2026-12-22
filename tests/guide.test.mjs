@@ -48,6 +48,8 @@ for (const phone of [false, true]) test((phone ? 'phone' : 'desktop') + ': famil
     assert.ok(await p.isVisible('#pause'));
     await tap('#guide-pause-btn');
     await tap('#guide-close');
+    assert.ok(await p.isVisible('#pause'), 'the guide leads back to the pause menu');
+    await tap('#resume');
     await playing();
 
     await g.press('KeyG');

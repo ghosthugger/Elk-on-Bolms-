@@ -604,7 +604,9 @@
     people: () => FAMX.people.filter(a => a.name === 'Lisa' || a.name === 'Åsa').map(a => ({ name: a.name, look: a.c, s: a.s })),
     onStart: () => { for (const a of FAMX.people) if (a.name === 'Lisa' || a.name === 'Åsa') a.away = true; },
     onClose: () => { for (const a of FAMX.people) a.away = false; },
-    ask: o => askStart(o), relock: () => relockMouse()
+    ask: o => askStart(o),
+    // the world stands still behind the result card
+    onResult: () => { clearKeys(); releaseMouse(); session.pause(); }, relock: () => { session.resume(); relockMouse(); }
   }) : null;
   window.__svamp = SVX;
   // Fågelskådning: Urban's bird room behind the terrace door, and the contest out on the terrace
@@ -896,6 +898,7 @@
   if (isTouch) applyTouchUI();
 
   let msgTimer = 0;
+  const keysBar = document.getElementById('keys-bar');
   let sayGate = null; // while a minigame owns the screen, world messages are held back
   function say(text, ms = 2500, force) {
     if (!force && sayGate && sayGate()) return;
@@ -1242,7 +1245,7 @@
     return CHOICES.open() || activities.blocksMouseLook();
   }
   // number keys and Enter pick on choice screens (src/choices.js); not while the pause menu or the chat is up
-  CHOICES.blocked = () => session.paused || chatOpen;
+  CHOICES.blocked = () => (session.paused && !SVX?.resultOpen) || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
   async function relockMouse() {
     if (mmBig || isTouch || isLocked || !session.playing || chatOpen || inMinigameScreen()) return;
@@ -1479,7 +1482,7 @@
 
   document.getElementById('resume').addEventListener('click', continueRun);
   document.getElementById('restart-p').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
-  document.getElementById('play-again').addEventListener('click', () => { AUDIO.init(); resetGame(true); });
+  for (const id of ['play-again', 'again']) document.getElementById(id).addEventListener('click', () => { AUDIO.init(); resetGame(true); });
   if (stopBtn) {
     stopBtn.addEventListener('pointerdown', e => e.stopPropagation());
     stopBtn.addEventListener('click', e => { e.stopPropagation(); finishAndSave(false); });
@@ -2369,6 +2372,7 @@
     !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
   // the big map is open whenever the guide could be, and while picking kantareller, where it shows the clusters left
   const mapAvailable = () => guideAvailable() || (session.live && !ENG.contextLost() && !chatOpen && !CHOICES.asking && activities.allowsMap());
+  let guideFromPause = false;
   GUIDE.init({
     elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
     wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
@@ -2377,11 +2381,15 @@
     playing: () => !session.paused && !MPSYNC.playersOpen && guideAvailable(),
     walking: () => !BOATX.aboard && !BARNX.aboard && !wagon.riding && !FERRYRUN.st.onDeck,
     enter() {
+      guideFromPause = session.paused;
       MPSYNC.closePlayers(); setMapBig(false); clearKeys(); releaseMouse();
       joy = drag = null; jx = jz = 0; jb.style.display = 'none';
       session.pause(); pauseOv.classList.remove('on');
     },
-    leave() { session.resume(); }
+    // closed without a choice: back to the pause menu, if that is where it was opened
+    leave(chose) {
+      if (guideFromPause && !chose) pauseOv.classList.add('on'); else session.resume();
+    }
   });
 
   const drawMap = createMinimap({
@@ -2451,9 +2459,13 @@
       BOATFETCHX?.update(dt, elk, NET.online);
       if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         markDone('boat'); MPSYNC.claimBoat();
-        say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : 'Ombord på Titanic! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
+        say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : isTouch
+          ? 'Ombord på Titanic! Dra till vänster för att ro och styra, långt för elmotorn. Tryck Hoppa för att kliva ur.'
+          : 'Ombord på Titanic! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
       }
     }
+    const on = BARNX?.aboard ? 'tractor' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
+    if (keysBar.dataset.on !== on) keysBar.dataset.on = on;
     if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
       const wasAboard = BARNX.aboard;

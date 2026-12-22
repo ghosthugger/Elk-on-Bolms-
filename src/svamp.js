@@ -306,7 +306,7 @@ const SVAMP = (() => {
         ? 'Åsa: "Vad?! Älgen plockade mest! Det är inte rättvist, den har fyra ben."'
         : win.name + ': "Ha! Bättre lycka nästa år, älgen."';
       panel.style.display = 'flex';
-      if (document.pointerLockElement) document.exitPointerLock();
+      o.onResult?.();
     }
 
     function update(dt, elk, playing) {
