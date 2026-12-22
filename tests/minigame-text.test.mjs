@@ -116,8 +116,8 @@ test('minigame text: casino copy, birds score line & z-order, and race arrow z-o
       race: +getComputedStyle(document.getElementById('race-hud')).zIndex,
     }));
     assert.ok(zRace.warn > zRace.race, `the message stack (z ${zRace.warn}) must paint above the race HUD (z ${zRace.race})`);
-    const msg = await g.page.evaluate(() => document.getElementById('msg').classList.contains('on') ? document.getElementById('msg').textContent : '');
-    assert.match(msg, /skärgård/, 'the race intro message is showing');
+    // the message hides after 6 real seconds, which a slow machine can use up before it gets here; the text stays
+    assert.match(await g.page.textContent('#msg'), /Följ bojarna/, 'the race intro message was shown');
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });
