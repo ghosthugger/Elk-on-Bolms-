@@ -14,7 +14,7 @@ Run:  python3 tools/build_island_world.py   (then python3 tools/build.py to try 
 import base64, heapq, io, json, math, pathlib, random, sys
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -1358,6 +1358,19 @@ while len(wolves) < 10:
 sanct = [dict(s, name="Skeppsättningen vid Änga berget") for s in old["sanctuaries"] if s["name"] in ("Änga berget", "Skeppsättningen vid Änga berget")]
 kx, kz = land(lambda x, z: lc_at(x, z) in (4, 5), (church[0] + 60, church[1] - 150, church[0] + 260, church[1] + 150)) or (church[0] + 120, church[1])
 bx, bz = land(lambda x, z: lc_at(x, z) in (2, 5), (bakarebo[0] - 250, bakarebo[1] - 250, bakarebo[0] + 250, bakarebo[1] + 250)) or bakarebo
+def clear_spot(x, z, cover, pad=12, road=10):
+    """The nearest place to (x, z) with no building or road on it. No random numbers, so nothing else moves."""
+    for r in range(0, 200, 4):
+        for k in range(max(1, r)):
+            a = 2 * math.pi * k / max(1, r)
+            q = x + r * math.cos(a), z + r * math.sin(a)
+            if lc_at(*q) in cover and _hgrid(*q) > 0.8 and not _in_bld(*q, pad) and _road_d(*q) > road:
+                return q
+    raise SystemExit(f"no clear spot for a stone ship near {x:.0f}, {z:.0f}")
+if _in_bld(kx, kz, 8):
+    kx, kz = clear_spot(kx, kz, (4, 5))
+if _in_bld(bx, bz, 8):
+    bx, bz = clear_spot(bx, bz, (2, 5))
 sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Skeppsättningen vid Kyrkbyns gravfält"},
           {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Skeppsättningen vid Bakarebo"}]
 
@@ -1396,16 +1409,7 @@ for b in bld:
     hw, hd = b["w"] / 2, b["d"] / 2
     md.polygon([P(b["p"][0] + c_ * u * hw - s_ * v * hd, b["p"][1] + s_ * u * hw + c_ * v * hd) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
                fill=(176, 64, 48) if b["type"] in ("house", "shop") else (150, 120, 100))
-try:
-    font = ImageFont.truetype("DejaVuSans-Bold.ttf", 11)
-except Exception:
-    font = ImageFont.load_default()
-for nm in names:
-    if nm["t"] not in ("BEBTX", "TRAKTTX", "KYRKATX", "TERRTX"):
-        continue
-    x, y = P(nm["x"], nm["z"])
-    md.text((x + 1, y + 1), nm["n"], fill=(20, 30, 20), font=font)
-    md.text((x, y), nm["n"], fill=(255, 255, 250), font=font)
+# place names are written by the game (src/map-labels.js), sharp at every zoom and without covering each other
 buf = io.BytesIO()
 mimg.save(buf, "JPEG", quality=82)
 MAP_B64 = base64.b64encode(buf.getvalue()).decode()

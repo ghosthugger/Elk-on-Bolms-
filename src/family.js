@@ -350,7 +350,8 @@ const FAMILY = (() => {
           car.x = x - Math.cos(hh) * car.lane + (car.ox || 0); car.z = z + Math.sin(hh) * car.lane + (car.oz || 0); car.h = hh + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
-          if (car.dir > 0 && car.d >= total && car.oskarRun) {
+          // Oskar has arrived, or the elk stands waiting in the road right where he was going to stop
+          if (car.dir > 0 && car.oskarRun && (car.d >= total || (ahead < 7 && total - car.d < 20 && car.v < 0.1))) {
             car.state = 'meet'; car.t = 300; car.v = 0;
             if (Math.hypot(elk.x - car.x, elk.z - car.z) < 60) say('Oskar: "Här är jag! Hoppa in, älgen, så åker vi till Värnamo." (Hoppa när du står vid bilen.)', 4200);
             continue;
@@ -374,7 +375,7 @@ const FAMILY = (() => {
         } else if (car.state === 'meet') {
           // Oskar waits by the barn up at Hjärtstorp; after a good while without the elk he drives home again
           car.t -= dt;
-          if (car.t <= 0) { car.oskarRun = false; car.state = 'back'; car.dir = -1; car.d = car.cum[car.cum.length - 1]; if (Math.hypot(elk.x - car.x, elk.z - car.z) < 80) say('Oskar: "Älgen kom visst aldrig. Då blir det Värnamo en annan dag."', 3200); }
+          if (car.t <= 0) { car.oskarRun = false; car.state = 'back'; car.dir = -1; if (Math.hypot(elk.x - car.x, elk.z - car.z) < 80) say('Oskar: "Älgen kom visst aldrig. Då blir det Värnamo en annan dag."', 3200); }
         } else if (car.state === 'trip') {
           /* in Värnamo with the elk */
         } else if (car.state === 'away') {
@@ -647,7 +648,7 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       const fd = CARS[0];
-      if (fd.oskarRun || fd.state === 'meet') {   // where Oskar will pick up the elk: by the barn up at Hjärtstorp
+      if (oskarTripOn()) {   // where Oskar will pick up the elk: by the barn up at Hjärtstorp
         const [x, y] = P2(MEET[0], MEET[1]), r = (big ? 6 : 4.5) * Math.max(1, k * 0.5);
         mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
         mx.beginPath(); mx.arc(x, y, r, 0, 7); mx.fill(); mx.stroke();
@@ -702,7 +703,7 @@ const FAMILY = (() => {
       const a = byName('Oskar');
       if (a) { a.inCar = FORD; FORD.driver = a; }
       FORD.oskarRun = false; FORD.bikeOn = true;
-      FORD.state = 'back'; FORD.dir = -1; FORD.d = FORD.cum[FORD.cum.length - 1];
+      FORD.state = 'back'; FORD.dir = -1;
       const [x, z, h] = carAt(FORD, FORD.d); FORD.x = x; FORD.z = z; FORD.h = h + Math.PI; FORD.v = 0;
     }
 

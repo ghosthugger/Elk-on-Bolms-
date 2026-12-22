@@ -89,7 +89,7 @@ The people living around the start, as the owner described them. Their exact act
 **Where they live**
 - **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
 - **Urban and Lisa** live in the **big house down by the lake** (house 2) and hang out there. They don't do much, except that Urban sometimes bikes up and down.
-- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**.
+- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing.
 
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
@@ -160,7 +160,7 @@ The people living around the start, as the owner described them. Their exact act
 ### Minigame: mountain biking with Oskar in Värnamo
 - **Åsa** sometimes tells the elk to ask Oskar about Värnamo, and Oskar invites it himself.
 - **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer **Ja or Nej** on a card like the other minigames' start cards (buttons, or 1 / Enter for Ja and 2 / Esc for Nej).
-- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
+- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, also just short of an elk that waits in the road, and the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
 - **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
 - **Real place:** the tracks are based on **Borgen Outdoor** in Alandsryd, Värnamo (marked trails, the very technical black SM track, a pump track, Borgenstugan and the Alandsrydsbacken ski slope).
 - **Two tracks, chosen from a menu:**
@@ -261,7 +261,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 
 ### Minigames work the same way
 All minigames (the Coronet race, mountain biking with Oskar, Skip-Bo, Ladcasinot, kantarell picking and bird watching) are entered and left in the same way:
-- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the casino door on the barn's road side, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu" you have to walk away a bit before you are asked again.
+- **Entering:** you walk (or swim, or row) up to the place where it starts: the Coronet's buoy, Oskar, the door of Åsa and Oskar's house, the casino door on the barn's road side, the mushroom basket at Haganäs, or the terrace door. A **start card** asks first, so you never fall into a minigame by accident. **1 / Enter** says yes and **2 / Esc** says "Inte nu". (Skip-Bo's card picks the game length, and the bird room's card picks the gear.) After "Inte nu", or after leaving, you have to walk away a few steps before you are asked again, and the hint to go in is hidden until then.
 - **Leaving:** **Esc**, or the **"⟵ Tillbaka till Bolmsö"** button on screen (for phones), always leaves the minigame straight away and puts the elk back where it came in.
 - **End screens:** the first button plays again (worded to fit the game, such as "Spela igen" or "Kör igen"), and the last button is always **"Tillbaka till Bolmsö"**.
 
@@ -337,6 +337,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Controls and camera (PR #1)
 - On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
+- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
 - The camera does not clip through trees or let them vanish.
 
 ### Nature (PR #1)

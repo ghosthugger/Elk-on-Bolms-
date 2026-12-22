@@ -168,7 +168,7 @@ const GUIDE = (() => {
     let closest = 16, hint = '';
     for (const id in points) {
       const d = distance(points[id]);
-      if (d >= closest) continue;
+      if (d >= closest || !ctx.ready(id)) continue;
       if (id === 'tractor' && ctx.barn.state.open) continue;
       if (id === 'boat' && ctx.boat.npc) continue;   // Gösta is out in it
       closest = d;
@@ -226,7 +226,7 @@ const GUIDE = (() => {
     return true;
   }
   // Both the farm and the guide use the same inset and label bounds.
-  function edgeArrow(mx, W, H, k, x, y, label, color) {
+  function edgeArrow(mx, W, H, k, x, y, label, color, round = MAP_LABELS.open(W, H, k)) {
     const dx = x - W / 2, dy = y - H / 2;
     const f = Math.min((W / 2 - 11 * k) / Math.abs(dx), (H / 2 - 11 * k) / Math.abs(dy));
     const u = W / 2 + f * dx, v = H / 2 + f * dy;
@@ -236,12 +236,17 @@ const GUIDE = (() => {
     mx.lineWidth = 2; mx.strokeStyle = '#063a2b'; mx.stroke(); mx.fillStyle = color; mx.fill(); mx.restore();
     mx.font = 'bold ' + 10 * k + 'px system-ui'; mx.textAlign = 'center'; mx.textBaseline = 'middle';
     const margin = mx.measureText(label).width / 2 + 3 * k;
-    const lx = Math.max(margin, Math.min(W - margin, u)), ly = v + (v > H / 2 ? -16 : 16) * k;
-    mx.strokeStyle = '#063a2b'; mx.lineWidth = 3 * k; mx.fillStyle = '#ffefac';
-    mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+    // beside the arrow, but off the elk in the middle and off other labels
+    const lx = Math.max(margin, Math.min(W - margin, u)), dir = v > H / 2 ? -k : k;
+    const ly = MAP_LABELS.centred(mx, label, lx, [16, -16, 29, -29, 42, -42].map(d => v + d * dir), round);
+    MAP_LABELS.marker(round, u, v, 8 * k);
+    if (ly !== null) {
+      mx.strokeStyle = '#063a2b'; mx.lineWidth = 3 * k; mx.fillStyle = '#ffefac';
+      mx.strokeText(label, lx, ly); mx.fillText(label, lx, ly);
+    }
     mx.restore();
   }
-  function drawMapOverlay(P, mx, W, H, big, T, mapLabels = null) {
+  function drawMapOverlay(P, mx, W, H, big, T, mapLabels) {
     if (!waypoint && !big) return;
     mx.save();
     const k = W / Math.max(40, mx.canvas.clientWidth);
@@ -280,7 +285,7 @@ const GUIDE = (() => {
     if (waypoint) {
       const p = target(waypoint), [x, y] = P(p.x, p.z);
       if (big || (x >= 0 && y >= 0 && x <= W && y <= H)) ring(p);
-      else edgeArrow(mx, W, H, k, x, y, Math.round(distance(p)) + ' m', '#ffdb60');
+      else edgeArrow(mx, W, H, k, x, y, Math.round(distance(p)) + ' m', '#ffdb60', mapLabels);
     }
     mx.restore();
   }
