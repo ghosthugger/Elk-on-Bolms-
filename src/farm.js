@@ -127,7 +127,7 @@ const FARM = (() => {
     }
 
     // The place on the road's centre line m metres in front of a tractor, now or in s seconds
-    const roadAhead = (t, m, s = 0) => at(t.d + t.dir * (m + speed * Math.max(0, s - Math.max(t.wait, t.hold))));
+    const roadAhead = (t, m, s = 0) => at(t.d + t.dir * (m + (s && speed * Math.max(0, s - Math.max(t.wait, t.hold)))));
 
     // two tractors: one starting at the church, one at Bakarebo
     // Start both tractors where the route passes closest to the elk's home (the main road east of Bollstad),
