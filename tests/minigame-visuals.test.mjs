@@ -98,6 +98,14 @@ test('mountain biking: Oskar fits in the car, the messages keep apart, the pump 
   // 3. the pump track: ground everywhere beside the asphalt, and the boards tilt as the banked curves do
   await run(() => __mtb._go('pump'));
   await g.step(1, 1 / 60, true);
+  // the meter's curve and the dot on it stay inside its box
+  const meter = await run(() => {
+    const c = document.getElementById('mh-meter').getContext('2d'), ys = [], { moveTo, arc } = c;
+    c.moveTo = (x, y) => { ys.push(y); moveTo.call(c, x, y); };
+    c.arc = (x, y, ...a) => { ys.push(y); arc.call(c, x, y, ...a); };
+    try { __test.step(1, 1 / 60, true); } finally { delete c.moveTo; delete c.arc; }
+    return { from: Math.min(...ys), to: Math.max(...ys), h: c.canvas.height };
+  });
   const pump = await run(() => {
     const T = __mtbPump, p = T.p, d = T.mesh.d, holes = [], cells = new Map();
     for (let i = 0; i < d.length; i += 33) {
@@ -131,6 +139,7 @@ test('mountain biking: Oskar fits in the car, the messages keep apart, the pump 
     ENG.draw = draw;
     return { n, holes: holes.length, some: holes.slice(0, 4), lean };
   });
+  assert.ok(meter.from > 5 && meter.to < meter.h - 5, `the pump meter draws between ${meter.from.toFixed(0)} and ${meter.to.toFixed(0)} in a box ${meter.h} high`);
   assert.equal(pump.holes, 0, `${pump.holes} of ${pump.n} places have no ground, for example ${JSON.stringify(pump.some)}`);
   for (const l of pump.lean) assert.ok(Math.abs(l.slope) > 0.2 && Math.abs(l.tilt - l.slope) < 0.12, `the curve slopes ${l.slope.toFixed(2)}, the board ${l.tilt?.toFixed(2)}`);
   await run(() => __mtb.exit());

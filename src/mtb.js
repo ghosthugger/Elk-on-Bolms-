@@ -784,7 +784,7 @@ const MTB = (() => {
       const fol = [];
       for (let k = 0; k < 900; k++) { const a = hash(k, 1) * TAU, r = 6 + hash(k, 2) * 40, x = 7 + Math.cos(a) * r * 1.3, z = 10 + Math.sin(a) * r; if (dist(x, z) < 4) continue; fol.push([x, field(x, z) - 0.02, z, 0.6 + hash(k, 3) * 0.5, 1, 1, 0.85, hash(k, 4) * TAU]); }
       const grass = ENG.buildInstanced(models.foliage.grass, fol, 30);
-      PT = { p, L, n, base, bank, slope, mask, topY, field, mesh, signMs, trees, grass, lam, fordAt: { x: 16, z: -27, h: 1.6, y: field(16, -27) } };
+      PT = { p, L, n, ground: FIELD, base, bank, slope, mask, topY, field, mesh, signMs, trees, grass, lam, fordAt: { x: 16, z: -27, h: 1.6, y: field(16, -27) } };
       window.__mtbPump = PT;
     }
     // pump physics along the track: gravity is conserved over a roller; pushing down on the backside (downslope)
@@ -1300,7 +1300,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       // the pump meter: the track's profile just ahead; green where you should push, red where you should let up
       const W = meter.width, H = meter.height, c = mctx;
       c.clearRect(0, 0, W, H);
-      const s0 = PE.s - 2, s1 = PE.s + 11, X = s => (s - s0) / (s1 - s0) * W, Y = y => H - 26 - (y - 0.15) * 95;
+      const s0 = PE.s - 2, s1 = PE.s + 11, X = s => (s - s0) / (s1 - s0) * W, Y = y => H - 26 - (y - PT.ground - 0.15) * 95;
       for (let s = s0; s < s1; s += 0.2) {
         const sl = arrAt(PT.p, PT.slope, s), kk = Math.abs(arrAt(PT.p, PT.p.K, s)), push = sl < -0.035 || (Math.abs(sl) < 0.035 && kk > 1 / 10);
         c.strokeStyle = push ? '#5fd35f' : sl > 0.035 ? '#e0533d' : '#bbb'; c.lineWidth = 7;
