@@ -408,10 +408,12 @@ const BARN = (() => {
     }
 
     let shown = null;   // the intro film holds the door open for its camera without unlocking it
-    function draw(eye, shadow) {
+    // cutAway: the camera is inside the barn, so the barn is cut away between it and the elk, but not the tractor
+    function draw(eye, shadow, cutAway = false) {
       const doorA = shown ?? st.doorA;
       const far = shadow ? 140 : 500;
       // barn door
+      ENG.setSeeThrough(cutAway);
       if (Math.hypot(eye[0] - dcx, eye[2] - dcz) < far) {
         ENG.draw(casinoDoorMs, casinoFrame);
         ENG.draw(innerWall, M4.ch(M4.T(...wallAt), M4.RY(outward)));
@@ -421,6 +423,7 @@ const BARN = (() => {
         ENG.draw(leafL, M4.ch(D, M4.T(-doorW / 2, 0, 0.07), M4.RY(-a)));
         ENG.draw(leafR, M4.ch(D, M4.T(doorW / 2, 0, 0.07), M4.RY(a)));
       }
+      ENG.setSeeThrough(false);
       if (Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < far) {
         const Tm = matrix();
         ENG.draw(tractorMs, Tm);

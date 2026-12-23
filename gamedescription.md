@@ -344,7 +344,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
 - The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other, the icon of a place or the elk's own arrow, and villages come before small names. On a phone held sideways, and in a low window, the big map lies down beside the counters and below the stars, and the key bar stays in view. The game goes on behind the map, so warnings and messages are shown on top of it.
 - The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
-- The camera stops at walls. With a wall right behind the elk it goes on into the house, up to 4.5 m from the elk, and the part of the house that is in the way is cut away, so the elk is never hidden behind a wall or a roof.
+- The camera stops at walls. With a wall right behind the elk it goes on into the house, up to 4.5 m from the elk, and the part of the house that is in the way is cut away, so the elk is never hidden behind a wall, a roof or a porch roof. Only the house itself is cut away, never something standing beside it, such as Urban's tractor outside its barn.
 
 ### Nature (PR #1)
 - Rich Swedish nature: spruce, birch and pine; grass, wildflowers, ferns, bushes, mossy boulders, reeds; forest trails ("skogsstigar").

@@ -26,8 +26,22 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
     yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 1.4);
   }
 
-  const blocked = (x, y, z) => SOLID.hit(buildings, x, z, 0.45, b => y < hAt(b.x, b.z) + (b.h || 4) + 2.5) >= 0 ||
-    SOLID.hit(landmarks, x, z, 0.45, b => (b.h || 0) >= 2.5 && y < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+  // How high a building reaches at (x, z): the roof slopes down on both sides of a ridge along the building
+  function topAt(b, x, z) {
+    if (b.rh == null) return hAt(b.x, b.z) + (b.h || 4) + 2.5;
+    const across = Math.abs((z - b.z) * b.c - (x - b.x) * b.s);
+    return b.eave + b.rh * Math.max(0, 1 - across / (b.d / 2 + 0.48)) + 0.6;
+  }
+  const blocked = (x, y, z, pad = 0.45) => SOLID.hit(buildings, x, z, pad, b => y < topAt(b, x, z)) >= 0 ||
+    SOLID.hit(landmarks, x, z, pad, b => (b.h || 0) >= 2.5 && y < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+
+  // The roof over a porch, which sticks out from the building's box (measures from src/models.js)
+  const porchRoof = (x, y, z) => SOLID.hit(buildings, x, z, 1, b => {
+    if (!b.porch) return false;
+    const dx = x - b.x, dz = z - b.z, up = y - b.porch.floor;
+    const u = dx * b.c + dz * b.s - b.porch.u, v = dz * b.c - dx * b.s - b.d / 2;
+    return Math.abs(u) < 1.4 && v > 0 && v < 1.75 && up > 2.2 && up < 3;
+  }) >= 0;
 
   // ---------- Spring-Arm Camera Collision (No Disappearing Trees!) ----------
   function compute(dt, override) {
@@ -100,7 +114,18 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
   return {
     get yaw() { return yaw; },
     reset, set, compute, look, follow,
-    inside: eye => blocked(...eye),
+    // Is the camera at eye inside a house, or a wall or roof between it and the elk's head or back? (colliders are 0.75 m outside the walls)
+    hides(eye) {
+      if (blocked(...eye)) return true;
+      return [2.35, 1].some(up => {
+        const at = [elk.x, elk.y + up, elk.z], n = Math.ceil(Math.hypot(...eye.map((v, i) => v - at[i])) / 0.4);
+        for (let i = 1; i < n; i++) {
+          const p = at.map((v, k) => v + (eye[k] - v) * i / n);
+          if (blocked(...p, -0.25) || (up === 1 && porchRoof(...p))) return true;
+        }
+        return false;
+      });
+    },
     rotate(delta) { yaw += delta; },
     face(heading) { yaw = heading + Math.PI; },
     zoom(delta) { dist = Math.max(4.5, Math.min(24, dist * (1 + delta * 0.001))); },

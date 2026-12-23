@@ -780,6 +780,8 @@ const MODELS = (() => {
         w: b.w,
         d: b.d,
         h: b.h,
+        eave: y1 + wallBaseY + b.h,   // where the roof starts, and how much higher the ridge is
+        rh,
         porch
       });
     });

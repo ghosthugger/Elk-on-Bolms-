@@ -78,11 +78,32 @@ test('a wall right behind the elk neither brings the camera right up to it nor l
   const [x, y, z] = r.eye.map((v, i) => v - r.tgt[i]);
   assert.ok(Math.hypot(x, y, z) > 4.4, 'far enough away to see the elk');
   assert.ok(Math.abs(Math.asin(y / Math.hypot(x, y, z)) - 0.28) < 0.01, 'at the angle the player chose');
-  assert.equal(view.inside(r.eye), true, 'and the game knows that it has to cut the house away');
+  assert.equal(view.hides(r.eye), true, 'and the game knows that it has to cut the house away');
   elk.z = -6;
   for (let i = 0; i < 240; i++) r = view.compute(1 / 60);
   assert.ok(r.eye[2] < wall - 0.2, 'with more room the camera stops at the wall');
-  assert.equal(view.inside(r.eye), false);
+  assert.equal(view.hides(r.eye), false);
+});
+
+test('a steep roof between the camera and the elk is cut away, however high the camera is tilted', () => {
+  const { SOLID } = load('engine', '({ SOLID })', { document: { createElement: () => ({ getContext: () => null }) } });
+  // like the start house: walls 3 m high, a 4 m roof with its ridge along x, collider 0.75 m outside the walls
+  const house = { x: 0, z: 0, c: 1, s: 0, w: 14, d: 9, hw: 7.75, hd: 5.25, h: 3, eave: 3.3, rh: 4 };
+  const roofAt = z => house.eave + house.rh * (1 - Math.abs(z) / (house.d / 2));
+  for (const away of [1.3, 3.5]) for (const pitch of [0.28, 0.45, 0.6, 0.8, 1]) for (const [ex, ez, yaw] of [[7 + away, 0, -Math.PI / 2], [2, 4.5 + away, Math.PI]]) {
+    const view = createCamera({ elk: { x: ex, y: 0, z: ez, h: 0, sp: 0 }, trees: new Map(), hAt: () => 0, buildings: [house], landmarks: [], SOLID });
+    view.set({ yaw, pitch, dist: 10.5 });
+    let r;
+    for (let i = 0; i < 200; i++) r = view.compute(1 / 60);
+    let covered = false;
+    for (let i = 1; i < 60; i++) {
+      for (const up of [2.35, 1.2]) {   // the head and the back
+        const [x, y, z] = [r.tgt[0], up, r.tgt[2]].map((v, k) => v + (r.eye[k] - v) * i / 60);
+        if (Math.abs(x) < 7 && Math.abs(z) < 4.5 && y < roofAt(z)) covered = true;
+      }
+    }
+    assert.equal(view.hides(r.eye) || !covered, true, `${away} m from the ${yaw < 0 ? 'gable' : 'long side'}, pitch ${pitch}: the house hides the elk`);
+  }
 });
 
 test('touch follow waits after a drag then takes the short turn across zero', () => {
