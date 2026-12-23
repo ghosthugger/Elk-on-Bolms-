@@ -265,12 +265,18 @@ body.touch:has(#mm.big) #touch-ui{visibility:hidden}
 @media(max-height:600px) and (orientation:landscape){
   body{--map-h:calc(100dvh - 142px)}
   body.touch{--map-h:calc(100dvh - 66px - env(safe-area-inset-top))}
+  .hud-right{--stars-w:166px}
   .hud-right:has(#mm.big){flex-flow:row wrap;justify-content:flex-end;width:var(--map-w);--map-w:min(calc(100vw - 234px - env(safe-area-inset-left) - env(safe-area-inset-right)),calc(var(--map-h)*1.6))}
   #mm.big{position:static;height:var(--map-h);width:100%}
-  .hud-right:has(#mm.big) #chase-status{order:-1;flex:0 1 max-content;min-width:0;max-width:calc(100% - 160px);padding:5px 7px;font-size:clamp(9.5px,1.7vw,11.5px);letter-spacing:0}   /* beside the stars, above the map */
+  .hud-right:has(#mm.big) #chase-status{order:-1;flex:0 1 max-content;min-width:0;max-width:calc(100% - var(--stars-w));padding:5px 7px;font-size:clamp(9.5px,1.7vw,11.5px);letter-spacing:0;white-space:nowrap}
+  .hud-right:has(#mm.big) #chase-lbl{overflow:hidden;text-overflow:ellipsis}   /* beside the stars, above the map */
   body:has(#mm.big) .hud-left{visibility:visible;width:200px;max-width:200px}
   body:has(#mm.big) .hud-left .pill-row{flex-wrap:wrap}   /* KAOS under the apples when there is no room beside them */
   body:has(#mm.big) #guide-wp{position:static;max-width:200px}
+}
+@media(max-height:600px) and (orientation:landscape) and (max-width:640px){   /* smaller stars leave room for the message beside them */
+  .hud-right{--stars-w:126px}
+  .hud-right:has(#mm.big) #stars{font-size:17px;padding:6px 7px;gap:2px}
 }
 @media(max-height:600px){
   body.touch #mp-chat:not(.open){display:none}
