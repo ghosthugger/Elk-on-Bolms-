@@ -73,6 +73,40 @@ test('wagon: a stopped wagon is solid for an elk that gallops into its side', as
   assert.ok(u < -1.3, `stopped at the side (${u.toFixed(1)} m from the middle)`);
 });
 
+test('wagon: when it starts, it leaves an elk behind that stands in its way', async () => {
+  // beside the drawbar, in front of the bed, and out in the road in front of the tractor
+  for (const [u, v] of [[-0.6, 3.3], [0.9, 2.9], [0.2, 11]]) {
+    await atWagon(u, v);
+    const moved = await g.page.evaluate(() => {
+      const t = window.__farm.tractors[0], e = window.__elk, x = e.x, z = e.z;
+      t.wait = 0; t.hold = 0; t.boardCd = 9;
+      const from = [t.wx, t.wz];
+      window.__test.step(180);
+      return { elk: Math.hypot(e.x - x, e.z - z), wagon: Math.hypot(t.wx - from[0], t.wz - from[1]) };
+    });
+    assert.ok(moved.wagon > 20, 'the wagon drives on');
+    assert.ok(moved.elk < 3, `${u}, ${v}: the elk is moved ${moved.elk.toFixed(1)} m`);
+  }
+});
+
+test('wagon: on the Tannåker bridge it stands on the roadway and is solid', async () => {
+  const r = await g.page.evaluate(() => {
+    const F = window.__farm, t = F.tractors[0], d = F.decks[Math.floor(F.decks.length / 4)], T = window.__test;
+    const x = d.startX, z = d.startZ;
+    let best = Infinity, at = 0;
+    for (let m = 0; m < F.total; m += 2) { const [a, b] = F.roadAhead({ d: m, dir: 1 }, 0), q = Math.hypot(a - x, b - z); if (q < best) { best = q; at = m; } }
+    for (const o of F.tractors) { o.boardCd = 9; o.holdCd = 99; o.hold = 0; o.wait = 60; }
+    Object.assign(t, { d: at, dir: 1 });
+    T.step(1);
+    const bed = F.deckAt(t.wx, t.wz, 9), roadway = d.yStart;
+    const [px, pz] = F.pushOut(t.wx + 0.5, t.wz, roadway);
+    return { best, bed: bed.y - roadway, out: Math.hypot(px - t.wx, pz - t.wz) };
+  });
+  assert.ok(r.best < 3, 'the tractor is on the bridge');
+  assert.ok(Math.abs(r.bed - 1.3) < 0.35, `the bed is ${r.bed.toFixed(2)} m above the roadway`);
+  assert.ok(r.out > 1.4, 'the wagon is solid');
+});
+
 test("Urban's tractor stops at trees and at the farmers' wagons, and does not count as a wagon ride", async () => {
   const r = await g.page.evaluate(() => {
     const tr = window.__barn.tractor, t = window.__farm.tractors[0], e = window.__elk;

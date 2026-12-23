@@ -59,6 +59,15 @@ const FARM = (() => {
         }
       }
     }
+    // The height of the road at (x, z): the roadway on a bridge, the ground elsewhere
+    function roadY(x, z) {
+      const ground = Math.max(hAt(x, z), 0);
+      for (const d of decks) {
+        const dx = x - d.startX, dz = z - d.startZ, t = dx * d.dirX + dz * d.dirZ;
+        if (t >= 0 && t <= d.len && Math.abs(dx * d.dirZ - dz * d.dirX) < d.halfW) return Math.max(ground, d.yStart + (d.yEnd - d.yStart) * t / d.len);
+      }
+      return ground;
+    }
     const bridgeMesh = bg.d.length ? ENG.mesh(bg) : null;
     const bridgeBox = (Wd.realBridges || []).map(b => [Math.min(b.a[0], b.b[0]) - 40, Math.min(b.a[1], b.b[1]) - 40, Math.max(b.a[0], b.b[0]) + 40, Math.max(b.a[1], b.b[1]) + 40]);
 
@@ -263,7 +272,7 @@ const FARM = (() => {
     // yet, so it is measured against where the wagon stood before this frame's move.
     // Returns the bed as a deck, or null when the elk is no longer on it.
     function keepOnBed(t, elk, move) {
-      if (!move || Math.abs(elk.y - Math.max(hAt(move.ox, move.oz), 0) - DECK) > 0.6) return null;
+      if (!move || Math.abs(elk.y - roadY(move.ox, move.oz) - DECK) > 0.6) return null;
       const dx = elk.x - move.ox, dz = elk.z - move.oz, h = t.wh - move.dh;
       const c = Math.cos(h), s = Math.sin(h), pad = 0.05;
       const u = dx * c - dz * s, v = dx * s + dz * c;
@@ -274,7 +283,7 @@ const FARM = (() => {
         elk.z = move.oz - ku * s + kv * c;
         elk.sp = 0;
       }
-      return { y: Math.max(hAt(t.wx, t.wz), 0) + DECK, surf: 'wood', tractor: t };
+      return { y: roadY(t.wx, t.wz) + DECK, surf: 'wood', tractor: t };
     }
     // Carry a jumping elk out over the side of the wagon (the verge side from the middle). True while it is still over it.
     function hopOff(t, elk, dt) {
@@ -295,7 +304,7 @@ const FARM = (() => {
         const c = Math.cos(t.wh), s = Math.sin(t.wh);
         const u = dx * c - dz * s, v = dx * s + dz * c;
         if (Math.abs(u) < BED.u && v > BED.v0 && v < BED.v1) {
-          const y = Math.max(hAt(t.wx, t.wz), 0) + DECK;
+          const y = roadY(t.wx, t.wz) + DECK;
           if (curY >= y - 1.0) return { y, surf: 'wood', tractor: t };
         }
       }
@@ -309,7 +318,7 @@ const FARM = (() => {
         const dx = elk.x - t.wx, dz = elk.z - t.wz;
         const c = Math.cos(t.wh), s = Math.sin(t.wh);
         const u = dx * c - dz * s, v = dx * s + dz * c;
-        const deckY = Math.max(hAt(t.wx, t.wz), 0) + DECK;
+        const deckY = roadY(t.wx, t.wz) + DECK;
         const airborne = elk.y > elk.gy + 0.25;
         const stopped = t.wait > 0 || t.hold > 0;
         if (Math.hypot(dx, dz) > 7) t.left = false;
@@ -334,12 +343,19 @@ const FARM = (() => {
       return [best, bd];
     }
 
-    // keep the elk (or Urban's tractor) out of the tractor body, and out of the wagon unless it stands on the bed
+    // keep the elk (or Urban's tractor) out of the tractor body, and out of the wagon and its drawbar unless it stands on the bed.
+    // Always out to the side or the back: in front of the wagon it would be shoved along the road.
     function pushOut(x, z, y = 0) {
       for (const t of tractors) {
-        if (Math.hypot(x - t.wx, z - t.wz) < 6 && y < Math.max(hAt(t.wx, t.wz), 0) + DECK - 0.3) {
-          const P = [x, z];
-          if (SOLID.pushYawBox(t.wx, t.wz, WAG_W / 2 + 0.4, WAG_L / 2 + 0.5, t.wh, x, z, P)) [x, z] = P;
+        if (Math.hypot(x - t.wx, z - t.wz) < 6 && y < roadY(t.wx, t.wz) + DECK - 0.3) {
+          const dx = x - t.wx, dz = z - t.wz, c = Math.cos(t.wh), s = Math.sin(t.wh);
+          let u = dx * c - dz * s, v = dx * s + dz * c;
+          const side = WAG_W / 2 + 0.4 - Math.abs(u), back = v + WAG_L / 2 + 0.5;
+          if (side > 0 && back > 0 && v < WAG_L / 2 + 1.8) {
+            if (back < side) v -= back; else u += side * (u < 0 ? -1 : 1);
+            x = t.wx + u * c + v * s;
+            z = t.wz - u * s + v * c;
+          }
         }
         const dx = x - t.x, dz = z - t.z;
         const c = Math.cos(t.h), s = Math.sin(t.h);
@@ -363,7 +379,7 @@ const FARM = (() => {
       }
       for (const t of tractors) {
         if (Math.hypot(t.x - eye[0], t.z - eye[2]) > (shadow ? 130 : 520)) continue;
-        const y = Math.max(hAt(t.x, t.z), 0), wy = Math.max(hAt(t.wx, t.wz), 0);
+        const y = roadY(t.x, t.z), wy = roadY(t.wx, t.wz);
         ENG.draw(tractorMs, M4.ch(M4.T(t.x, y, t.z), M4.RY(t.h)));
         ENG.draw(wagonMs, M4.ch(M4.T(t.wx, wy, t.wz), M4.RY(t.wh)));
       }

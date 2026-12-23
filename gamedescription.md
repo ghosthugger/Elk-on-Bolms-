@@ -276,7 +276,7 @@ These came from options the owner was offered for getting around faster without 
 ### Tractors
 - **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
 - **About 10 tractors.**
-- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it.
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it. An elk in the way of a wagon that starts is pushed aside, not along the road. On the Tannåker bridges tractor and wagon drive on the roadway.
 - Once aboard the elk **stays on the wagon until it jumps off**. After that it can stand beside the wagon without being pulled back; to ride again it jumps, or walks up to the wagon after having been away.
 - Players need help **finding a ride**.
 
