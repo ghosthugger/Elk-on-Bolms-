@@ -115,7 +115,7 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
       return out;
     });
     assert.deepEqual(await free(), [], 'sideways');
-    for (const width of [390, 360, 320]) for (const spacing of ['', '1.2px']) {   // wider letters, as in the fonts of some phones
+    for (const width of [390, 360, 320]) for (const spacing of ['', '1.8px']) {   // wider letters, as in the fonts of some phones
       await g.page.setViewportSize({ width, height: 700 });
       await g.page.evaluate(s => { document.body.style.letterSpacing = s; }, spacing);
       assert.deepEqual(await free(), [], `${width} px${spacing && ', wide letters'}`);
