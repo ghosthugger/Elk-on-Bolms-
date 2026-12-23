@@ -180,6 +180,25 @@ test('phone touch controls, three darts and both exits', () =>
       assert.ok(await g.page.locator('#casino').evaluate(el => el.scrollWidth <= el.clientWidth));
       if (n !== 2) await tap('#casino .back');
     }
+    // Held sideways, everything in the panel is on the screen, and it stays where you scrolled it
+    const upright = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 740, height: 360 });
+    const cut = () => g.page.locator('#casino section').evaluate(el => el.scrollHeight - el.clientHeight);
+    const click = text => g.page.locator('#casino section button', { hasText: text }).first().tap();
+    await tap('#casino .back');
+    await click('Poker'); assert.ok(await cut() <= 1, `poker: ${await cut()} px cut off`);
+    await g.shot('casino-poker-sideways');
+    for (let i = 0; i < 6 && (!i || await g.page.locator('#casino section .back').count() === 0); i++) {
+      await g.page.locator('#casino section nav button').first().tap();
+      assert.ok(await cut() <= 1, `poker, step ${i + 1}: ${await cut()} px cut off`);
+    }
+    await tap('#casino .back');
+    await click('Roulette'); assert.ok(await cut() <= 1, `roulette: ${await cut()} px cut off`);
+    await click('×'); assert.ok(await cut() <= 1, `the bets: ${await cut()} px cut off`);
+    await g.shot('casino-bets-sideways');
+    await tap('#casino .back');
+    await g.page.setViewportSize(upright);
+    await click('Pilkastning');
     await tap('#casino [data-ck="1"]');
     for (let i = 0; i < 3; i++) await tap('#casino canvas');
     assert.equal((await state()).darts.count, 3);

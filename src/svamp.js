@@ -365,7 +365,6 @@ const SVAMP = (() => {
       const [x, y] = P2(START.x, START.z);
       mx.fillStyle = '#f0a020'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5;
       mx.beginPath(); mx.arc(x, y, big ? 5 : 4, 0, 7); mx.fill(); mx.stroke();
-      MAP_LABELS.marker(round, x, y, 6);
       if (big) {
         mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
         const p = MAP_LABELS.place(mx, 'Svampskogen', x, y, round);

@@ -298,7 +298,7 @@ These came from options the owner was offered for getting around faster without 
 
 Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
 
-**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
+**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark or its name for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
 
 The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
 
@@ -342,7 +342,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor or rowing Titanic. On a phone the messages explain the touch controls instead.
 - **Spela igen** always starts a new run straight away, without reloading the page.
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
-- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
+- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other, the icon of a place or the elk's own arrow, and villages come before small names. On a phone held sideways, and in a low window, the big map lies down beside the counters and below the stars, and the key bar stays in view. The game goes on behind the map, so warnings and messages are shown on top of it.
 - The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
 - The camera stays outside walls. With a wall right behind the elk it rises and looks down instead.
 

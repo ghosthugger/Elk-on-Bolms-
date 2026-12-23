@@ -105,6 +105,21 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
     const vp = { width: 760, height: 390 };
     await g.page.setViewportSize(vp);
     await g.step(2, 1 / 60, true);
+    // The steering hint covers neither the touch buttons nor the prompt at an entrance
+    const free = () => g.page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#touch-hint'), prox = document.getElementById('guide-prox');
+      prox.hidden = false; prox.textContent = 'Altandörren — Gå in i Urbans fågelrum';
+      const over = b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const out = ['#bash', '#bellow', '#zoom', '#pause-btn', '#guide-prox'].filter(s => over(r(s)));
+      prox.hidden = true;
+      return out;
+    });
+    assert.deepEqual(await free(), [], 'sideways');
+    for (const width of [390, 360, 320]) {
+      await g.page.setViewportSize({ width, height: 700 });
+      assert.deepEqual(await free(), [], `${width} px`);
+    }
+    await g.page.setViewportSize(vp);
     const hint = await g.page.evaluate(() => getComputedStyle(document.getElementById('touch-hint')).backgroundColor);
     assert.ok(!/^(transparent|rgba\(.*, 0\))$/.test(hint), 'the steering hint has a background, to be read on snow');
 
@@ -117,7 +132,48 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
         buttons: getComputedStyle(document.getElementById('jump')).visibility };
     });
     await g.shot('map-landscape');
-    assert.ok(map.h > 340 && map.w > 500, `the big map is ${Math.round(map.w)}x${Math.round(map.h)} on ${vp.width}x${vp.height}`);
+    // The map leaves room for the stars, the chip of the place you follow and the warnings
+    const clear = () => g.page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect(), m = r('#mm'), out = [];
+      const wp = document.getElementById('guide-wp'), stack = document.getElementById('warn-stack'), box = document.getElementById('arrest-box');
+      const was = wp.hidden, text = wp.textContent;
+      wp.hidden = false; wp.textContent = 'Mål: Kantarellplockning vid Haganäs · 1234 m NV  ✕'; box.classList.add('on');
+      document.getElementById('chase-status').classList.add('on');
+      for (const s of ['#stars', '#guide-wp', '#keys-bar', '#chase-status']) {
+        const b = r(s);
+        if (b.width && m.left < b.right - 1 && b.left < m.right - 1 && m.top < b.bottom - 1 && b.top < m.bottom - 1 && getComputedStyle(document.querySelector(s)).visibility !== 'hidden') out.push(s);
+      }
+      if (r('#mm').bottom > innerHeight) out.push('below the screen');
+      const z = +getComputedStyle(stack).zIndex, zm = +getComputedStyle(document.querySelector('.hud-right')).zIndex;
+      if (z <= zm) out.push('warnings under the map');
+      wp.hidden = was; wp.textContent = text; box.classList.remove('on');
+      document.getElementById('chase-status').classList.remove('on');
+      return out;
+    });
+    assert.deepEqual(await clear(), []);
+    // A tap on a name opens its card
+    const name = await g.page.evaluate(() => {
+      const mm = document.getElementById('mm'), mx = mm.getContext('2d'), fill = mx.fillText; let at = null;
+      mx.fillText = (t, x, y) => { if (t === 'Coronetracet') at = [x + mx.measureText(t).width * 0.7, y]; fill.call(mx, t, x, y); };
+      window.__test.step(6, 1 / 60, true);
+      delete mx.fillText;
+      return at && { x: at[0] * mm.clientWidth / mm.width, y: at[1] * mm.clientHeight / mm.height };
+    });
+    assert.ok(name, 'the race has its name on the map');
+    await g.page.locator('#mm').tap({ position: name });
+    assert.equal((await g.call('guide')).mapTip, 'race');
+    await g.page.keyboard.press('Escape');
+    // The same in a low computer window, and an upright phone
+    await g.page.evaluate(() => document.body.classList.remove('touch'));
+    for (const size of [{ width: 960, height: 540 }, { width: 800, height: 420 }]) {
+      await g.page.setViewportSize(size); await g.step(2, 1 / 60, true);
+      assert.deepEqual(await clear(), [], `${size.width}x${size.height}`);
+    }
+    await g.page.evaluate(() => document.body.classList.add('touch'));
+    await g.page.setViewportSize({ width: 390, height: 760 }); await g.step(2, 1 / 60, true);
+    assert.deepEqual((await clear()).filter(s => s.startsWith('warn')), [], 'upright');
+    await g.page.setViewportSize(vp); await g.step(2, 1 / 60, true);
+    assert.ok(map.h > 300 && map.w > 460, `the big map is ${Math.round(map.w)}x${Math.round(map.h)} on ${vp.width}x${vp.height}`);
     assert.ok(map.x >= 0 && map.y >= 0 && map.x + map.w <= vp.width && map.y + map.h <= vp.height, 'and inside the screen');
     assert.ok(Math.abs(map.shape - 1) < 0.02, `the picture is not stretched (${map.shape})`);
     assert.equal(map.buttons, 'hidden', 'no touch buttons stick out from under it');
