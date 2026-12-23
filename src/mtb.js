@@ -817,7 +817,7 @@ const MTB = (() => {
 #mtb-hud .home{position:absolute;left:12px;top:10px;pointer-events:auto;background:#2f4d2a;color:#fff;border:0;border-radius:10px;padding:9px 12px;font-weight:700;font-size:13px}
 #mtb-hud .prog{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:min(60vw,420px);height:8px;border-radius:4px;background:rgba(0,0,0,.45)}
 #mtb-hud .prog i{position:absolute;top:-5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid #fff}
-#mtb-hud .warn{position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#c62;color:#fff;padding:6px 14px;border-radius:10px;font-weight:900;font-size:18px;display:none}
+#mtb-hud .warn{position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#c62;color:#fff;padding:6px 14px;border-radius:10px;font-weight:900;font-size:clamp(14px,4.6vw,18px);white-space:nowrap;display:none}
 #mtb-hud .big{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6);white-space:nowrap;text-align:center}
 #mtb-hud .big small{display:block;font-size:22px;font-weight:700}
 #mtb-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(18,30,20,.62);padding:5px 10px;border-radius:9px;font-size:12px;width:max-content;max-width:calc(100vw - 16px);white-space:normal;text-align:center}
@@ -888,6 +888,7 @@ body.touch #mtb-hud .meter{bottom:112px}
     let jumpPressed = false, spaceWas = false;
     function showButtons(mode) {
       if (mode !== 'none') $('mh-cap').style.display = 'none';
+      $('mh-warn').style.display = 'none';
       const t = mode === 'trail', p = mode === 'pump';
       for (const k of ['l', 'r', 'b', 'j']) $('mh-' + k).style.visibility = t ? 'visible' : 'hidden';
       $('mh-p').style.visibility = p ? 'visible' : 'hidden';
@@ -931,7 +932,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       fadeTo(() => { st.leaving = false; showMenu(true); }, 'En timme senare… Borgen Outdoor, Värnamo');
     }
     function showMenu(first) {
-      st.mode = 'menu'; st.phase = ''; cam = null; showButtons('none'); $('mh-cap').style.display = 'none'; $('mh-warn').style.display = 'none';
+      st.mode = 'menu'; st.phase = ''; cam = null; showButtons('none'); $('mh-cap').style.display = 'none';
       if (!PT) buildPump();
       const b = (k, t) => best[k] ? ' · ditt rekord ' + fmtT(best[k]) : '';
       const P = $('mh-panel');
@@ -950,7 +951,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       if (st.active) hideWorldUI(false);
       st.active = st.starting = st.leaving = false; st.mode = 'none'; st.onExit = null;
       hud.style.display = 'none'; document.body.classList.remove('mtb-on');
-      $('mh-panel').style.display = 'none'; big('');
+      $('mh-panel').style.display = 'none'; $('mh-warn').style.display = 'none'; big('');
       jumpPressed = spaceWas = false;
       for (const k in TB) TB[k] = 0;
     }

@@ -261,7 +261,7 @@ const GUIDE = (() => {
     }
     if (big) {
       // In the two crowded yards, give the focused destination first choice of label space.
-      const focus = mapTip?.id || waypoint;
+      const focus = mapTip?.id || waypoint || (ctx.family.oskarTripOn() ? 'mtb' : null);
       const labels = { boat: 'Titanic', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
         casino: 'Ladcasinot', skipbo: 'Åsa & Oskar', birds: 'Fågelrummet' };
       const round = mapLabels || MAP_LABELS.open(W, H, k);
