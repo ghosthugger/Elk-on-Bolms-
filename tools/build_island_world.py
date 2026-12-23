@@ -838,10 +838,35 @@ if _REAL.exists():
                 nb["_fam"] = True
             if same and len(parts) == 1:
                 nb["_ref"] = same   # keep the side the house faces (front door, the start house's terrace)
+            nb["_b"] = _bi
             bld.append(nb)
         _n_real += 1
     print(f"Lantmäteriet buildings: {_n_real} buildings as {len(bld)} bodies (replacing {len(_old_bld)} traced), "
           f"{_n_laser} bodies with laser-measured height and roof")
+
+# Two different buildings can't stand inside each other. The outline of a carport or a porch that wraps round a house
+# becomes one big box over the house, for example. The house stays, and otherwise the bigger of the two.
+from shapely.geometry import LineString as _Line, Point as _Point, Polygon as _Poly
+from shapely.strtree import STRtree as _Tree
+def _outline(o):
+    c, s_, w, d = math.cos(o["r"]), math.sin(o["r"]), o["w"] / 2, o["d"] / 2
+    return _Poly([(o["p"][0] + u * c - v * s_, o["p"][1] + u * s_ + v * c) for u, v in ((-w, -d), (w, -d), (w, d), (-w, d))])
+_shape = [_outline(o) for o in bld]
+_order = sorted(range(len(bld)), key=lambda i: (not bld[i].get("_fam"), bld[i]["type"] != "house", -_shape[i].area))
+_rank_of = {i: k for k, i in enumerate(_order)}
+_tree, _gone = _Tree(_shape), set()
+for i in _order:
+    if i in _gone:
+        continue
+    for j in map(int, _tree.query(_shape[i])):
+        if j == i or j in _gone or bld[j].get("_fam") or bld[i].get("_b", -1) == bld[j].get("_b", -2) or _rank_of[j] < _rank_of[i]:
+            continue
+        if _shape[i].intersection(_shape[j]).area > 0.25 * min(_shape[i].area, _shape[j].area):
+            _gone.add(j)
+bld = [o for i, o in enumerate(bld) if i not in _gone]
+for o in bld:
+    o.pop("_b", None)
+print(f"buildings that stood inside another one: {len(_gone)}")
 
 # the shop: across the Tannåker bridge, next to Båtbaren
 d, ang, qx, qz = nearest_road_dir(batbaren[0] + 18, batbaren[1] - 14)
@@ -900,6 +925,32 @@ for r in roads:
     if len(run) >= 2:
         _newroads.append(dict(r, p=run))
 roads = _newroads
+# the other roads go round a building that stands in their way: Lantmäteriet's road lines are not exact to the metre
+_shape = [_outline(o) for o in bld]
+_tree, _nround = _Tree(_shape), 0
+for r in roads:
+    if r["n"].startswith("t"):
+        continue
+    for j in _tree.query(_Line(r["p"])):
+        line = _Line(r["p"])
+        if line.intersection(_shape[j]).length == 0:
+            continue
+        pad = _shape[j].buffer(r["w"] / 2 + 1)
+        hits = sorted(line.project(_Point(c)) for part in getattr(line.intersection(pad), "geoms", [line.intersection(pad)]) for c in (part.coords[0], part.coords[-1]))
+        a, b = hits[0], hits[-1]
+        assert a > 0 and b < line.length, f"road {r['n']} ends in the building at {bld[j]['p']}"
+        # the shorter way round, from where the road comes in to where it goes out
+        rim, L = pad.exterior, pad.exterior.length
+        ea, eb = rim.project(line.interpolate(a)), rim.project(line.interpolate(b))
+        d = (eb - ea) % L
+        if d > L / 2:
+            d -= L
+        n = max(2, int(abs(d) // 2))
+        way = _Line([rim.interpolate((ea + d * k / n) % L) for k in range(n + 1)]).simplify(0.2)
+        keep = [(line.project(_Point(q)), q) for q in r["p"]]
+        r["p"] = [q for t, q in keep if t < a] + [[round(x, 1), round(z, 1)] for x, z in way.coords] + [q for t, q in keep if t > b]
+        _nround += 1
+print(f"roads led round a building: {_nround}")
 print(f"driveway points cut away under buildings: {_ncut}")
 houses = [b for b in bld if b["type"] in ("house", "shop")]
 
