@@ -175,6 +175,7 @@ const GUIDE = (() => {
       if (id === 'tractor' && ctx.barn.state.open) continue;
       if (id === 'boat' && ctx.boat.npc) continue;   // Gösta is out in it
       closest = d;
+      if (id.startsWith('ferry') && !ctx.ferry.docked(id === 'ferryBack')) { hint = 'Färjeläget Bolmsöleden — Färjan är ute, vänta här'; continue; }
       hint = id === 'tractor' ? (ctx.barn.state.keys ? 'Norra ladporten — Gå fram för att låsa upp traktorn'
         : 'Norra ladporten är låst — Leta upp Urban för nycklarna') : prompts[id];
     }

@@ -930,7 +930,8 @@ const ISLAND = (() => {
     g.box(M4.mul(TBM, M4.T(0, 2.52, -0.045)), 1.12, 0.20, 0.02, ferryYellow);
     g.box(M4.mul(TBM, M4.T(0, 2.18, -0.045)), 1.02, 0.26, 0.02, white);
 
-    // 3C. The boom gate, open: the elk walks aboard past a raised boom and a green light
+    // 3C. The boom gate, open: the elk walks aboard past a raised boom and a traffic light
+    let signal;
     {
       const GM = fMat(0, deckY, blockDist);
       // Heavy yellow-and-grey mechanical pedestal on right side + rest cradle on left
@@ -940,12 +941,13 @@ const ISLAND = (() => {
       // Red-and-yellow striped boom arm, standing almost straight up from the pedestal
       const nSeg = 10, segW = 0.72, ARM = M4.ch(GM, M4.T(3.55, 1.38, 0), M4.RZ(-0.12));
       for (let i = 0; i < nSeg; i++) g.box(M4.mul(ARM, M4.T(0, (i + 0.5) * segW, 0)), 0.16, segW + 0.01, 0.09, (i % 2 === 0) ? redCol : ferryYellow);
-      // Traffic-light pole beside the gate: dark red lamp, lit green lamp
+      // Traffic-light pole beside the gate, with both lamps out
       const SIG = M4.mul(GM, M4.T(-3.72, 0, -0.6));
       g.cyl(SIG, 0.06, 0.06, 3.1, 6, steel, true);
       g.box(M4.mul(SIG, M4.T(0, 2.75, 0)), 0.36, 0.85, 0.22, hullDark);
       g.box(M4.mul(SIG, M4.T(0, 2.95, -0.12)), 0.20, 0.20, 0.04, [0.28, 0.07, 0.06]);
-      g.box(M4.mul(SIG, M4.T(0, 2.58, -0.12)), 0.20, 0.20, 0.04, [0.16, 0.92, 0.35]);
+      g.box(M4.mul(SIG, M4.T(0, 2.58, -0.12)), 0.20, 0.20, 0.04, [0.05, 0.22, 0.10]);
+      signal = SIG;   // game.js lights the lamps: green only while the ferry is in
     }
 
     // 3D. Docked Iconic Yellow-and-Blue Swedish Car Ferry ("Bolmsöleden")
@@ -1057,7 +1059,7 @@ const ISLAND = (() => {
     );
 
     // (the boom gate and the ferry no longer keep elks off: Bolmsöleden takes you across to the mainland)
-    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz, ry, ferryGeo: gF, dock: [cfg.x + dx * ferryCenterT, cfg.z + dz * ferryCenterT],
+    return { x: cfg.x, z: cfg.z, dirX: dx, dirZ: dz, ry, signal, ferryGeo: gF, dock: [cfg.x + dx * ferryCenterT, cfg.z + dz * ferryCenterT],
       wait: [cfg.x + dx * (blockDist - 8), cfg.z + dz * (blockDist - 8)] };
   }
 
@@ -1368,7 +1370,7 @@ const ISLAND = (() => {
       if (tm) {
         const mx = fx + dx * (tm - 1), mz = fz + dz * (tm - 1);
         const mInfo = buildFerry(landmarksGeo, { ferry: { x: mx, z: mz, dirX: -dx, dirZ: -dz } }, heightFn, walkableDecks, colliders, { mainland: true });
-        ferry = { mesh: eng.mesh(ferryInfo.ferryGeo), ry: ferryInfo.ry, a: ferryInfo.dock, b: mInfo.dock, deckY: 1.24, landingA: [fx, fz], landingB: [mx, mz], waitA: ferryInfo.wait, waitB: mInfo.wait };
+        ferry = { mesh: eng.mesh(ferryInfo.ferryGeo), ry: ferryInfo.ry, a: ferryInfo.dock, b: mInfo.dock, deckY: 1.24, landingA: [fx, fz], landingB: [mx, mz], waitA: ferryInfo.wait, waitB: mInfo.wait, signalA: ferryInfo.signal, signalB: mInfo.signal };
       }
     }
     buildChurch(landmarksGeo, W, heightFn, colliders);
