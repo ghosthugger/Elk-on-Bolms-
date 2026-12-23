@@ -32,7 +32,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 
 ### Buildings
 - Real buildings around Bollstad and the start.
-- **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta.
+- **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta. Two different buildings never stand inside each other: an outline that wraps round a house (a carport or a porch) is left out, and no road runs through a building.
 - **Heights and roofs** come from Lantmäteriet's laser scanning (Laserdata skog): each building's wall height, roof height and which way the ridge runs, measured for about 1,650 of the buildings. Tall houses get a row of windows on each floor. Where trees hide a roof, the usual roof is kept.
 - The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3), including their heights and roofs; they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
 - **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. The piers in the bay by the start house are placed by hand instead, see the next section.
@@ -238,7 +238,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - **More detail than the game:** the film has photographed skies and photo-scanned objects (about 9 MB in all). They are separate files on the game's own site, downloaded one at a time while the film is already playing and freed from memory when it ends, so the game itself stays small and fast. If they can't be fetched, or graphics is set to Classic, the film plays with the game's own graphics.
 
 ### Tannåker (mainland, over the Bolmsö bridges)
-- Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
+- Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction. The tables, parasols, lamp posts and flagpoles stand on the grass, also where it slopes.
 
 ### The ferry to the mainland
 - You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.

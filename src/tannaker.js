@@ -12,6 +12,7 @@ const TANNAKER = (() => {
     const Y0 = Math.max(...[[-16, -5], [14, -5], [14, 5], [-16, 5], [-18, 7], [-8, 7]].map(([u, v]) => hAt(...W(u, v))));
     const F = M4.ch(M4.T(X, Y0, Z), M4.RY(-b.r));
     const L = (u, y, v) => M4.ch(F, M4.T(u, y, v));
+    const low = (u, v) => Math.min(0, hAt(...W(u, v)) - Y0);   // how far the ground lies below the shop's floor at (u, v)
     const g = new Geo();
     const DARK = [0.15, 0.13, 0.12], TILE = [0.76, 0.36, 0.2], WHITE = [0.95, 0.95, 0.93], GLASS = [0.12, 0.16, 0.2];
     const OCHRE = [0.84, 0.6, 0.2], OCHRE2 = [0.9, 0.76, 0.36], SLATE = [0.27, 0.28, 0.3], RED = [0.84, 0.1, 0.08], ASPH = [0.24, 0.24, 0.25];
@@ -105,21 +106,26 @@ const TANNAKER = (() => {
     // forecourt tarmac and a strip of grass by the road
     g.box(L(1, -0.6, 8.2), 44, 1.3, 5.0, ASPH);   // thick, so it meets the ground where it falls away
     // the Qstar price sign by the road: post, red board (lettering is a texture), little roof
-    g.box(L(-21, 3.6, 9.6), 0.25, 7.2, 0.25, RED);
+    box(-21.125, -20.875, low(-21, 9.6) - 0.1, 7.2, 9.475, 9.725, RED);
     g.box(L(-21, 4.6, 9.6), 1.9, 4.2, 0.35, RED);
     g.box(L(-21, 6.8, 9.6), 2.1, 0.12, 0.5, [0.9, 0.9, 0.9]);
     // flagpoles with Qstar flags
     const flags = [[-24, 9.5], [-26, 9.5], [-28, 9.5]];
-    for (const [u, v] of flags) g.cyl(L(u, 0, v), 0.07, 0.05, 9, 6, WHITE);
+    for (const [u, v] of flags) { const y = low(u, v) - 0.1; g.cyl(L(u, y, v), 0.07, 0.05, 9 - y, 6, WHITE); }
     // outdoor seating with parasols under string lights
     for (let k = 0; k < 3; k++) {
-      const u = 27 + k * 3.2, v = 3 + (k % 2) * 1.6;
-      g.box(L(u, 0.72, v), 1.8, 0.06, 0.8, [0.55, 0.4, 0.26]);
-      for (const sv of [-1, 1]) g.box(L(u, 0.42, v + sv * 0.7), 1.8, 0.05, 0.28, [0.55, 0.4, 0.26]);
-      g.cyl(L(u, 0, v), 0.04, 0.04, 2.3, 6, WHITE);
-      g.cyl(L(u, 2.0, v), 1.5, 0.08, 0.45, 12, k % 2 ? [0.9, 0.9, 0.86] : [0.25, 0.45, 0.3]);
+      const u = 27 + k * 3.2, v = 3 + (k % 2) * 1.6, y = low(u, v), WOOD = [0.55, 0.4, 0.26], LEG = [0.45, 0.32, 0.2];
+      g.box(L(u, y + 0.72, v), 1.8, 0.06, 0.8, WOOD);
+      for (const sv of [-1, 1]) g.box(L(u, y + 0.42, v + sv * 0.7), 1.8, 0.05, 0.28, WOOD);
+      for (const su of [-0.65, 0.65]) {   // a cross beam under table and benches, on four legs
+        g.box(L(u + su, y + 0.36, v), 0.06, 0.09, 1.6, LEG); g.box(L(u + su, y + 0.65, v), 0.06, 0.09, 0.76, LEG);
+        for (const sv of [-1, 1]) g.box(M4.ch(L(u + su * 0.93, y + 0.3, v + sv * 0.45), M4.RX(-sv * 0.42)), 0.05, 0.86, 0.09, LEG);
+      }
+      g.cyl(L(u, y - 0.1, v), 0.04, 0.04, 2.4, 6, WHITE);
+      g.cyl(L(u, y + 2.0, v), 1.5, 0.08, 0.45, 12, k % 2 ? [0.9, 0.9, 0.86] : [0.25, 0.45, 0.3]);
     }
-    for (const u of [25, 35]) g.cyl(L(u, 0, 1.5), 0.05, 0.05, 2.8, 6, [0.3, 0.3, 0.3]);
+    const posts = [25, 35].map(u => low(u, 1.5));
+    for (const k of [0, 1]) g.cyl(L(25 + k * 10, posts[k] - 0.1, 1.5), 0.05, 0.05, 2.9, 6, [0.3, 0.3, 0.3]);
     // the fika table by the entrance, with a plate
     g.box(L(-7.2, 0.72, 8.6), 0.9, 0.05, 0.7, WHITE);
     for (const [a, bb] of [[-0.4, -0.3], [0.4, -0.3], [-0.4, 0.3], [0.4, 0.3]]) g.box(L(-7.2 + a, 0.36, 8.6 + bb), 0.04, 0.72, 0.04, WHITE);
@@ -176,7 +182,7 @@ const TANNAKER = (() => {
     const flagMs = (() => { const G = new Geo(); G.box(M4.T(0.75, 0, 0), 1.5, 2.2, 0.03, [0.86, 0.12, 0.1]); G.box(M4.T(0.75, 0.3, 0.02), 0.6, 0.6, 0.01, [1, 0.82, 0.1]); return ENG.mesh(G); })();
     // string lights between the poles over the seating
     const bulbs = [];
-    for (let k = 0; k <= 16; k++) { const t = k / 16; bulbs.push(apply(L(25 + t * 10, 2.75 - Math.sin(t * Math.PI) * 0.5, 1.5))); }
+    for (let k = 0; k <= 16; k++) { const t = k / 16; bulbs.push(apply(L(25 + t * 10, 2.75 + posts[0] * (1 - t) + posts[1] * t - Math.sin(t * Math.PI) * 0.5, 1.5))); }
 
     const colliders = [];
     const col = (u0, u1, v0, v1, h, type) => {
