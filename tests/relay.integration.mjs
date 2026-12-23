@@ -91,7 +91,14 @@ test('Rust relay shares movement and damage, then restores a saved elk in a fres
   await alice.call('teleport', apple.x, apple.z);
   await alice.step(5);
   assert.equal((await alice.state()).got, 1);
-  await wait(alice, () => __test.saveState().status === 'synced');
+  // The relay turns down a save that arrives too soon after the last one, which happens when a slow machine holds one up.
+  // The game then saves again within 5 s, but only if it runs.
+  const end = Date.now() + 15000;
+  while ((await alice.call('saveState')).status !== 'synced') {
+    assert.ok(Date.now() < end, 'the save never reached the relay');
+    await alice.step(1);
+    await alice.page.waitForTimeout(50);
+  }
   assert.deepEqual(alice.errors, []);
   await alice.close();
   await wait(bob, () => __test.mp().others.length === 0);
