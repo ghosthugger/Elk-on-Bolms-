@@ -69,11 +69,30 @@ test('the world stands still behind the result card of the kantarell contest', a
   const b = (await g.state()).elk;
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.05, 'the elk stays where it is');
   assert.equal(await g.page.isVisible('#pause'), false, 'without the pause menu on top');
+  await g.press('KeyG');
+  assert.equal(await g.page.isVisible('#guide-panel'), false, 'G does not open "Att göra" on top of the card');
   await g.press('Escape');
   assert.equal(await g.page.isVisible('#svamp-end'), false, 'Esc closes the card');
   await g.hold(['KeyW'], 1);
   const c = (await g.state()).elk;
   assert.ok(Math.hypot(c.x - b.x, c.z - b.z) > 1, 'and the elk runs again');
+});
+
+test('while picking kantareller the key bar tells that Esc ends the contest, and "Att göra" is not offered', async () => {
+  const s = await g.page.evaluate(() => __svamp.START);
+  await g.call('teleport', s.x, s.z, 0);
+  await g.page.evaluate(() => __svamp.start());
+  await g.step(2);
+  assert.match(await keys(), /WASD Trava.*Esc Avsluta tävlingen/);
+  assert.doesNotMatch(await keys(), /Att göra|Paus/);
+  assert.equal(await g.page.isVisible('#guide-btn'), false);
+  await g.page.evaluate(() => document.getElementById('pause').classList.add('on'));   // the phone's pause button
+  assert.equal(await g.page.isVisible('#guide-pause-btn'), false);
+  await g.page.evaluate(() => document.getElementById('pause').classList.remove('on'));
+  await g.press('Escape');
+  await g.step(2);
+  assert.match(await keys(), /Att göra.*Paus/);
+  assert.ok(await g.page.isVisible('#guide-btn'));
 });
 
 test('"Spela igen" on the score card starts a new run without reloading the page', async () => {

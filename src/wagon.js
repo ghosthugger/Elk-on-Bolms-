@@ -33,6 +33,7 @@ function createWagonPassenger({ farm, elk, rotateCamera, say }) {
     if (previous && elk.vy > 0) {
       // Don't pull the elk straight back onto the wagon after jumping off.
       previous.boardCd = 2.5;
+      previous.left = true;
       leaving = previous;
     }
     if (leaving) {

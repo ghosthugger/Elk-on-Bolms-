@@ -88,3 +88,17 @@ test('storage failure is reported honestly and does not prevent a shared retry',
   await dom.save.onclick();
   assert.equal(dom.saveBox.style.display, 'none');
 });
+
+test('a new name on the score card does not move the saved round, but is remembered for the next score', async () => {
+  const {dom, window, store, replies} = fixture();
+  store.set('elkName', 'Ada');
+  window.showWin(60, 3, false);
+  assert.equal(dom.nm.value, 'Ada');
+  dom.nm.value = 'Kalle';
+  replies.push(() => ({ok:true}));
+  await dom.save.onclick();
+  // the running game goes on saving under the name it was started with, so the start screen must look there too
+  assert.equal(store.get('elkName'), 'Ada');
+  window.showWin(70, 4, false);
+  assert.equal(dom.nm.value, 'Kalle');
+});

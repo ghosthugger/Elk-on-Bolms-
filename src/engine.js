@@ -172,9 +172,11 @@ class Geo {
     }
   }
 
+  // cap: true closes the end at h, 'both' (wheels) the end at 0 too
   cyl(m, r1, r2, h, seg, col, cap = true) {
     const TAU = Math.PI * 2;
     const topCenter = cap && r2 > 0.001 ? tp(m, [0, h, 0]) : null;
+    const baseCenter = cap === 'both' ? tp(m, [0, 0, 0]) : null;
     const p = (r, a, y) => tp(m, [Math.cos(a) * r, y, Math.sin(a) * r]);
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * TAU;
@@ -184,6 +186,7 @@ class Geo {
       if (r2 > 0.001) {
         this.quad(A, D, C, B, col);
         if (topCenter) this.tri(topCenter, C, D, col);
+        if (baseCenter) this.tri(baseCenter, A, B, col);
       } else {
         this.tri(A, D, B, col);
       }
@@ -561,7 +564,10 @@ void main() {
     // Trees between the camera and the elk are see-through in a window around the elk, and only there
     vec3 los = uEl - uCam, fromCam = vW - uCam;
     float t = dot(fromCam, los) / max(dot(los, los), 0.001);
-    if (t < 0.93) {
+    if (uFade > 1.5) {
+      // The camera is inside a house: cut away the part nearer than the elk, but not the floor and steps under it
+      if (t < 0.93 && vW.y > uEl.y - 2.2 && dot(fromCam, fromCam) < 400.0) discard;
+    } else if (t < 0.93) {
       float off = length(fromCam - los * t) / (0.5 + 2.1 * max(t, 0.0));
       if (mix(0.1, 1.0, smoothstep(0.75, 1.15, off)) < bayer4x4(gl_FragCoord.xy)) discard;
     }
@@ -1604,6 +1610,7 @@ void main() {
   // Queue a glow sprite (world position, radius, colour) for this frame; skipped while rendering shadows
   function glow(x, y, z, r, cr, cg, cb) {
     if (inShadowPass || glowN >= GLOW_MAX) return;
+    if (seeThrough && Math.hypot(x - seeThrough[0], z - seeThrough[2]) < 12) return;   // a lamp on the house that is cut away
     const o = glowN++ * 8;
     glowBuf[o] = x; glowBuf[o + 1] = y; glowBuf[o + 2] = z; glowBuf[o + 3] = r;
     glowBuf[o + 4] = cr; glowBuf[o + 5] = cg; glowBuf[o + 6] = cb; glowBuf[o + 7] = 0;
@@ -1633,6 +1640,10 @@ void main() {
     glowN = all - n;
   }
 
+  // While this is on, houses are cut away between the camera and the elk: eye is where the camera is, inside one
+  let seeThrough = null;
+  function setSeeThrough(eye) { seeThrough = eye || null; }
+
   function draw(ms, M, md = 0, a = 1, tint = [1, 1, 1]) {
     if (!gl || !ms || !ms.n) return;
     if (inShadowPass && ((md >= 2 && md !== 6 && md !== 7 && md !== 10 && md !== 11) || a < 0.99)) return; // water, sky, blobs, glows and see-through things cast no shadow
@@ -1643,7 +1654,7 @@ void main() {
     gl.uniform1i(U.uMd, md);
     gl.uniform1f(U.uA, a);
     gl.uniform1f(U.uSw, 0);
-    gl.uniform1f(U.uFade, 0);
+    gl.uniform1f(U.uFade, seeThrough && !inShadowPass ? 2 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, ms.n);
   }
 
@@ -1824,6 +1835,7 @@ void main() {
     freeTex,
     setPhotoSky,
     setHole,
+    setSeeThrough,
     dynMesh,
     updateMesh,
     modelTex,

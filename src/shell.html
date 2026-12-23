@@ -88,7 +88,7 @@ body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
 #keys-bar b{color:#ffd65a}
 /* data-on: what the elk is on (walk, tractor, boat, passenger); only the keys for that are shown */
 #keys-bar:not([data-on=walk]) .walk,#keys-bar:not([data-on=tractor]) .tractor,
-#keys-bar:not([data-on=boat]) .boat:not(.passenger),#keys-bar:not([data-on=boat]):not([data-on=passenger]) .passenger{display:none}
+body.picking .guide,body:not(.picking) .picking,body.picking :is(#guide-btn,#guide-pause-btn),#keys-bar:not([data-on=boat]) .boat:not(.passenger),#keys-bar:not([data-on=boat]):not([data-on=passenger]) .passenger{display:none}
 #touch-ui{display:none}
 #mp-pill{align-self:flex-start;border:1px solid #ffffff55;cursor:pointer;pointer-events:auto;padding:7px 10px;border-radius:10px;background:#141e18de;color:white;font:700 13px system-ui}
 #mp-players{position:fixed;z-index:26;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 10px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:min(350px,calc(100vw - 24px - env(safe-area-inset-left)));overflow:auto;overscroll-behavior:contain;background:#112319f5;border:1px solid #ffffff55;border-radius:14px;box-shadow:0 6px 24px #0006;padding:0 12px;color:#fff}
@@ -366,6 +366,7 @@ body.film-night #c{filter:brightness(1.6)}
   <span class="walk"><b>Shift</b> Galopp · <b>Alt</b> Skritt</span>
   <span class="walk"><b>Mellanslag</b> Hoppa</span>
   <span class="walk"><b>Klick / F</b> Stånga</span>
+  <span class="picking"><b>Stå still</b> Plocka</span>
   <span class="tractor"><b>W/S</b> Kör</span>
   <span class="tractor"><b>A/D</b> Styr</span>
   <span class="tractor"><b>Shift</b> Full gas</span>
@@ -376,9 +377,10 @@ body.film-night #c{filter:brightness(1.6)}
   <span class="boat passenger"><b>Mellanslag</b> Kliv ur</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>
-  <span><b>G</b> Att göra</span>
+  <span class="guide"><b>G</b> Att göra</span>
   <span id="mp-keys" style="display:none"><b>P</b> Spelare · <b>T</b> Chatt · <b>V</b> Röst (beta)</span>
-  <span><b>Esc</b> Släpp / Paus</span>
+  <span class="guide"><b>Esc</b> Släpp / Paus</span>
+  <span class="picking"><b>Esc</b> Avsluta tävlingen</span>
 </div>
 
 <div id="touch-ui">
