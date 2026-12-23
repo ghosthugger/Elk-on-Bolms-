@@ -5,7 +5,7 @@
 const RACE = (() => {
   function create(ENG, o) {
     const timers = createActivityTimers();
-    const { skyMesh, waterMesh, models, say, K, audioIdle, drawElkSeated } = o;
+    const { skyMesh, waterMesh, models, say, K, pad, audioIdle, drawElkSeated } = o;
     const B = CORONET.build(ENG);
     const S = 0.7;   // course scale
 
@@ -662,9 +662,14 @@ const RACE = (() => {
       const both = lev('KeyW', 1) + lev('ArrowUp', 1) + lev('KeyS', -1) + lev('ArrowDown', -1);
       b.thrL = Math.max(LMIN, Math.min(LMAX, b.thrL + both + lev('KeyQ', 1) + lev('KeyZ', -1)));
       b.thrR = Math.max(LMIN, Math.min(LMAX, b.thrR + both + lev('KeyE', 1) + lev('KeyC', -1)));
-      if (K.KeyX) { b.thrL = 0; b.thrR = 0; }
+      // gamepad: R2/L2 push both levers forward and back, with L1 or R1 held only that side's; the stick is the wheel
+      const push = (pad.rt - pad.lt) * dt * 0.9;
+      if (push && !pad.starboard) b.thrL = Math.max(LMIN, Math.min(LMAX, b.thrL + push));
+      if (push && !pad.port) b.thrR = Math.max(LMIN, Math.min(LMAX, b.thrR + push));
+      if (K.KeyX || pad.neutral) { b.thrL = 0; b.thrR = 0; }
       const steer = (K.KeyA || K.ArrowLeft ? -1 : 0) + (K.KeyD || K.ArrowRight ? 1 : 0);
       if (steer) b.wheel = Math.max(-1, Math.min(1, b.wheel + steer * dt * 1.6));
+      else if (pad.x) b.wheel += (pad.x - b.wheel) * Math.min(1, dt * 5);
       else if (!wheelDrag) b.wheel *= Math.max(0, 1 - dt * 0.9);
       // engines spool up and down
       b.rpmL += (b.thrL - b.rpmL) * Math.min(1, dt * 1.8);

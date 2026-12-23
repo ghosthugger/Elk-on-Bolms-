@@ -8,7 +8,7 @@ const CHOICES = (() => {
   const css = document.createElement('style');
   css.textContent = '.ck-n{display:inline-block;min-width:1.25em;padding:0 .3em;margin-right:.45em;border-radius:.35em;' +
     'background:rgba(0,0,0,.32);color:inherit;font:700 .8em/1.45 system-ui,sans-serif;text-align:center;vertical-align:.08em;box-sizing:border-box}' +
-    'body.touch .ck-n{display:none}';
+    'body:is(.touch,.pad) .ck-n{display:none}';
   document.head.appendChild(css);
 
   const boxes = new Set();

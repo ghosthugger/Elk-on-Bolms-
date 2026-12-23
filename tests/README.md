@@ -32,6 +32,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it. It is split in
   - **Wolves:** a pack can end the run, and wolves bring no police (rule 7).
   - **Restart:** a new run starts clean, so the same keys lead to the same place.
 
+- `gamepad.test.mjs`: the game with nothing but a (pretend) gamepad on a Steam Deck-sized screen: the start screen, running, looking, the map, "Att göra", Titanic, all minigames' menus and controls, the end screen, and the keyboard taking over again.
 - `start-screen.test.mjs`: the pause menu opens the start screen on a computer and a phone. The graphics can be switched there, the same run goes on afterwards, Esc goes back to the pause menu, and a new round starts clean.
 - `wagon-ferry.test.mjs`: the elk stays on a hay wagon until it jumps off, isn't pulled back afterwards, galloping past a stopped wagon doesn't pull it aboard and galloping into it stops the elk, Urban's tractor stops at trees and wagons, and the elk trots dry from the road onto the ferry pier on both shores.
 - `entrances.test.mjs`: the prompts at the casino, the mushroom basket and Titanic only show while the entrance reacts, and Oskar's red dot shows on both maps, and he picks up an elk that waits in the road just before the meeting point.

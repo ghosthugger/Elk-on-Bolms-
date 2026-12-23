@@ -287,6 +287,11 @@ const BIRDROOM = (() => {
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); fov0 = st.fov; }
       e.preventDefault(); e.stopPropagation();
     });
+    function look(dx, dy) {
+      const k = 0.0048 * st.fov;
+      st.yaw += dx * k; st.pitch = Math.max(-0.85, Math.min(0.75, st.pitch + dy * k));
+      return true;
+    }
     ui.addEventListener('pointermove', e => {
       if (!ptrs.has(e.pointerId)) return;
       const prev = ptrs.get(e.pointerId);
@@ -298,8 +303,7 @@ const BIRDROOM = (() => {
         if (downAt) downAt.moved = 99;
       } else {
         const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
-        const k = 0.0048 * st.fov;
-        st.yaw += dx * k; st.pitch = Math.max(-0.85, Math.min(0.75, st.pitch + dy * k));
+        look(dx, dy);
         if (downAt) downAt.moved += Math.abs(dx) + Math.abs(dy);
       }
       e.preventDefault(); e.stopPropagation();
@@ -315,6 +319,8 @@ const BIRDROOM = (() => {
     ui.addEventListener('pointercancel', up);
     ui.addEventListener('wheel', e => { st.fov = Math.max(0.35, Math.min(1.25, st.fov * Math.exp(e.deltaY * 0.0012))); e.preventDefault(); e.stopPropagation(); }, { passive: false });
     for (const ev of ['mousedown', 'touchstart', 'click']) ui.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    // fingers and the mouse pick the things themselves (above); a gamepad presses their labels
+    $('br-labels').addEventListener('click', e => { const it = ITEMS.find(i => i.id === e.target.dataset.item); if (it) choose(it); });
 
     function view() {
       const cp = Math.cos(st.pitch);
@@ -338,7 +344,9 @@ const BIRDROOM = (() => {
         const d = Math.hypot(q[0] - sx, q[1] - sy);
         if (d < rpx && d < bd) { bd = d; best = it; }
       }
-      if (!best) return;
+      if (best) choose(best);
+    }
+    function choose(best) {
       if (best.gear) { st.sel = best.id; cardText(); if (st.cb && st.cb.onSelect) st.cb.onSelect(best.id); }
       else cardText(best.say);
       st.flash = { id: best.id, t: 0 };
@@ -395,11 +403,11 @@ const BIRDROOM = (() => {
         const q = project([it.w[0], it.w[1] + (it.gear ? 0.12 : 0.08), it.w[2]]);
         if (!q || q[0] < -40 || q[0] > VW + 40 || q[1] < -20 || q[1] > VH + 20) continue;
         const sel = st.sel === it.id;
-        html += `<div style="position:absolute;left:${q[0].toFixed(0)}px;top:${q[1].toFixed(0)}px;transform:translate(-50%,-100%);white-space:nowrap;font:${it.gear ? 700 : 500} ${it.gear ? 13 : 11}px system-ui;padding:3px 8px;border-radius:9px;background:${sel ? 'rgba(232,176,74,.95)' : it.gear ? 'rgba(20,30,20,.72)' : 'rgba(0,0,0,.45)'};color:${sel ? '#2a1a0a' : '#fff'}">${it.label}${sel ? ' ✓' : ''}</div>`;
+        html += `<div data-item="${it.id}" style="position:absolute;left:${q[0].toFixed(0)}px;top:${q[1].toFixed(0)}px;transform:translate(-50%,-100%);white-space:nowrap;font:${it.gear ? 700 : 500} ${it.gear ? 13 : 11}px system-ui;padding:3px 8px;border-radius:9px;background:${sel ? 'rgba(232,176,74,.95)' : it.gear ? 'rgba(20,30,20,.72)' : 'rgba(0,0,0,.45)'};color:${sel ? '#2a1a0a' : '#fff'}">${it.label}${sel ? ' ✓' : ''}</div>`;
       }
       $('br-labels').innerHTML = html;
     }
-    return { open, close, frame, shoot(film, dt, w, h, Tm) { frame(dt, w, h, Tm, film); }, dispose() { ui.remove(); }, get active() { return st.active; }, st };
+    return { open, close, frame, look, shoot(film, dt, w, h, Tm) { frame(dt, w, h, Tm, film); }, dispose() { ui.remove(); }, get active() { return st.active; }, st };
   }
   return { create };
 })();
