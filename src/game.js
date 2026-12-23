@@ -571,6 +571,12 @@
     ...guideTips,
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
+    // trees, parked cars, props and the farmers' tractors stop it
+    pushOut: (x, z) => {
+      [x, z] = collideTrees(x, z, 0.3);
+      if (FARMX) [x, z] = FARMX.pushOut(x, z, hAt(x, z));
+      return POLICE.collide(x, z);
+    },
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
@@ -1615,7 +1621,7 @@
     const P = [nx, nz];
 
     // Tree trunk collisions
-    if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
+    if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz, elk.y);
     if (BAYX) [nx, nz] = BAYX.pushOut(nx, nz, elk.y);
     const trP = collideTrees(nx, nz, 0.55);
     nx = trP[0]; nz = trP[1];
@@ -1962,7 +1968,11 @@
   function startMultiplayer(connect = NET.enabled) {
     const name = currentName();
     if (mpRow.style.display !== 'none') {
-      try { localStorage.setItem('elkName', mpName.value.trim()); } catch (e) {}
+      try {
+        const typed = mpName.value.trim();
+        if (typed !== localStorage.getItem('elkName')) localStorage.removeItem('elkScoreName');   // a new elk: suggest its name on the score card
+        localStorage.setItem('elkName', typed);
+      } catch (e) {}
     }
     SAVE.setName(name, connect);
     mpSaveT = performance.now();
@@ -2369,7 +2379,7 @@
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
   const guideAvailable = () => session.live && !ENG.contextLost() && !chatOpen && !activities.current() && !CHOICES.asking &&
-    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
+    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting && !SVX?.resultOpen;
   // the big map is open whenever the guide could be, and while picking kantareller, where it shows the clusters left
   const mapAvailable = () => guideAvailable() || (session.live && !ENG.contextLost() && !chatOpen && !CHOICES.asking && activities.allowsMap());
   let guideFromPause = false;
@@ -2441,11 +2451,12 @@
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !session.paused) {
+      const canRide = session.live && !BARNX?.aboard && !BOATX?.aboard;   // not while it drives something else
       TRAFFIC.tick(dt);
-      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
+      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, BARNX?.aboard ? Math.abs(BARNX.tractor.v) : elk.sp || 0, BARNX?.aboard ? 'tractor' : 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
-      wagon.update(moves, session.live, dt);
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), canRide ? elk : null);
+      wagon.update(moves, canRide, dt);
       if (wagon.riding) markDone('wagon');
     }
     // the island is built round the elk, or a little ahead of the film's camera
@@ -2466,6 +2477,7 @@
     }
     const on = BARNX?.aboard ? 'tractor' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
     if (keysBar.dataset.on !== on) keysBar.dataset.on = on;
+    document.body.classList.toggle('picking', !!SVX?.active);   // Esc ends the contest, and "Att göra" waits until after it
     if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
       const wasAboard = BARNX.aboard;
@@ -2579,6 +2591,7 @@
       ENG.endShadow();
     }
 
+    const insideHouse = !film && camera.inside(eye);
     ENG.beginFrame(w, h, eye, tgt, T, {
       elkPos: film ? [elk.x, elk.y + 2.35, elk.z] : tgt,
       fov: film?.fov, sunDir: film?.sun, fogColor: film?.sun && film.haze,
@@ -2618,13 +2631,15 @@
     // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
     if (STR) {
       STR.drawTerrain(eye, false);
-      STR.drawStatic(eye, false);
+      STR.drawStatic(eye, false, null, insideHouse && eye);
     } else {
       ENG.draw(terrainMesh, M4.id(), 1);
       ENG.draw(models.roadsMesh, M4.id(), 0);
       ENG.draw(models.buildingsMesh, M4.id(), 0);
     }
+    ENG.setSeeThrough(insideHouse && eye);
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    ENG.setSeeThrough(false);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
     if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
@@ -2633,17 +2648,23 @@
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     drawMoored(eye);
+    ENG.setSeeThrough(insideHouse && eye);
     if (BARNX) BARNX.draw(eye, false);
     if (NIGHTX) NIGHTX.draw(eye, false);
+    ENG.setSeeThrough(false);
     if (FAMX) FAMX.draw(eye, false);
     if (SVX) SVX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
+      ENG.setSeeThrough(insideHouse && eye);
       ENG.draw(island.landmarksMesh, M4.id(), 0);
+      ENG.setSeeThrough(false);
       ENG.setFog(FOG0, FOG1);
     }
     if (FERRYRUN) FERRYRUN.draw();
+    ENG.setSeeThrough(insideHouse && eye);
     if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
+    ENG.setSeeThrough(false);
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const yaw = film ? Math.atan2(eye[0] - tgt[0], eye[2] - tgt[2]) : camera.yaw;

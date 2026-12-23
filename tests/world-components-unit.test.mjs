@@ -48,7 +48,7 @@ test('camera pulls in at a trunk and eases back even under a fixed view', () => 
   close(view.compute(0).eye[2], 5.2 + (14 - 5.2) * 0.45);
 });
 
-test('camera stays outside a wall right behind the elk and looks down from above instead', () => {
+test('a wall right behind the elk neither brings the camera right up to it nor lifts it above the roof', () => {
   const elk = { x: 0, y: 0, z: 0, h: -Math.PI, sp: 0 };
   const wall = 1.8;   // metres behind the elk
   const view = createCamera({ elk, trees: new Map(), hAt: () => 0, buildings: ['house'], landmarks: [],
@@ -56,8 +56,14 @@ test('camera stays outside a wall right behind the elk and looks down from above
   view.set({ yaw: 0, pitch: 0.28, dist: 10.5 });
   let r;
   for (let i = 0; i < 120; i++) r = view.compute(1 / 60);
-  assert.ok(r.eye[2] < wall - 0.2, `the camera is ${r.eye[2].toFixed(2)} m back, the wall at ${wall} m`);
-  assert.ok(Math.hypot(...r.eye.map((v, i) => v - r.tgt[i])) > 2.6, 'far enough away to see the elk');
+  const [x, y, z] = r.eye.map((v, i) => v - r.tgt[i]);
+  assert.ok(Math.hypot(x, y, z) > 4.4, 'far enough away to see the elk');
+  assert.ok(Math.abs(Math.asin(y / Math.hypot(x, y, z)) - 0.28) < 0.01, 'at the angle the player chose');
+  assert.equal(view.inside(r.eye), true, 'and the game knows that it has to cut the house away');
+  elk.z = -6;
+  for (let i = 0; i < 240; i++) r = view.compute(1 / 60);
+  assert.ok(r.eye[2] < wall - 0.2, 'with more room the camera stops at the wall');
+  assert.equal(view.inside(r.eye), false);
 });
 
 test('touch follow waits after a drag then takes the short turn across zero', () => {
@@ -158,4 +164,21 @@ test('shadow and color passes reuse a pose, switching to the helm invalidates it
   assert.deepEqual(draws[2], ['helm', [-0.62], [0, -1.45, 0.82], [1.55, 1.55, 1.55]]);
   draw.drawElk();
   assert.equal(skins.length, 3);
+});
+
+test('the wheels of tractors and hay wagons have both their sides', () => {
+  const source = ['engine', 'farm'].map(f => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const meshes = [];
+  const FARM = runInNewContext(`${source}\nFARM`, {});
+  FARM.create({ MAT: { WOOD: 1 }, mesh: g => { meshes.push(g.d); return {}; } }, {}, () => 0);
+  assert.equal(meshes.length, 2);
+  for (const d of meshes) {
+    // In a closed shape the sides facing left and right are equally large
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 33) {
+      const [ay, az, by, bz, cy, cz] = [d[i + 1], d[i + 2], d[i + 12], d[i + 13], d[i + 23], d[i + 24]];
+      sum += ((by - ay) * (cz - az) - (bz - az) * (cy - ay)) / 2;
+    }
+    assert.ok(Math.abs(sum) < 1e-6, `${Math.abs(sum).toFixed(1)} m² missing`);
+  }
 });
