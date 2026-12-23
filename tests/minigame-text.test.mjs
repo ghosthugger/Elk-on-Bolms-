@@ -50,6 +50,9 @@ test('minigame text: casino copy, birds score line & z-order, and race arrow z-o
       warn: +getComputedStyle(document.getElementById('warn-stack')).zIndex,
       birds: +getComputedStyle(document.getElementById('birds')).zIndex,
     }));
+    // Urban's line stands in the contest's own row, clear of the bird; the game's own messages would cover it on a phone
+    const line = await g.page.evaluate(() => ({ own: document.getElementById('bd-msg').textContent, msg: document.getElementById('msg').classList.contains('on') && document.getElementById('msg').textContent }));
+    assert.match(line.own, /Ut på altanen/); assert.ok(!/Ut på altanen/.test(line.msg));
     assert.ok(zBirds.warn > zBirds.birds, `the message stack (z ${zBirds.warn}) must paint above the birds view (z ${zBirds.birds})`);
     await g.page.waitForFunction(() => document.getElementById('bd-round') && document.getElementById('bd-round').textContent, null, { timeout: 20000 });
     const headRound1 = await g.page.evaluate(() => document.getElementById('bd-round').parentElement.textContent.trim());
@@ -105,6 +108,18 @@ test('minigame text: casino copy, birds score line & z-order, and race arrow z-o
       assert.ok(Math.abs(lay.cy - vp.height * 0.42) < 1, `${vp.width}x${vp.height}: mask cy updates on resize`);
       assert.equal(lay.minimapVisible, false, `${vp.width}x${vp.height}: minimap hidden during contest`);
     }
+    for (const vp of [{ width: 390, height: 760 }, { width: 740, height: 360 }]) {
+      await g.page.setViewportSize(vp);
+      await g.page.waitForFunction(w => window.__birds.st.cx === w / 2, vp.width);
+      const free = await g.page.evaluate(() => {
+        const m = document.getElementById('bd-msg'), was = [m.style.display, m.innerHTML], { st } = window.__birds;
+        m.style.display = 'block'; m.innerHTML = 'Urban: "Ut på altanen med handkikaren! Först att säga rätt art får poängen."';
+        const gap = st.cy - m.getBoundingClientRect().bottom;
+        [m.style.display, m.innerHTML] = was;
+        return gap / st.viewR;
+      });
+      assert.ok(free > 0.45, `${vp.width}x${vp.height}: the message reaches down to ${free.toFixed(2)} of the view`);
+    }
     await g.page.setViewportSize(origVp);
     await g.page.evaluate(() => document.getElementById('bd-quit')?.click());
     await g.step(2);
@@ -118,6 +133,14 @@ test('minigame text: casino copy, birds score line & z-order, and race arrow z-o
     assert.ok(zRace.warn > zRace.race, `the message stack (z ${zRace.warn}) must paint above the race HUD (z ${zRace.race})`);
     // the message hides after 6 real seconds, which a slow machine can use up before it gets here; the text stays
     assert.match(await g.page.textContent('#msg'), /Följ bojarna/, 'the race intro message was shown');
+    // At the finish the card has the news, and no message covers the time on it
+    const goal = await g.page.evaluate(() => {
+      const r = window.__race, [x, z] = r.GATES[0];
+      Object.assign(r.race, { started: true, gate: 0, time: 200 }); Object.assign(r.state, { x, z });
+      window.__test.step(2, 1 / 60, true);
+      return { panel: document.getElementById('rh-panel').innerText, msg: document.getElementById('msg').textContent };
+    });
+    assert.match(goal.panel, /Målgång![\s\S]*Tid 3:20/); assert.ok(!/Målgång/.test(goal.msg));
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });

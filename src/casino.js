@@ -54,7 +54,7 @@ const CASINO = (() => {
   // place: { night, stable(rules) builds the 3D room, skipDraw() } - left out when only the rules are tested
   function create(door, askStart, onExit, onWin, onEnter, place = {}) {
     const { night } = place;
-    let stage = null, music = null;
+    let stage = null, music = null, shown = null;
     const root = document.createElement('div');
     root.id = 'casino';
     root.dataset.ckScope = '';
@@ -97,6 +97,11 @@ const CASINO = (() => {
       @media(max-height:680px){#casino .playing-card{width:34px;height:42px}#casino nav{gap:7px}}
       @media(max-width:600px){#casino .layout{display:block}#casino canvas{width:min(100%,34vh)}
         #casino .menu button{padding:5px;font-size:15px}#casino header{font-size:14px}}
+      /* a phone held sideways: the panel is wide and low, and may cover all but the header */
+      @media(max-height:480px){#casino section,#casino section.tall{max-height:calc(100% - 66px);width:min(96%,820px);padding:4px 12px 6px;line-height:1.25}
+        #casino h2{font-size:17px;margin:0 0 2px}#casino p{margin:2px 0;font-size:14px}#casino nav{gap:6px;margin:4px auto 2px}
+        #casino section button,#casino select{min-height:38px;padding:4px 10px;font-size:14px}
+        #casino .menu,#casino .hall{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none}}
     </style><div class="view"></div><header><button>⟵ Tillbaka till Bolmsö</button><strong></strong></header><section></section>`;
     document.body.appendChild(root);
     const panel = root.querySelector('section'), balance = root.querySelector('strong');
@@ -170,9 +175,11 @@ const CASINO = (() => {
     function money() { balance.textContent = treebux + ' Treebux'; }
     function show(title, content) {
       money();
+      const scroll = shown === tab ? panel.scrollTop : 0;   // an action in the same game keeps your place
+      shown = tab;
       panel.innerHTML = '<h2>' + title + '</h2>' + content;
       panel.className = tab === 'darts' ? 'tall' : '';
-      panel.scrollTop = 0;
+      panel.scrollTop = scroll;
       stage?.show({ roulette: 'wheel', poker: 'cards', darts: 'darts', heist: 'safe' }[tab] || 'hall');
     }
     function button(label, fn, cls = '', disabled = false) {

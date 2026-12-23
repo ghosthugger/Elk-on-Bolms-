@@ -476,7 +476,7 @@ const RACE = (() => {
 </div>
 <div class="keys">W/S båda gasreglagen · Q/Z babord · E/C styrbord · A/D ratten · X neutral · akta änderna!</div>
 <div class="big" id="rh-big"></div>
-<div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2><div id="rh-res"></div><button id="rh-again">Kör igen</button><button class="sec" id="rh-home2">Tillbaka till Bolmsö</button></div>`;
+<div class="panel" id="rh-panel"><h2 style="margin:0 0 6px">Målgång!</h2>Snyggt kört, kapten älg!<div id="rh-res"></div><button id="rh-again">Kör igen</button><button class="sec" id="rh-home2">Tillbaka till Bolmsö</button></div>`;
     document.body.appendChild(hud);
     // the help bar describes the controls this screen actually has
     if (matchMedia('(pointer:coarse)').matches)
@@ -787,7 +787,6 @@ const RACE = (() => {
           st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
           $('rh-res').innerHTML = `Tid <b>${fmt(st.time)}</b><br>${rec ? 'Nytt personligt rekord!' : 'Bästa tid ' + fmt(best)}<br><small>${st.ducks ? 'Störda fåglar: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'Inga störda fåglar. Snällt kört!'}</small>`;
           $('rh-panel').style.display = 'block';
-          say('Målgång! Snyggt kört, kapten älg!', 3000);
         } else {
           st.gate = (st.gate + 1) % GATES.length;
           say(st.gate === 0 ? 'Sista porten klar, nu mot mål!' : 'Port ' + (st.gate - 1) + ' av ' + (GATES.length - 1) + '!', 1400);

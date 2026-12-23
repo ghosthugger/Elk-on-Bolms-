@@ -22,6 +22,15 @@ function createMinimap({
       // in the way of every label: the elk, the apples, and the zoom buttons and the scale bar of the big map
       MAP_LABELS.marker(round, ex, ey, 11 * k);
       for (const a of APPLES) if (!a.got) MAP_LABELS.marker(round, ...P(a.x, a.z), 5);
+      // ...and the icons of the places, before any name is written
+      if (corB) MAP_LABELS.marker(round, ...P(COR_AT.x, COR_AT.z), 7 * k);
+      if (TANNX) MAP_LABELS.marker(round, ...P(TANNX.at[0], TANNX.at[1]), 5.5 * k);
+      if (FERRYRUN) MAP_LABELS.marker(round, ...P(FERRYRUN.st.x, FERRYRUN.st.z), 6 * k);
+      if (SVX) MAP_LABELS.marker(round, ...P(SVX.START.x, SVX.START.z), 6);
+      if (BDX && TERRACE_INFO) MAP_LABELS.marker(round, ...P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]), 5 * k);
+      if (SBX && H10) MAP_LABELS.marker(round, ...P(H10.x, H10.z), 7 * k);
+      if (BARNX && BARNX.casinoDoor) MAP_LABELS.marker(round, ...P(BARNX.casinoDoor.x, BARNX.casinoDoor.z), 5 * k);
+      for (const s of SANCTUARIES) MAP_LABELS.marker(round, ...P(s.x, s.z), mmBig ? 7.7 : 6.3);
       if (mmBig) {
         for (const b of mmButtons()) MAP_LABELS.marker(round, b.x, b.y, b.r + 2);
         MAP_LABELS.marker(round, 70, H - 10, 72);
@@ -35,7 +44,6 @@ function createMinimap({
         mx.fillStyle = '#fff'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.ellipse(cx, cy, 6 * k, 2.6 * k, 0, 0, 7); mx.fill(); mx.stroke();
         if (labels) {
-          MAP_LABELS.marker(labels, cx, cy, 7 * k);
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'Coronetracet', cx, cy, labels);
           if (p) { mx.fillStyle = '#fff'; mx.fillText('Coronetracet', p.x, p.y); }
@@ -46,7 +54,6 @@ function createMinimap({
         mx.fillStyle = '#e3000b'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(tx2, ty2, 4.5 * k, 0, 7); mx.fill(); mx.stroke();
         if (labels) {
-          MAP_LABELS.marker(labels, tx2, ty2, 5.5 * k);
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'ICA To Go · Qstar', tx2, ty2, labels);
           if (p) { mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', p.x, p.y); }
@@ -57,7 +64,6 @@ function createMinimap({
         mx.fillStyle = '#f2c21c'; mx.strokeStyle = '#123'; mx.lineWidth = 1.5 * k;
         mx.fillRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k); mx.strokeRect(fx2 - 4 * k, fy2 - 4 * k, 8 * k, 8 * k);
         if (labels) {
-          MAP_LABELS.marker(labels, fx2, fy2, 6 * k);
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'Färjan Bolmsöleden', fx2, fy2, labels);
           if (p) { mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', p.x, p.y); }
@@ -67,19 +73,16 @@ function createMinimap({
         const [bx, by] = P(TERRACE_INFO.door[0], TERRACE_INFO.door[1]);
         mx.fillStyle = '#3f7a4a'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(bx, by, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        MAP_LABELS.marker(round, bx, by, 5 * k);
       }
       if (SBX && H10) {
         const [hx, hy] = P(H10.x, H10.z);
         mx.fillStyle = '#fff'; mx.strokeStyle = '#c62828'; mx.lineWidth = 1.5 * k;
         mx.fillRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k); mx.strokeRect(hx - 4 * k, hy - 5.5 * k, 8 * k, 11 * k);
-        MAP_LABELS.marker(round, hx, hy, 7 * k);
       }
       if (BARNX && BARNX.casinoDoor) {
         const [cx, cy] = P(BARNX.casinoDoor.x, BARNX.casinoDoor.z);
         mx.fillStyle = '#e6b968'; mx.strokeStyle = '#144c3a'; mx.lineWidth = 1.5 * k;
         mx.beginPath(); mx.arc(cx, cy, 4 * k, 0, 7); mx.fill(); mx.stroke();
-        MAP_LABELS.marker(round, cx, cy, 5 * k);
       }
     } else {
       mx.drawImage(mapImg, 0, 0, W, H);
@@ -151,7 +154,6 @@ function createMinimap({
       mx.fill();
       mx.stroke();
       if (labels) {
-        MAP_LABELS.marker(labels, sx, sy, r + 1.5);
         mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
         const p = MAP_LABELS.place(mx, 'Skeppsättning', sx, sy, labels);
         if (p) { mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', p.x, p.y); }

@@ -210,9 +210,9 @@ const BIRDS = (() => {
         <svg id="bd-mask" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></svg>
         <div style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px">
           <button id="bd-quit" style="font:600 13px system-ui;padding:8px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff">⟵ Tillbaka till Bolmsö</button>
-          <div style="margin-left:auto;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
+          <div style="margin-left:auto;order:1;background:rgba(0,0,0,.6);border-radius:12px;padding:6px 12px;font:700 14px system-ui;white-space:nowrap">
             <span id="bd-round"></span>Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
-          <div id="bd-msg" style="flex-basis:100%;background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;text-align:center;display:none"></div>
+          <div id="bd-msg" style="background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;text-align:center;display:none"></div>
         </div>
         <div style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:496px;margin:0 auto;display:grid;gap:8px">
           <div id="bd-credit" style="text-align:center;font:10px system-ui;opacity:.65"></div>
@@ -222,7 +222,7 @@ const BIRDS = (() => {
       root.querySelector('#bd-quit').addEventListener('click', exit);
       drawMask();
       if (o.onTerrace) o.onTerrace();
-      say(`Urban: "Ut på altanen med ${st.gear.n.split(' ')[0].toLowerCase()}n! Först att säga rätt art får poängen."`, 3500);
+      msg(`Urban: "Ut på altanen med ${st.gear.n.split(' ')[0].toLowerCase()}n! Först att säga rätt art får poängen."`, 3500);
       nextRound(1.8);
     }
     function drawMask() {

@@ -147,6 +147,24 @@ test('maps: place names are written sharp at any zoom and never on top of each o
   }
 });
 
+test('maps: no name is written over the icon of a place', () => {
+  const places = { COR_AT: { x: -200, z: -200 }, ferry: { x: 120, z: 200 }, shop: { x: 160, z: -160 }, stones: { x: -120, z: 260 } };
+  const names = Object.values(places).map((p, i) => ({ n: 'Namnet' + i, ...p, t: 'TRAKTTX' }));
+  for (const [big, clientWidth] of [[true, 300], [false, 100]]) {
+    const { drawn } = drawTestMap({ big, clientWidth, names, corB: true, COR_AT: places.COR_AT, FERRYRUN: { st: places.ferry },
+      TANNX: { at: [places.shop.x, places.shop.z] }, SANCTUARIES: [places.stones] });
+    const k = 300 / clientWidth, at = v => 150 + v / 3;
+    for (const d of drawn) for (const [id, p] of Object.entries(places))
+      assert.ok(!hit(boxOf(d), [at(p.x) - 4 * k, at(p.z) - 2 * k, at(p.x) + 4 * k, at(p.z) + 2 * k]), `${d.text} covers ${id} on the ${big ? 'big' : 'small'} map`);
+  }
+});
+
+test('labels: a click on a name finds the icon it belongs to', () => {
+  const ctx = MAP_LABELS.open(200, 300, 1), p = place(ctx, 'Coronetracet', 50, 50);
+  assert.deepEqual({ ...MAP_LABELS.hit(ctx, p.x + 40, p.y).at }, { x: 50, y: 50 });
+  assert.equal(MAP_LABELS.hit(ctx, p.x + 40, p.y + 30), null);
+});
+
 test('minimap: the arrow labels at the edge keep off the elk, each other and the place names', () => {
   const { drawn } = drawTestMap({
     big: false, clientWidth: 100, H: 480, names: [{ n: 'Hjärtstorp', x: -250, z: 60, t: 'TRAKTTX' }],

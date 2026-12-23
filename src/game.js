@@ -2844,6 +2844,12 @@
 
   if (TEST.on) {
     let clock = 0;
+    // The minigames move and draw in one go. In a step without a picture their WebGL calls do nothing: software WebGL
+    // needs seconds for every frame of the race on a slow machine.
+    const gl = cv.getContext('webgl2');
+    function hide(on) {
+      for (const k of ['clear', 'drawArrays', 'drawArraysInstanced']) if (on) gl[k] = () => {}; else delete gl[k];
+    }
     window.__test = {
       // Run n frames of dt seconds each; only the last one is drawn, and only if draw is true
       step(n = 1, dt = 1 / 60, draw = false) {
@@ -2852,10 +2858,11 @@
         try {
           for (let i = 0; i < n; i++) {
             TEST.noDraw = !(draw && i === n - 1);
+            hide(TEST.noDraw);
             clock += dt * 1000;
             frame(clock);
           }
-        } finally { TEST.inStep = false; TEST.noDraw = false; }
+        } finally { TEST.inStep = false; TEST.noDraw = false; hide(false); }
       },
       // Start a new run the way "Spela igen" does, without reloading the page
       restart() { resetGame(false); TEST.why.length = 0; },
