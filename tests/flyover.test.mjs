@@ -199,10 +199,28 @@ test('the camera flies clear of walls, trees and roofs', async () => {
           for (const f of [0, 0.25, 0.5]) if (!F.clear(eye[0] + (tgt[0] - eye[0]) * f, eye[2] + (tgt[2] - eye[2]) * f, f ? 0.8 : 1.5)) { bad.push(`start ${k}, ${(s / 2).toFixed(1)} s`); break; }
         }
       }
+      // and never through another tractor: take the first start again, with one coming towards the tractor that was filmed
+      const T = F.wagons();
+      let close = Infinity;
+      for (const away of [60, 130, 200]) {
+        T.forEach((t, i) => { t.d = 300 + ((i * 2310) % 11000); t.dir = i % 2 ? 1 : -1; t.wait = t.lane = 0; });
+        F.stop(); F.start({ download: false }); F.seek('wagon');
+        const { tgt } = F.update(0, 0), v = T.reduce((a, b) => Math.hypot(a.x - tgt[0], a.z - tgt[2]) < Math.hypot(b.x - tgt[0], b.z - tgt[2]) ? a : b);
+        const o = T.find(t => t !== v);
+        F.stop();
+        Object.assign(o, { d: v.d + v.dir * away, dir: -v.dir });
+        F.start({ download: false }); F.seek('wagon');
+        for (let s = 0; s < 135; s++) {
+          __test.step(1, 0.05);
+          const { eye } = F.update(0, 0);
+          for (const t of T) for (const [x, z] of [[t.x, t.z], [t.wx, t.wz]]) close = Math.min(close, Math.hypot(x - eye[0], z - eye[2]));
+        }
+      }
       F.stop();
-      return { bad, n };
+      return { bad, n, close };
     });
     assert.ok(w.bad.length < w.n * 0.02, `something is in the way in ${w.bad.length} of ${w.n} pictures of the hay wagon, for example ${w.bad.slice(0, 5)}`);
+    assert.ok(w.close > 3, `the camera comes ${w.close.toFixed(1)} m from the middle of a tractor or wagon`);
     assert.deepEqual(real(g.errors), []);
   } finally { await g.close(); }
 });

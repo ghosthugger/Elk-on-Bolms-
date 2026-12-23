@@ -57,9 +57,18 @@ const FLYOVER = (() => {
     }
 
     // The hay wagon's shot flies backwards along the road in front of the tractor, where no trees or houses stand. It takes
-    // the tractor with the clearest road for the next seven seconds.
+    // the tractor with the clearest road for the next seven seconds, and one that meets no other tractor there.
+    const wagonLead = f => mix(24, 10, f);   // how many metres in front of the tractor the camera is
     function wagonPick() {
-      const free = v => [0, 20, 40, 60, 80, 100, 120, 140].filter(m => w.clear(...w.road(v, m), 3)).length - (v.wait > 0 ? 4 : 0);
+      const meets = (v, o) => {
+        for (let t = 0; t <= 7; t += 0.25) {
+          const [x, z] = w.road(v, wagonLead(smooth(t / 7)), t), [ox, oz] = w.road(o, -3, t);   // -3: between tractor and wagon
+          if (Math.hypot(x - ox, z - oz) < 14) return true;
+        }
+        return false;
+      };
+      const free = v => [0, 20, 40, 60, 80, 100, 120, 140].filter(m => w.clear(...w.road(v, m), 3)).length - (v.wait > 0 ? 4 : 0) -
+        (w.wagons().some(o => o !== v && meets(v, o)) ? 9 : 0);
       return w.wagons().map(v => [v, free(v)]).reduce((best, v) => v[1] > best[1] ? v : best)[0];
     }
 
@@ -109,7 +118,7 @@ const FLYOVER = (() => {
       { id: 'wagon', title: ['Åk med på hövagnen', 'Tio traktorer kör runt på ön'], len: 7, cut: 'black',
         path(t) {
           const v = film.wagon ??= wagonPick(), f = smooth(t / 7), a = v.h + Math.PI / 2, s = mix(1, 3, f);
-          const [x, z] = w.road(v, mix(24, 10, f));
+          const [x, z] = w.road(v, wagonLead(f));
           return [up(x + Math.sin(a) * s, z + Math.cos(a) * s, mix(6, 3, f)), up(v.x, v.z, 1.5)];
         } },
       { id: 'tannaker', title: ['Tannåker', 'Över broarna till ICA To Go'], len: 7, cut: 'black', keys: [
