@@ -134,6 +134,7 @@ test('mountain biking: Oskar fits in the car, the messages keep apart, the pump 
   assert.equal(pump.holes, 0, `${pump.holes} of ${pump.n} places have no ground, for example ${JSON.stringify(pump.some)}`);
   for (const l of pump.lean) assert.ok(Math.abs(l.slope) > 0.2 && Math.abs(l.tilt - l.slope) < 0.12, `the curve slopes ${l.slope.toFixed(2)}, the board ${l.tilt?.toFixed(2)}`);
   await run(() => __mtb.exit());
+  await g.until(s => !s.minigame, 'the drive home');
 });
 
 test('Coronet race: red buoys to port, no old wake in a new race, and a Santa belt clear of the lettering', async () => {
