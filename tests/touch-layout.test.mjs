@@ -174,6 +174,25 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
     await g.page.evaluate(() => document.body.classList.add('touch'));
     await g.page.setViewportSize({ width: 390, height: 760 }); await g.step(2, 1 / 60, true);
     assert.deepEqual((await clear()).filter(s => s.startsWith('warn')), [], 'upright');
+    // With a KAOS score and the police after the elk, everything beside and above the map keeps apart and on one line
+    for (const [width, height, touch] of [[568, 320, 1], [667, 375, 1], [740, 360, 1], [844, 390, 1], [960, 540, 0], [1280, 600, 0]]) {
+      await g.page.evaluate(t => document.body.classList.toggle('touch', !!t), touch);
+      await g.page.setViewportSize({ width, height }); await g.step(2, 1 / 60, true);
+      const crowded = await g.page.evaluate(() => {
+        const $ = id => document.getElementById(id), was = [$('chaos-val').textContent, $('tm').textContent, $('chase-lbl').textContent];
+        $('chaos-pill').classList.add('on'); $('chase-status').className = 'on evading';
+        $('chaos-val').textContent = '1250'; $('tm').textContent = '62:15'; $('chase-lbl').textContent = 'GRANNARNA HÅLLER UTKIK…';
+        const parts = ['.hud', '#chaos-pill', '.bars', '#guide-btn', '#stars', '#chase-status', '#mm'].map(s => [s, document.querySelector(s).getBoundingClientRect()]), out = [];
+        parts.forEach(([s, a], i) => {
+          if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${s} outside the screen`);
+          if (s !== '.bars' && s !== '#mm' && a.height > 44) out.push(`${s} is ${Math.round(a.height)} px high`);
+          for (const [q, b] of parts.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${s} on ${q}`);
+        });
+        return { out, undo: (() => { $('chaos-pill').classList.remove('on'); $('chase-status').className = ''; [$('chaos-val').textContent, $('tm').textContent, $('chase-lbl').textContent] = was; })() };
+      });
+      assert.deepEqual(crowded.out, [], `${width}x${height}`);
+    }
+    await g.page.evaluate(() => document.body.classList.add('touch'));
     await g.page.setViewportSize(vp); await g.step(2, 1 / 60, true);
     assert.ok(map.h > 300 && map.w > 460, `the big map is ${Math.round(map.w)}x${Math.round(map.h)} on ${vp.width}x${vp.height}`);
     assert.ok(map.x >= 0 && map.y >= 0 && map.x + map.w <= vp.width && map.y + map.h <= vp.height, 'and inside the screen');
