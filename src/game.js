@@ -655,13 +655,13 @@
   }) : null;
   window.__birds = BDX;
   function tractorMove(dt) {
-    let fwd = jz, turn = jx;
+    let fwd = jz + PADX.y + PADX.rt - PADX.lt, turn = jx + PADX.x;
     if (K.KeyW || K.ArrowUp) fwd += 1;
     if (K.KeyS || K.ArrowDown) fwd -= 1;
     if (K.KeyA || K.ArrowLeft) turn -= 1;
     if (K.KeyD || K.ArrowRight) turn += 1;
     fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
-    const fast = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
+    const fast = !!(K.ShiftLeft || K.ShiftRight || PADX.fast || (joy && Math.hypot(jx, jz) > 0.78));
     const r = BARNX.drive(dt, fwd, turn, fast);
     camera.rotate(r.dh);
     const st = BARNX.seat();
@@ -674,13 +674,13 @@
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
   function boatMove(dt) {
-    let fwd = jz, turn = jx;
+    let fwd = jz + PADX.y + PADX.rt - PADX.lt, turn = jx + PADX.x;
     if (K.KeyW || K.ArrowUp) fwd += 1;
     if (K.KeyS || K.ArrowDown) fwd -= 1;
     if (K.KeyA || K.ArrowLeft) turn -= 1;
     if (K.KeyD || K.ArrowRight) turn += 1;
     fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
-    const motor = !!(K.ShiftLeft || K.ShiftRight || (joy && Math.hypot(jx, jz) > 0.78));
+    const motor = !!(K.ShiftLeft || K.ShiftRight || PADX.fast || (joy && Math.hypot(jx, jz) > 0.78));
     const r = BOATX.drive(dt, fwd, turn, motor);
     camera.rotate(r.dh);
     const st = BOATX.seat();
@@ -942,13 +942,43 @@
   const endCard = document.getElementById('end-card');
   const mm = document.getElementById('mm');
   const mx = mm.getContext('2d');
+  const K = {};   // the keys that are held down
   let isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && (navigator.maxTouchPoints || 0) > 0);
-  // The pause menu is shared by desktop and touch: on a phone there is no mouse pointer to free
+  // A gamepad, such as the Steam Deck's own controls (src/gamepad.js)
+  const PADX = createGamepad({
+    keys: K, map: { pan: panMap, zoom: mmZoomBy, pick: () => pickOnMap(mm.width / 2, mm.height / 2, 30 * mmK()), home() { mmCenter = null; } },
+    mode() {
+      if (FILM.active) return 'film';
+      if (mmBig) return 'map';
+      const id = activities.current()?.id;
+      if (id && id !== 'svamp') return id;
+      if (!session.playing) return '';
+      return id === 'svamp' ? 'picking' : keysBar.dataset.on;
+    },
+    // degrees per second rather than pixels: the camera turns 150 a second with the stick right out
+    camera(x, y) { if (x || y) camera.look(x * 1100, y * 750, mouseSens, false, performance.now()); },
+    look(x, y) {   // the rooms the player looks around in
+      const room = activities.current()?.id === 'casino' ? CASINOX : ROOMX?.active ? ROOMX.instance : null;
+      return !!room?.look(-x * 520, -y * 420);
+    },
+    film(play) { if (play) document.getElementById('film-play').click(); else FILM.stop(); },
+    jump: doJump, ram: doRam, bellow: doBellow, zoom: () => camera.cycleZoom(),
+    releaseMouse, wakeAudio: () => AUDIO.init(), onChange: describeControls,
+  });
+  // How to do something, for the controls the player is using
+  const how = (keyboard, touch, gamepad) => PADX.on ? gamepad : isTouch ? touch : keyboard;
+  // The pause menu is shared: on a phone there is no mouse pointer to free
+  function describeControls() {
+    const text = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    text('pause-note', how('Muspekaren är fri. Klicka på Fortsätt för att låsa musen och återvända till Bolmsö.',
+      'Tryck på Fortsätt för att återvända till Bolmsö.', 'Välj Fortsätt för att återvända till Bolmsö.'));
+    text('sens-label', how('Muskänslighet', 'Pekkänslighet', 'Kamerans känslighet'));
+    text('resume', how('Fortsätt och lås muspekaren', 'Fortsätt', 'Fortsätt'));
+    if (!session.started && !document.getElementById('go').disabled) text('go', how('Klicka för att börja och låsa muspekaren', 'Börja springa', 'Börja springa'));
+  }
   function applyTouchUI() {
     if (document.body && document.body.classList) document.body.classList.add('touch');
-    const pauseNote = document.getElementById('pause-note'), sensLabel = document.getElementById('sens-label');
-    if (pauseNote) pauseNote.textContent = 'Tryck på Fortsätt för att återvända till Bolmsö.';
-    if (sensLabel) sensLabel.textContent = 'Pekkänslighet';
+    describeControls();
   }
   function enableTouchMode() {
     if (!isTouch) {
@@ -956,7 +986,6 @@
       applyTouchUI();
     }
   }
-  if (isTouch) applyTouchUI();
 
   let msgTimer = 0;
   const keysBar = document.getElementById('keys-bar');
@@ -981,6 +1010,7 @@
     onPause: () => activities.cancelEntry(),
     onReset: () => activities.reset(),
   });
+  if (isTouch) applyTouchUI();
   let got = 0, runT = 0, lastSec = -1;
   const startScreen = createStartScreen({ session,
     status: () => 'Din runda är pausad med ' + got + ' av ' + APPLE_GOAL + ' äpplen.' });
@@ -1138,7 +1168,7 @@
     pauseOv.classList.remove('on');
     introOv.classList.remove('on');
     session.start();
-    say('Utforska Bollstad, ät äpplen eller klicka/tryck F för att ställa till kaos!', 3200);
+    say('Utforska Bollstad, ät äpplen eller ' + how('klicka/tryck F', 'tryck Stånga', 'stånga med X') + ' för att ställa till kaos!', 3200);
     if (lockNow) relockMouse();
   }
 
@@ -1197,7 +1227,6 @@
   }
 
   // ---------- Pointer Lock & Input Handling ----------
-  const K = {};
   let chatOpen = false, chatHadLock = false, voicePrompting = false;
   function clearKeys() { for (const k in K) K[k] = 0; }
 
@@ -1309,7 +1338,7 @@
   CHOICES.blocked = () => (session.paused && !SVX?.resultOpen) || chatOpen;
   // a choice made with the keyboard that leads back out into the world locks the mouse again for mouse look
   async function relockMouse() {
-    if (mmBig || isTouch || isLocked || !session.playing || chatOpen || inMinigameScreen()) return;
+    if (mmBig || isTouch || PADX.on || isLocked || !session.playing || chatOpen || inMinigameScreen()) return;
     if (!cv.requestPointerLock || !document.hasFocus()) return;
     try {
       await cv.requestPointerLock();
@@ -1456,6 +1485,12 @@
     if (b) { releaseMouse(); clearKeys(); }
     else { mmCenter = null; mmPtrs.clear(); }
   }
+  // Move the big map by a part of its own width
+  function panMap(dx, dz) {
+    const c = mmCenter || { x: elk.x, z: elk.z };
+    mmCenter = { x: c.x + dx * mmZoom, z: c.z + dz * mmZoom };
+  }
+  function pickOnMap(x, y, radius) { return GUIDE.hitMapLandmark(x, y, mapProjection(), radius); }
   function showMap(p) {
     setMapBig(true); mmZoom = 600; mmCenter = { x: p.x, z: p.z };
   }
@@ -1506,7 +1541,7 @@
     mmPtrs.delete(e.pointerId);
     if (mmBig && !mmPtrs.size && !mmMoved && e.type === 'pointerup') {
       const k = mmK();
-      if (!GUIDE.hitMapLandmark(e.offsetX * k, e.offsetY * mm.height / mm.clientHeight, mapProjection(), 22 * k)) setMapBig(false);
+      if (!pickOnMap(e.offsetX * k, e.offsetY * mm.height / mm.clientHeight, 22 * k)) setMapBig(false);
     }
     if (mmPtrs.size === 1) mmMoved = true;
   };
@@ -1536,9 +1571,8 @@
     if (isTouch) {
       try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
     } else relockMouse();
-    if (!resumed) say(isTouch
-      ? 'Ät ' + APPLE_GOAL + ' äpplen, eller tryck Stånga för att slå sönder saker och locka dit POLISEN!'
-      : 'Ät ' + APPLE_GOAL + ' äpplen, eller klicka/tryck F för att slå sönder saker och locka dit POLISEN!', 3500);
+    if (!resumed) say('Ät ' + APPLE_GOAL + ' äpplen, eller ' + how('klicka/tryck F', 'tryck Stånga', 'stånga med X') +
+      ' för att slå sönder saker och locka dit POLISEN!', 3500);
   });
 
   document.getElementById('resume').addEventListener('click', continueRun);
@@ -1598,7 +1632,7 @@
     // Passive slow health regen when not actively taking damage
     if (elk.hp > 0 && elk.hp < 100) elk.hp = Math.min(100, elk.hp + dt * 1.4);
 
-    let ix = jx, iz = jz;
+    let ix = jx + PADX.x, iz = jz + PADX.y;
     if (K.KeyW || K.ArrowUp) iz += 1;
     if (K.KeyS || K.ArrowDown) iz -= 1;
     if (K.KeyA || K.ArrowLeft) ix -= 1;
@@ -1607,10 +1641,11 @@
     if (rawLen > 1) { ix /= rawLen; iz /= rawLen; }
 
     // Gaits: walk (light stick push / Alt), trot (default long-distance pace, never tires),
-    // gallop (Shift / stick pushed far) which spends stamina. Running out leaves the elk winded
+    // gallop (Shift / R2 / touch stick pushed far) which spends stamina. Running out leaves the elk winded
     // until the bar has refilled to 30 %, so the sprint can't be feathered at zero.
     let mag = Math.min(1, Math.hypot(ix, iz));
-    const wantGallop = ((K.ShiftLeft || K.ShiftRight) && mag > 0.1) || (joy && mag > 0.78);
+    const wantGallop = ((K.ShiftLeft || K.ShiftRight || PADX.fast) && mag > 0.1) || (joy && mag > 0.78);
+    const light = joy ? 0.42 : PADX.x || PADX.y ? 0.6 : 0;   // a stick pushed less than this walks, the slower the lighter
     if (elk.winded && elk.stam >= 30) elk.winded = false;
     const canGallop = wantGallop && (elk.fikaT > 0 || (!elk.winded && elk.stam > 0)) && !elk.swim;
     let gait;
@@ -1621,7 +1656,7 @@
         if (elk.stam <= 0) { elk.winded = true; say('Andfådd! Trava för att hämta andan', 1600); }
       }
     } else {
-      const walking = joy ? mag < 0.42 : (K.AltLeft || K.AltRight);
+      const walking = light ? mag < light : (K.AltLeft || K.AltRight);
       gait = mag < 0.08 ? 'stand' : (walking ? 'walk' : 'trot');
       elk.stam = Math.min(100, elk.stam + dt * (gait === 'stand' ? 14 : gait === 'walk' ? 9 : 4));
     }
@@ -1644,7 +1679,7 @@
     const pathBoost = (surf === 'asphalt' || surf === 'gravel') ? 1.12 : 1.0;
 
     // Trot 7 m/s (25 km/h) can be held forever; gallop 17.3 m/s (62 km/h)
-    let target = gait === 'stand' ? 0 : gait === 'walk' ? (joy ? Math.max(1.2, mag / 0.42 * 4.2) : 3.6)
+    let target = gait === 'stand' ? 0 : gait === 'walk' ? (light ? Math.max(1.2, mag / light * 4.2) : 3.6)
       : gait === 'trot' ? 7.0 : 17.3;
     target *= pathBoost;
     if (elk.fikaT > 0) target *= 1.32;
@@ -1802,8 +1837,8 @@
       }
     }
 
-    // Gentle auto-follow camera ONLY on touch devices when not dragging (desktop pointer-lock stays fully under mouse control!)
-    if (isTouch && ml > 0.01 && !drag) camera.follow(dt, performance.now());
+    // Gentle auto-follow camera with touch and gamepad when not looking around (desktop pointer-lock stays fully under mouse control!)
+    if ((isTouch || PADX.on) && ml > 0.01 && !drag) camera.follow(dt, performance.now());
 
     function collectApple(ax, az, isYard, customQuip) {
       got = Math.min(APPLE_GOAL, got + 1);
@@ -2170,7 +2205,7 @@
         if (!res || !res.ok) {
           say((res && res.reason) || 'Kunde inte starta röstchatten.', 3200);
         } else {
-          say(isTouch
+          say(isTouch || PADX.on
             ? 'Röstchatt (beta) på! Hörs inom 85 m via servern. Hörlurar rekommenderas.'
             : 'Röstchatt (beta) på! Hörs inom 85 m via servern (tryck V för mikrofon av). Hörlurar rekommenderas.', 3400);
           appendChatMsg(null, 'Du gick med i röstchatten (beta, hörs inom 85 m via servern). Hörlurar rekommenderas mot eko.', 'sys');
@@ -2200,9 +2235,8 @@
       mpWelcomeShown = false;
     } else if (!mpWelcomeShown) {
       mpWelcomeShown = true;
-      appendChatMsg(null, isTouch
-        ? 'Ansluten till Bolmsö! Tryck Chatt eller Röst (beta).'
-        : 'Ansluten till Bolmsö! Tryck T för chatt eller V för röstchatt (beta).', 'sys');
+      appendChatMsg(null, 'Ansluten till Bolmsö! Tryck ' + how('T för chatt eller V för röstchatt (beta).', 'Chatt eller Röst (beta).',
+        'styrkorset nedåt för chatt eller uppåt för att se vilka som är här.'), 'sys');
     }
     if (!online && mpPill) { mpPill.style.display = 'none'; mpPillTxt = ''; }
   }
@@ -2339,7 +2373,7 @@
   }
   const RACEX = corB && typeof RACE !== 'undefined' ? deferredScene(() => RACE.create(ENG, {
     onComplete: ms => completed('race', ms),
-    skyMesh, waterMesh, models, say, K,
+    skyMesh, waterMesh, models, say, K, pad: PADX,
     audioIdle: dt => AUDIO.update(dt, { speed: 0, swim: false, nearestSirenDist: 999, sirenActive: false, heliDist: 999, heliActive: false, inForest: false }),
     drawElkSeated,
   })) : null;
@@ -2473,12 +2507,13 @@
 
   function frame(now) {
     if (TEST.manual && !TEST.inStep) return;   // a test has taken over the clock; drop the browser's pending frame
-    if (ENG.contextLost()) { t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
+    if (ENG.contextLost()) { PADX.poll(1 / 60); t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = frameTime.advance(rawDt);
     if (!session.paused || FILM.active) T += dt;
     netTick(dt);
+    PADX.poll(dt);
     if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
     const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
@@ -2514,9 +2549,10 @@
       BOATFETCHX?.update(dt, elk, NET.online);
       if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         markDone('boat'); MPSYNC.claimBoat();
-        say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : isTouch
-          ? 'Ombord på Titanic! Dra till vänster för att ro och styra, långt för elmotorn. Tryck Hoppa för att kliva ur.'
-          : 'Ombord på Titanic! W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.', 4500);
+        say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : 'Ombord på Titanic! ' + how(
+          'W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.',
+          'Dra till vänster för att ro och styra, långt för elmotorn. Tryck Hoppa för att kliva ur.',
+          'Ro och styr med vänster spak, håll R2 för elmotorn. Hoppa med A för att kliva ur.'), 4500);
       }
     }
     const on = BARNX?.aboard ? 'tractor' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
@@ -2830,9 +2866,7 @@
       const goBtn = document.getElementById('go');
       document.getElementById('film-btn').disabled = false;
       goBtn.disabled = false;
-      goBtn.textContent = isTouch ? 'Börja springa' : 'Klicka för att börja och låsa muspekaren';
-      const resumeBtn = document.getElementById('resume');
-      if (resumeBtn && isTouch) resumeBtn.textContent = 'Fortsätt';
+      describeControls();
     }
   }
 

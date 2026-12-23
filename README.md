@@ -21,6 +21,21 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **`V`** *(multiplayer only)*: Join / mute experimental proximity voice chat
 - **Phone / Touch**: Drag on the left half to run (push far to gallop), drag on the right half to look, and use the Jump, Ram, Call, and Zoom buttons. Tap the minimap to enlarge it.
 
+- **Steam Deck / gamepad**: the game switches over by itself at the first stick or button you touch, and a line at the bottom shows what the buttons do.
+  - **Left stick**: run in that direction (a light push walks). **Right stick**: look around, click it to zoom. Hold **R2** to gallop.
+  - **A** jump, **X** antler ram, **B** bellow, **Y** Att göra, **View** (left small button) map, **Menu** (right small button) pause.
+  - **Menus, start cards, Skip-Bo and the casino**: the D-pad or left stick moves a yellow frame, **A** presses, **B** goes back. In the middle of a round only **Menu** leaves.
+  - **Big map**: a stick moves it, **R2 / L2** zoom, **A** tells about the place in the middle, **X** goes back to the elk.
+  - **Tractor and Titanic**: left stick drives and steers, **R2** full throttle, **L2** reverse, **A** gets off.
+  - **Coronet race**: left stick is the wheel, **R2 / L2** push both levers (hold **L1** or **R1** for only port or starboard), **X** neutral. **Mountain biking**: left stick steers, **A** jumps and pumps, **B** brakes.
+  - **Multiplayer**: D-pad up shows the players, D-pad down opens the chat (**Steam + X** brings up the Deck's keyboard).
+
+### Setting up a Steam Deck
+1. In Desktop Mode, install a browser such as Google Chrome from Discover, and add it to Steam as a non-Steam game.
+2. In Gaming Mode, open the browser's controller settings in Steam and choose the layout **Gamepad with Mouse Trackpad**. With a keyboard-and-mouse layout the browser never sees the sticks.
+3. Open the game's page and press a button.
+4. If the sticks do nothing, the browser may not be allowed to see the controller. In Desktop Mode, run `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome` in Konsole and restart the browser. (Firefox has this built in from version 158.)
+
 Runs resume automatically from the last safe spot on foot. **Spara nu** in the pause menu saves immediately. **Börja ny runda** discards a local save. Custom names sync across devices and anyone using the same name can resume the run. The default names save only on this device.
 
 ## How it's built
@@ -32,6 +47,7 @@ Runs resume automatically from the last safe spot on foot. **Spara nu** in the p
   - `src/police.js` — GTA-style 1★–5★ wanted system with Elk Tax villager/crate drops (bonus apples & Fika *Kanelbulle* turbo boosts), car alarm distractions, directional vision cones, forest/lake stealth evasion, Viking *Skeppsättning* sanctuaries, Polis cruisers, officers, off-road rangers, and 4★–5★ helicopter searchlight
   - `src/wolves.js` — Independent roaming Småland grey wolf (`Varg`) wildlife threat (scared off by car alarms & antler rams)
   - `src/choices.js` — number-key shortcuts and badges for the buttons on minigame choice screens, and the start card every minigame opens with
+  - `src/gamepad.js` — gamepads such as the Steam Deck's controls: sticks and buttons, the frame that moves between buttons on the screen, and the line that explains them
   - `src/railings.js` — low things that stop the elk unless it jumps over them (guardrails, railings, tables)
   - Minigames: `src/race.js` (Coronet race), `src/mtb.js` (mountain biking with Oskar in Värnamo), `src/skipbo.js` (Skip-Bo), `src/casino.js` (Ladcasinot: rules and buttons), `src/casino-stable.js` (the old stable inside), `src/casino-night.js` (the sign and the visiting villagers), `src/casino-music.js` (the music from the phone), `src/cards.js` (shared shuffle and poker rules), `src/svamp.js` (chanterelles at Haganäs), `src/birds.js` & `src/birdroom.js` (bird watching with Urban)
   - The family and the rides: `src/family.js`, `src/family-cars.js` (the shapes of their three cars), `src/barn.js` (Urban and his barn tractor), `src/tractor-fetch.js` (Urban drives a tractor left outside for an hour back to the barn), `src/farm.js` (tractors with hay wagons), `src/bay.js` (the bay by the start house: stone piers, beaches, hidden stones and the villagers who swim), `src/boat.js` (the rowing boat), `src/boat-fetch.js` (Gösta takes a boat left out for an hour back to its pole), `src/ferry.js`, `src/tannaker.js`, `src/traffic.js`

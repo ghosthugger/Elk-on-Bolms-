@@ -287,6 +287,16 @@ body:has(#svamp-back:not([hidden])) #warn-stack{top:max(14%,calc(env(safe-area-i
   #svamp-hud span{display:block}
   body:has(#svamp-back:not([hidden])) #warn-stack{top:max(43%,calc(env(safe-area-inset-top) + 210px));width:92vw}
 }
+/* Playing with a gamepad (src/gamepad.js): the frame round the chosen button, and a line that tells what the buttons do */
+body.pad :is(#keys-bar,#touch-ui,#mtb-hud .tb,#mtb-hud .keys,#race-hud .keys){display:none!important}
+#pad-ring{position:fixed;z-index:100;border:4px solid #ffd23a;border-radius:13px;box-shadow:0 0 0 2px #0009,0 0 14px #ffd23a99;pointer-events:none}
+#pad-ring.editing{border-color:#7cfc00}
+#pad-bar{position:fixed;z-index:99;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;background:#0f1713d9;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:14px;color:#e6eee8;pointer-events:none}
+#pad-bar.low{left:auto;right:10px;bottom:10px;transform:none}
+#pad-bar b{color:#ffd65a}
+#pad-ring[hidden],#pad-bar[hidden]{display:none}
+body.pad.touch #guide-prox{bottom:105px}
+#pad-ring.aim{border-radius:50%;border-width:3px}   /* the middle of the big map is what A picks */
 /* The intro film (src/flyover.js) */
 body.film>*:not(#c):not(#film):not(#err):not(#gl-lost){visibility:hidden!important}
 /* the camera sees a little more of the Christmas night than the elk does (not in the last shot, where the elk itself shines) */
@@ -397,7 +407,7 @@ body.film-night #c{filter:brightness(1.6)}
   <h1>Älgen på Bolmsö</h1>
   <p>Ströva runt på hela Bolmsö, i skogarna och i Bolmen. Ät 25 av öns 30 äpplen, eller ställ till med kaos och spring ifrån Ljungbypolisen.</p>
   <ul>
-    <li><b>WASD</b> travar, <b>Shift</b> galopperar, <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>klick</b> stångar och <b>Q</b> bölar. <b>M</b> visar kartan och <b>Esc</b> pausar. På mobilen får du pekknappar automatiskt.</li>
+    <li><b>WASD</b> travar, <b>Shift</b> galopperar, <b>Alt</b> skrittar, <b>Mellanslag</b> hoppar, <b>klick</b> stångar och <b>Q</b> bölar. <b>M</b> visar kartan och <b>Esc</b> pausar. På mobilen får du pekknappar automatiskt. Har du Steam Deck eller handkontroll: spring med vänster spak, titta med höger och hoppa med <b>A</b>.</li>
     <li>Plocka skogsäpplen i lugn och ro eller busa och få polisen efter dig. Se upp för vargarna i skogen!</li>
     <li>Tryck på <b>Att göra</b> (eller <b>G</b>) i spelet för att se alla minispel, fordon och platser — och prata med familjen för tips!</li>
   </ul>

@@ -420,7 +420,9 @@ const CASINO = (() => {
         poker: hand && { count: hand.count, pot: hand.pot(), result: hand.result, prize: hand.prize, paid: hand.seats[0].paid },
         heist: raid && { ...raid }, stable: stage && stage.state() };
     }
-    return { get active() { return !!tab; }, get armed() { return armed; }, reset, approach, frame, key, state };
+    // look around the stable; false when the elk stands at a game
+    function look(dx, dy) { stage?.look(dx, dy); return tab === 'lobby'; }
+    return { look, get active() { return !!tab; }, get armed() { return armed; }, reset, approach, frame, key, state };
   }
   return { create, payout, hit, WHEEL: { order: wheel, red } };
 })();

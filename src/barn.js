@@ -318,7 +318,10 @@ const BARN = (() => {
           if (tr.remoteDriver) { say('En annan älg kör traktorn just nu!', 2400); return; }
           if (ur.state === 'tractor') { say('Urban: "Nej du, nu kör jag hem den till ladan!"', 2400); return; }
           tr.aboard = true;
-          say(document.body.classList.contains('touch')
+          const by = document.body.classList;
+          say(by.contains('pad')
+            ? 'Du sitter på traktorn! Kör och styr med vänster spak, håll R2 för full gas. Hoppa med A för att kliva av.'
+            : by.contains('touch')
             ? 'Du sitter på traktorn! Dra till vänster för att köra och styra, långt för full gas. Tryck Hoppa för att kliva av.'
             : 'Du sitter på traktorn! W/S kör, A/D styr, håll Shift för full gas. Hoppa för att kliva av.', 4500);
         }

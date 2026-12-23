@@ -454,7 +454,7 @@ const MTB = (() => {
       const cap = t < 3.2 ? 'Oskar och älgen kör iväg från Bolmsö, med fatbiken på cykelhållaren…'
         : t < 7.6 ? 'Oskar: "Spänn fast dig, älgen! Det är ungefär en timme till Värnamo."'
         : 'Oskar: "Borgen Outdoor i Alandsryd. Där har de grymma stigar, och en pumptrack!"';
-      const ce = $('mh-cap'); ce.style.display = 'block'; ce.innerHTML = cap + '<small>Tryck mellanslag eller tryck på skärmen för att hoppa fram</small>';
+      const ce = $('mh-cap'); ce.style.display = 'block'; ce.innerHTML = cap + '<small>' + (document.body.classList.contains('pad') ? 'Tryck A' : 'Tryck mellanslag eller tryck på skärmen') + ' för att hoppa fram</small>';
       // skipping needs a fresh press: the jump that got the elk into the car (or its key repeat) must not skip the drive
       const skipDown = K.Space || K.Enter || TB.skip;
       if (!skipDown) drv.armed = true;
@@ -838,7 +838,7 @@ const MTB = (() => {
 #mtb-ask p{margin:0 0 10px;font-size:15px;line-height:1.35}
 #mtb-ask button{border:0;border-radius:10px;padding:10px 20px;margin:0 6px;font-weight:800;font-size:15px;background:#ffd23a;color:#222}
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
-body.touch #mtb-ask .ck-tip{display:none}
+body:is(.touch,.pad) #mtb-ask .ck-tip{display:none}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
 body.mtb-on #warn-stack{top:142px} /* below HOPP! and BROMSA! */
 body.mtb-on #mp-chat{display:none!important}

@@ -16,6 +16,7 @@ MODULES = [
     "src/ferry.js",
     "src/tannaker.js",
     "src/choices.js",
+    "src/gamepad.js",
     "src/race.js",
     "src/mtb.js",
     "src/cards.js",
