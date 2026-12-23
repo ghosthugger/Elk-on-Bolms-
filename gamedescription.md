@@ -241,7 +241,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
 
 ### The ferry to the mainland
-- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
+- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again. On the pier a green light and a hint show that the ferry is in. While it is out the light is red and the hint says to wait. The ship's cabin and sides are solid.
 - The road leads **down a ramp onto the pier** on both sides, so the elk walks aboard without wading or jumping. The boom at the end of the pier stands open.
 
 ### Leaving the island
@@ -286,7 +286,7 @@ These came from options the owner was offered for getting around faster without 
   - two oars;
   - a small electric motor at the back.
 - When not in use it is **tied to a pole standing in the water**, between the shore and the innermost of the lake rocks.
-- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water.
+- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water. Land, stones, jetties and the Coronet stop it, and it glides past its mooring pole.
 - It has **no real function in the game**. It is just for fun.
 
 ## 6. Map (radar)
