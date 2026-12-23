@@ -172,9 +172,11 @@ class Geo {
     }
   }
 
+  // cap: true closes the end at h, 'both' (wheels) the end at 0 too
   cyl(m, r1, r2, h, seg, col, cap = true) {
     const TAU = Math.PI * 2;
     const topCenter = cap && r2 > 0.001 ? tp(m, [0, h, 0]) : null;
+    const baseCenter = cap === 'both' ? tp(m, [0, 0, 0]) : null;
     const p = (r, a, y) => tp(m, [Math.cos(a) * r, y, Math.sin(a) * r]);
     for (let i = 0; i < seg; i++) {
       const a = (i / seg) * TAU;
@@ -184,6 +186,7 @@ class Geo {
       if (r2 > 0.001) {
         this.quad(A, D, C, B, col);
         if (topCenter) this.tri(topCenter, C, D, col);
+        if (baseCenter) this.tri(baseCenter, A, B, col);
       } else {
         this.tri(A, D, B, col);
       }

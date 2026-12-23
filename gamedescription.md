@@ -72,7 +72,7 @@ Placed after an aerial view and a sketch map the owner corrected (`assets/lm/tra
   - inside the road bend west of Hjärtstorp.
 
 ### Urban, the barn and the tractor
-- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
+- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. Trees, parked cars and the farmers' tractors and wagons stop the tractor too. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
 - **Urban fetches the tractor:** if the tractor stands outside the barn for **an hour** without anyone driving it, Urban goes and picks it up and drives it home to the barn. If your elk is close by, you see him climb on and drive off towards Hjärtstorp, and he won't let you take it from him on the way. Farther away, the tractor is simply back in the barn. Online, the shared island keeps the hour, so the tractor goes home for everyone at once. The hour is real time, not game time: offline it keeps passing while the game is paused or in the background, and online it passes on the server even when nobody is playing.
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
@@ -275,8 +275,8 @@ These came from options the owner was offered for getting around faster without 
 ### Tractors
 - **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
 - **About 10 tractors.**
-- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard.
-- Once aboard the elk **stays on the wagon until it jumps off**.
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it.
+- Once aboard the elk **stays on the wagon until it jumps off**. After that it can stand beside the wagon without being pulled back; to ride again it jumps, or walks up to the wagon after having been away.
 - Players need help **finding a ride**.
 
 ### The boat
