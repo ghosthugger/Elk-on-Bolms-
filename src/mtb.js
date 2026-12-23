@@ -702,6 +702,7 @@ const MTB = (() => {
     // ================================================================================================
     let PT = null;
     const PW = 2.5;   // asphalt width
+    const FIELD = 1;  // height of the field: snow only lies well above y = 0, which is the water level on the island
     function buildPump() {
       const ctrl = [[0, 0], [12, -0.5], [24, 0], [33, 4], [36.5, 12], [32, 19.5], [23, 20.5], [16, 16.5], [8, 13.5], [0, 15.5], [-8, 20.5], [-17.5, 19.5], [-22.5, 12], [-19.5, 4], [-10, 0]];
       const p = makePath(ctrl, true, 0.25), n = p.n, L = p.L;
@@ -712,12 +713,12 @@ const MTB = (() => {
       for (let i = 0; i < n; i++) { maskA[i] = 1 - sstep(1 / 22, 1 / 11, kS[i]); bankA[i] = sstep(1 / 18, 1 / 6.5, kS[i]) * 0.78; }
       const mask = smoothArr(maskA, 14, true), bank = smoothArr(bankA, 10, true);
       const base = new Float32Array(n), slope = new Float32Array(n);
-      for (let i = 0; i < n; i++) base[i] = 0.6 + A * mask[i] * Math.sin(TAU * i * p.ds / lam);
+      for (let i = 0; i < n; i++) base[i] = FIELD + 0.6 + A * mask[i] * Math.sin(TAU * i * p.ds / lam);
       for (let i = 0; i < n; i++) slope[i] = (base[p.idx(i + 1)] - base[p.idx(i - 1)]) / (2 * p.ds);
       const sgn = i => p.K[i] >= 0 ? 1 : -1;
       const topY = (s, lat) => { const i = p.idx(Math.round(s / p.ds)), oo = -sgn(i) * lat; return arrAt(p, base, s) + arrAt(p, bank, s) * clamp(oo + PW / 2, 0, PW + 0.4); };
       const ph = pathHash(p), dist = distRaster(p, -260, -230, 290, 260, 6);
-      const field = (x, z) => { const d = dist(x, z); let y = 0; if (d > 55) y += (d - 55) * 0.06; if (z > 70) y += (z - 70) * 0.28 * sstep(70, 110, z); return y + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2 * sstep(30, 70, d); };
+      const field = (x, z) => { const d = dist(x, z); let y = FIELD; if (d > 55) y += (d - 55) * 0.06; if (z > 70) y += (z - 70) * 0.28 * sstep(70, 110, z); return y + (fbm(x * 0.02, z * 0.02) - 0.5) * 1.2 * sstep(30, 70, d); };
       const g = new Geo();
       terrainGeo(g, -260, -230, 290, 260, 4, field, (x, z) => dist(x, z) < 250, (x, z, y, sl) => {   // on under the track too, so no gap opens beside it
         const n1 = fbm(x * 0.06, z * 0.06), d = dist(x, z);
