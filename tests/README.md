@@ -86,7 +86,7 @@ These are software-renderer measurements, not hardware GPU or phone results. Com
 Opening `game.html?test` turns on test mode. Nothing changes for players, who never open the page this way. Test mode can't save a high score, so it can't be used to cheat on the shared board.
 
 - `Math.random` gives the same numbers on every run, so a test plays out the same way each time. `?test=7` picks another seed.
-- `window.__test` lets a test run the game by hand. A browser without a graphics card draws only a frame or two per second, so the tests don't wait in real time. Instead `__test.step(n)` runs `n` frames of 1/60 s each without drawing them, which takes a few milliseconds.
+- `window.__test` lets a test run the game by hand. A browser without a graphics card draws only a frame or two per second, so the tests don't wait in real time. Instead `__test.step(n)` runs `n` frames of 1/60 s each without drawing them, which takes a few milliseconds. That goes for the minigames too.
 
 | Call | What it does |
 | --- | --- |
