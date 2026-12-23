@@ -74,18 +74,26 @@ test('mountain biking: Oskar fits in the car, the messages keep apart, the pump 
   await run(() => __mtb._go('trail'));
   await g.step(1, 1 / 60, true);
   const size = g.page.viewportSize();
-  for (const width of [960, 390]) {
+  for (const width of [960, 390, 320]) {
     await g.page.setViewportSize({ width, height: 600 });
     const gap = await run(() => {
       const w = document.querySelector('#mtb-hud .warn'), m = document.getElementById('msg'), was = w.style.display;
       w.style.display = 'block'; w.textContent = 'BROMSA!'; m.textContent = 'Oskar: "Kom igen, älgen!"'; m.classList.add('on');
       const r = document.getElementById('warn-stack').getBoundingClientRect().top - w.getBoundingClientRect().bottom;
+      w.textContent = 'HOPP! Tryck hoppa på väg upp';
+      const hopp = document.getElementById('warn-stack').getBoundingClientRect().top - w.getBoundingClientRect().bottom;
       w.style.display = was; m.classList.remove('on');
-      return r;
+      return Math.min(r, hopp);
     });
     assert.ok(gap >= 2, `${width} px: ${gap.toFixed(0)} px between them`);
   }
   await g.page.setViewportSize(size);
+  const left = await run(() => {
+    const w = document.querySelector('#mtb-hud .warn');
+    w.style.display = 'block'; __mtb._go('pump');
+    return w.style.display;
+  });
+  assert.equal(left, 'none', 'HOPP! is gone when the trail is over');
 
   // 3. the pump track: ground everywhere beside the asphalt, and the boards tilt as the banked curves do
   await run(() => __mtb._go('pump'));

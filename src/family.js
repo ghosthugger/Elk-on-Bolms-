@@ -350,8 +350,8 @@ const FAMILY = (() => {
           car.x = x - Math.cos(hh) * car.lane + (car.ox || 0); car.z = z + Math.sin(hh) * car.lane + (car.oz || 0); car.h = hh + (car.oh || 0);
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
-          // Oskar has arrived, or the elk stands waiting in the road right where he was going to stop
-          if (car.dir > 0 && car.oskarRun && (car.d >= total || (ahead < 7 && total - car.d < 20 && car.v < 0.1))) {
+          // Oskar has arrived, or the elk stands waiting in the road close to where he was going to stop
+          if (car.dir > 0 && car.oskarRun && (car.d >= total || (ahead < 7 && Math.hypot(elk.x - MEET[0], elk.z - MEET[1]) < 45 && car.v < 0.1))) {
             car.state = 'meet'; car.t = 300; car.v = 0;
             if (Math.hypot(elk.x - car.x, elk.z - car.z) < 60) say('Oskar: "Här är jag! Hoppa in, älgen, så åker vi till Värnamo." (Hoppa när du står vid bilen.)', 4200);
             continue;
@@ -648,18 +648,20 @@ const FAMILY = (() => {
     }
     function minimap(P2, mx, big, k) {
       const fd = CARS[0];
-      if (oskarTripOn()) {   // where Oskar will pick up the elk: by the barn up at Hjärtstorp
-        const [x, y] = P2(MEET[0], MEET[1]), r = (big ? 6 : 4.5) * Math.max(1, k * 0.5);
-        mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2;
-        mx.beginPath(); mx.arc(x, y, r, 0, 7); mx.fill(); mx.stroke();
-        if (big) { mx.fillStyle = '#fff'; mx.font = '700 12px system-ui,sans-serif'; mx.textAlign = 'center'; mx.fillText('Oskar', x, y - r - 4); }
-      }
       for (const a of P) {
         if (a.inCar || a.away) continue;
         const [x, y] = P2(a.x, a.z);
         mx.fillStyle = a.kid ? '#9fd0ff' : '#6aa8ff'; mx.strokeStyle = '#fff'; mx.lineWidth = 1;
         mx.beginPath(); mx.arc(x, y, (big ? 3 : 2.4) * Math.max(1, k * 0.5), 0, 7); mx.fill(); mx.stroke();
       }
+    }
+    // The red dot where Oskar will pick up the elk: by the barn up at Hjärtstorp, so it is drawn over the markers there.
+    // The guide writes his name beside it on the big map.
+    function minimapMeet(P2, mx, k) {
+      if (!oskarTripOn()) return;
+      const [x, y] = P2(MEET[0], MEET[1]);
+      mx.fillStyle = '#c81e1e'; mx.strokeStyle = '#fff'; mx.lineWidth = 2 * k;
+      mx.beginPath(); mx.arc(x, y, 6 * k, 0, 7); mx.fill(); mx.stroke();
     }
     // ---------- Oskar takes the elk to Värnamo ----------
     // He rides his fat bike down to the Ford, puts it on the bike rack and drives up to the barn up at Hjärtstorp,
@@ -725,7 +727,7 @@ const FAMILY = (() => {
         if (a) { a.inCar = null; a.q = []; a.x = FORD.park.x + 2.2; a.z = FORD.park.z + 1; }
       } else if (byName('Oskar').q.some(s => s.t === 'fn') && FORD.t > 1e8) { byName('Oskar').q = []; FORD.t = 300; }
     }
-    return { people: P, cars: CARS, update, draw, minimap, reset, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
+    return { people: P, cars: CARS, update, draw, minimap, minimapMeet, reset, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
       oskar: { c: byName('Oskar').c, s: byName('Oskar').s }, ford: CARS[0].model };
   }
   return { create };

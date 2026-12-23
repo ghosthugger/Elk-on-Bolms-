@@ -284,6 +284,7 @@ function createMinimap({
     }
 
     GUIDE.drawMapOverlay(P, mx, W, H, mmBig, T, round);
+    if (FAMX) FAMX.minimapMeet(P, mx, k);
     if (Wd.stream) MAP_LABELS.names(mx, Wd.names, P, round);
 
     // Elk player chevron + subtle camera view cone
