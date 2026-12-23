@@ -1,5 +1,5 @@
 function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
-  const NEAR = 3.0, TRUNK_MIN = 4.5;   // metres from the elk
+  const TRUNK_MIN = 4.5, WALL_MIN = 4.5;   // metres from the elk
   let yaw, pitch, dist, arm, lastManualLook = 0;
   reset();
 
@@ -61,7 +61,7 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
           const m = (free + wall) / 2;
           if (blocked(tgt[0] + dirX * m, tgt[1] + dirY * m, tgt[2] + dirZ * m)) wall = m; else free = m;
         }
-        maxD = Math.max(0.9, free - 0.3);
+        maxD = Math.max(WALL_MIN, free - 0.3);
         break;
       }
 
@@ -87,9 +87,7 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
     const rate = maxD < arm ? 14.0 : 4.5;
     arm += (maxD - arm) * Math.min(1, dt * rate);
 
-    // With less room than NEAR behind the elk the camera rises along the wall instead of going into it
-    const flat = arm * Math.cos(pitch);
-    const up = arm < NEAR ? Math.sqrt(NEAR * NEAR - flat * flat) : dirY * arm;
+    const up = dirY * arm;
     const eye = [
       tgt[0] + dirX * arm,
       Math.max(tgt[1] + up, Math.max(hAt(tgt[0] + dirX * arm, tgt[2] + dirZ * arm), 0) + 0.75),
@@ -102,6 +100,7 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
   return {
     get yaw() { return yaw; },
     reset, set, compute, look, follow,
+    inside: eye => blocked(...eye),
     rotate(delta) { yaw += delta; },
     face(heading) { yaw = heading + Math.PI; },
     zoom(delta) { dist = Math.max(4.5, Math.min(24, dist * (1 + delta * 0.001))); },

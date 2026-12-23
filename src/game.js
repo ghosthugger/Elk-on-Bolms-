@@ -2584,6 +2584,7 @@
       ENG.endShadow();
     }
 
+    const insideHouse = !film && camera.inside(eye);
     ENG.beginFrame(w, h, eye, tgt, T, {
       elkPos: film ? [elk.x, elk.y + 2.35, elk.z] : tgt,
       fov: film?.fov, sunDir: film?.sun, fogColor: film?.sun && film.haze,
@@ -2623,13 +2624,15 @@
     // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
     if (STR) {
       STR.drawTerrain(eye, false);
-      STR.drawStatic(eye, false);
+      STR.drawStatic(eye, false, null, insideHouse && eye);
     } else {
       ENG.draw(terrainMesh, M4.id(), 1);
       ENG.draw(models.roadsMesh, M4.id(), 0);
       ENG.draw(models.buildingsMesh, M4.id(), 0);
     }
+    ENG.setSeeThrough(insideHouse && eye);
     ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    ENG.setSeeThrough(false);
     if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
     if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
     if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
@@ -2638,17 +2641,23 @@
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     drawMoored(eye);
+    ENG.setSeeThrough(insideHouse && eye);
     if (BARNX) BARNX.draw(eye, false);
     if (NIGHTX) NIGHTX.draw(eye, false);
+    ENG.setSeeThrough(false);
     if (FAMX) FAMX.draw(eye, false);
     if (SVX) SVX.draw(eye, false);
     if (island && island.landmarksMesh) {
       if (!Wd.stream) ENG.setFog(180, 620);
+      ENG.setSeeThrough(insideHouse && eye);
       ENG.draw(island.landmarksMesh, M4.id(), 0);
+      ENG.setSeeThrough(false);
       ENG.setFog(FOG0, FOG1);
     }
     if (FERRYRUN) FERRYRUN.draw();
+    ENG.setSeeThrough(insideHouse && eye);
     if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
+    ENG.setSeeThrough(false);
 
     // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const yaw = film ? Math.atan2(eye[0] - tgt[0], eye[2] - tgt[2]) : camera.yaw;
