@@ -55,7 +55,7 @@ const FARM = (() => {
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
         for (const sd of [-1, 1]) {
           const ex = sd * (half + 0.15) * dz, ez = -sd * (half + 0.15) * dx;
-          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65]);
+          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65, 0.55, 3.1]);   // the elk is 2.3 m high and the roadway 0.8 m thick
         }
       }
     }
@@ -67,8 +67,8 @@ const FARM = (() => {
     const glass = [0.55, 0.68, 0.74], wood = [0.52, 0.38, 0.24], woodDk = [0.38, 0.27, 0.17], hay = [0.86, 0.74, 0.38], hayDk = [0.74, 0.62, 0.30];
     const skin = [0.93, 0.76, 0.62], shirt = [0.70, 0.18, 0.15], jeans = [0.20, 0.27, 0.45], cap = [0.18, 0.30, 0.55];
     function wheel(g, x, y, z, r, w) {
-      g.cyl(M4.ch(M4.T(x - w / 2, y, z), M4.RZ(-Math.PI / 2)), r, r, w, 14, black);
-      g.cyl(M4.ch(M4.T(x - w / 2 - 0.01, y, z), M4.RZ(-Math.PI / 2)), r * 0.55, r * 0.55, w + 0.02, 10, yellow);
+      g.cyl(M4.ch(M4.T(x - w / 2, y, z), M4.RZ(-Math.PI / 2)), r, r, w, 14, black, 'both');
+      g.cyl(M4.ch(M4.T(x - w / 2 - 0.01, y, z), M4.RZ(-Math.PI / 2)), r * 0.55, r * 0.55, w + 0.02, 10, yellow, 'both');
     }
     const tg = new Geo();   // tractor, +z forward, ground at y=0
     tg.box(M4.T(0, 1.05, 0.9), 1.0, 0.9, 2.0, green);               // engine hood
@@ -309,6 +309,8 @@ const FARM = (() => {
         const deckY = Math.max(hAt(t.wx, t.wz), 0) + DECK;
         const airborne = elk.y > elk.gy + 0.25;
         const stopped = t.wait > 0 || t.hold > 0;
+        if (Math.hypot(dx, dz) > 7) t.left = false;
+        if (t.left && !airborne) continue;   // it has just jumped off: wait until it has been away, or jumps on again
         const reach = airborne ? 4.5 : (stopped && elk.sp < 4.5 ? 2.6 : 0);   // trotting or galloping past isn't walking up to it
         if (reach && Math.abs(u) < WAG_W / 2 + reach && v > -WAG_L / 2 - reach && v < WAG_L / 2 + 0.5 && elk.y > deckY - 2.2) {
           const bv = -1.6;               // back of the bed, behind the hay bales
@@ -329,9 +331,13 @@ const FARM = (() => {
       return [best, bd];
     }
 
-    // keep the elk out of the tractor body
-    function pushOut(x, z) {
+    // keep the elk (or Urban's tractor) out of the tractor body, and out of the wagon unless it stands on the bed
+    function pushOut(x, z, y = 0) {
       for (const t of tractors) {
+        if (Math.hypot(x - t.wx, z - t.wz) < 6 && y < Math.max(hAt(t.wx, t.wz), 0) + DECK - 0.3) {
+          const P = [x, z];
+          if (SOLID.pushYawBox(t.wx, t.wz, WAG_W / 2 + 0.4, WAG_L / 2 + 0.5, t.wh, x, z, P)) [x, z] = P;
+        }
         const dx = x - t.x, dz = z - t.z;
         const c = Math.cos(t.h), s = Math.sin(t.h);
         const u = dx * c - dz * s, v = dx * s + dz * c;

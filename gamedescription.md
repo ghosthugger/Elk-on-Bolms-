@@ -72,7 +72,7 @@ Placed after an aerial view and a sketch map the owner corrected (`assets/lm/tra
   - inside the road bend west of Hjärtstorp.
 
 ### Urban, the barn and the tractor
-- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
+- **The barn by house 10:** approach the **northern double doors** with Urban’s keys to open them and see the grey tractor inside. Walk through the doorway and approach the tractor to climb aboard. Drive out through the open doors, not through the walls. Trees, parked cars and the farmers' tractors and wagons stop the tractor too. If the shared tractor is elsewhere, the map shows its position and a message at the door says whether it is parked or being driven. Restarting a run does not reset the shared tractor.
 - **Urban fetches the tractor:** if the tractor stands outside the barn for **an hour** without anyone driving it, Urban goes and picks it up and drives it home to the barn. If your elk is close by, you see him climb on and drive off towards Hjärtstorp, and he won't let you take it from him on the way. Farther away, the tractor is simply back in the barn. Online, the shared island keeps the hour, so the tractor goes home for everyone at once. The hour is real time, not game time: offline it keeps passing while the game is paused or in the background, and online it passes on the server even when nobody is playing.
 - **The keys:** to open the door you need the keys. **Urban**, an NPC, has them.
 - **Urban:** he hangs around **house 2 and house 10** and **sometimes bikes between them**.
@@ -241,7 +241,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
 
 ### The ferry to the mainland
-- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
+- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again. On the pier a green light and a hint show that the ferry is in. While it is out the light is red and the hint says to wait. The ship's cabin and sides are solid.
 - The road leads **down a ramp onto the pier** on both sides, so the elk walks aboard without wading or jumping. The boom at the end of the pier stands open.
 
 ### Leaving the island
@@ -275,8 +275,8 @@ These came from options the owner was offered for getting around faster without 
 ### Tractors
 - **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
 - **About 10 tractors.**
-- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard.
-- Once aboard the elk **stays on the wagon until it jumps off**.
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it.
+- Once aboard the elk **stays on the wagon until it jumps off**. After that it can stand beside the wagon without being pulled back; to ride again it jumps, or walks up to the wagon after having been away.
 - Players need help **finding a ride**.
 
 ### The boat
@@ -286,7 +286,7 @@ These came from options the owner was offered for getting around faster without 
   - two oars;
   - a small electric motor at the back.
 - When not in use it is **tied to a pole standing in the water**, between the shore and the innermost of the lake rocks.
-- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water.
+- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water. Land, stones, jetties and the Coronet stop it, and it glides past its mooring pole.
 - It has **no real function in the game**. It is just for fun.
 
 ## 6. Map (radar)
@@ -298,7 +298,7 @@ These came from options the owner was offered for getting around faster without 
 
 Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
 
-**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
+**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark or its name for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
 
 The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
 
@@ -342,7 +342,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor, rowing Titanic or picking kantareller (there Esc ends the contest, and "Att göra" is hidden until it is over). On a phone the messages explain the touch controls instead.
 - **Spela igen** always starts a new run straight away, without reloading the page.
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
-- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
+- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other, the icon of a place or the elk's own arrow, and villages come before small names. On a phone held sideways, and in a low window, the big map lies down beside the counters and below the stars, and the key bar stays in view. The game goes on behind the map, so warnings and messages are shown on top of it.
 - The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
 - The camera stops at walls. With a wall right behind the elk it goes on into the house, up to 4.5 m from the elk, and the part of the house that is in the way is cut away, so the elk is never hidden behind a wall or a roof.
 

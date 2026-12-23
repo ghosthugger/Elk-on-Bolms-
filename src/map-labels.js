@@ -29,11 +29,14 @@ const MAP_LABELS = (() => {
       const box = { left, right: left + w, top: ty - h / 2 - k, bottom: ty + h / 2 + k };
       if (box.left < pad || box.right > ctx.W - pad) continue;
       if (!free(ctx, box)) continue;
+      box.at = { x, y };
       ctx.placed.push(box);
       return { x: left, y: ty };
     }
     return null;
   }
+  // The label written over (x, y), or null.  Its at is the icon it belongs to; a place name has none.
+  const hit = (ctx, x, y) => ctx.placed.find(b => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) || null;
   // A line of text centred on (x, y), or on the first of the heights ys that is free.  Returns the y to draw at,
   // with textAlign 'center' and textBaseline 'middle', or null when there is no room.
   function centred(mx, text, x, ys, ctx, h = 12, pad = 2) {
@@ -71,5 +74,5 @@ const MAP_LABELS = (() => {
     }
     mx.restore();
   }
-  return { open, marker, place, centred, names };
+  return { open, marker, place, centred, names, hit };
 })();

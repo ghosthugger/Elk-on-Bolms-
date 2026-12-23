@@ -28,6 +28,7 @@ const GUIDE = (() => {
   const $ = id => document.getElementById('guide-' + id);
   const panel = $('panel'), btn = $('btn'), wp = $('wp'), prox = $('prox'), card = $('map-tip');
   const tips = new Map(), rows = new Map(), byId = new Map(items.map(item => [item.id, item]));
+  let drawn = null;   // the labels on the big map, as it was last drawn
   let arrivalRadius, ctx, points, hints, oskar, meet, waypoint = null, selected = null, mapTip = null, refreshIn = 0;
   const isOpen = () => panel.open;
   const distance = p => Math.hypot(p.x - ctx.elk.x, p.z - ctx.elk.z);
@@ -175,6 +176,7 @@ const GUIDE = (() => {
       if (id === 'tractor' && ctx.barn.state.open) continue;
       if (id === 'boat' && ctx.boat.npc) continue;   // Gösta is out in it
       closest = d;
+      if (id.startsWith('ferry') && !ctx.ferry.docked(id === 'ferryBack')) { hint = 'Färjeläget Bolmsöleden — Färjan är ute, vänta här'; continue; }
       hint = id === 'tractor' ? (ctx.barn.state.keys ? 'Norra ladporten — Gå fram för att låsa upp traktorn'
         : 'Norra ladporten är låst — Leta upp Urban för nycklarna') : prompts[id];
     }
@@ -207,6 +209,9 @@ const GUIDE = (() => {
 
   function closeMapTip() { mapTip = null; visible(card, false); }
   function hitMapLandmark(x, y, P, radius) {
+    // A name belongs to the icon beside it
+    const label = drawn && MAP_LABELS.hit(drawn, x, y);
+    if (label?.at) ({ x, y } = label.at);
     let hit = null;
     function consider(id, point, icon = point) {
       const [u, v] = P(icon.x, icon.z), d = Math.hypot(u - x, v - y);
@@ -219,7 +224,7 @@ const GUIDE = (() => {
     }
     consider('ferry', points.ferry, ctx.ferry.st);
     consider('skipbo', points.skipbo, ctx.house);
-    if (!hit) return false;
+    if (!hit) return !!label;   // a place without a card: the map stays open
     mapTip = hit;
     const item = byId.get(hit.id);
     text($('title'), item.title);
@@ -250,6 +255,7 @@ const GUIDE = (() => {
     mx.restore();
   }
   function drawMapOverlay(P, mx, W, H, big, T, mapLabels) {
+    if (big) drawn = mapLabels;
     if (!waypoint && !big) return;
     mx.save();
     const k = W / Math.max(40, mx.canvas.clientWidth);

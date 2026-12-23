@@ -12,7 +12,7 @@ const BARN = (() => {
   const casinoAt = B => -B.w / 4;   // the casino's door: a quarter in from the right, seen from the road
 
   function create(ENG, opts) {
-    const { U, B, hAt, inBuilding, say } = opts;
+    const { U, B, hAt, inBuilding, say, pushOut = (x, z) => [x, z] } = opts;
     const ground = opts.footing || hAt;   // road-aware ground: standing on a road, not sunk into it
     const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
 
@@ -82,10 +82,10 @@ const BARN = (() => {
     tg.cyl(M4.T(0.22, 1.25, 1.2), 0.04, 0.04, 0.55, 6, BLK);  // exhaust
     for (const s of [-1, 1]) {
       tg.box(M4.T(s * 0.62, 1.42, -0.55), 0.3, 0.06, 0.95, GREY);   // rear mudguards
-      tg.cyl(M4.ch(M4.T(s * 0.42, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.7, 0.7, 0.3, 14, BLK);
-      tg.cyl(M4.ch(M4.T(s * 0.43, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.36, 0.36, 0.32, 10, GREY);
-      tg.cyl(M4.ch(M4.T(s * 0.4, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.38, 0.38, 0.18, 12, BLK);
-      tg.cyl(M4.ch(M4.T(s * 0.41, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.2, 0.2, 0.2, 8, GREY);
+      tg.cyl(M4.ch(M4.T(s * 0.42, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.7, 0.7, 0.3, 14, BLK, 'both');
+      tg.cyl(M4.ch(M4.T(s * 0.43, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.36, 0.36, 0.32, 10, GREY, 'both');
+      tg.cyl(M4.ch(M4.T(s * 0.4, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.38, 0.38, 0.18, 12, BLK, 'both');
+      tg.cyl(M4.ch(M4.T(s * 0.41, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.2, 0.2, 0.2, 8, GREY, 'both');
     }
     tg.box(M4.T(0, 0.42, 1.25), 0.9, 0.1, 0.1, GREYDK);       // front axle
     tg.box(M4.T(0, 1.33, 1.63), 0.3, 0.06, 0.02, RED);         // badge
@@ -192,6 +192,14 @@ const BARN = (() => {
       if (inBuilding(x, z)) return false;
       if (hAt(x, z) < 0.15) return false;   // no driving into the lake
       return true;
+    }
+
+    // How far the nearest tree, parked car, prop or hay wagon would push a front corner of the tractor back
+    const depth = (x, z) => { const [px, pz] = pushOut(x, z); return Math.hypot(px - x, pz - z); };
+    // The tractor stops when it drives into one of them, but can always back out again
+    function runsInto(x, z, h, lead) {
+      const front = (x, z, h, side) => depth(x + Math.sin(h) * lead + Math.cos(h) * side, z + Math.cos(h) * lead - Math.sin(h) * side);
+      return [-0.8, 0, 0.8].some(side => front(x, z, h, side) > front(tr.x, tr.z, tr.h, side) + 1e-4);
     }
 
     function getSyncState() {
@@ -327,14 +335,15 @@ const BARN = (() => {
       const dh = -tr.v * Math.tan(tr.steer) / 2.1 * dt;
       const ox = tr.x, oz = tr.z, oh = tr.h;
       // At full throttle a frame can cover 1.8 m, more than the wall collision band.
-      const steps = insideBarn(ox, oz, 4) ? Math.max(1, Math.ceil(Math.abs(tr.v * dt) / 0.4)) : 1;
+      const steps = quiet && !insideBarn(ox, oz, 4) ? 1 : Math.max(1, Math.ceil(Math.abs(tr.v * dt) / 0.4));
       for (let i = 1; i <= steps; i++) {
         const h = oh + dh * i / steps, sin = Math.sin(h), cos = Math.cos(h);
         const nx = tr.x + sin * tr.v * dt / steps, nz = tr.z + cos * tr.v * dt / steps;
         const lead = tr.v >= 0 ? 1.9 : -1.9;
         const fx = nx + sin * lead, fz = nz + cos * lead;
         if (!tractorFree(fx, fz) || !tractorFree(fx + cos * 0.8, fz - sin * 0.8) ||
-            !tractorFree(fx - cos * 0.8, fz + sin * 0.8) || !tractorFree(nx, nz)) {
+            !tractorFree(fx - cos * 0.8, fz + sin * 0.8) || !tractorFree(nx, nz) ||
+            (!quiet && runsInto(nx, nz, h, lead))) {
           if (Math.abs(tr.v) > 4 && !quiet) say('Bonk!', 700);
           tr.v = -tr.v * 0.2;
           break;

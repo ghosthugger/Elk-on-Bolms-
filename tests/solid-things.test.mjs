@@ -23,6 +23,29 @@ test('bridge: the guardrail keeps the elk on the bridge, on both sides', async (
   }
 });
 
+test('bridge: the elk cannot walk in under a bridge that is lower than the elk', async () => {
+  const d = await g.page.evaluate(() => window.__farm.decks[7]);
+  for (const side of [1, -1]) {
+    const x = d.startX + d.dirX * 2 + side * d.dirZ * 9, z = d.startZ + d.dirZ * 2 - side * d.dirX * 9;
+    await put(x, z, Math.atan2(-side * d.dirZ, side * d.dirX));
+    await g.hold(['KeyW'], 3);
+    const e = await elk(), off = Math.abs((e.x - d.startX) * d.dirZ - (e.z - d.startZ) * d.dirX);
+    assert.ok(off > d.halfW, `stays outside (${off.toFixed(1)} m from the middle, ${(d.yStart - e.y).toFixed(1)} m below the road)`);
+  }
+});
+
+test('terrace: the elk stays on the lawn outside the railing', async () => {
+  for (const [from, to] of [[[-9.5, -1.1], [-6, -1.1]], [[-7, 4.5], [-7, 0]]]) {
+    const [a, b] = await g.page.evaluate(p => p, [from, to]);
+    await put(...a, Math.atan2(b[0] - a[0], b[1] - a[1]));
+    let most = 0;
+    await g.page.keyboard.down('KeyW');
+    for (let i = 0; i < 20; i++) { await g.step(5); const e = await elk(); most = Math.max(most, e.y - await g.call('ground', e.x, e.z)); }
+    await g.page.keyboard.up('KeyW');
+    assert.ok(most < 0.3, `floats ${most.toFixed(2)} m up`);
+  }
+});
+
 test('terrace: the railing and the table stop the elk, but the stairs are open', async () => {
   const at = (x, z) => g.page.evaluate(([x, z]) => window.__terrace.W(x, z), [x, z]);
   const { floor, wall } = await g.page.evaluate(() => { const t = window.__terrace.info(); return { floor: t.y, wall: t.wallZ }; });

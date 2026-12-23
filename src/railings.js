@@ -16,16 +16,17 @@ function createRailings() {
   const near = (x, z) => cells.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || NONE;
 
   // A rail from (ax, az) to (bx, bz) standing on a floor at height base. pad is how close the elk's middle gets.
-  function rail(ax, az, bx, bz, base, height, pad = 0.55) {
+  // It also stops an elk up to below metres under the floor: on a bridge, where the elk doesn't fit underneath.
+  function rail(ax, az, bx, bz, base, height, pad = 0.55, below = 1.2) {
     const L = Math.hypot(bx - ax, bz - az);
-    if (L > 0.01) file('rails', { ax, az, dx: (bx - ax) / L, dz: (bz - az) / L, L, base, top: base + height, pad }, ax, az, bx, bz);
+    if (L > 0.01) file('rails', { ax, az, dx: (bx - ax) / L, dz: (bz - az) / L, L, base, top: base + height, pad, below }, ax, az, bx, bz);
   }
   // A box with half-sizes hw and hd; u runs along (c, s), v along (-s, c), as for buildings
   function box(x, z, hw, hd, c, s, base, height) {
-    file('boxes', { x, z, hw, hd, c, s, base, top: base + height }, x, z, x, z);
+    file('boxes', { x, z, hw, hd, c, s, base, top: base + height, below: 1.2 }, x, z, x, z);
   }
-  // Only what is level with the elk is in the way: not a rail it has jumped above, nor a bridge it swims under
-  const level = (r, y) => y < r.top - EPS && y > r.base - 1.2;
+  // Only what is level with the elk is in the way: not a rail it has jumped above, nor a bridge it fits under
+  const level = (r, y) => y < r.top - EPS && y > r.base - r.below;
 
   // How far in front of its middle the elk reaches: the front legs meet a railing or a table, the head only what is taller
   const LEGS = 1.15, HEAD = 1.9, GAP = 0.08;
