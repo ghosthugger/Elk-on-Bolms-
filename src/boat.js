@@ -210,6 +210,21 @@ const BOAT = (() => {
       b.v = 0; b.w = 0;
     }
 
+    // The mooring pole slides along the side of the boat: the wider the hull is there, the further it is pushed aside
+    function glideRoundPole() {
+      const dx = pole.x - b.x, dz = pole.z - b.z, c = Math.cos(b.h), s = Math.sin(b.h);
+      const u = dx * c - dz * s, v = dx * s + dz * c;
+      if (v < ZS[0] - 0.1 || v > ZS[ZS.length - 1] + 0.1) return;
+      let i = 1;
+      while (i < ZS.length - 1 && ZS[i] < v) i++;
+      const f = Math.max(0, Math.min(1, (v - ZS[i - 1]) / (ZS[i] - ZS[i - 1])));
+      const push = WG[i - 1] + (WG[i] - WG[i - 1]) * f + 0.14 - Math.abs(u);
+      if (push <= 0) return;
+      const side = u >= 0 ? -1 : 1;
+      if (blocked(b.x + side * push * c, b.z - side * push * s)) return;
+      b.x += side * push * c; b.z -= side * push * s;
+    }
+
     // Drive: fwd -1..1 (W/S or stick up/down), turn -1..1, motor true = electric outboard
     function drive(dt, fwd, turn, motor) {
       if (b.passenger) return { dx: 0, dz: 0, dh: 0 };
@@ -229,6 +244,7 @@ const BOAT = (() => {
         b.v = -b.v * 0.15;
       } else { b.x = nx; b.z = nz; }
       b.h += dh;
+      glideRoundPole();
       b.oarPh += dt * (motor ? 0 : (0.6 + Math.abs(fwd) * 1.6 + Math.abs(turn) * 1.1));
       b.propA += dt * (motor ? 40 * Math.max(0.3, Math.abs(fwd)) : 0);
       b.roll += ((-b.w * Math.abs(b.v) * 0.05) - b.roll) * Math.min(1, dt * 2);

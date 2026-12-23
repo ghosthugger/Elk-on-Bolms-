@@ -29,6 +29,25 @@ test('road contact follows the mesh across dips, shoulders and square ends', () 
   assert.equal(road(1, 52.01), null);
 });
 
+test('Tannåker: tables, parasols, lamp posts and flagpoles reach the ground where it falls away', () => {
+  let geo;
+  const any = new Proxy(() => any, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : any });
+  const canvas = { getContext: () => any };
+  const document = { createElement: () => canvas };
+  const { M4, Geo } = load('engine', '({ M4, Geo })', { document });
+  const ENG = { mesh: g => { if (!geo || g.d.length > geo.d.length) geo = g; return g; }, modelTex: () => null };
+  const { build } = load('tannaker', 'TANNAKER', { M4, Geo, document, ENG });
+  const ground = (x, z) => 5 - Math.hypot(x, z) * 0.02;   // falls away in all directions
+  build(ENG, ground, { p: [0, 0], r: 0 });
+  const things = { 'table 1': [27, 3], 'table 2': [30.2, 4.6], 'table 3': [33.4, 3], 'lamp post 1': [25, 1.5], 'lamp post 2': [35, 1.5],
+    'flagpole 1': [-24, 9.5], 'flagpole 2': [-26, 9.5], 'flagpole 3': [-28, 9.5], 'price sign': [-21, 9.6] };
+  for (const [name, [x, z]] of Object.entries(things)) {
+    let low = Infinity;
+    for (let i = 0; i < geo.d.length; i += 11) if (Math.hypot(geo.d[i] - x, geo.d[i + 2] - z) < 0.2) low = Math.min(low, geo.d[i + 1]);
+    assert.ok(low < ground(x, z) + 0.01, `the ${name} floats ${(low - ground(x, z)).toFixed(2)} m above the ground`);
+  }
+});
+
 function camera(trees = new Map()) {
   const elk = { x: 0, y: 0, z: 0, h: -Math.PI, sp: 3 };
   const view = createCamera({ elk, trees, hAt: () => 0, SOLID: { hit: () => -1 } });

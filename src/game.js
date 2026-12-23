@@ -234,6 +234,8 @@
     const ux = (B[0] - A[0]) / LEN, uz = (B[1] - A[1]) / LEN, fx = Math.sin(F.ry), fz = Math.cos(F.ry);
     const st = { s: 0, v: 0, dir: 1, wait: 8, x: A[0], z: A[1], onDeck: false, said: '' };
     const HALF = 17, VMAX = 12;
+    // The cabin on the starboard side and the bulwarks, in the ferry's own frame (lat to starboard, along the deck)
+    const CABIN = { lat: 3.95, hw: 1.45, hd: 5.6 }, RAIL = { lat: 4.87, hd: 12, top: 1.05 };
     const deck = { name: 'Bolmsöleden', surface: 'asphalt', startX: 0, startZ: 0, dirX: fx, dirZ: fz, len: HALF * 2, halfW: 4.9, yStart: F.deckY, yEnd: F.deckY };
     WALK_DECKS.push(deck);
     const place = () => { st.x = A[0] + ux * st.s; st.z = A[1] + uz * st.s; deck.startX = st.x - fx * HALF; deck.startZ = st.z - fz * HALF; };
@@ -242,6 +244,24 @@
       const rx = e.x - st.x, rz = e.z - st.z, along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
       return Math.abs(along) < HALF && Math.abs(lat) < 5.1 && e.y > F.deckY - 0.6;
     };
+    // Keep an elk on the deck (hooves at height y) out of the cabin and inside the bulwarks; it can jump over those
+    function pushOut(x, z, y) {
+      const rx = x - st.x, rz = z - st.z;
+      if (Math.abs(rx) + Math.abs(rz) > 40 || y < F.deckY - 0.3) return [x, z];
+      let along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
+      if (y < F.deckY + RAIL.top && Math.abs(along) < RAIL.hd && Math.abs(lat) < RAIL.lat + 0.3) lat = Math.max(-RAIL.lat + 0.6, Math.min(RAIL.lat - 0.6, lat));
+      const P = [lat, along];
+      SOLID.pushYawBox(CABIN.lat, 0, CABIN.hw + 0.5, CABIN.hd + 0.5, 0, lat, along, P);
+      return [st.x + P[1] * fx + P[0] * fz, st.z + P[1] * fz - P[0] * fx];
+    }
+    // Is she in, so that you can walk aboard? back: on the mainland side
+    const docked = back => st.v < 0.5 && Math.abs(st.s - (back ? LEN : 0)) < 1;
+    const lamps = [['red', 2.95, [0.98, 0.16, 0.12]], ['green', 2.58, [0.16, 0.92, 0.35]]].map(([name, y, col]) => {
+      const g = new Geo();
+      g.box(M4.T(0, y, -0.13), 0.21, 0.21, 0.04, col);
+      return [name, ENG.mesh(g)];
+    });
+    const light = dock => docked(dock === B) ? 'green' : 'red';
     function update(dt, elk, playing, worldSeconds) {
       const was = st.onDeck;
       st.onDeck = playing && onDeck(elk);
@@ -276,18 +296,19 @@
     function draw() {
       const bob = st.v > 0.5 ? Math.sin(performance.now() / 900) * 0.04 : 0;
       ENG.draw(F.mesh, M4.ch(M4.T(st.x, bob, st.z), M4.RY(F.ry)), 0);
+      for (const [dock, at] of [[A, F.signalA], [B, F.signalB]]) ENG.draw(lamps.find(l => l[0] === light(dock))[1], at, 0);
     }
-    return { update, draw, st, F, LEN, VMAX };
+    return { update, draw, pushOut, docked, light, st, F, LEN, VMAX };
   })() : null;
   window.__ferryRun = FERRYRUN;
   // the jetties and piers (bryggor): walkable wooden decks
   const JETTY_DECKS = models.jettyDecks || [];
   for (const d of JETTY_DECKS) WALK_DECKS.push(d);
-  function onJetty(x, z) {
+  function onJetty(x, z, pad = 0) {
     for (let i = 0; i < JETTY_DECKS.length; i++) {
       const d = JETTY_DECKS[i], rx = x - d.startX, rz = z - d.startZ;
       const t = rx * d.dirX + rz * d.dirZ;
-      if (t >= -0.3 && t <= d.len && Math.abs(-rx * d.dirZ + rz * d.dirX) <= d.halfW) return true;
+      if (t >= -0.3 && t <= d.len + pad && Math.abs(-rx * d.dirZ + rz * d.dirX) <= d.halfW + pad) return true;
     }
     return false;
   }
@@ -443,6 +464,7 @@
       // stringers and stair handrails
       for (const s of [-1, 1]) {
         const xs = sx + s * (sw / 2 + 0.04);
+        RAILINGS.rail(...W(xs, z1 + 0.05), ...W(xs, zEnd), y1 + FL, 1.0, 0.3);
         const len = Math.hypot(n * 0.28, n * 0.18), ang = Math.atan2(n * 0.18, n * 0.28);
         g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 - 0.12, (z1 + zEnd) / 2), M4.RX(-ang)), 0.06, 0.24, len, post);
         g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 + 0.88, (z1 + zEnd) / 2), M4.RX(-ang)), 0.07, 0.07, len + 0.1, white);
@@ -495,11 +517,12 @@
       terraceMesh = ENG.mesh(g);
       // walkable: the floor, and the stairs as a slope down to the ground
       const [fx, fz] = W(x0, zc), dirX = cr, dirZ = sr;
-      TERRACE_DECKS.push({ startX: fx, startZ: fz, dirX, dirZ, len: wid, halfW: dep / 2, yStart: y1 + FL, yEnd: y1 + FL, surface: 'wood' });
+      // (edge: no deck outside the railing, and nobody steps up through it from the lawn)
+      TERRACE_DECKS.push({ edge: 0, step: 0.75, startX: fx, startZ: fz, dirX, dirZ, len: wid, halfW: dep / 2, yStart: y1 + FL, yEnd: y1 + FL, surface: 'wood' });
       if (n > 0) {
         const [s0x, s0z] = W(sx, z1 + 0.1), [s1x, s1z] = W(sx, zEnd);
         const L = Math.hypot(s1x - s0x, s1z - s0z);
-        TERRACE_DECKS.push({ startX: s0x, startZ: s0z, dirX: (s1x - s0x) / L, dirZ: (s1z - s0z) / L, len: L, halfW: sw / 2, yStart: y1 + FL, yEnd: y1 + yEnd, surface: 'wood' });
+        TERRACE_DECKS.push({ edge: 0, step: 0.75, startX: s0x, startZ: s0z, dirX: (s1x - s0x) / L, dirZ: (s1z - s0z) / L, len: L, halfW: sw / 2, yStart: y1 + FL, yEnd: y1 + yEnd, surface: 'wood' });
       }
       for (const d of TERRACE_DECKS) WALK_DECKS.push(d);
       // the terrace door (Urban's bird room) and the view out over the lake from the terrace
@@ -550,10 +573,16 @@
     return null;
   }
 
+  // Within pad metres of the Coronet's hull, where she lies at her buoy
+  const atCoronet = (x, z, pad) => {
+    const dx = x - COR_AT.x, dz = z - COR_AT.z, s = Math.sin(COR_AT.h), c = Math.cos(COR_AT.h);
+    return Math.abs(dx * c - dz * s) < CORONET.BEAM / 2 + pad && Math.abs(dx * s + dz * c) < CORONET.LEN / 2 + pad;
+  };
+
   // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
   const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
     pole: { x: (Wd.boatPole || [-22, -34])[0], z: (Wd.boatPole || [-22, -34])[1], h: -Math.PI / 2 },
-    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) ||
+    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) || onJetty(x, z, 0.4) || atCoronet(x, z, 0.3) ||
       x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
     bed: (x, z) => hAt(x, z),
     bump: () => {
@@ -664,6 +693,27 @@
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
+  // The porches of the houses: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
+  const PORCH_CELL = 32, porchDecks = new Map();
+  for (const b of BLD) if (b.porch) {
+    const { u, floor, ground } = b.porch, v = b.d / 2, dirX = -b.s, dirZ = b.c;
+    const at = (u, v) => [b.x + b.c * u - b.s * v, b.z + b.s * u + b.c * v];
+    const deck = (v0, len, halfW, yStart, yEnd) => {
+      const [startX, startZ] = at(u, v0);
+      const d = { name: 'Verandan', surface: 'wood', edge: 0, step: 0.75, startX, startZ, dirX, dirZ, len, halfW, yStart, yEnd };
+      for (const di of [-2, 2]) for (const dj of [-2, 2]) {
+        const key = Math.floor((startX + di) / PORCH_CELL) + ',' + Math.floor((startZ + dj) / PORCH_CELL);
+        if (!porchDecks.has(key)) porchDecks.set(key, new Set());
+        porchDecks.get(key).add(d);
+      }
+    };
+    deck(v, 1.45, 1.05, floor, floor);
+    deck(v + 1.45, 0.8, 0.75, floor, ground);
+    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
+  }
+  const NO_DECKS = [];
+  const porchesNear = (x, z) => porchDecks.get(Math.floor(x / PORCH_CELL) + ',' + Math.floor(z / PORCH_CELL)) || NO_DECKS;
+
   function deckInfoAt(x, z, curY) {
     const wy = stoneWallAt(x, z);
     if (wy !== null && curY >= wy - 1.15) return { y: wy, surf: 'asphalt' };
@@ -678,16 +728,15 @@
     let best = null;
     const ry2 = roadTopAt(x, z);
     if (ry2 !== null && curY >= ry2 - 1.15) best = { y: ry2, surf: surfaceAt(x, z) };
-    for (let i = 0; i < WALK_DECKS.length; i++) {
-      const d = WALK_DECKS[i];
+    for (const list of [WALK_DECKS, porchesNear(x, z)]) for (const d of list) {
       const rx = x - d.startX, rz = z - d.startZ;
       const t = rx * d.dirX + rz * d.dirZ;
-      if (t < -0.5 || t > d.len + 0.5) continue;
+      if (t < -(d.edge ?? 0.5) || t > d.len + (d.edge ?? 0.5)) continue;
       const lat = rx * d.dirZ - rz * d.dirX;
-      if (Math.abs(lat) > d.halfW + 0.25) continue;
+      if (Math.abs(lat) > d.halfW + (d.edge ?? 0.25)) continue;
       const frac = Math.max(0, Math.min(1, t / (d.len || 1)));
       const dy = d.yStart + (d.yEnd - d.yStart) * frac;
-      if (curY >= dy - 1.15 && (!best || dy > best.y)) {
+      if (curY >= dy - (d.step ?? 1.15) && (!best || dy > best.y)) {
         best = { y: dy, surf: d.surface === 'concrete' ? 'asphalt' : (d.surface || 'asphalt') };
       }
     }
@@ -859,6 +908,12 @@
     { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
     { x: 96, z: 572, r: -0.6, name: 'Skeppsättningen i söder' },
   ];
+
+  // The standing stones stop the elk
+  for (const { x, z, r } of SANCTUARIES) for (const k of models.sanctuaryStones) {
+    const c = Math.cos(r), s = Math.sin(r), a = r + k.r;
+    RAILINGS.box(x + k.x * c + k.z * s, z - k.x * s + k.z * c, k.hw, k.hd, Math.cos(a), -Math.sin(a), hAt(x, z) - 0.1, k.h);
+  }
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -1649,7 +1704,9 @@
     const polP = POLICE.collide(nx, nz);
     nx = polP[0]; nz = polP[1];
 
-    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y);
+    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h);
+    if (FERRYRUN) [nx, nz] = FERRYRUN.pushOut(nx, nz, elk.y);
+    if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
@@ -2344,19 +2401,6 @@
     const u = w > 6.0 ? ((Math.floor(nw / 2) + 0.5) / nw) * w - w / 2 : 0, v = H10.d / 2;
     return { u, v, x: H10.x + H10.c * u - H10.s * v, z: H10.z + H10.s * u + H10.c * v };
   })() : null;
-  // The porch: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
-  if (H10 && H10.w > 6) {
-    const at = (u, v) => [H10.x + H10.c * u - H10.s * v, H10.z + H10.s * u + H10.c * v];
-    const base = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => hAt(...at(u * H10.w / 2, v * H10.d / 2))));
-    const { u, v } = H10_DOOR, floor = base + 0.37, dirX = -H10.s, dirZ = H10.c;
-    const deck = (v0, len, halfW, yStart, yEnd) => {
-      const [startX, startZ] = at(u, v0);
-      WALK_DECKS.push({ name: 'Verandan', surface: 'wood', startX, startZ, dirX, dirZ, len, halfW, yStart, yEnd });
-    };
-    deck(v, 1.45, 1.05, floor, floor);
-    deck(v + 1.45, 0.8, 0.75, floor, base);
-    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
-  }
   const activities = createActivities({
     casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
     session, choices: CHOICES, elk, boat: BOATX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
@@ -2411,9 +2455,9 @@
   const FILM = FLYOVER.create(ENG, {
     hAt, elk, terrace: TERRACE_INFO, coronet: COR_AT, stones: SANCTUARIES[0], phone: gfxMobile,
     auto: !TEST.on || /[?&]film(=|&|$)/.test(location.search),
-    barn: { door: BARNX.door, casinoDoor: BARNX.casinoDoor, halfLength: BARNX.halfLength,
+    barn: { door: BARNX.door, casinoDoor: BARNX.casinoDoor, halfLength: BARNX.halfLength, halfWidth: BARNX.halfWidth,
       show(a, sign) { BARNX.showDoor(a); NIGHTX.showSign(sign); } },
-    wagon: () => FARMX.tractors[0], basket: SVX.START, chanterelle: SVX.mushroom, shop: { x: TANNX.at[0], z: TANNX.at[1] }, church: Wd.church, ferry: { x: FERRYRUN.F.a[0], z: FERRYRUN.F.a[1] },
+    wagons: () => FARMX.tractors, road: FARMX.roadAhead, basket: SVX.START, chanterelle: SVX.mushroom, shop: { x: TANNX.at[0], z: TANNX.at[1] }, church: Wd.church, ferry: { x: FERRYRUN.F.a[0], z: FERRYRUN.F.a[1] },
     elkOnFoot: () => onFoot() && !elk.swim && !inAnyBuilding(elk.x, elk.z),
     clear: (x, z, r) => !SOLID.inside(BLD, x, z, r) && !SOLID.inside(ISLAND_COLS, x, z, r) && collideTrees(x, z, r)[0] === x,
     play() { document.getElementById('go').click(); },

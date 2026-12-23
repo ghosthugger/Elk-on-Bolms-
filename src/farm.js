@@ -55,7 +55,7 @@ const FARM = (() => {
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
         for (const sd of [-1, 1]) {
           const ex = sd * (half + 0.15) * dz, ez = -sd * (half + 0.15) * dx;
-          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65]);
+          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65, 0.55, 3.1]);   // the elk is 2.3 m high and the roadway 0.8 m thick
         }
       }
     }
@@ -125,6 +125,9 @@ const FARM = (() => {
       const seg = (cum[hi] - cum[lo]) || 1, f = (d - cum[lo]) / seg;
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     }
+
+    // The place on the road's centre line m metres in front of a tractor
+    const roadAhead = (t, m) => at(t.d + t.dir * m);
 
     // two tractors: one starting at the church, one at Bakarebo
     // Start both tractors where the route passes closest to the elk's home (the main road east of Bollstad),
@@ -391,7 +394,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
+    return { roadAhead, decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
   }
 
   return { create };

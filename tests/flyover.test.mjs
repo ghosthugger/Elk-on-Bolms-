@@ -160,3 +160,49 @@ test('the film still plays when its files cannot be fetched', async () => {
     assert.deepEqual(g.errors.filter(e => !/textures\/film/.test(e)), []);
   } finally { await g.close(); }
 });
+
+test('the camera flies clear of walls, trees and roofs', async () => {
+  const g = await openGame();
+  try {
+    await g.page.click('#film-btn');
+    const r = await g.page.evaluate(() => {
+      const F = __test.film, D = F.barn.door, HL = F.barn.halfLength;
+      const bad = [];
+      // the long barn: only in and out through the open tractor door (3.9 m wide, 3.8 m high)
+      const ways = { in: 0, out: 0 }; let was = false;
+      for (const [id, from, to] of [['barn', 0, 13], ['casinodoor', 0, 7]]) for (let t = from; t < to; t += 0.05) {
+        F.seek(id, t);
+        const { eye } = F.update(0, 0), dx = eye[0] - D.x, dz = eye[2] - D.z, u = dx * D.ux + dz * D.uz, v = dx * D.uz - dz * D.ux, y = eye[1] - __test.ground(D.x, D.z);
+        const inside = u < 0 && u > -2 * HL && Math.abs(v) < F.barn.halfWidth && y < 8;
+        if (inside !== was) ways[inside ? 'in' : 'out']++;
+        was = inside;
+        // half a metre is kept to the posts, the ends and the long sides
+        if (Math.abs(u) < 0.6 && y < 9 && Math.abs(v) < F.barn.halfWidth + 0.6 && !(Math.abs(v) < 1.4 && y < 3.4)) bad.push(`${id} ${t.toFixed(2)} s: ${v.toFixed(1)} m beside the middle of the door`);
+        else if (id === 'casinodoor' && u < 0.6 && u > -2 * HL && Math.abs(v) < F.barn.halfWidth + 0.5 && y < 9) bad.push(`${id} ${t.toFixed(2)} s: in the wall`);
+      }
+      return { bad, ways };
+    });
+    assert.deepEqual(r.bad, []);
+    assert.deepEqual(r.ways, { in: 1, out: 1 });
+
+    // the hay wagon can be anywhere along the road when its shot starts
+    const w = await g.page.evaluate(() => {
+      const F = __test.film, bad = [];
+      let n = 0;
+      for (let k = 0; k < 12; k++) {
+        F.wagons().forEach((t, i) => { t.d = 300 + ((k * 971 + i * 2310) % 11000); t.dir = (k + i) % 2 ? 1 : -1; t.wait = 0; });
+        F.stop(); F.start({ download: false }); F.seek('wagon');
+        for (let s = 0; s < 14; s++) {
+          __test.step(5, 0.1);
+          const { eye, tgt } = F.update(0, 0);
+          n++;
+          for (const f of [0, 0.25, 0.5]) if (!F.clear(eye[0] + (tgt[0] - eye[0]) * f, eye[2] + (tgt[2] - eye[2]) * f, f ? 0.8 : 1.5)) { bad.push(`start ${k}, ${(s / 2).toFixed(1)} s`); break; }
+        }
+      }
+      F.stop();
+      return { bad, n };
+    });
+    assert.ok(w.bad.length < w.n * 0.02, `something is in the way in ${w.bad.length} of ${w.n} pictures of the hay wagon, for example ${w.bad.slice(0, 5)}`);
+    assert.deepEqual(real(g.errors), []);
+  } finally { await g.close(); }
+});

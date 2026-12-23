@@ -32,7 +32,7 @@ It deliberately leaves out choices made during implementation (engines, numbers,
 
 ### Buildings
 - Real buildings around Bollstad and the start.
-- **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta.
+- **All the buildings on the island** come from Lantmäteriet's own building outlines (about 1,700 of them): their real positions, sizes, shapes and orientations, and whether each is a house or an outbuilding. A house with an extension (an L or T shape) is built as a main body with wings. They replaced the earlier tracing from Min karta. Two different buildings never stand inside each other: an outline that wraps round a house (a carport or a porch) is left out, and no road runs through a building.
 - **Heights and roofs** come from Lantmäteriet's laser scanning (Laserdata skog): each building's wall height, roof height and which way the ridge runs, measured for about 1,650 of the buildings. Tall houses get a row of windows on each floor. Where trees hide a roof, the usual roof is kept.
 - The family's houses at Bollstad Hjärtstorp keep their colours and look (constitution rule 3), including their heights and roofs; they only moved to their exact real positions. Things placed next to a house (the family's spots, props, villagers) moved with it.
 - **Jetties:** the jetties and piers from Lantmäteriet's map are in the game and can be walked on. The piers in the bay by the start house are placed by hand instead, see the next section.
@@ -89,7 +89,7 @@ The people living around the start, as the owner described them. Their exact act
 **Where they live**
 - **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
 - **Urban and Lisa** live in the **big house down by the lake** (house 2) and hang out there. They don't do much, except that Urban sometimes bikes up and down.
-- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing.
+- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing. The same goes for the porches of all houses, and for the pumps and tables at Qstar: the elk stops before its legs or head go through them.
 
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
@@ -189,7 +189,7 @@ The people living around the start, as the owner described them. Their exact act
 - Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 TB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
 
 ### Christmas mode
-- A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
+- A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground, also round Oskar's pump track, and with moonlight on Bolmen outside the window of the bird room.
 
 ## 3. Map data sources
 
@@ -231,17 +231,17 @@ The people living around the start, as the owner described them. Their exact act
 
 ### The intro film
 While the game is loaded but not started, the start screen can show a film of about two minutes: a drone flies over the island and past its attractions.
-- **What it shows:** in over the lake to Hjärtstorp and through the terrace door into the bird room, out over the shore, into the barn past Urban's tractor, through the casino door into Ladcasinot, then the road through the forest, the kantareller at Haganäs, the Coronet, the stones, a hay wagon, Tannåker, the church and the ferry, and last the elk itself. Doors swing open and light spills out. In Christmas mode the same flight goes over the snowy night.
+- **What it shows:** in over the lake to Hjärtstorp and through the terrace door into the bird room, out over the shore, into the barn past Urban's tractor, through the casino door into Ladcasinot, then the road through the forest, the kantareller at Haganäs, the Coronet, the stones, a hay wagon, Tannåker, the church and the ferry, and last the elk itself. Doors swing open and light spills out. The camera only goes in and out through open doors, and keeps clear of trees and roofs: the hay wagon is filmed from the road in front of it. In Christmas mode the same flight goes over the snowy night.
 - **When it starts:** by itself when nobody has touched the start screen for 10 seconds, once per visit, **only on Wi-Fi or on a computer**, and never once a run has started. Never by itself on mobile data, with data saving on, for players who ask for less motion, or on phones that don't tell the game which connection they use (iPhones and Firefox).
 - **Watching it on purpose:** **Visa introfilmen** on the start screen works on every device. It says how much it downloads when the connection is unknown, and on mobile data it plays without the extra download.
 - **Leaving it:** any key, a tap, or **Till startskärmen** goes back to the start screen, and **Spela** starts the game. A paused run is left exactly as it was.
 - **More detail than the game:** the film has photographed skies and photo-scanned objects (about 9 MB in all). They are separate files on the game's own site, downloaded one at a time while the film is already playing and freed from memory when it ends, so the game itself stays small and fast. If they can't be fetched, or graphics is set to Classic, the film plays with the game's own graphics.
 
 ### Tannåker (mainland, over the Bolmsö bridges)
-- Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction.
+- Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction. The tables, parasols, lamp posts and flagpoles stand on the grass, also where it slopes.
 
 ### The ferry to the mainland
-- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again.
+- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again. On the pier a green light and a hint show that the ferry is in. While it is out the light is red and the hint says to wait. The ship's cabin and sides are solid.
 - The road leads **down a ramp onto the pier** on both sides, so the elk walks aboard without wading or jumping. The boom at the end of the pier stands open.
 
 ### Leaving the island
@@ -286,7 +286,7 @@ These came from options the owner was offered for getting around faster without 
   - two oars;
   - a small electric motor at the back.
 - When not in use it is **tied to a pole standing in the water**, between the shore and the innermost of the lake rocks.
-- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water.
+- **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water. Land, stones, jetties and the Coronet stop it, and it glides past its mooring pole.
 - It has **no real function in the game**. It is just for fun.
 
 ## 6. Map (radar)
@@ -298,7 +298,7 @@ These came from options the owner was offered for getting around faster without 
 
 Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
 
-**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
+**Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark or its name for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
 
 The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
 
@@ -342,7 +342,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 - The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor, rowing Titanic or picking kantareller (there Esc ends the contest, and "Att göra" is hidden until it is over). On a phone the messages explain the touch controls instead.
 - **Spela igen** always starts a new run straight away, without reloading the page.
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
-- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
+- The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other, the icon of a place or the elk's own arrow, and villages come before small names. On a phone held sideways, and in a low window, the big map lies down beside the counters and below the stars, and the key bar stays in view. The game goes on behind the map, so warnings and messages are shown on top of it.
 - The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
 - The camera stops at walls. With a wall right behind the elk it goes on into the house, up to 4.5 m from the elk, and the part of the house that is in the way is cut away, so the elk is never hidden behind a wall or a roof.
 
@@ -378,7 +378,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Escaping the police (PR #2)
 - Police have vision cones that show on the radar.
 - A "Spotted / Evading" countdown, which runs faster in deep forest and in the lake.
-- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar.
+- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar. The standing stones are solid; the elk runs in between them.
 
 ### Phone fix (PR #2)
 - Fast taps must not zoom the page.

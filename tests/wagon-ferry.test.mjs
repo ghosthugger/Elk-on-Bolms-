@@ -116,6 +116,7 @@ for (const [side, dock, landing] of [['Bolmsö', 'a', 'landingA'], ['Sunnaryd', 
       window.__test.teleport(lx - Math.sin(h) * 25, lz - Math.cos(h) * 25, h);
       return h;
     }, [dock, landing]);
+    await g.page.evaluate(b => Object.assign(window.__ferryRun.st, { s: b ? window.__ferryRun.LEN : 0, dir: b ? -1 : 1, v: 0, wait: 60 }), dock === 'b');
     await g.call('face', h);
     let hint = '', swam = false;
     await g.page.keyboard.down('KeyW');
@@ -130,3 +131,33 @@ for (const [side, dock, landing] of [['Bolmsö', 'a', 'landingA'], ['Sunnaryd', 
     assert.match(hint, side === 'Bolmsö' ? /Färjeläget.*Sunnaryd/ : /Färjeläget.*Bolmsö$/);
   });
 }
+
+test('ferry: without the ferry the pier says so, with a red light instead of the green one', async () => {
+  const at = away => g.page.evaluate(away => {
+    const f = window.__ferryRun, F = f.F, [x, z] = F.waitA;
+    Object.assign(f.st, { s: away ? f.LEN : 0, dir: away ? -1 : 1, v: 0, wait: 60 });
+    window.__test.teleport(x, z, F.ry); window.__elk.y = 0.9;
+    window.__test.step(15);
+    return { hint: window.__test.guide().prox, light: f.light(F.a) };
+  }, away);
+  const there = await at(false), away = await at(true);
+  assert.match(there.hint, /Gå ut på bildäcket till Sunnaryd/); assert.equal(there.light, 'green');
+  assert.match(away.hint, /Färjan är ute/); assert.equal(away.light, 'red');
+});
+
+test("ferry: the elk can walk neither through the cabin nor through the ship's sides", async () => {
+  const cross = (lat, side) => g.page.evaluate(async ([lat, side]) => {
+    const f = window.__ferryRun, F = f.F, s = Math.sin(F.ry), c = Math.cos(F.ry), e = window.__elk;
+    Object.assign(f.st, { s: 0, dir: 1, v: 0, wait: 60 });
+    window.__test.step(1);
+    window.__test.teleport(f.st.x + lat * c, f.st.z - lat * s, F.ry + side * Math.PI / 2);
+    e.y = F.deckY;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+    window.__test.step(90);
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
+    return { lat: (e.x - f.st.x) * c - (e.z - f.st.z) * s, y: e.y - F.deckY };
+  }, [lat, side]);
+  const cabin = await cross(-2, 1), rail = await cross(0, -1);
+  assert.ok(cabin.lat < 2.4 && Math.abs(cabin.y) < 0.2, `the cabin stops it (${cabin.lat.toFixed(1)} m)`);
+  assert.ok(rail.lat > -4.7 && Math.abs(rail.y) < 0.2, `the side stops it (${rail.lat.toFixed(1)} m)`);
+});

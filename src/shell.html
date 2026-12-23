@@ -68,6 +68,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
 /* while the bird contest covers the screen with its binocular mask (src/birds.js, z 55),
    its messages must stay readable above the mask, still below the minigame fades (z 60) */
 body.birds-view #warn-stack{z-index:56}
+#bd-msg{flex:100%;order:2}
+@media(max-height:500px){#bd-msg{flex:1 1 200px;order:0}} /* between the button and the score, above the view */
 body:is(.br-hide,.birds-view) :is(.hud-left,.hud-right,#keys-bar,#touch-ui,#reticle){display:none!important}
 body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
 #birds :is(#bd-quit,#bd-again,#bd-room,#bd-out){min-height:44px}
@@ -155,7 +157,7 @@ body.touch #mp-chat-send{height:42px}
 #bellow{right:calc(env(safe-area-inset-right) + 18px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#3a4f7a;box-shadow:0 4px 0 #1f2c48}
 #zoom{right:calc(env(safe-area-inset-right) + 82px);bottom:calc(env(safe-area-inset-bottom) + 98px);width:54px;height:54px;font-size:12px;background:#2f4d2a;box-shadow:0 4px 0 #1a2c17}
 #pause-btn{left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 20px);width:48px;height:48px;font-size:15px;background:#1b2620d8;border-width:2px;box-shadow:0 3px 0 #0c120f}
-#touch-hint{position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:12px;color:#fff;background:#12201acc;border-radius:10px;padding:6px 10px;pointer-events:none;z-index:10;max-width:44vw;transition:opacity .5s}
+#touch-hint{position:fixed;left:74px;bottom:calc(env(safe-area-inset-bottom) + 28px);font-size:12px;color:#fff;background:#12201acc;border-radius:10px;padding:6px 10px;pointer-events:none;z-index:10;max-width:min(44vw,calc(100vw - 246px - env(safe-area-inset-right)));transition:opacity .5s}
 #touch-hint.hide{opacity:0}
 @media (max-width:520px){
   .bars{width:136px}
@@ -238,6 +240,7 @@ body.touch #mp-chat-send{height:42px}
 #guide-panel button:hover,#guide-map-tip button:hover{filter:brightness(1.16)}
 #guide-map-tip{position:fixed;top:calc(64px + env(safe-area-inset-top));right:calc(24px + env(safe-area-inset-right));z-index:24;padding-top:14px;width:min(330px,88vw);max-height:70dvh}
 .hud-right:has(#mm.big){z-index:19}
+body:has(#mm.big) #warn-stack{z-index:20} /* the game goes on behind the map: never hide a warning */
 #mm.big{height:min(75vh,calc(min(86vw,420px)*1.6));width:min(46.875vh,86vw,420px);height:min(75dvh,calc(min(86vw,420px)*1.6));width:min(46.875dvh,86vw,420px)}
 body.touch #guide-prox{bottom:calc(164px + env(safe-area-inset-bottom));font-size:13px}
 body.touch #mp-chat:not(.open){top:calc(env(safe-area-inset-top) + 370px);width:min(250px,60vw)}
@@ -255,13 +258,22 @@ body:not(.touch):has(#mp-chat.on) #guide-prox{bottom:235px}
   #guide-map-tip{top:calc(20px + env(safe-area-inset-top));right:10vw;width:80vw}
 }
 body.touch:has(#mm.big) #touch-ui{visibility:hidden}
-/* a low, wide screen: the big map lies down and fills it (setMapBig gives the canvas the same shape) */
+@media(max-width:389px){#touch-hint{left:14px;bottom:calc(env(safe-area-inset-bottom) + 88px);max-width:158px}
+  body.touch:has(#touch-hint:not(.hide)) #guide-prox{bottom:calc(env(safe-area-inset-bottom) + 204px)}}   /* above the hint, also when it needs one more line */
+/* a low, wide screen: the big map lies down (setMapBig gives the canvas the same shape). The stars stay above it,
+   the column to the left keeps its place, and so does the key bar, which a touch screen doesn't have */
 @media(max-height:600px) and (orientation:landscape){
-  #mm.big{position:fixed;top:12px;right:calc(12px + env(safe-area-inset-right));height:calc(100dvh - 24px);width:min(70vw,calc((100dvh - 24px)*1.6))}
+  body{--map-h:calc(100dvh - 142px)}
+  body.touch{--map-h:calc(100dvh - 66px - env(safe-area-inset-top))}
+  #mm.big{position:static;height:var(--map-h);width:min(calc(100vw - 234px - env(safe-area-inset-left) - env(safe-area-inset-right)),calc(var(--map-h)*1.6))}
+  .hud-right:has(#mm.big) #chase-status{position:absolute;top:0;right:100%;margin-right:8px;width:max-content}
+  body:has(#mm.big) .hud-left{visibility:visible;width:200px;max-width:200px}
+  body:has(#mm.big) #guide-wp{position:static;max-width:200px}
 }
 @media(max-height:600px){
   body.touch #mp-chat:not(.open){display:none}
   body.touch #guide-prox{bottom:12px;max-width:45vw}
+  body.touch:has(#touch-hint:not(.hide)) #guide-prox{bottom:calc(env(safe-area-inset-bottom) + 84px)}
 }
 /* Mushroom picking stays in the world, including its map and health bars. */
 #svamp-back,#sv-again,#sv-done{min-height:44px}

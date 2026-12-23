@@ -176,18 +176,31 @@ const BIRDROOM = (() => {
       metal(g, () => g.cyl(M4.T(0.1, 2.0, -0.2), 0.26, 0.06, 0.22, 28, [0.85, 0.65, 0.35], false));
       return ENG.mesh(g);
     })();
-    // the bulb (unlit) and the view out of the window (unlit): sky, the far shore's forest, Bolmen
-    const glowMs = (() => {
-      const g = new Geo();
-      g.sph(M4.T(O[0] + 0.1, 2.04, O[2] - 0.2), 0.06, 12, 8, [1, 0.92, 0.75]);
-      const z = O[2] - D / 2 - 0.4, x0 = O[0] - 1.3, x1 = O[0] + 1.3;
-      const band = (y0, y1, c0, c1) => g.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], c0);
-      band(1.62, 2.4, [0.62, 0.78, 0.95]); band(1.42, 1.62, [0.78, 0.86, 0.94]);
-      for (let k = 0; k < 26; k++) { const x = x0 + k * 0.1, h = 0.06 + ((k * 7) % 5) * 0.02; g.tri([x, 1.36, z + 0.01], [x + 0.1, 1.36, z + 0.01], [x + 0.05, 1.36 + h, z + 0.01], [0.16, 0.26, 0.16]); }
-      band(1.3, 1.37, [0.18, 0.28, 0.18]); band(0.8, 1.3, [0.3, 0.46, 0.6]);
-      for (let k = 0; k < 9; k++) band(0.85 + k * 0.05, 0.86 + k * 0.05, [0.5, 0.64, 0.76]);
+    // the bulb, and the view out of the window: sky, the far shore's forest, Bolmen (unlit). At Christmas it is a moonlit night.
+    const bulbMs = (() => { const g = new Geo(); g.sph(M4.T(O[0] + 0.1, 2.04, O[2] - 0.2), 0.06, 12, 8, [1, 0.92, 0.75]); return ENG.mesh(g); })();
+    const viewMs = [
+      { sky: [0.62, 0.78, 0.95], low: [0.78, 0.86, 0.94], tree: [0.16, 0.26, 0.16], shore: [0.18, 0.28, 0.18], lake: [0.3, 0.46, 0.6], wave: [0.5, 0.64, 0.76] },
+      { sky: [0.035, 0.05, 0.11], low: [0.08, 0.1, 0.19], tree: [0.03, 0.05, 0.06], shore: [0.3, 0.35, 0.48], lake: [0.03, 0.045, 0.09], wave: [0.1, 0.13, 0.21], night: true },
+    ].map(c => {
+      const g = new Geo(), z = O[2] - D / 2 - 0.4, x0 = O[0] - 1.3, x1 = O[0] + 1.3;
+      const quad = (a, b, y0, y1, col, dz = 0) => g.quad([a, y0, z + dz], [b, y0, z + dz], [b, y1, z + dz], [a, y1, z + dz], col);
+      const band = (y0, y1, col) => quad(x0, x1, y0, y1, col);
+      const tree = (x, y, w, h, col, dz) => g.tri([x - w / 2, y, z + dz], [x + w / 2, y, z + dz], [x, y + h, z + dz], col);
+      band(1.62, 2.4, c.sky); band(1.42, 1.62, c.low);
+      if (c.night) {
+        for (let k = 0; k < 40; k++) { const x = x0 + (k * 0.618 % 1) * 2.6, y = 1.55 + (k * 0.377 % 1) * 0.8, s = 0.003 + k % 3 * 0.0015; quad(x, x + s, y, y + s, [0.75, 0.8, 0.95], 0.005); }
+        g.sph(M4.ch(M4.T(O[0] + 0.55, 1.95, z + 0.01), M4.S(1, 1, 0.1)), 0.055, 18, 12, [0.95, 0.93, 0.82]);
+      }
+      for (let k = 0; k < 26; k++) {
+        const x = x0 + k * 0.1 + 0.05, h = 0.06 + ((k * 7) % 5) * 0.02;
+        tree(x, 1.36, 0.1, h, c.tree, 0.01);
+        if (c.night) tree(x, 1.36 + h * 0.6, 0.04, h * 0.4, c.shore, 0.012);   // snow in the treetops
+      }
+      band(1.3, 1.37, c.shore); band(0.8, 1.3, c.lake);
+      for (let k = 0; k < 9; k++) band(0.85 + k * 0.05, 0.86 + k * 0.05, c.wave);
+      if (c.night) for (let k = 0; k < 9; k++) { const w = 0.05 + (k * 5 % 4) * 0.02; quad(O[0] + 0.55 - w, O[0] + 0.55 + w, 0.86 + k * 0.05, 0.868 + k * 0.05, [0.62, 0.62, 0.6], 0.005); }   // the moon on the water
       return ENG.mesh(g);
-    })();
+    });
     // framed bird posters (real photographs) on the right wall and beside the door
     const posters = [];
     const POSTER = [['havsorn', [W / 2 - 0.035, 1.55, -0.85], -Math.PI / 2, 0.75], ['storlom', [W / 2 - 0.035, 1.55, 0.55], -Math.PI / 2, 0.75], ['knolsvan', [-0.25, 1.55, D / 2 - 0.035], Math.PI, 0.55], ['tofsvipa', [-W / 2 + 0.035, 1.3, 1.45], Math.PI / 2, 0.5]];
@@ -358,7 +371,7 @@ const BIRDROOM = (() => {
       ENG.draw(frameMs, M4.id(), 0);
       for (const p of posters) if (p.ms) { ENG.bindModelTex(p.tex); ENG.draw(p.ms, M4.id(), 6); }
       ENG.draw(deco, T(0, 0, 0), 10);   // Urban's treasures are built in room coordinates
-      ENG.draw(glowMs, M4.id(), 5, 1, [1, 1, 1]);
+      for (const ms of [bulbMs, viewMs[wasX ? 1 : 0]]) ENG.draw(ms, M4.id(), 5, 1, [1, 1, 1]);
       film?.props(O);
       for (const id of ['kikare', 'tub', 'kamera']) {
         // the chosen gear turns slowly on the spot so it catches the light

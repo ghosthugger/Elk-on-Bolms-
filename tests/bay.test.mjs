@@ -79,6 +79,37 @@ test('the bay by the start house: piers, hidden stones, hedge and the public bea
     assert.ok(hit < 5, `stopped by the stone: ${hit} m`);
     assert.match(await g.page.textContent('#msg'), /sten/);
     await g.shot('bay-hidden-stone');
+
+    // The Coronet and the jetties stop the boat, and it glides past its own mooring pole instead of through it
+    const through = await g.page.evaluate(() => {
+      const b = __boat.state, keep = { ...b };
+      // from (x, z) straight ahead: how near does the middle of the boat come to (tx, tz)?
+      const go = (x, z, h, tx, tz) => {
+        Object.assign(b, { x, z, h, v: 0, w: 0, tied: false, aboard: true });
+        let near = 99;
+        for (let i = 0; i < 240; i++) { __boat.drive(1 / 20, 1, 0, true); near = Math.min(near, Math.hypot(b.x - tx, b.z - tz)); }
+        return near;
+      };
+      const J = WORLD.jetties.reduce((a, j) => Math.hypot(j.p[0] - 105, j.p[1] + 881) < Math.hypot(a.p[0] - 105, a.p[1] + 881) ? j : a);
+      const c = Math.cos(J.r), s = Math.sin(J.r), L = J.len * 0.8, jx = J.p[0] + c * L, jz = J.p[1] + s * L;
+      const h = Math.atan2(s, -c);   // straight across the jetty
+      const out = { coronet: go(75, -505, Math.PI, 75, -520), jetty: go(jx - Math.sin(h) * 9, jz - Math.cos(h) * 9, h, jx, jz) };
+      const [px, pz] = WORLD.boatPole, home = __boat.npcHome();
+      Object.assign(b, { x: home.x, z: home.z, h: -Math.PI / 2, v: 0, w: 0 });
+      out.pole = 99;
+      for (let i = 0; i < 200; i++) {
+        __boat.drive(1 / 20, 1, 0, true);
+        const dx = px - b.x, dz = pz - b.z, along = dx * Math.sin(b.h) + dz * Math.cos(b.h);
+        if (Math.abs(along) < 1) out.pole = Math.min(out.pole, Math.abs(dx * Math.cos(b.h) - dz * Math.sin(b.h)));
+      }
+      out.past = Math.hypot(b.x - home.x, b.z - home.z);
+      Object.assign(b, keep);
+      return out;
+    });
+    console.log('#', JSON.stringify(through));
+    assert.ok(through.coronet > 3, 'the Coronet stops it');
+    assert.ok(through.jetty > 2, 'the jetty stops it');
+    assert.ok(through.pole > 0.7 && through.past > 8, 'it slides past the pole');
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
