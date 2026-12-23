@@ -1962,7 +1962,11 @@
   function startMultiplayer(connect = NET.enabled) {
     const name = currentName();
     if (mpRow.style.display !== 'none') {
-      try { localStorage.setItem('elkName', mpName.value.trim()); } catch (e) {}
+      try {
+        const typed = mpName.value.trim();
+        if (typed !== localStorage.getItem('elkName')) localStorage.removeItem('elkScoreName');   // a new elk: suggest its name on the score card
+        localStorage.setItem('elkName', typed);
+      } catch (e) {}
     }
     SAVE.setName(name, connect);
     mpSaveT = performance.now();
@@ -2369,7 +2373,7 @@
   // ---------- Stylized GTA Minimap ----------
   const mapImg = new Image();
   const guideAvailable = () => session.live && !ENG.contextLost() && !chatOpen && !activities.current() && !CHOICES.asking &&
-    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting;
+    !MTBX.inviteOpen && !MTBX.starting && !RACEX.starting && !SVX?.resultOpen;
   // the big map is open whenever the guide could be, and while picking kantareller, where it shows the clusters left
   const mapAvailable = () => guideAvailable() || (session.live && !ENG.contextLost() && !chatOpen && !CHOICES.asking && activities.allowsMap());
   let guideFromPause = false;
@@ -2466,6 +2470,7 @@
     }
     const on = BARNX?.aboard ? 'tractor' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
     if (keysBar.dataset.on !== on) keysBar.dataset.on = on;
+    document.body.classList.toggle('picking', !!SVX?.active);   // Esc ends the contest, and "Att göra" waits until after it
     if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
       const wasAboard = BARNX.aboard;

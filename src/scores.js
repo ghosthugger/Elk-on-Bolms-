@@ -80,7 +80,7 @@ function showWin(t, a, all) {
   feedback.textContent = '';
   button.textContent = 'Spara';
   nm.disabled = button.disabled = false;
-  if (!TESTMODE) try { nm.value = localStorage.getItem('elkName') || ''; } catch (e) {}
+  if (!TESTMODE) try { nm.value = localStorage.getItem('elkScoreName') || localStorage.getItem('elkName') || ''; } catch (e) {}
   renderHS(board);
   document.getElementById('win').classList.add('on');
   let rec, localResult, busy = false;
@@ -93,7 +93,8 @@ function showWin(t, a, all) {
     if (!rec) {
       const n = (nm.value.trim() || 'Anonym älg').slice(0,16);
       rec = {n, a, t:Math.round(t*10)/10, d:dstr(new Date())};
-      try { localStorage.setItem('elkName', n); } catch (e) {}
+      // Not elkName: the game saves the run under that one, and the start screen looks for the saved run there.
+      try { localStorage.setItem('elkScoreName', n); } catch (e) {}
     }
     if (!localResult || localResult === 'failed') localResult = saveLocal(rec);
     let submitted = false;
