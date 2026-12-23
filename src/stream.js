@@ -332,13 +332,15 @@ const STREAM = (() => {
         for (const k in t.fol) if (t.fol[k]) ENG.drawInstanced(t.fol[k], eye, fwdX, fwdZ, FOL_DIST[k][0], FOL_DIST[k][1], false);
       }
     }
-    function drawStatic(eye, shadow, center) {
+    function drawStatic(eye, shadow, center, seeThrough = false) {
       const px = shadow ? center[0] : eye[0], pz = shadow ? center[2] : eye[2];
       const R = shadow ? 120 : 520;
       for (const t of staticTiles) {
         if (tileDist(t, px, pz) > R) continue;
         if (t.rMesh && !shadow) ENG.draw(t.rMesh, M4.id(), 0);
+        ENG.setSeeThrough(seeThrough);
         if (t.bMesh) ENG.draw(t.bMesh, M4.id(), 0);
+        ENG.setSeeThrough(false);
       }
     }
 

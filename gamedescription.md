@@ -312,7 +312,7 @@ The checklist records rides on boarding, a successful escape at a skeppsättning
 ## 7b. Multiplayer
 
 - Everyone who plays at the same time is on **one shared island**. You see the other players' elks walking, trotting, galloping, swimming and riding the tractor, with each **player's name floating above their elk**.
-- You type your elk's name on the start screen. It is the same name the high score table uses. The server trims it to 16 characters and replaces rude names with "Älg", because names must stay kind (constitution rule 8).
+- You type your elk's name on the start screen. The score card suggests the same name for the high score table. You can type another one there, and your saved round stays with the elk's own name. The server trims it to 16 characters and replaces rude names with "Älg", because names must stay kind (constitution rule 8).
 - Multiplayer is **on whenever the server can be reached**. If it can't, the start screen shows nothing about it and the game is single player as before.
 - Online, the **Bolmsöleden ferry** and the ten hay wagons follow a common timetable. A farmer can still wait for a nearby elk, then gradually catch up. The wooden boat, Urban's barn door and the grey tractor are shared. One elk drives each vehicle. Walk or swim up to an occupied boat to ride in the bow, and jump to get out. When the driver leaves, a passenger can take the helm without getting out.
 - **Apples, scores, police and wolves stay separate.** A smashed mailbox, fence or other loose prop falls over for everyone. Only the elk that smashed it can receive loot, police attention or chaos points. The relay remembers up to 256 recent breaks for five minutes for players joining later.
@@ -339,12 +339,12 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 
 ### Controls and camera (PR #1)
 - On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
-- The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor or rowing Titanic. On a phone the messages explain the touch controls instead.
+- The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor, rowing Titanic or picking kantareller (there Esc ends the contest, and "Att göra" is hidden until it is over). On a phone the messages explain the touch controls instead.
 - **Spela igen** always starts a new run straight away, without reloading the page.
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
 - The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other or the elk's own arrow, and villages come before small names. On a phone held sideways the big map lies down and fills the height of the screen.
 - The camera does not clip through trees or let them vanish. A tree between the camera and the elk is see-through right in front of the elk, so the elk can always be seen.
-- The camera stays outside walls. With a wall right behind the elk it rises and looks down instead.
+- The camera stops at walls. With a wall right behind the elk it goes on into the house, up to 4.5 m from the elk, and the part of the house that is in the way is cut away, so the elk is never hidden behind a wall or a roof.
 
 ### Nature (PR #1)
 - Rich Swedish nature: spruce, birch and pine; grass, wildflowers, ferns, bushes, mossy boulders, reeds; forest trails ("skogsstigar").
