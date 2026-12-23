@@ -33,6 +33,8 @@ jobs:
         run: for f in src/*.js; do node --check "$f" || exit 1; done
       - name: Check the build contract
         run: python3 -m unittest discover -s tests -p 'test_build.py'
+      - name: Check the Steam Deck installer
+        run: python3 -m unittest discover -s tests -p 'test_deck_install.py'
       - name: Build game.html (it is not committed; the Deploy workflow builds it for the site)
         # tools/build.py fails if game.html would reach 15 MB (constitution rule 14)
         run: python3 tools/build.py
