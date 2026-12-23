@@ -33,7 +33,7 @@ The **Play-test in Chromium** job opens `game.html` and plays it. It is split in
   - **Restart:** a new run starts clean, so the same keys lead to the same place.
 
 - `start-screen.test.mjs`: the pause menu opens the start screen on a computer and a phone. The graphics can be switched there, the same run goes on afterwards, Esc goes back to the pause menu, and a new round starts clean.
-- `wagon-ferry.test.mjs`: the elk stays on a hay wagon until it jumps off, galloping past a stopped wagon doesn't pull it aboard, and it trots dry from the road onto the ferry pier on both shores.
+- `wagon-ferry.test.mjs`: the elk stays on a hay wagon until it jumps off, isn't pulled back afterwards, galloping past a stopped wagon doesn't pull it aboard and galloping into it stops the elk, Urban's tractor stops at trees and wagons, and the elk trots dry from the road onto the ferry pier on both shores.
 - `entrances.test.mjs`: the prompts at the casino, the mushroom basket and Titanic only show while the entrance reacts, and Oskar picks up an elk that waits exactly on the meeting point.
 - `world-data-unit.test.mjs`: checks of `src/world.js` without a browser: no building stands on a stone ship, and no bins stand under the terrace of the start house.
 - `casino.test.mjs`: Ladcasinot. The door is on the road side, a quarter in from the right. The sign goes up and villagers walk in, the bicycle wheel stops with the winning number at the zip tie, the cards lie on the box door, and the phone's music follows its button (screenshots `casino-sign`, `casino-stable`, `casino-wheel` and `casino-cards`). The bets, darts, poker and robbery are played too.

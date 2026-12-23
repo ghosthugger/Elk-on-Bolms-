@@ -571,6 +571,12 @@
     ...guideTips,
     U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
     footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
+    // trees, parked cars, props and the farmers' tractors stop it
+    pushOut: (x, z) => {
+      [x, z] = collideTrees(x, z, 0.3);
+      if (FARMX) [x, z] = FARMX.pushOut(x, z, hAt(x, z));
+      return POLICE.collide(x, z);
+    },
     // bridges and other walkable decks the tractor can drive on (not the hay wagons of the other tractors)
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
   }) : null;
@@ -1615,7 +1621,7 @@
     const P = [nx, nz];
 
     // Tree trunk collisions
-    if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz);
+    if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz, elk.y);
     if (BAYX) [nx, nz] = BAYX.pushOut(nx, nz, elk.y);
     const trP = collideTrees(nx, nz, 0.55);
     nx = trP[0]; nz = trP[1];
@@ -2441,11 +2447,12 @@
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !session.paused) {
+      const canRide = session.live && !BARNX?.aboard && !BOATX?.aboard;   // not while it drives something else
       TRAFFIC.tick(dt);
-      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, elk.sp || 0, 'elk');
+      if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, BARNX?.aboard ? Math.abs(BARNX.tractor.v) : elk.sp || 0, BARNX?.aboard ? 'tractor' : 'elk');
       if (worldSeconds != null) FARMX.syncToClock(worldSeconds, dt);
-      const moves = FARMX.update(dt, (m, ms) => say(m, ms), session.live ? elk : null);
-      wagon.update(moves, session.live, dt);
+      const moves = FARMX.update(dt, (m, ms) => say(m, ms), canRide ? elk : null);
+      wagon.update(moves, canRide, dt);
       if (wagon.riding) markDone('wagon');
     }
     // the island is built round the elk, or a little ahead of the film's camera

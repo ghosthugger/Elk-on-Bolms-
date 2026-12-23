@@ -1720,9 +1720,9 @@ const MODELS = (() => {
 
     // --- Police Wheel (centered at origin, axle along X) ---
     const wh = new Geo();
-    wh.cyl(M4.ch(M4.T(-0.12, 0, 0), M4.RZ(-PI / 2)), 0.36, 0.36, 0.24, 12, [0.12, 0.12, 0.13], true);
-    wh.cyl(M4.ch(M4.T(-0.13, 0, 0), M4.RZ(-PI / 2)), 0.22, 0.22, 0.26, 10, [0.78, 0.80, 0.84], true);
-    wh.cyl(M4.ch(M4.T(-0.14, 0, 0), M4.RZ(-PI / 2)), 0.075, 0.075, 0.28, 6, [0.22, 0.24, 0.26], true);
+    wh.cyl(M4.ch(M4.T(-0.12, 0, 0), M4.RZ(-PI / 2)), 0.36, 0.36, 0.24, 12, [0.12, 0.12, 0.13], 'both');
+    wh.cyl(M4.ch(M4.T(-0.13, 0, 0), M4.RZ(-PI / 2)), 0.22, 0.22, 0.26, 10, [0.78, 0.80, 0.84], 'both');
+    wh.cyl(M4.ch(M4.T(-0.14, 0, 0), M4.RZ(-PI / 2)), 0.075, 0.075, 0.28, 6, [0.22, 0.24, 0.26], 'both');
 
     // --- Flashing Lightbar Domes (centered at origin, 0.36 x 0.16 x 0.24) ---
     const lRed = new Geo();

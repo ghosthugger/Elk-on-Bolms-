@@ -159,3 +159,20 @@ test('shadow and color passes reuse a pose, switching to the helm invalidates it
   draw.drawElk();
   assert.equal(skins.length, 3);
 });
+
+test('the wheels of tractors and hay wagons have both their sides', () => {
+  const source = ['engine', 'farm'].map(f => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8')).join('\n');
+  const meshes = [];
+  const FARM = runInNewContext(`${source}\nFARM`, {});
+  FARM.create({ MAT: { WOOD: 1 }, mesh: g => { meshes.push(g.d); return {}; } }, {}, () => 0);
+  assert.equal(meshes.length, 2);
+  for (const d of meshes) {
+    // In a closed shape the sides facing left and right are equally large
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 33) {
+      const [ay, az, by, bz, cy, cz] = [d[i + 1], d[i + 2], d[i + 12], d[i + 13], d[i + 23], d[i + 24]];
+      sum += ((by - ay) * (cz - az) - (bz - az) * (cy - ay)) / 2;
+    }
+    assert.ok(Math.abs(sum) < 1e-6, `${Math.abs(sum).toFixed(1)} m² missing`);
+  }
+});
