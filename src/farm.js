@@ -126,6 +126,9 @@ const FARM = (() => {
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     }
 
+    // The place on the road's centre line m metres in front of a tractor
+    const roadAhead = (t, m) => at(t.d + t.dir * m);
+
     // two tractors: one starting at the church, one at Bakarebo
     // Start both tractors where the route passes closest to the elk's home (the main road east of Bollstad),
     // one heading for Tannåker/Bakarebo and one heading for the church, so a ride comes by within a minute or two
@@ -391,7 +394,7 @@ const FARM = (() => {
       }
     }
 
-    return { decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
+    return { roadAhead, decks, rails, deckAt, syncToClock, update, draw, pushOut, minimap, tractors, total, tryBoard, keepOnBed, hopOff, nearest };
   }
 
   return { create };

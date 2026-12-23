@@ -189,7 +189,7 @@ The people living around the start, as the owner described them. Their exact act
 - Playing never attracts the police. **Råna casinot!** is a timed sequence: ram the safe with the antlers, bellow and scoop up the money, then kick the door open and flee. Success earns 600–900 TB. Missing or abandoning a raid after the first ram brings the police too. The safe takes 45 seconds outside to refill.
 
 ### Christmas mode
-- A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground.
+- A Christmas mode where the elk looks like an illuminated Christmas light sculpture of an elk (from the owner's photo): a cage of gold-painted wire, solid gold antler palms, and covered in warm-white lights. It is a winter night with snow on the ground, also round Oskar's pump track, and with moonlight on Bolmen outside the window of the bird room.
 
 ## 3. Map data sources
 
@@ -231,7 +231,7 @@ The people living around the start, as the owner described them. Their exact act
 
 ### The intro film
 While the game is loaded but not started, the start screen can show a film of about two minutes: a drone flies over the island and past its attractions.
-- **What it shows:** in over the lake to Hjärtstorp and through the terrace door into the bird room, out over the shore, into the barn past Urban's tractor, through the casino door into Ladcasinot, then the road through the forest, the kantareller at Haganäs, the Coronet, the stones, a hay wagon, Tannåker, the church and the ferry, and last the elk itself. Doors swing open and light spills out. In Christmas mode the same flight goes over the snowy night.
+- **What it shows:** in over the lake to Hjärtstorp and through the terrace door into the bird room, out over the shore, into the barn past Urban's tractor, through the casino door into Ladcasinot, then the road through the forest, the kantareller at Haganäs, the Coronet, the stones, a hay wagon, Tannåker, the church and the ferry, and last the elk itself. Doors swing open and light spills out. The camera only goes in and out through open doors, and keeps clear of trees and roofs: the hay wagon is filmed from the road in front of it. In Christmas mode the same flight goes over the snowy night.
 - **When it starts:** by itself when nobody has touched the start screen for 10 seconds, once per visit, **only on Wi-Fi or on a computer**, and never once a run has started. Never by itself on mobile data, with data saving on, for players who ask for less motion, or on phones that don't tell the game which connection they use (iPhones and Firefox).
 - **Watching it on purpose:** **Visa introfilmen** on the start screen works on every device. It says how much it downloads when the connection is unknown, and on mobile data it plays without the extra download.
 - **Leaving it:** any key, a tap, or **Till startskärmen** goes back to the start screen, and **Spela** starts the game. A paused run is left exactly as it was.

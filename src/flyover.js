@@ -56,6 +56,13 @@ const FLYOVER = (() => {
       return [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3.1].map(side => [side, free(side)]).reduce((best, s) => s[1] > best[1] ? s : best)[0];
     }
 
+    // The hay wagon's shot flies backwards along the road in front of the tractor, where no trees or houses stand. It takes
+    // the tractor with the clearest road for the next seven seconds.
+    function wagonPick() {
+      const free = v => [0, 20, 40, 60, 80, 100, 120, 140].filter(m => w.clear(...w.road(v, m), 3)).length - (v.wait > 0 ? 4 : 0);
+      return w.wagons().map(v => [v, free(v)]).reduce((best, v) => v[1] > best[1] ? v : best)[0];
+    }
+
     // ---------- the shots ----------
     // keys: [seconds, eye, target]. room: a scene of its own instead of the island. cut: how the shot ends.
     // door: which door swings open, and when. title: the caption
@@ -78,11 +85,13 @@ const FLYOVER = (() => {
         keys: [
           [0, inBarn(62, 13, -16), inBarn(10, 2, 0)], [3, inBarn(34, 5.5, -6), inBarn(8, 2, 0)], [5.3, inBarn(16, 2.7, -0.5), inBarn(5, 1.8, 0)],
           [7, inBarn(9, 2.75, 1.4), inBarn(6.5, 1.5, -0.6)], [8.3, inBarn(4.2, 2.6, 2.4), inBarn(8.2, 1.1, 0)], [9.7, inBarn(2.5, 2.4, -0.6), inBarn(9.5, 1.3, 0)],
-          [11.2, inBarn(6.4, 2.75, -1.4), inBarn(16, 2, -1)], [13, inBarn(15, 3.2, -2.4), inBarn(28, 3, -9)]] },
-      { id: 'casinodoor', title: ['Ladcasinot', 'Pilkastning, roulette och poker i det gamla stallet'], len: 7.5, cut: 'warm', door: ['casino', 3.6, 5.6], sign: true,
+          [11, inBarn(6.4, 2.75, -0.5), inBarn(16, 2, -0.5)],
+          [12, inBarn(HL, 2.6, -0.2), inBarn(HL + 11, 2.4, -3)], [13, inBarn(HL + 5.5, 3.1, -1.6), inBarn(HL + 12, 3, -12)]] },
+      { id: 'casinodoor', title: ['Ladcasinot', 'Pilkastning, roulette och poker i det gamla stallet'], len: 8.5, cut: 'warm', door: ['casino', 4.6, 6.6], sign: true,
         keys: [
-          [0, inBarn(15, 3.2, -2.4), inBarn(28, 3, -9)], [2, atCasino(17, 6, -13), atCasino(4, 2.5, -3)], [4.4, atCasino(11, 3.2, -1.5), atCasino(0, 2.4)],
-          [6.2, atCasino(4, 2.1), atCasino(0, 1.7)], [7.5, atCasino(0.5, 1.7), atCasino(-4, 1.6)]] },
+          [0, inBarn(HL + 5.5, 3.1, -1.6), inBarn(HL + 12, 3, -12)], [1.4, inBarn(HL + 6, 4.6, -barn.halfWidth - 7), inBarn(HL - 6, 3, -barn.halfWidth - 5)],   // round the corner
+          [3.2, atCasino(14, 5.5, -4), atCasino(2, 2.5, -1)], [5.4, atCasino(10, 3.2, -1.2), atCasino(0, 2.4)],
+          [7.2, atCasino(4, 2.1), atCasino(0, 1.7)], [8.5, atCasino(0.5, 1.7), atCasino(-4, 1.6)]] },
       { id: 'casino', room: 'casino', len: 13, cut: 'warm',
         keys: [
           [0, [0, 1.8, 4.2], [0, 1.2, -2]], [2.6, [0.5, 1.95, 1.7], [-2.2, 1.15, 0]], [4.8, [0.75, 1.9, -0.5], [-1.4, 1.1, -0.6]], [6.6, [0.85, 1.65, -1.65], [0, 0.95, -2.5]],
@@ -99,8 +108,9 @@ const FLYOVER = (() => {
         path: t => spiral(w.stones, t / 6, [2.97, 3.5], [16, 9], [2.6, 4], 0.9) },
       { id: 'wagon', title: ['Åk med på hövagnen', 'Tio traktorer kör runt på ön'], len: 7, cut: 'black',
         path(t) {
-          const v = w.wagon(), a = v.h + mix(2.3, 0.75, smooth(t / 7)), r = mix(19, 12, smooth(t / 7));
-          return [up(v.x + Math.sin(a) * r, v.z + Math.cos(a) * r, mix(7, 3.2, smooth(t / 7))), up(v.x, v.z, 1.5)];
+          const v = film.wagon ??= wagonPick(), f = smooth(t / 7), a = v.h + Math.PI / 2, s = mix(1, 3, f);
+          const [x, z] = w.road(v, mix(24, 10, f));
+          return [up(x + Math.sin(a) * s, z + Math.cos(a) * s, mix(6, 3, f)), up(v.x, v.z, 1.5)];
         } },
       { id: 'tannaker', title: ['Tannåker', 'Över broarna till ICA To Go'], len: 7, cut: 'black', keys: [
           [0, up(X.x - 62, X.z + 165, 24), up(X.x, X.z, 4)], [4, up(X.x - 46, X.z + 80, 11), up(X.x, X.z, 3)], [7, up(X.x - 30, X.z + 34, 5), up(X.x, X.z, 2.5)]] },
@@ -315,7 +325,7 @@ const FLYOVER = (() => {
 
     return { start, stop, rest, update, draw, drawRoom, get active() { return !!film; }, get sky() { return film?.sky ?? null; },
       // for tests/flyover.test.mjs
-      engine: () => film?.eng,
+      engine: () => film?.eng, barn, clear: w.clear, wagons: w.wagons,
       state: () => film ? { shot: shot().id, t: film.t, shots: film.shots.map(s => s.id), rooms: Object.keys(film.rooms), assets: film.assets?.count ?? 0,
         failed: film.assets?.failed ?? 0, downloading: !!film.assets, alive: film.eng.alive, wanted: ORDER.length + 1 } : null,
       seek(id, t = 0) { while (film && shot().id !== id) next(); if (film) film.t = t; } };

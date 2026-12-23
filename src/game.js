@@ -2442,9 +2442,9 @@
   const FILM = FLYOVER.create(ENG, {
     hAt, elk, terrace: TERRACE_INFO, coronet: COR_AT, stones: SANCTUARIES[0], phone: gfxMobile,
     auto: !TEST.on || /[?&]film(=|&|$)/.test(location.search),
-    barn: { door: BARNX.door, casinoDoor: BARNX.casinoDoor, halfLength: BARNX.halfLength,
+    barn: { door: BARNX.door, casinoDoor: BARNX.casinoDoor, halfLength: BARNX.halfLength, halfWidth: BARNX.halfWidth,
       show(a, sign) { BARNX.showDoor(a); NIGHTX.showSign(sign); } },
-    wagon: () => FARMX.tractors[0], basket: SVX.START, chanterelle: SVX.mushroom, shop: { x: TANNX.at[0], z: TANNX.at[1] }, church: Wd.church, ferry: { x: FERRYRUN.F.a[0], z: FERRYRUN.F.a[1] },
+    wagons: () => FARMX.tractors, road: FARMX.roadAhead, basket: SVX.START, chanterelle: SVX.mushroom, shop: { x: TANNX.at[0], z: TANNX.at[1] }, church: Wd.church, ferry: { x: FERRYRUN.F.a[0], z: FERRYRUN.F.a[1] },
     elkOnFoot: () => onFoot() && !elk.swim && !inAnyBuilding(elk.x, elk.z),
     clear: (x, z, r) => !SOLID.inside(BLD, x, z, r) && !SOLID.inside(ISLAND_COLS, x, z, r) && collideTrees(x, z, r)[0] === x,
     play() { document.getElementById('go').click(); },

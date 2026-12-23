@@ -479,7 +479,7 @@ const BARN = (() => {
         mx.fillText(away ? '🚜' : '🔑', bx, by);
       }
     }
-    const api = { door: { x: dcx, z: dcz, ux, uz, h: outward }, halfLength: HL, showDoor(a) { shown = a; }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; },
+    const api = { door: { x: dcx, z: dcz, ux, uz, h: outward }, halfLength: HL, halfWidth: HW, showDoor(a) { shown = a; }, doorView, walkInside, casinoDoor, getSyncState, setSaveState, applyRemote, reset, update, drive, seat, leave, draw, minimap, state: st, urban: ur, urbanPerson: urbanH, bikeFrame: { SADDLE, BB }, tractor: tr, get aboard() { return tr.aboard; },
       park: parkTractor, home, sentHome: null };
     return api;
   }

@@ -129,6 +129,42 @@ test('mountain biking: Oskar fits in the car, the messages keep apart, the pump 
   await g.until(s => !s.minigame, 'the drive home');
 });
 
+test('Christmas: snow on the field round the pump track, and a dark lake outside the bird room', async () => {
+  const wasOn = await run(() => { const on = ENG.xmas; if (!on) document.getElementById('xmas-btn').click(); return on; });
+  await run(() => __mtb.start());
+  await g.until(s => s.minigame === 'mtb', 'the drive to start');
+  await run(() => __mtb._go('pump'));
+  await g.step(1);
+  // straight down at the grass inside the track, without the elk: snow in moonlight is blue, grass is green
+  const [r, gr, b] = await run(() => {
+    const y = __mtbPump.field(8, 5), gl = document.getElementById('c').getContext('webgl2'), a = new Uint8Array(40 * 40 * 4);
+    window.__mtbCam = { eye: [8, y + 5, 5.5], tgt: [8, y, 5] };
+    __test.step(1, 1 / 60, true);
+    gl.readPixels((gl.drawingBufferWidth >> 1) - 20, (gl.drawingBufferHeight >> 1) - 20, 40, 40, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    window.__mtbCam = null; __mtb.exit();
+    return [0, 1, 2].map(k => a.reduce((s, v, i) => i % 4 === k ? s + v : s, 0) / 1600);
+  });
+  assert.ok(b > gr, `the field is ${[r, gr, b].map(Math.round)} (red, green, blue)`);
+
+  await g.until(s => !s.minigame, 'the drive home');
+  await run(() => __birds.showRoom());
+  await g.step(2);
+  const view = await run(() => {
+    const draw = ENG.draw, L = [];
+    ENG.draw = (ms, M, md, ...a) => { if (md === 5 && ms.d) L.push(ms.d); return draw(ms, M, md, ...a); };
+    __test.step(1, 1 / 60, true); ENG.draw = draw;
+    let area = 0, light = 0;   // the brightness of everything behind the window, by size
+    for (const d of L) for (let i = 0; i < d.length; i += 33) if (Math.abs(d[i] - 4000) < 2 && Math.abs(d[i + 2] - 3997.4) < 0.1) {
+      const A = Math.abs((d[i + 11] - d[i]) * (d[i + 23] - d[i + 1]) - (d[i + 22] - d[i]) * (d[i + 12] - d[i + 1])) / 2;
+      area += A; light += A * (d[i + 6] + d[i + 7] + d[i + 8]) / 3;
+    }
+    __birds.exit();
+    return { area, mean: light / area };
+  });
+  assert.ok(view.area > 3 && view.mean < 0.3, `the view is ${view.mean.toFixed(2)} bright`);
+  if (!wasOn) await run(() => document.getElementById('xmas-btn').click());
+});
+
 test('Coronet race: red buoys to port, no old wake in a new race, and a Santa belt clear of the lettering', async () => {
   const c = await g.call('coronet');
   await g.call('teleport', c.x + 20, c.z, -Math.PI / 2); await g.seconds(0.5);
