@@ -32,27 +32,24 @@ function createRailings() {
   const LEGS = 1.15, HEAD = 1.9, GAP = 0.08;
   const reachTo = (r, y) => r.top - y > 1.3 ? HEAD : LEGS;
 
-  // Moving from (px, pz) to (x, z) with the hooves at height y, facing h: returns where the elk ends up.
-  function pushOut(x, z, px, pz, y, h) {
+  // Moving from (px, pz) to (x, z) in dt seconds with the hooves at height y, facing h: returns where the elk ends up.
+  // The front comes first and the middle last, so that the front is never moved out by pushing the middle through another rail.
+  function pushOut(x, z, px, pz, y, h, dt) {
     const { rails, boxes } = near(x, z), fx = Math.sin(h), fz = Math.cos(h);
-    for (const r of rails) {
-      const rx = x - r.ax, rz = z - r.az, t = rx * r.dx + rz * r.dz;
-      if (!level(r, y)) continue;
-      const side = rx * r.dz - rz * r.dx;
-      if (Math.abs(side) > 3) continue;
-      // Keep to the side it came from, even if a slow frame would have carried it across
-      const from = (px - r.ax) * r.dz - (pz - r.az) * r.dx >= 0 ? 1 : -1;
-      const out = side * from;   // metres out from the rail on that side
-      let d = t < 0 || t > r.L ? 0 : Math.max(0, r.pad - out);
+    // The front is held back as far as the elk just walked. If it swings in from the side, the elk glides out instead of leaping.
+    const mx = x - px, mz = z - pz, glide = 5 * dt;
+    const moveFront = (d, nx, nz) => { d = Math.min(d, glide + Math.max(0, -(mx * nx + mz * nz))); x += d * nx; z += d * nz; };
+    // Which side of a rail the elk came from: it is kept there, even if a slow frame would have carried it across
+    const sideOf = (r, x, z) => (x - r.ax) * r.dz - (z - r.az) * r.dx;
+    const along = (r, x, z) => (x - r.ax) * r.dx + (z - r.az) * r.dz;
+    const inWay = rails.filter(r => level(r, y) && Math.abs(sideOf(r, x, z)) <= 3), around = boxes.filter(b => level(b, y));
+    for (const r of inWay) {
+      const from = sideOf(r, px, pz) >= 0 ? 1 : -1, out = sideOf(r, x, z) * from;   // metres out from the rail on that side
       const R = reachTo(r, y), front = out + from * R * (fx * r.dz - fz * r.dx);
-      if (out > GAP && front < GAP) {
-        const cross = t + (out - GAP) / (out - front) * R * (fx * r.dx + fz * r.dz);
-        if (cross >= 0 && cross <= r.L) d = Math.max(d, GAP - front);
-      }
-      x += d * from * r.dz; z -= d * from * r.dx;
+      if (out <= GAP || front >= GAP) continue;
+      const cross = along(r, x, z) + (out - GAP) / (out - front) * R * (fx * r.dx + fz * r.dz);
+      if (cross >= 0 && cross <= r.L) moveFront(GAP - front, from * r.dz, -from * r.dx);
     }
-    const around = boxes.filter(b => level(b, y));
-    [x, z] = SOLID.pushOut(around, x, z, 0.4);
     for (const b of around) {
       const dx = x - b.x, dz = z - b.z, R = reachTo(b, y);
       // the middle and the front of the elk in the box's own frame, and where the line between them goes in
@@ -62,12 +59,15 @@ function createRailings() {
         const o = 1 - k, sg = at[k] >= 0 ? 1 : -1, out = at[k] * sg, front = to[k] * sg;
         if (out <= half[k] || front >= half[k]) continue;
         if (Math.abs(at[o] + (to[o] - at[o]) * (out - half[k]) / (out - front)) > half[o]) continue;
-        const d = (half[k] - front) * sg;
-        x += d * (k ? -b.s : b.c); z += d * (k ? b.c : b.s);
+        moveFront(half[k] - front, sg * (k ? -b.s : b.c), sg * (k ? b.c : b.s));
         break;
       }
     }
-    return [x, z];
+    for (const r of inWay) {
+      const from = sideOf(r, px, pz) >= 0 ? 1 : -1, t = along(r, x, z), d = r.pad - sideOf(r, x, z) * from;
+      if (t >= 0 && t <= r.L && d > 0) { x += d * from * r.dz; z -= d * from * r.dx; }
+    }
+    return SOLID.pushOut(around, x, z, 0.4);
   }
   return { rail, box, pushOut };
 }
