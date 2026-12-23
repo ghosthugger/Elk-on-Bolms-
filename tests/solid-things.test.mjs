@@ -53,9 +53,11 @@ test('terrace: the railing and the table stop the elk, but the stairs are open',
   const run = async (from, to, y) => { const a = await at(...from), b = await at(...to); await put(...a, heading(a, b), y); await g.hold(['KeyW'], 2); return elk(); };
   const outward = await run([0.5, wall - 2], [0.5, wall - 9], floor);
   assert.ok(Math.abs(outward.y - floor) < 0.1, 'still on the terrace after walking into the railing');
+  const legs = await g.page.evaluate(() => { const i = window.__terrace.info(), e = window.__elk, x = e.x + Math.sin(e.h), z = e.z + Math.cos(e.h); return -(x - i.hx) * i.sr + (z - i.hz) * i.cr - i.wallZ; });
+  assert.ok(legs > -3.8, `the front legs are inside it too (${legs.toFixed(1)} m out from the wall, the railing at -3.7)`);
   const table = await at(-1.8, wall - 2.1);
   const e = await run([1.2, wall - 2.1], [-1.8, wall - 2.1], floor);
-  assert.ok(Math.hypot(e.x - table[0], e.z - table[1]) > 0.9, 'the elk stops at the table');
+  assert.ok(Math.hypot(e.x - table[0], e.z - table[1]) > 2.2, 'the elk stops with its legs at the chairs by the table');
   const up = await run([2.9, wall - 7.5], [2.9, wall - 2], null);
   assert.ok(Math.abs(up.y - floor) < 0.1, 'walks up the stairs onto the terrace');
 });
@@ -85,5 +87,36 @@ test('Qstar: the elk stands on the tarmac, and the petrol pump stops it', async 
   await put(...p.side, Math.atan2(p.pump[0] - p.side[0], p.pump[1] - p.side[1]));
   await g.hold(['KeyW'], 2);
   const s = await elk();
-  assert.ok(Math.hypot(s.x - p.pump[0], s.z - p.pump[1]) > 0.8, 'stopped beside the pump');
+  assert.ok(Math.hypot(s.x - p.pump[0], s.z - p.pump[1]) > 2.3, 'stopped with its head at the pump');
+});
+
+test('porches: every house with a porch has a floor to stand on and railings that stop the elk', async () => {
+  for (const [hx, hz] of [[68, 186], [433, 159], [33, 134]]) {
+    const H = await g.page.evaluate(([x, z]) => {
+      const b = window.__test.buildings(x, z, 25).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+      // the door is at the middle window bay of the front (src/models.js); the collider is 0.75 m bigger than the walls
+      const w = (b.hw - 0.75) * 2, n = Math.max(1, Math.floor(w / 3.2));
+      return { ...b, u: ((Math.floor(n / 2) + 0.5) / n) * w - w / 2, v: b.hd - 0.75 };
+    }, [hx, hz]);
+    const at = (u, v) => [H.x + (H.u + u) * H.c - (H.v + v) * H.s, H.z + (H.u + u) * H.s + (H.v + v) * H.c];
+    const ground = await g.call('ground', ...at(0, 1));
+    await put(...at(0, 5), Math.atan2(H.s, -H.c));
+    await g.hold(['AltLeft', 'KeyW'], 2.6);
+    const e = await elk(), up = e.y - ground;
+    assert.ok(up > 0.2 && up < 1.3, `(${hx}, ${hz}): stands ${up.toFixed(2)} m up on the porch`);
+    await put(...at(-3.4, 0.95), Math.atan2(H.c, H.s));
+    await g.hold(['KeyW'], 1.5);
+    const f = await elk(), across = (f.x - H.x) * H.c + (f.z - H.z) * H.s - H.u;
+    assert.ok(across < -1.9 && across > -3.4, `(${hx}, ${hz}): the railing stops it from the side (${across.toFixed(2)} m)`);
+  }
+});
+
+test('stone ship: the standing stones are solid', async () => {
+  const s = await g.page.evaluate(() => WORLD.sanctuaries[0]);
+  // the tall stem stone stands 6.8 m from the middle; run at it from outside
+  const d = [Math.sin(s.r), Math.cos(s.r)];
+  await put(s.x + d[0] * 11, s.z + d[1] * 11, s.r + Math.PI);
+  await g.hold(['KeyW'], 0.8);
+  const e = await elk(), out = (e.x - s.x) * d[0] + (e.z - s.z) * d[1];
+  assert.ok(out > 8.9, `the elk stops with its front at the stone (${out.toFixed(1)} m from the middle)`);
 });

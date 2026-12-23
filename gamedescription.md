@@ -89,7 +89,7 @@ The people living around the start, as the owner described them. Their exact act
 **Where they live**
 - **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
 - **Urban and Lisa** live in the **big house down by the lake** (house 2) and hang out there. They don't do much, except that Urban sometimes bikes up and down.
-- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing.
+- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing. The same goes for the porches of all houses, and for the pumps and tables at Qstar: the elk stops before its legs or head go through them.
 
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
@@ -378,7 +378,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Escaping the police (PR #2)
 - Police have vision cones that show on the radar.
 - A "Spotted / Evading" countdown, which runs faster in deep forest and in the lake.
-- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar.
+- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar. The standing stones are solid; the elk runs in between them.
 
 ### Phone fix (PR #2)
 - Fast taps must not zoom the page.

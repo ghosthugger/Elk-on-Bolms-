@@ -693,6 +693,27 @@
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
+  // The porches of the houses: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
+  const PORCH_CELL = 32, porchDecks = new Map();
+  for (const b of BLD) if (b.porch) {
+    const { u, floor, ground } = b.porch, v = b.d / 2, dirX = -b.s, dirZ = b.c;
+    const at = (u, v) => [b.x + b.c * u - b.s * v, b.z + b.s * u + b.c * v];
+    const deck = (v0, len, halfW, yStart, yEnd) => {
+      const [startX, startZ] = at(u, v0);
+      const d = { name: 'Verandan', surface: 'wood', edge: 0, step: 0.75, startX, startZ, dirX, dirZ, len, halfW, yStart, yEnd };
+      for (const di of [-2, 2]) for (const dj of [-2, 2]) {
+        const key = Math.floor((startX + di) / PORCH_CELL) + ',' + Math.floor((startZ + dj) / PORCH_CELL);
+        if (!porchDecks.has(key)) porchDecks.set(key, new Set());
+        porchDecks.get(key).add(d);
+      }
+    };
+    deck(v, 1.45, 1.05, floor, floor);
+    deck(v + 1.45, 0.8, 0.75, floor, ground);
+    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
+  }
+  const NO_DECKS = [];
+  const porchesNear = (x, z) => porchDecks.get(Math.floor(x / PORCH_CELL) + ',' + Math.floor(z / PORCH_CELL)) || NO_DECKS;
+
   function deckInfoAt(x, z, curY) {
     const wy = stoneWallAt(x, z);
     if (wy !== null && curY >= wy - 1.15) return { y: wy, surf: 'asphalt' };
@@ -707,8 +728,7 @@
     let best = null;
     const ry2 = roadTopAt(x, z);
     if (ry2 !== null && curY >= ry2 - 1.15) best = { y: ry2, surf: surfaceAt(x, z) };
-    for (let i = 0; i < WALK_DECKS.length; i++) {
-      const d = WALK_DECKS[i];
+    for (const list of [WALK_DECKS, porchesNear(x, z)]) for (const d of list) {
       const rx = x - d.startX, rz = z - d.startZ;
       const t = rx * d.dirX + rz * d.dirZ;
       if (t < -(d.edge ?? 0.5) || t > d.len + (d.edge ?? 0.5)) continue;
@@ -888,6 +908,12 @@
     { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
     { x: 96, z: 572, r: -0.6, name: 'Skeppsättningen i söder' },
   ];
+
+  // The standing stones stop the elk
+  for (const { x, z, r } of SANCTUARIES) for (const k of models.sanctuaryStones) {
+    const c = Math.cos(r), s = Math.sin(r), a = r + k.r;
+    RAILINGS.box(x + k.x * c + k.z * s, z - k.x * s + k.z * c, k.hw, k.hd, Math.cos(a), -Math.sin(a), hAt(x, z) - 0.1, k.h);
+  }
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -1678,7 +1704,7 @@
     const polP = POLICE.collide(nx, nz);
     nx = polP[0]; nz = polP[1];
 
-    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y);
+    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h);
     if (FERRYRUN) [nx, nz] = FERRYRUN.pushOut(nx, nz, elk.y);
     if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 
@@ -2375,19 +2401,6 @@
     const u = w > 6.0 ? ((Math.floor(nw / 2) + 0.5) / nw) * w - w / 2 : 0, v = H10.d / 2;
     return { u, v, x: H10.x + H10.c * u - H10.s * v, z: H10.z + H10.s * u + H10.c * v };
   })() : null;
-  // The porch: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
-  if (H10 && H10.w > 6) {
-    const at = (u, v) => [H10.x + H10.c * u - H10.s * v, H10.z + H10.s * u + H10.c * v];
-    const base = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => hAt(...at(u * H10.w / 2, v * H10.d / 2))));
-    const { u, v } = H10_DOOR, floor = base + 0.37, dirX = -H10.s, dirZ = H10.c;
-    const deck = (v0, len, halfW, yStart, yEnd) => {
-      const [startX, startZ] = at(u, v0);
-      WALK_DECKS.push({ name: 'Verandan', surface: 'wood', startX, startZ, dirX, dirZ, len, halfW, yStart, yEnd });
-    };
-    deck(v, 1.45, 1.05, floor, floor);
-    deck(v + 1.45, 0.8, 0.75, floor, base);
-    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
-  }
   const activities = createActivities({
     casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
     session, choices: CHOICES, elk, boat: BOATX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
