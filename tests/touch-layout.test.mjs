@@ -115,10 +115,12 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
       return out;
     });
     assert.deepEqual(await free(), [], 'sideways');
-    for (const width of [390, 360, 320]) {
+    for (const width of [390, 360, 320]) for (const spacing of ['', '1.2px']) {   // wider letters, as in the fonts of some phones
       await g.page.setViewportSize({ width, height: 700 });
-      assert.deepEqual(await free(), [], `${width} px`);
+      await g.page.evaluate(s => { document.body.style.letterSpacing = s; }, spacing);
+      assert.deepEqual(await free(), [], `${width} px${spacing && ', wide letters'}`);
     }
+    await g.page.evaluate(() => { document.body.style.letterSpacing = ''; });
     await g.page.setViewportSize(vp);
     const hint = await g.page.evaluate(() => getComputedStyle(document.getElementById('touch-hint')).backgroundColor);
     assert.ok(!/^(transparent|rgba\(.*, 0\))$/.test(hint), 'the steering hint has a background, to be read on snow');
