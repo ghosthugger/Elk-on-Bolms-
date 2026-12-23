@@ -518,6 +518,7 @@ const MODELS = (() => {
       const ry = -b.r;
       const B = M4.ch(M4.T(x, y1, z), M4.RY(ry));
 
+      let porch = null;
       const plinthH = y1 - y0 + 0.95;
       const plinthTop = 0.34;
       const wallBaseY = plinthTop;
@@ -691,6 +692,7 @@ const MODELS = (() => {
         const nw = Math.max(1, Math.floor(b.w / 3.2));
         const midIdx = Math.floor(nw / 2);
         const hasPorch = b.w > 6.0;
+        if (hasPorch) porch = { u: ((midIdx + 0.5) / nw) * b.w - b.w / 2, floor: y1 + wallBaseY + 0.03, ground: y1 };   // to stand on (src/game.js)
         // a tall house (two storeys, from the laser heights) gets a row of windows on each floor
         const rows = b.h >= 4.6 ? [1.45, b.h - 1.35] : [b.h * 0.54];
 
@@ -777,7 +779,8 @@ const MODELS = (() => {
         type,
         w: b.w,
         d: b.d,
-        h: b.h
+        h: b.h,
+        porch
       });
     });
 
@@ -1937,6 +1940,7 @@ const MODELS = (() => {
   // 8. APPLES, PIN & SHADOW BLOB
   // =========================================================================
 
+  const sanctuaryStones = [];   // where the standing stones are in the ship's own frame, as they are built
   function buildAppleAndPin(ENG) {
     // Plump shiny red Swedish orchard apple with subtle dimple, stem & bright leaf
     const ag = new Geo();
@@ -2033,6 +2037,7 @@ const MODELS = (() => {
           const sh = isStem ? 3.4 : 1.9 + (i % 3) * 0.35;
           const sw = isStem ? 1.15 : 0.85;
           const sd = isStem ? 0.75 : 0.58;
+          sanctuaryStones.push({ x: sx, z: sz, hw: sw / 2, hd: sd / 2, r: a + 0.15, h: sh * 0.96 });   // solid (src/game.js)
           const sm = M4.ch(M4.T(sx, sh * 0.46, sz), M4.RY(a + 0.15), M4.RZ((i % 2 ? 1 : -1) * 0.06));
           sk.box(sm, sw, sh, sd, i % 2 ? granA : granB);
           // Moss cap on top of each standing stone
@@ -2113,6 +2118,7 @@ const MODELS = (() => {
       apple: ap.apple,
       kanelbulle: ap.kanelbulle,
       sanctuary: ap.sanctuary,
+      sanctuaryStones,
       pin: ap.pin,
       props,
       border,
