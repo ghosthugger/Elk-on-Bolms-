@@ -246,7 +246,10 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
       wp.hidden = false; wp.textContent = 'Mål: Kantarellplockning vid Haganäs · 1234 m NV  ✕';
     });
     await each([...low, ...upright], ['.hud', '.bars', '#guide-btn', '#stars', '#mm', '#guide-prox', ...buttons], 'walking');
-    await each(low, ['#guide-wp', '#guide-prox', '#mm', ...buttons], 'the place you follow');
+    for (const spacing of ['', '1.8px']) {   // wider letters, as in the fonts of some phones
+      await g.page.evaluate(s => { for (const id of ['guide-wp', 'guide-prox']) document.getElementById(id).style.letterSpacing = s; }, spacing);
+      await each(low, ['#guide-wp', '#guide-prox', '#mm', ...buttons], `the place you follow${spacing && ', wide letters'}`);
+    }
     await g.page.evaluate(() => { document.getElementById('guide-prox').hidden = true; window.__mtb.invite(() => {}); });
     await each([...low, ...upright], ['#mtb-ask', '#mm', '#stars', ...buttons], "Oskar's question");
     await g.page.evaluate(() => [...document.querySelectorAll('#mtb-ask button')].pop().click());

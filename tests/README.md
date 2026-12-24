@@ -14,7 +14,7 @@ The build job also tests placeholder counts, module coverage and the UTF-8 size 
 
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
-The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:
+The **Play-test in Chromium** job opens `game.html` and plays it. It is split in three parts that run at the same time, each with a third of the test files:
 
 - `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
@@ -99,6 +99,7 @@ Opening `game.html?test` turns on test mode. Nothing changes for players, who ne
 | `resume()` | Give the clock back to the browser. |
 | `teleport(x, z, h)` | Put the elk at a point, facing heading `h` (0 = +z, π/2 = +x). The camera turns with it, so W runs that way. |
 | `face(h)` | Turn the camera so W runs towards heading `h`. |
+| `eye()` | Where the camera is. |
 | `state()` | Apples eaten, run time, whether the run has ended, the elk, police stars and heat, why heat went up (`why`), the start card and which minigame is open. |
 | `villagers()`, `apples()`, `props(type)`, `coronet()` | Where things are in the world. |
 | `buildings(x, z, r)` | Building colliders within `r` m: centre, half-sizes `hw`/`hd` and axis `c`/`s`. |
