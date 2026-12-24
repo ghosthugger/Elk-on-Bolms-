@@ -838,6 +838,14 @@ const MTB = (() => {
 #mtb-ask button{border:0;border-radius:10px;padding:10px 20px;margin:0 6px;font-weight:800;font-size:15px;background:#ffd23a;color:#222}
 #mtb-ask button.sec{background:#2f4d2a;color:#fff}
 body:is(.touch,.pad) #mtb-ask .ck-tip{display:none}
+body.touch #mtb-ask{bottom:calc(env(safe-area-inset-bottom) + 164px)}   /* above the touch buttons */
+@media(max-height:600px) and (orientation:landscape){
+  body.touch #mtb-ask{bottom:calc(env(safe-area-inset-bottom) + 98px);left:calc(env(safe-area-inset-left) + 12px);transform:none;width:min(440px,calc(100vw - 150px))}   /* and beside the map */
+}
+@media(max-width:389px){
+  #mtb-hud .tb{width:66px;height:66px;font-size:13px}
+  #mtb-hud #mh-l{left:8px!important}#mtb-hud #mh-r{left:80px!important}#mtb-hud #mh-b{right:80px!important}#mtb-hud #mh-j{right:8px!important}
+}
 #mtb-ask small{display:block;margin-top:8px;opacity:.75;font-size:12px}
 body.mtb-on #warn-stack{top:142px} /* below HOPP! and BROMSA! */
 body.mtb-on #mp-chat{display:none!important}

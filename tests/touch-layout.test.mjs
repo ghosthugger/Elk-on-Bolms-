@@ -219,3 +219,73 @@ test('phone held sideways: the big map fills the height, the touch buttons step 
     assert.ok(board.help <= vp.height, `the help line ends at ${board.help}`);
   } finally { await g.close(); }
 });
+
+test('small phones: buttons, map, prompts, the drive and the bird contest keep apart', async () => {
+  const g = await openGame({ phone: true });
+  // which of these visible things cover each other or stick out of the screen
+  const crowded = sels => g.page.evaluate(sels => {
+    const out = [], parts = sels.map(s => [s, document.querySelector(s)]).filter(([, e]) => e?.getClientRects().length).map(([s, e]) => [s, e.getBoundingClientRect()]);
+    parts.forEach(([s, a], i) => {
+      if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) out.push(`${s} outside the screen`);
+      for (const [q, b] of parts.slice(i + 1)) if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${s} on ${q}`);
+    });
+    return out;
+  }, sels);
+  const buttons = ['#jump', '#bash', '#bellow', '#zoom', '#pause-btn'], low = [[568, 320], [667, 375], [844, 390]], upright = [[320, 568], [360, 640], [390, 760]];
+  const each = async (sizes, sels, what) => {
+    for (const [width, height] of sizes) {
+      await g.page.setViewportSize({ width, height }); await g.step(2, 1 / 60, true);
+      assert.deepEqual(await crowded(sels), [], `${what}, ${width}x${height}`);
+    }
+  };
+  try {
+    await g.start();
+    await g.page.evaluate(() => {
+      const prox = document.getElementById('guide-prox'), wp = document.getElementById('guide-wp');
+      prox.hidden = false; prox.textContent = 'Altandörren — Gå in i Urbans fågelrum';
+      wp.hidden = false; wp.textContent = 'Mål: Kantarellplockning vid Haganäs · 1234 m NV  ✕';
+    });
+    await each([...low, ...upright], ['.hud', '.bars', '#guide-btn', '#stars', '#mm', '#guide-prox', ...buttons], 'walking');
+    await each(low, ['#guide-wp', '#guide-prox', '#mm', ...buttons], 'the place you follow');
+    await g.page.evaluate(() => { document.getElementById('guide-prox').hidden = true; window.__mtb.invite(() => {}); });
+    await each([...low, ...upright], ['#mtb-ask', '#mm', '#stars', ...buttons], "Oskar's question");
+    await g.page.evaluate(() => [...document.querySelectorAll('#mtb-ask button')].pop().click());
+
+    // the big map: never stretched, and it stays on the island
+    await g.page.setViewportSize({ width: 520, height: 490 });
+    await g.page.locator('#mm').tap(); await g.step(2, 1 / 60, true);
+    const shape = await g.page.evaluate(() => { const m = document.getElementById('mm'); return m.width / m.height / (m.clientWidth / m.clientHeight); });
+    assert.ok(Math.abs(shape - 1) < 0.02, `the map is stretched in a nearly square window (${shape.toFixed(2)})`);
+    const left = await g.page.evaluate(() => {
+      const m = document.getElementById('mm'), r = m.getBoundingClientRect(), mx = m.getContext('2d'), y = r.top + r.height * 0.3;
+      const send = (type, x) => m.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: x, clientY: y }));
+      for (let i = 0; i < 60; i++) { send('pointerdown', r.left + 20); send('pointermove', r.right - 20); send('pointerup', r.right - 20); }
+      const draw = mx.drawImage; let from = null;
+      mx.drawImage = (img, sx, sy, sw, ...rest) => { from = (sx + sw / 2) / img.naturalWidth; draw.call(mx, img, sx, sy, sw, ...rest); };
+      window.__test.step(2, 1 / 60, true);
+      delete mx.drawImage;
+      return from;
+    });
+    assert.ok(left > -0.01, `the middle of the map is ${(-left * 100).toFixed(0)}% of its width outside it`);
+    await g.page.keyboard.press('Escape');
+
+    // the bird contest sideways: the answers lie below the eyepiece
+    await g.page.setViewportSize({ width: 667, height: 375 });
+    await g.page.evaluate(() => window.__birds.showRoom());
+    await g.page.evaluate(() => { [...document.querySelectorAll('button')].find(b => /altanen/i.test(b.textContent) && b.getClientRects().length).click(); });
+    for (let i = 0; i < 60 && !await g.page.evaluate(() => window.__birds.st.bird); i++) { await g.page.waitForTimeout(100); await g.step(1); }
+    await g.shot('birds-low');
+    const eye = await g.page.evaluate(() => ({ bottom: window.__birds.st.cy + window.__birds.st.holeH / 2, answers: document.getElementById('bd-opts').getBoundingClientRect().top }));
+    assert.ok(eye.answers > eye.bottom, `the answers begin ${(eye.bottom - eye.answers).toFixed(0)} px up in the eyepiece`);
+    await g.page.evaluate(() => document.getElementById('bd-quit').click());
+
+    // the track in Värnamo on the narrowest phone
+    await g.page.evaluate(() => window.__mtb.start(() => {}));
+    await g.until(s => s.minigame === 'mtb', 'the drive');
+    await g.page.evaluate(() => window.__mtb._go('trail'));
+    await each(upright, ['.home', '.top', '.spd', '#mh-l', '#mh-r', '#mh-b', '#mh-j'].map(s => '#mtb-hud ' + s), 'the SM track');
+    assert.deepEqual(g.errors, []);
+  } finally {
+    await g.close();
+  }
+});

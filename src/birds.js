@@ -214,7 +214,7 @@ const BIRDS = (() => {
             <span id="bd-round"></span>Älgen <span id="bd-me" style="color:#ffd27a">0</span> – <span id="bd-ur" style="color:#9fd3ff">0</span> Urban</div>
           <div id="bd-msg" style="background:rgba(20,30,20,.75);border-radius:10px;padding:6px 12px;font:600 14px system-ui;text-align:center;display:none"></div>
         </div>
-        <div style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:496px;margin:0 auto;display:grid;gap:8px">
+        <div id="bd-panel" style="position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:496px;margin:0 auto;display:grid;gap:8px">
           <div id="bd-credit" style="text-align:center;font:10px system-ui;opacity:.65"></div>
           <div id="bd-time" style="height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden"><div style="height:100%;width:100%;background:#ffc24a"></div></div>
           <div id="bd-opts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>

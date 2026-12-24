@@ -6,6 +6,8 @@ function createMinimap({
     const W = mm.width, H = mm.height;
     if (!mapImg.complete) return;
     let P, ex = 0, ey = 0;
+    // a white name with a dark edge, to be read on the light fields and roads too
+    const white = (text, p) => { mx.lineJoin = 'round'; mx.lineWidth = 3 * k; mx.strokeStyle = '#10291ecc'; mx.strokeText(text, p.x, p.y); mx.fillStyle = '#fff'; mx.fillText(text, p.x, p.y); };
     // round: the label placement round (src/map-labels.js); labels: the same, only on the big map where landmarks get labels
     const k = W / Math.max(40, mm.clientWidth || W), round = MAP_LABELS.open(W, H, k), labels = mmBig ? round : null;
     if (Wd.stream) {
@@ -46,7 +48,7 @@ function createMinimap({
         if (labels) {
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'Coronetracet', cx, cy, labels);
-          if (p) { mx.fillStyle = '#fff'; mx.fillText('Coronetracet', p.x, p.y); }
+          if (p) white('Coronetracet', p);
         }
       }
       if (TANNX) {
@@ -56,7 +58,7 @@ function createMinimap({
         if (labels) {
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'ICA To Go · Qstar', tx2, ty2, labels);
-          if (p) { mx.fillStyle = '#fff'; mx.fillText('ICA To Go · Qstar', p.x, p.y); }
+          if (p) white('ICA To Go · Qstar', p);
         }
       }
       if (FERRYRUN) {
@@ -66,7 +68,7 @@ function createMinimap({
         if (labels) {
           mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
           const p = MAP_LABELS.place(mx, 'Färjan Bolmsöleden', fx2, fy2, labels);
-          if (p) { mx.fillStyle = '#fff'; mx.fillText('Färjan Bolmsöleden', p.x, p.y); }
+          if (p) white('Färjan Bolmsöleden', p);
         }
       }
       if (BDX && TERRACE_INFO) {
@@ -156,7 +158,7 @@ function createMinimap({
       if (labels) {
         mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
         const p = MAP_LABELS.place(mx, 'Skeppssättning', sx, sy, labels);
-        if (p) { mx.fillStyle = '#fff'; mx.fillText('Skeppssättning', p.x, p.y); }
+        if (p) white('Skeppssättning', p);
       }
     }
 

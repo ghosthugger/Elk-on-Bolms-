@@ -69,7 +69,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font:15px/1.
    its messages must stay readable above the mask, still below the minigame fades (z 60) */
 body.birds-view #warn-stack{z-index:56}
 #bd-msg{flex:100%;order:2}
-@media(max-height:500px){#bd-msg{flex:1 1 200px;order:0}} /* between the button and the score, above the view */
+@media(max-height:500px){#bd-msg{flex:1 1 200px;order:0} /* between the button and the score, above the view */
+  #bd-panel{max-width:760px!important}
+  #bd-opts{grid-template-columns:repeat(4,1fr)!important}   /* in one row, below the eyepiece */
+  #bd-opts button{font-size:14px!important;padding:6px 4px!important;min-height:44px}
+}
 body:is(.br-hide,.birds-view) :is(.hud-left,.hud-right,#keys-bar,#touch-ui,#reticle){display:none!important}
 body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
 #birds :is(#bd-quit,#bd-again,#bd-room,#bd-out){min-height:44px}
@@ -283,8 +287,13 @@ body.touch:has(#mm.big) #touch-ui{visibility:hidden}
   body.touch #mp-chat:not(.open){display:none}
 }
 @media(max-height:600px) and (orientation:landscape){
-  body.touch #guide-prox{bottom:12px;max-width:45vw}
-  body.touch:has(#touch-hint:not(.hide)) #guide-prox{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+  /* the four buttons stand in a row, so that the map has room above them, and the entrance prompt too */
+  body.touch #bellow{right:calc(env(safe-area-inset-right) + 174px);bottom:calc(env(safe-area-inset-bottom) + 20px)}
+  body.touch #zoom{right:calc(env(safe-area-inset-right) + 236px);bottom:calc(env(safe-area-inset-bottom) + 20px)}
+  body.touch #mm:not(.big){height:min(186px,calc(100dvh - 152px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));width:auto;aspect-ratio:5/8}
+  body.touch #touch-hint{max-width:calc(100vw - 376px - env(safe-area-inset-right))}
+  body.touch #guide-prox{bottom:calc(env(safe-area-inset-bottom) + 98px);max-width:calc(100vw - 256px)}
+  #guide-wp{max-width:min(420px,calc(100vw - 150px))}
 }
 /* Mushroom picking stays in the world, including its map and health bars. */
 #svamp-back,#sv-again,#sv-done{min-height:44px}
