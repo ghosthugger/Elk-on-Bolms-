@@ -314,6 +314,16 @@ const SOLID = (() => {
     }
     return out;
   }
+  // Move from (px, pz) to (x, z) without going through any box in list. Where two boxes meet (a house and its wing) the way
+  // out of one can lead into the other, or out on the far side: then the mover stays where it was, in the corner.
+  function moveTo(list, x, z, px, pz, pad = 0) {
+    let out = pushOut(list, x, z, pad);
+    if (out[0] === x && out[1] === z) return out;
+    for (let k = 0; k < 3 && inside(list, out[0], out[1], pad - 1e-6); k++) out = pushOut(list, out[0], out[1], pad);
+    const stuck = inside(list, out[0], out[1], pad - 1e-6);
+    if (inside(list, px, pz, pad - 1e-6)) return stuck ? [x, z] : out;   // it was put inside a wall: let it walk out
+    return stuck || Math.hypot(out[0] - px, out[1] - pz) > Math.hypot(x - px, z - pz) + 0.05 ? [px, pz] : out;
+  }
   // Index of the first box in list that contains (x, z) grown by pad and passes test(box, index), or -1
   function hit(list, x, z, pad = 0, test) {
     const ids = candidates(list, x, z, pad);
@@ -326,7 +336,7 @@ const SOLID = (() => {
   }
   const inside = (list, x, z, pad = 0) => hit(list, x, z, pad) >= 0;
 
-  return { inBox, pushBox, pushYawBox, pushCircle, pushOut, hit, inside };
+  return { inBox, pushBox, pushYawBox, pushCircle, pushOut, moveTo, hit, inside };
 })();
 
 // ---------- WebGL2 Renderer & Particle Engine ----------

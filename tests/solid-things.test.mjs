@@ -165,3 +165,37 @@ test('stone ship: the standing stones are solid', async () => {
   const e = await elk(), out = (e.x - s.x) * d[0] + (e.z - s.z) * d[1];
   assert.ok(out > 8.9, `the elk stops with its front at the stone (${out.toFixed(1)} m from the middle)`);
 });
+
+test('houses with wings: the inner corner between two parts stops the elk, and never throws it through a wall', async () => {
+  // Houses where two parts meet at a corner, from the playtest: run into them from all round, as a player who is chased does
+  const worst = await g.page.evaluate(() => {
+    const T = window.__test, e = window.__elk;
+    const key = (code, down) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true }));
+    const depth = b => { const dx = e.x - b.x, dz = e.z - b.z; return Math.min(b.hw - Math.abs(dx * b.c + dz * b.s), b.hd - Math.abs(dz * b.c - dx * b.s)); };
+    const found = [];
+    key('KeyW', true); key('ShiftLeft', true);
+    for (const [cx, cz] of [[680, -5742], [455, -6010], [533, -3432], [361, -6088]]) {
+      const near = T.buildings(cx, cz, 40);
+      let leap = 0, inside = 0;
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, x = cx - Math.sin(a) * 16, z = cz - Math.cos(a) * 16;
+        T.teleport(x, z, a);
+        if (near.some(b => depth(b) > -0.5)) continue;
+        for (let i = 0; i < 150; i++) {
+          if (i % 50 === 49) T.face(a + (i === 49 ? 0.7 : -0.7));
+          const px = e.x, pz = e.z;
+          T.step(1);
+          if (i > 1) leap = Math.max(leap, Math.hypot(e.x - px, e.z - pz));
+          inside = Math.max(inside, ...near.map(depth));
+        }
+      }
+      found.push({ at: [cx, cz], leap: +leap.toFixed(2), inside: +inside.toFixed(2) });
+    }
+    key('KeyW', false); key('ShiftLeft', false);
+    return found;
+  });
+  for (const w of worst) {
+    assert.ok(w.leap < 0.45, `no leaps at ${w.at}: ${w.leap} m in one frame`);
+    assert.ok(w.inside < 0.1, `never inside the wall at ${w.at}: ${w.inside} m`);
+  }
+});
