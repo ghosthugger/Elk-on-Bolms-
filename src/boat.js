@@ -185,12 +185,32 @@ const BOAT = (() => {
       }
     }
 
+    // A point in the boat's own frame: u to the side, v towards the bow
+    const inBoat = (x, z) => {
+      const dx = x - b.x, dz = z - b.z, c = Math.cos(b.h), s = Math.sin(b.h);
+      return [dx * c - dz * s, dx * s + dz * c];
+    };
+    const BOW = ZS[ZS.length - 1];
+    // Which way the parts of the hull lie that would be in something she can't go through, if she lay at (x, z) heading h
+    const EDGE = [[0, 2.2], [0, -1.9], ...[[0.2, 1.95], [0.35, 1.6], [0.45, 0.8], [0.5, 0], [0.5, -0.45], [0.5, -0.9], [0.48, -1.4], [0.45, -1.9], [0.22, -1.9]].flatMap(([u, v]) => [[u, v], [-u, v]])];
+    const touching = (x, z, h) => {
+      const c = Math.cos(h), s = Math.sin(h);
+      return EDGE.map(([u, v]) => [u * c + v * s, v * c - u * s]).filter(([dx, dz]) => blocked(x + dx, z + dz));
+    };
+    // She keeps an elk in the water outside her
+    function pushOut(x, z, y) {
+      const out = [x, z];
+      if (!b.aboard && y < 0.6) SOLID.pushYawBox(b.x, b.z, 1.2, BOW + 0.5, b.h, x, z, out);
+      return out;
+    }
+
     // Climb in when the elk walks / wades / swims up to it
     function tryBoard(elk) {
       if (b.aboard || b.npc) return false;
       const d = Math.hypot(elk.x - b.x, elk.z - b.z);
       if (d > 3.5) b.armed = true;   // a couple of strokes away is enough to turn round and climb back in
-      if (!b.armed || d > (b.remoteDriver ? 2.8 : 2.3) || elk.y > 2.2) return false;
+      const [u, v] = inBoat(elk.x, elk.z), atEnd = Math.abs(u) < 1.2 && Math.abs(v) < BOW + 0.9;
+      if (!b.armed || (d > (b.remoteDriver ? 2.8 : 2.3) && !atEnd) || elk.y > 2.2) return false;
       b.aboard = true; b.armed = false; b.passenger = !!b.remoteDriver;
       if (!b.passenger) { b.tied = b.tieBack = false; b.v = 0; }
       return true;
@@ -211,14 +231,16 @@ const BOAT = (() => {
     }
 
     // The mooring pole slides along the side of the boat: the wider the hull is there, the further it is pushed aside
-    function glideRoundPole() {
-      const dx = pole.x - b.x, dz = pole.z - b.z, c = Math.cos(b.h), s = Math.sin(b.h);
-      const u = dx * c - dz * s, v = dx * s + dz * c;
-      if (v < ZS[0] - 0.1 || v > ZS[ZS.length - 1] + 0.1) return;
+    function poleInHull() {
+      const [u, v] = inBoat(pole.x, pole.z);
+      if (v < ZS[0] - 0.1 || v > BOW + 0.1) return [0, u];
       let i = 1;
       while (i < ZS.length - 1 && ZS[i] < v) i++;
       const f = Math.max(0, Math.min(1, (v - ZS[i - 1]) / (ZS[i] - ZS[i - 1])));
-      const push = WG[i - 1] + (WG[i] - WG[i - 1]) * f + 0.14 - Math.abs(u);
+      return [Math.max(0, WG[i - 1] + (WG[i] - WG[i - 1]) * f + 0.14 - Math.abs(u)), u];
+    }
+    function glideRoundPole() {
+      const [push, u] = poleInHull(), c = Math.cos(b.h), s = Math.sin(b.h);
       if (push <= 0) return;
       const side = u >= 0 ? -1 : 1;
       if (blocked(b.x + side * push * c, b.z - side * push * s)) return;
@@ -237,18 +259,27 @@ const BOAT = (() => {
       b.w += (wT - b.w) * Math.min(1, dt * 3);
       const dh = b.w * dt;
       const nx = b.x + Math.sin(b.h + dh) * b.v * dt, nz = b.z + Math.cos(b.h + dh) * b.v * dt;
-      const bowX = nx + Math.sin(b.h) * 2.0 * Math.sign(b.v || 1), bowZ = nz + Math.cos(b.h) * 2.0 * Math.sign(b.v || 1);
-      let ox = b.x, oz = b.z;
-      if (blocked(bowX, bowZ) || blocked(nx, nz)) {
+      const ox = b.x, oz = b.z, oh = b.h;
+      const now = touching(ox, oz, oh), next = touching(nx, nz, oh);
+      // if she already touches something, she can still go away from it
+      const away = now.length && next.length <= now.length && now.every(([dx, dz]) => dx * (nx - ox) + dz * (nz - oz) <= 0);
+      const inPole = poleInHull()[0];
+      if (!next.length || away) { b.x = nx; b.z = nz; }
+      // straight onto the mooring pole she stops; if it is nearer her side she glides round it
+      const ontoPole = poleInHull()[0] > Math.max(inPole, 0.3);
+      if (ontoPole) { b.x = ox; b.z = oz; }
+      if ((next.length && !away) || ontoPole) {
         if (Math.abs(b.v) > 1.2 && opts.bump) opts.bump();
         b.v = -b.v * 0.15;
-      } else { b.x = nx; b.z = nz; }
-      b.h += dh;
+      }
+      const turned = touching(b.x, b.z, oh + dh).length;
+      if (!turned || turned < touching(b.x, b.z, oh).length) b.h = oh + dh;
+      else b.w = 0;
       glideRoundPole();
       b.oarPh += dt * (motor ? 0 : (0.6 + Math.abs(fwd) * 1.6 + Math.abs(turn) * 1.1));
       b.propA += dt * (motor ? 40 * Math.max(0.3, Math.abs(fwd)) : 0);
       b.roll += ((-b.w * Math.abs(b.v) * 0.05) - b.roll) * Math.min(1, dt * 2);
-      return { dx: b.x - ox, dz: b.z - oz, dh };
+      return { dx: b.x - ox, dz: b.z - oz, dh: b.h - oh };
     }
 
     function update(dt) {
@@ -313,13 +344,20 @@ const BOAT = (() => {
 
     // ---- someone from the family (Gösta) taking the boat out ----
     function npcAvailable() { return !b.remoteDriver && !b.aboard && !b.npc && (b.tied || b.tieBack) && Math.hypot(b.x - home.x, b.z - home.z) < 3; }
-    function npcBoard() { b.npc = true; b.tied = false; b.tieBack = false; b.v = 0; b.npcT = 0; }
+    function npcBoard() { b.npc = true; b.tied = false; b.tieBack = false; b.v = 0; b.npcT = 0; b.npcCheck = null; }
     function npcDrive(dt, tx, tz) {
       b.npcT += dt;
       const want = Math.atan2(tx - b.x, tz - b.z);
       let dh = want - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
       const d = Math.hypot(tx - b.x, tz - b.z);
-      drive(dt, Math.abs(dh) > 1.2 ? 0.25 : (d < 12 ? 0.45 : 0.8), Math.max(-1, Math.min(1, -dh * 2)), true);
+      // stuck against something for a while: back off and turn away first
+      if (b.npcT - (b.npcCheck?.t ?? -9) > 3) {
+        const c = b.npcCheck;
+        if (c && b.npcT > c.back && Math.hypot(b.x - c.x, b.z - c.z) < 0.5) c.back = b.npcT + 4;
+        b.npcCheck = { t: b.npcT, x: b.x, z: b.z, back: c?.back ?? 0 };
+      }
+      if (b.npcT < b.npcCheck.back) drive(dt, -1, dh > 0 ? 0.6 : -0.6, true);
+      else drive(dt, Math.abs(dh) > 1.2 ? 0.25 : (d < 12 ? 0.45 : 0.8), Math.max(-1, Math.min(1, -dh * 2)), true);
       b.t += 0;
       return d;
     }
@@ -336,7 +374,7 @@ const BOAT = (() => {
       return { x: b.x - Math.sin(b.h) * 1.55, z: b.z - Math.cos(b.h) * 1.55, y: y + 0.12, h: b.h };
     }
     function blockedAt(x, z) { return blocked(x, z); }
-    const api = { state: b, getSyncState, applyRemote, reset, tryBoard, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
+    const api = { state: b, getSyncState, applyRemote, reset, tryBoard, pushOut, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
       home: atHome, sentHome: null, get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
     return api;
   }

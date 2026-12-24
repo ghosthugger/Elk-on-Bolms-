@@ -1767,6 +1767,8 @@
     if (FERRYRUN) [nx, nz] = FERRYRUN.pushOut(nx, nz, elk.y);
     if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 
+    if (BOATX) [nx, nz] = BOATX.pushOut(nx, nz, elk.y);
+
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
       const br = BARRIERS[i];
