@@ -241,7 +241,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Tannåker is on the mainland. Where the road from the Bolmsö bridges ends at a T-junction there is a **Qstar gas station and an ICA To Go** shop, modelled after the owner's photos. They stand **along the road from Bolmsö (the stem of the T)**, on the **right-hand side when coming from Bolmsö**, facing that road, just before the junction. The tables, parasols, lamp posts and flagpoles stand on the grass, also where it slopes.
 
 ### The ferry to the mainland
-- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again. On the pier a green light and a hint show that the ferry is in. While it is out the light is red and the hint says to wait. The ship's cabin and sides are solid.
+- You can **take the ferry (Bolmsöleden) to the mainland in the northwest** (Sunnaryd), and back again. On the pier a green light and a hint show that the ferry is in. While it is out the light is red and the hint says to wait. The ship's cabin and sides are solid. An elk that swims goes round the ship, the piers and the jetties, not through or under them. The ship pushes Titanic aside if she lies in the way.
 - The road leads **down a ramp onto the pier** on both sides, so the elk walks aboard without wading or jumping. The boom at the end of the pier stands open.
 
 ### Leaving the island

@@ -195,3 +195,47 @@ test("ferry: the elk can walk neither through the cabin nor through the ship's s
   assert.ok(cabin.lat < 2.4 && Math.abs(cabin.y) < 0.2, `the cabin stops it (${cabin.lat.toFixed(1)} m)`);
   assert.ok(rail.lat > -4.7 && Math.abs(rail.y) < 0.2, `the side stops it (${rail.lat.toFixed(1)} m)`);
 });
+
+test("ferry: the elk's head stays out of the cabin, and an elk that swims goes round the hull and the pier", async () => {
+  const r = await g.page.evaluate(() => {
+    const f = window.__ferryRun, F = f.F, T = window.__test, e = window.__elk, s = Math.sin(F.ry), c = Math.cos(F.ry);
+    const key = down => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'KeyW', bubbles: true }));
+    const lat = () => (e.x - f.st.x) * c - (e.z - f.st.z) * s, along = () => (e.x - f.st.x) * s + (e.z - f.st.z) * c;
+    // from (across, along) in the ferry's frame, facing heading h: the elk's middle after n frames with W held
+    const go = (u, v, h, y, n) => {
+      Object.assign(f.st, { s: 0, dir: 1, v: 0, wait: 60 }); T.step(1);
+      T.teleport(f.st.x + u * c + v * s, f.st.z - u * s + v * c, h); if (y != null) e.y = y;
+      key(true); let least = 99;
+      for (let i = 0; i < n; i++) { T.step(1); least = Math.min(least, Math.abs(lat())); }
+      key(false);
+      return { lat: lat(), along: along(), least, swim: e.swim };
+    };
+    const cabin = go(-2, 0, F.ry + Math.PI / 2, F.deckY, 90);
+    const hull = go(-14, 0, F.ry + Math.PI / 2, null, 360);
+    const [lx, lz] = F.landingA, [dx, dz] = F.a, L = Math.hypot(dx - lx, dz - lz), P = [lx + (dx - lx) / L * 26, lz + (dz - lz) / L * 26];
+    const pierAlong = (P[0] - f.st.x) * s + (P[1] - f.st.z) * c;
+    const pier = go(-13, pierAlong, F.ry + Math.PI / 2, null, 360);
+    return { cabin, hull, pier };
+  });
+  assert.ok(r.cabin.lat + 1.9 < 2.75, `the head stops at the cabin wall (${(r.cabin.lat + 1.9).toFixed(1)} m)`);
+  assert.ok(r.hull.swim && r.hull.least > 5.2, `the hull stops a swimming elk (${r.hull.least.toFixed(1)} m from the middle)`);
+  assert.ok(r.pier.swim && r.pier.least > 4.1, `so does the pier (${r.pier.least.toFixed(1)} m from the middle)`);
+});
+
+test('ferry: the camera keeps the elk in view beside the cabin, and Titanic is pushed aside', async () => {
+  const r = await g.page.evaluate(() => {
+    const f = window.__ferryRun, F = f.F, T = window.__test, s = Math.sin(F.ry), c = Math.cos(F.ry);
+    Object.assign(f.st, { s: 0, dir: 1, v: 0, wait: 60 }); T.step(1);
+    T.teleport(f.st.x - 3 * c, f.st.z + 3 * s, F.ry - Math.PI / 2); window.__elk.y = F.deckY;   // by the port side, looking out
+    T.step(60);
+    const eye = T.eye(), lat = (eye[0] - f.st.x) * c - (eye[2] - f.st.z) * s;
+    const b = window.__boat.state;
+    window.__boat.reset(); b.tied = false; b.x = f.st.x; b.z = f.st.z;
+    T.step(5);
+    const boat = Math.max(Math.abs((b.x - f.st.x) * c - (b.z - f.st.z) * s) - 5.3, Math.abs((b.x - f.st.x) * s + (b.z - f.st.z) * c) - 14);
+    window.__boat.reset();
+    return { lat, boat };
+  });
+  assert.ok(r.lat < 2.5, `the camera is in front of the cabin wall (${r.lat.toFixed(1)} m)`);
+  assert.ok(r.boat > 0.9, `Titanic is beside the hull (${r.boat.toFixed(1)} m)`);
+});

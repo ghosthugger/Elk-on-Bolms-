@@ -99,6 +99,7 @@ Opening `game.html?test` turns on test mode. Nothing changes for players, who ne
 | `resume()` | Give the clock back to the browser. |
 | `teleport(x, z, h)` | Put the elk at a point, facing heading `h` (0 = +z, π/2 = +x). The camera turns with it, so W runs that way. |
 | `face(h)` | Turn the camera so W runs towards heading `h`. |
+| `eye()` | Where the camera is. |
 | `state()` | Apples eaten, run time, whether the run has ended, the elk, police stars and heat, why heat went up (`why`), the start card and which minigame is open. |
 | `villagers()`, `apples()`, `props(type)`, `coronet()` | Where things are in the world. |
 | `buildings(x, z, r)` | Building colliders within `r` m: centre, half-sizes `hw`/`hd` and axis `c`/`s`. |
