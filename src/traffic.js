@@ -14,6 +14,7 @@ const TRAFFIC = (() => {
   // Half-widths (m) and the lane each kind keeps when following a road (offset right of the centre line)
   const KIND = {
     tractor: { w: 1.25, lane: 1.45, big: true },
+    urban:   { w: 1.25, lane: 1.45, big: true, around: true },   // his grey tractor, which the elk may leave anywhere
     car:     { w: 1.0,  lane: 1.3,  big: true },
     police:  { w: 1.0,  lane: 1.3,  big: true },
     bike:    { w: 0.4,  lane: 1.8 },
@@ -40,7 +41,7 @@ const TRAFFIC = (() => {
     const me = KIND[kind] || KIND.ped;
     const fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx;
     let off = onRoad ? me.lane : 0, slow = 1;
-    let meet = 0, overtake = false;
+    let meet = 0, overtake = false, around = Infinity, queue = 1;
     for (const [oid, u] of users) {
       if (oid === id) continue;
       const o = KIND[u.kind] || KIND.ped;
@@ -53,7 +54,10 @@ const TRAFFIC = (() => {
       const corridor = me.w + o.w + 2.6;
       if (Math.abs(lat) > corridor + 2) continue;
       const dist = Math.sqrt(d2);
-      if (along > -7 && same < 0.3) {
+      if (me.big && o.around && (u.sp < 0.5 || (same > 0.3 && Math.abs(lat - me.lane) > me.w + o.w + 0.6))) {
+        // left standing, or driving beside the road: nothing to wait for, but steer round it if it is in the way
+        if (along > -10 && dist < 32 && Math.abs(lat - me.lane) < me.w + o.w + 0.6) { around = Math.min(around, lat - me.w - o.w - 0.6); if (along > 0) queue = Math.min(queue, Math.max(0, (dist - 9) / 7)); }
+      } else if (along > -7 && same < 0.3) {
         // oncoming (or crossing in front): both keep well right
         const k = 1 - Math.max(0, dist - 8) / (R - 8);
         const want = (o.big ? 1.0 : 0.6) + (me.big ? 0.15 : 0.5);
@@ -71,6 +75,10 @@ const TRAFFIC = (() => {
     }
     // overtaking a walker or bike: pass nearer the middle (if nobody is coming)
     if (overtake && meet < 0.1 && onRoad) off = Math.min(off, 0.5);
+    if (around < off && onRoad) {
+      if (meet < 0.1) return { off: around, slow };
+      slow = Math.min(slow, queue);   // somebody is coming: wait behind it
+    }
     off += meet;
     return { off, slow };
   }

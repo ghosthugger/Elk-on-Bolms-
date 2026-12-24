@@ -160,7 +160,7 @@ The people living around the start, as the owner described them. Their exact act
 ### Minigame: mountain biking with Oskar in Värnamo
 - **Åsa** sometimes tells the elk to ask Oskar about Värnamo, and Oskar invites it himself.
 - **Oskar** loves mountain biking in **Värnamo**, about an hour's drive away. When the elk passes Oskar, he asks if it wants to come along to Värnamo and bike. You answer **Ja or Nej** on a card like the other minigames' start cards (buttons, or 1 / Enter for Ja and 2 / Esc for Nej).
-- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, also just short of an elk that waits in the road up to 45 m from there. Meanwhile a **red dot** marks the place on the map, over the other markers by the barn. When he stops, the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home.
+- **Yes:** Oskar says "meet me by the barn". He rides to the **red Ford**, puts his **fat bike on the rack at the back** and drives up to the **barn at Hjärtstorp** (by house 10). If the elk is there he stops, also just short of an elk that waits in the road up to 45 m from there. Meanwhile a **red dot** marks the place on the map, over the other markers by the barn. When he stops, the elk **jumps in** (jump next to the car). If the elk doesn't come, he gives up after a while and drives home. After the trip the elk stands on the verge beside the Ford, and he drives home.
 - **The drive:** a short transition (about 10 seconds, can be skipped) seen first from the roadside and then **from the back seat**, with the elk sitting next to Oskar as he drives towards Värnamo past fields and red houses.
 - **Real place:** the tracks are based on **Borgen Outdoor** in Alandsryd, Värnamo (marked trails, the very technical black SM track, a pump track, Borgenstugan and the Alandsrydsbacken ski slope).
 - **Two tracks, chosen from a menu:**
@@ -250,7 +250,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Swimming off the island is still not a way out: deep-water currents push the elk back towards the shore.
 
 ### Traffic rules
-- **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
+- **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else. Family cars stop for an elk that stands in the road, and farmers drive round Urban's tractor when it is left there.
 
 ## 5. Moving around
 
@@ -276,7 +276,7 @@ These came from options the owner was offered for getting around faster without 
 ### Tractors
 - **Farmers drive tractors with hay wagons** between the church, the bridge and the shop, and down to Bakarebo in the south, giving faster transport.
 - **About 10 tractors.**
-- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it. An elk in the way of a wagon that starts is pushed aside, not along the road. On the Tannåker bridges tractor and wagon drive on the roadway.
+- **The elk can jump onto the wagon** and ride along. Getting on must be **easy**: jump near a wagon, or walk up to one that has stopped. Running past a stopped wagon doesn't pull the elk aboard, and the wagon is solid: the elk goes round it. An elk in the way of a wagon that starts is pushed aside, not along the road. On the Tannåker bridges tractor and wagon drive on the roadway. At both ends of the route the farmer turns round in a loop beyond the road while he waits.
 - Once aboard the elk **stays on the wagon until it jumps off**. After that it can stand beside the wagon without being pulled back; to ride again it jumps, or walks up to the wagon after having been away.
 - Players need help **finding a ride**.
 

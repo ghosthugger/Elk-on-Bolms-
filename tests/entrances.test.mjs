@@ -83,3 +83,38 @@ test('Oskar: his red dot is on the map at once, and he picks up an elk standing 
   const gap = await g.page.evaluate(() => { const c = window.__fam.oskarWaiting(); return Math.hypot(c.x - window.__elk.x, c.z - window.__elk.z); });
   assert.ok(gap < 14, `the Ford is ${gap.toFixed(1)} m away`);
 });
+
+test('Oskar: coming home from Värnamo the elk stands beside the Ford, and he drives off at once', async () => {
+  const r = await g.page.evaluate(() => {
+    const car = window.__fam.oskarWaiting(), e = window.__elk, T = window.__test, start = window.__mtb.start;
+    T.teleport(car.x - Math.cos(car.h) * 3, car.z + Math.sin(car.h) * 3);
+    window.__mtb.start = done => { window.__mtb.start = start; done(); };   // the trip itself is over in no time
+    e.wasAirborne = true;
+    const from = [car.x, car.z];
+    T.step(2);
+    const beside = Math.hypot(e.x - car.x, e.z - car.z), state = car.state;
+    T.step(8 * 30);
+    return { state, beside, honked: car.honked, gone: Math.hypot(car.x - from[0], car.z - from[1]), moved: Math.hypot(e.x - from[0], e.z - from[1]) };
+  });
+  assert.equal(r.state, 'back');
+  assert.ok(r.beside > 3 && r.moved > 3 && r.moved < 6, `the elk stands ${r.beside.toFixed(1)} m from the car`);
+  assert.ok(!r.honked && r.gone > 15, `he is ${r.gone.toFixed(1)} m on his way`);
+});
+
+test('A family car at full speed stops for an elk that stands in the road', async () => {
+  const r = await g.page.evaluate(() => {
+    const car = window.__fam.cars[0], e = window.__elk, T = window.__test;
+    for (let i = 0; i < 40 * 30 && !(car.v > 14); i++) { T.teleport(car.x + 60, car.z); T.step(1); }
+    const v = car.v, n = car.path.length;
+    // a point on its road 35 m ahead
+    let k = n - 1, left = 35, p = null;
+    while (car.cum[k] > car.d) k--;
+    for (; k > 0; k--) if (car.d - car.cum[k] >= left) { p = car.path[k]; break; }
+    T.teleport(p[0], p[1]);
+    let near = 99;
+    for (let i = 0; i < 8 * 30; i++) { T.step(1); near = Math.min(near, Math.hypot(car.x - p[0], car.z - p[1])); }
+    return { v, near, end: car.v };
+  });
+  assert.ok(r.v > 14, `it drives ${r.v.toFixed(1)} m/s`);
+  assert.ok(r.near > 3 && r.near < 9 && r.end < 0.5, `it stops ${r.near.toFixed(1)} m from the elk`);
+});

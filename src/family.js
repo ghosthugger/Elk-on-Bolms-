@@ -292,6 +292,16 @@ const FAMILY = (() => {
       const f = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
       return [P2[i - 1][0] + (P2[i][0] - P2[i - 1][0]) * f, P2[i - 1][1] + (P2[i][1] - P2[i - 1][1]) * f, Math.atan2(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1])];
     }
+    // Metres a driving car has left before it must stand still for an elk in its way (Infinity: the road is free)
+    function elkAhead(car, elk) {
+      if (Math.hypot(elk.x - car.x, elk.z - car.z) > 45) return Infinity;
+      const lane = car.lane || 0;
+      for (let m = 2; m < 34; m += 1) {
+        const [x, z, h] = carAt(car, car.d + car.dir * m), s = car.dir > 0 ? 1 : -1;
+        if (Math.hypot(elk.x - (x - Math.cos(h) * s * lane + (car.ox || 0)), elk.z - (z + Math.sin(h) * s * lane + (car.oz || 0))) < 2.2) return Math.max(0, m - 3);
+      }
+      return Infinity;
+    }
     function updateCars(dt, elk) {
       for (const car of CARS) {
         if (car.state === 'parked') {
@@ -332,10 +342,11 @@ const FAMILY = (() => {
           }
           const [x0, z0] = carAt(car, car.d);
           // brake for the elk (car.h already points the way the car is going, also on the way back)
-          const ahead = Math.hypot(elk.x - (x0 + Math.sin(car.h) * 6), elk.z - (z0 + Math.cos(car.h) * 6));
+          const gap = elkAhead(car, elk);
           const nearEnds = Math.min(car.d, total - car.d) < 50;
           let target = nearEnds ? 6 : 16;
-          if (ahead < 7) { target = 0; if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
+          target = Math.min(target, Math.sqrt(12 * Math.max(0, gap - 0.3)));
+          if (gap < 8) { if (!car.honked) { car.honked = true; say((car.driver ? car.driver.name : 'Någon') + ' i ' + car.label + ': *tut tut* "Flytta på dig, älgen!"', 2600); } }
           else car.honked = false;
           // traffic: drive on the right, ease over and slow down to meet someone (lane fades out near the driveway)
           const hd = car.dir > 0 ? car.h - (car.oh || 0) : car.h - (car.oh || 0);
@@ -351,7 +362,7 @@ const FAMILY = (() => {
           const g = Math.max(0.2, hAt(x, z)), dk = deckY(x, z, g + 3);
           car.y = dk !== null ? Math.max(dk, g) : g;
           // Oskar has arrived, or the elk stands waiting in the road close to where he was going to stop
-          if (car.dir > 0 && car.oskarRun && (car.d >= total || (ahead < 7 && Math.hypot(elk.x - MEET[0], elk.z - MEET[1]) < 45 && car.v < 0.1))) {
+          if (car.dir > 0 && car.oskarRun && (car.d >= total || (gap < 1 && Math.hypot(elk.x - MEET[0], elk.z - MEET[1]) < 45 && car.v < 1))) {
             car.state = 'meet'; car.t = 300; car.v = 0;
             if (Math.hypot(elk.x - car.x, elk.z - car.z) < 60) say('Oskar: "Här är jag! Hoppa in, älgen, så åker vi till Värnamo." (Hoppa när du står vid bilen.)', 4200);
             continue;
@@ -715,7 +726,7 @@ const FAMILY = (() => {
       if (a) { a.inCar = FORD; FORD.driver = a; }
       FORD.oskarRun = false; FORD.bikeOn = true;
       FORD.state = 'back'; FORD.dir = -1;
-      const [x, z, h] = carAt(FORD, FORD.d); FORD.x = x; FORD.z = z; FORD.h = h + Math.PI; FORD.v = 0;
+      FORD.h = carAt(FORD, FORD.d)[2] + Math.PI; FORD.lane = -(FORD.lane || 0); FORD.v = 0;   // he turns where he stands
     }
 
     function reset() {
