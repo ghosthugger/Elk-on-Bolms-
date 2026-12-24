@@ -1714,7 +1714,7 @@
     let nz = elk.z + Math.cos(elk.h) * elk.sp * dt;
 
     // Building OBB collisions + Full Island Landmark OBB colliders (Bolmsöbron barrier/rails, Ferry gate/hull, Church)
-    [nx, nz] = BARNX?.walkInside(elk, nx, nz) ?? SOLID.pushOut(BLD, nx, nz);
+    [nx, nz] = BARNX?.walkInside(elk, nx, nz) ?? SOLID.moveTo(BLD, nx, nz, elk.x, elk.z);
     [nx, nz] = SOLID.pushOut(ISLAND_COLS, nx, nz, 0.55, b => {
       if (b.msg && borderWarnCd <= 0) {
         borderWarnCd = 3.2;
