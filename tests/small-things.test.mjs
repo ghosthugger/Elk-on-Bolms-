@@ -171,3 +171,52 @@ test('big map: the tap that opens a card or closes the map does not press the bu
   assert.deepEqual(r, { closed: true, first: false, second: true });
   await g.press('Escape');
 });
+
+test('casino: two buttons hit at once open one game, and it goes on', async () => {
+  const tab = await run(() => {
+    __test.restart();
+    const d = __test.casinoDoor(), press = label => [...document.querySelectorAll('#casino button')].find(b => b.textContent.endsWith(label)).click();
+    __test.teleport(d.x - d.ux, d.z - d.uz, d.h); __test.step(3);
+    document.getElementById('ck-ask-y').click();
+    press('Råna casinot!'); press('Kortbordet');   // two fingers, before the next picture
+    __test.step(3);
+    const { tab } = __test.state().casino;
+    press('Tillbaka till Bolmsö');
+    return tab;
+  });
+  assert.equal(tab, 'heist');
+});
+
+test('the Coronet race starts when the browser refuses to store anything', async () => {
+  await run(() => {
+    __test.restart();
+    window.__storage = Object.getOwnPropertyDescriptor(window, 'localStorage');
+    Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } });
+    const c = __test.coronet();
+    __test.teleport(c.x + 20, c.z); __test.step(30); __test.teleport(c.x + 5, c.z); __test.step(9);
+    document.getElementById('ck-ask-y').click();
+  });
+  try { await g.until(s => s.minigame === 'race', 'the race to start'); } finally {
+    await run(() => Object.defineProperty(window, 'localStorage', window.__storage));
+  }
+  assert.deepEqual(g.errors, []);
+  await g.press('Escape');
+});
+
+test('an error in one frame does not freeze the game', async () => {
+  const frames = await run(async () => {
+    __test.restart();
+    const update = __barn.update;
+    let n = 0;
+    __barn.update = (...args) => { if (++n === 1) throw new Error('one bad frame'); return update(...args); };
+    __test.resume();
+    for (let i = 0; i < 300 && n < 3; i++) await new Promise(done => setTimeout(done, 100));
+    __test.step(0);
+    __barn.update = update;
+    return n;
+  });
+  assert.ok(frames >= 3, `${frames} frame(s) after the error`);
+  assert.equal(g.errors.filter(e => /one bad frame/.test(e)).length, g.errors.length);
+  await run(() => { document.getElementById('err').textContent = ''; });
+  g.errors.length = 0;
+});
