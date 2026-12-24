@@ -1,4 +1,4 @@
-import { test, after } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openGame, shutdown } from './harness.mjs';
 
@@ -147,4 +147,69 @@ test('villagers walk down to the public beach, swim and go home, and a calm elk 
     assert.equal(s.police.stars, 0);
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
+});
+
+describe('Titanic', () => {
+  let g;
+  before(async () => { g = await openGame(); await g.start(); await g.step(5); });
+  after(() => g?.close());
+
+  test('turning beside the Coronet or a jetty never swings her through it, and she backs onto her pole without a hop', async () => {
+    const r = await g.page.evaluate(() => {
+      const B = __boat, b = B.state, keep = { ...b }, co = __test.coronet();
+      // how many corners of the hull are well inside something
+      const inside = () => [[0, 2], [0.15, 1.4], [-0.15, 1.4], [0.25, -1.5], [-0.25, -1.5]].filter(([u, v]) => {
+        const c = Math.cos(b.h), s = Math.sin(b.h);
+        return B.blockedAt(b.x + u * c + v * s, b.z - u * s + v * c);
+      }).length;
+      b.tied = false; b.npc = false;
+      let worst = 0, turned = 0, at = null;
+      for (let k = 0; k < 24; k++) for (const turn of [1, -1]) {
+        // up to the Coronet's side from all round, then a hard turn with and without the motor
+        const a = k * Math.PI / 12;
+        Object.assign(b, { x: co.x - Math.sin(a) * 16, z: co.z - Math.cos(a) * 16, h: a, v: 0, w: 0 });
+        if (inside()) continue;
+        for (let i = 0; i < 160; i++) B.drive(1 / 20, 1, 0, true);
+        const h = b.h;
+        for (let i = 0; i < 200; i++) { B.drive(1 / 20, i % 80 < 40 ? 0.6 : -0.6, turn, i % 2 === 0); const n = inside(); if (n > worst) { worst = n; at = [k, turn, i, b.x, b.z, b.h]; } }
+        turned = Math.max(turned, Math.abs(b.h - h));
+      }
+      // stern first onto the pole, straight and a little to the side
+      const [px, pz] = WORLD.boatPole;
+      let hop = 0;
+      for (const off of [0, 0.2, 0.45, 0.7]) {
+        Object.assign(b, { x: px + 6, z: pz + off, h: Math.PI / 2, v: 0, w: 0 });
+        for (let i = 0; i < 400; i++) { const z = b.z, x = b.x; B.drive(1 / 60, -1, 0, true); hop = Math.max(hop, Math.hypot(b.x - x, b.z - z)); }
+      }
+      Object.assign(b, keep);
+      return { worst, turned, hop, at };
+    });
+    assert.equal(r.worst, 0, `no part of the hull inside the Coronet (${r.at})`);
+    assert.ok(r.turned > 1, 'she can still turn away');
+    assert.ok(r.hop < 0.32, `no hop at the pole (${r.hop.toFixed(2)} m in one frame)`);
+  });
+
+  test('an elk in the water swims round her, and climbs in from every side once she lets it', async () => {
+    const r = await g.page.evaluate(() => {
+      const T = __test, b = __boat.state, e = __elk, out = { through: 9, aboard: 0 };
+      const key = down => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'KeyW', bubbles: true }));
+      const go = (a, armed) => {
+        __boat.reset(); b.armed = armed;
+        T.teleport(b.x - Math.sin(a) * 6, b.z - Math.cos(a) * 6, a); T.step(1);
+        key(true);
+        for (let i = 0; i < 240 && !b.aboard; i++) {
+          b.armed = armed; T.step(1);
+          const c = Math.cos(b.h), s = Math.sin(b.h), dx = e.x - b.x, dz = e.z - b.z;
+          if (!b.aboard) out.through = Math.min(out.through, Math.max(Math.abs(dx * c - dz * s) - 0.72, Math.abs(dx * s + dz * c) - 2.28));
+        }
+        key(false);
+        const yes = b.aboard; if (yes) { __boat.leave(e); T.step(5); }
+        return yes;
+      };
+      for (let k = 0; k < 8; k++) { go(k * Math.PI / 4 + 0.1, false); out.aboard += go(k * Math.PI / 4 + 0.1, true); }
+      __boat.reset(); return out;
+    });
+    assert.ok(r.through > 0.1, `the elk stays outside the hull (${r.through.toFixed(2)} m)`);
+    assert.equal(r.aboard, 8, 'boards from all eight directions');
+  });
 });
