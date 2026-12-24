@@ -92,7 +92,7 @@ test("the family's parked cars stop the elk and Urban's tractor", async () => {
     return out;
   });
   for (const [kind, [elk, tractor]] of Object.entries(r)) {
-    assert.ok(elk > 1.2, `${kind}: the elk gets to ${elk.toFixed(1)} m from its middle`);
+    assert.ok(elk > 1.2 && elk < 2, `${kind}: the elk gets to ${elk.toFixed(1)} m from its middle`);
     assert.ok(tractor > 1.2, `${kind}: the tractor gets to ${tractor.toFixed(1)} m from its middle`);
   }
 });
