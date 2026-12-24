@@ -108,7 +108,7 @@ test('minigame: the Coronet asks first, then starts and leaves back to Bolmsö',
     r.time = saved;
     return out;
   });
-  assert.deepEqual(rollovers, ['1:00.0', '10:00.0'], 'race timer formats minute rollovers without :60.0');
+  assert.deepEqual(rollovers, ['1:00,0', '10:00,0'], 'race timer formats minute rollovers without :60.0');
   await g.step(30, 1 / 60, true);
   await g.shot('coronet-race');
   const course = await g.page.evaluateHandle(() => window.__race);

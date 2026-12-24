@@ -53,7 +53,7 @@ function createWagonPassenger({ farm, elk, rotateCamera, say }) {
     const [nearest, distance] = farm.nearest(elk.x, elk.z);
     if (nearest && distance < 14 && !nearest.promptShown) {
       nearest.promptShown = true;
-      say('Hoppa upp på ' + nearest.name + 's hövagn!', 2200);
+      say('Hoppa upp på ' + nearest.name.replace(/s$/, '') + 's hövagn!', 2200);
     }
     for (const t of farm.tractors) {
       if (Math.hypot(t.wx - elk.x, t.wz - elk.z) > 40) {

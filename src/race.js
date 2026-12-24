@@ -453,7 +453,7 @@ const RACE = (() => {
 #race-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s;z-index:60}
 @media (hover:hover) and (pointer:fine){#race-hud .wheel,#race-hud .levers{opacity:.85}}
 @media (max-width:540px){
-  #race-hud .home{padding:7px 9px;font-size:11px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #race-hud .home{padding:7px 9px;font-size:11px;max-width:110px}
   #race-hud .spd{font-size:14px;padding:5px 8px}
   #race-hud .spd small{font-size:9px}
   #race-hud .top{top:78px;font-size:13px;padding:6px 10px}
@@ -466,7 +466,7 @@ const RACE = (() => {
 }
 </style>
 <button class="home" id="rh-home">⟵ Tillbaka till Bolmsö</button>
-<div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00.0</span><small id="rh-best"></small></div>
+<div class="top"><span id="rh-gate">Start</span> · <span id="rh-time">0:00,0</span><small id="rh-best"></small></div>
 <svg class="arrow" id="rh-arrow" viewBox="0 0 46 46"><path d="M23 3 L40 40 L23 31 L6 40 Z" fill="#ffd23a" stroke="#000" stroke-width="2"/></svg>
 <div class="spd"><span id="rh-kn">0</span> knop<small id="rh-rpm">0 / 0 v/min</small><small style="margin-top:4px">Vind <span id="rh-wind">0</span> m/s <svg id="rh-warrow" width="16" height="16" viewBox="-8 -8 16 16" style="vertical-align:-3px"><path d="M0 -7 L5 4 L0 1 L-5 4 Z" fill="#9fd3ff"/></svg></small></div>
 <svg class="wheel" id="rh-wheel" viewBox="-80 -80 160 160"><g id="rh-wheel-g"><circle r="62" fill="none" stroke="#1b1b1b" stroke-width="13"/><circle r="62" fill="none" stroke="#666" stroke-width="2"/><circle r="11" fill="#bbb"/><path d="M0 -10 L0 -58 M9 5 L50 30 M-9 5 L-50 30" stroke="#ccc" stroke-width="7"/><circle cy="-62" r="7" fill="#ffd23a"/></g></svg>

@@ -155,8 +155,8 @@ function createMinimap({
       mx.stroke();
       if (labels) {
         mx.font = `${Math.round(11 * k)}px system-ui`; mx.textAlign = 'left'; mx.textBaseline = 'middle';
-        const p = MAP_LABELS.place(mx, 'Skeppsättning', sx, sy, labels);
-        if (p) { mx.fillStyle = '#fff'; mx.fillText('Skeppsättning', p.x, p.y); }
+        const p = MAP_LABELS.place(mx, 'Skeppssättning', sx, sy, labels);
+        if (p) { mx.fillStyle = '#fff'; mx.fillText('Skeppssättning', p.x, p.y); }
       }
     }
 

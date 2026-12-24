@@ -204,6 +204,7 @@ const TANNAKER = (() => {
       solid(3.18, 3.42, 8.6, 8.84, 9), solid(9.58, 9.82, 8.6, 8.84, 9),           // canopy posts
       solid(-22, -20, 9.4, 9.8, 9),                                               // price sign
       ...flags.map(([u, v]) => solid(u - 0.07, u + 0.07, v - 0.07, v + 0.07, 9)), // flagpoles
+      ...posts.map((y, k) => solid(24.95 + k * 10, 25.05 + k * 10, 1.45, 1.55, 9)), // posts with string lights
       solid(10.6, 13.2, 5.05, 5.75, 2.1),                                         // parcel lockers
       solid(-6, -2, 5.4, 6.2, 1), solid(-7.65, -6.75, 8.25, 8.95, 0.8),           // soil bags, fika table
       ...[0, 1, 2].map(k => solid(26.1 + k * 3.2, 27.9 + k * 3.2, 2.2 + (k % 2) * 1.6, 3.8 + (k % 2) * 1.6, 0.8)),
@@ -234,7 +235,7 @@ const TANNAKER = (() => {
       if (bun && st.fikaCd <= 0) ENG.draw(bun, M4.ch(L(-7.2, 0.8, 8.6), M4.RY(tt * 0.6), M4.S(0.6, 0.6, 0.6)), 0);
       if (Math.hypot(eye[0] - X, eye[2] - Z) < 300) for (const p of bulbs) ENG.glow(p[0], p[1], p[2], ENG.xmas ? 0.22 : 0.12, 1, 0.8, 0.45);
     }
-    return { draw, update, colliders, decks, boxes, rails, at: [X, Z], fika: FIKA };
+    return { draw, update, colliders, decks, boxes, rails, posts: posts.map((y, k) => W(25 + k * 10, 1.5)), at: [X, Z], fika: FIKA };
   }
   return { build };
 })();

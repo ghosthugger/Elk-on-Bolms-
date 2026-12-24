@@ -8,7 +8,7 @@ by open Lake Bolmen water (90-130m+ offshore margin).
 Regions & Landmarks:
   - Bollstad Hjärtstorp 2 (NW core): all 47 original buildings, 7 original roads, walkable jetty [-72, 29]
   - Northern Bolmsö & Bolmsöbron (North): paved bridge road to (165, -315), bridge export, 8 buildings,
-    coastal meadow, Bollstad Skeppsättning sanctuary (78, -48)
+    coastal meadow, Bollstad Skeppssättning sanctuary (78, -48)
   - Kyrkby & Eastern Bolmsö (Center-East): paved east loop, Bolmsö Kyrka (372, 145), ~18 buildings,
     sandy east-shore bay, Kyrkby Rune Ring sanctuary (315, 365)
   - Southern Bolmsö, Lanthandel & Bolmsöleden Ferry (South): Bolmsö Lanthandel shop (-24, 500) with 3 crates,
@@ -192,7 +192,7 @@ def main():
     church = {"x": 372, "z": 145, "r": 0.12}
     ferry = {"x": 35, "z": 895, "dirX": -0.22, "dirZ": 0.975, "len": 46, "blockDist": 28}
     sanctuaries = [
-        {"x": 78, "z": -48, "r": 0.4, "name": "Bollstad Skeppsättning"},
+        {"x": 78, "z": -48, "r": 0.4, "name": "Bollstad Skeppssättning"},
         {"x": 315, "z": 365, "r": 1.1, "name": "Kyrkby Rune Ring"},
         {"x": 96, "z": 572, "r": -0.6, "name": "Southern Stone Circle"},
     ]
@@ -1168,7 +1168,7 @@ def main():
     north_apples = [
         [136.0, -172.0, 1],  # North village yard
         [44.0, -216.0, 1],   # Northern farmhouse meadow
-        [84.0, -56.0, 0],    # Near Bollstad Skeppsättning sanctuary
+        [84.0, -56.0, 0],    # Near Bollstad Skeppssättning sanctuary
         [176.0, -254.0, 1],  # Bolmsöbron bridgehead cottage yard
     ]
     east_apples = [

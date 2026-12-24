@@ -12,7 +12,7 @@ const GUIDE = (() => {
     ['wagon', 'Lifta med hövagn', 'Hoppa upp bak på en bondes hövagn längs stora vägen.'],
     ['ferry', 'Färjan Bolmsöleden', 'Gå ombord på gula bilfärjan i nordväst för att åka över till Sunnaryd.'],
     ['apples', 'Ät 25 äpplen', 'Plocka äpplen runt om på Bolmsö — eller råna bybor för +2 extraäpplen och fikaturbo.'],
-    ['sanctuary', 'Skeppsättningar & bus', 'Stånga saker eller böla åt bybor. Göm dig i en grön skeppsättning för att bli av med stjärnorna.']
+    ['sanctuary', 'Skeppssättningar & bus', 'Stånga saker eller böla åt bybor. Göm dig i en grön skeppssättning för att bli av med stjärnorna.']
   ].map(([id, title, description]) => ({ id, title, description }));
   const sections = { race: 'Minispel', boat: 'Fordon & Resor', apples: 'Äventyr & Bus' };
   const prompts = {

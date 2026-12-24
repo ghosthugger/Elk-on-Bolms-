@@ -122,7 +122,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
 - **Food shopping:** sometimes **Urban** drives away in the Kia to **buy food at ICA To Go in Tannåker**, and then drives back home.
 - **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
-- **All cars can be rammed by the elk, including the family's cars by the first house.**
+- **All cars can be rammed by the elk, including the family's cars by the first house.** Parked cars are solid: neither the elk nor Urban's tractor goes through them.
 
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
@@ -297,11 +297,11 @@ These came from options the owner was offered for getting around faster without 
 
 ### Att göra på Bolmsö
 
-Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppsättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
+Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppssättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
 
 **Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark or its name for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
 
-The checklist records rides on boarding, a successful escape at a skeppsättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
+The checklist records rides on boarding, a successful escape at a skeppssättning, a visit to Ladcasinot and the other minigames at their existing completion milestones. Casino wins are announced separately. The saved run keeps completed activities. The last apple ends the run as before.
 
 ## 7. Scores
 
@@ -379,7 +379,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 ### Escaping the police (PR #2)
 - Police have vision cones that show on the radar.
 - A "Spotted / Evading" countdown, which runs faster in deep forest and in the lake.
-- Viking stone ship settings ("skeppsättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppsättningar, never domarringar. The standing stones are solid; the elk runs in between them.
+- Viking stone ship settings ("skeppssättningar") act as sanctuaries that clear your wanted level. In the game they are always called skeppssättningar, never domarringar. The standing stones are solid; the elk runs in between them.
 
 ### Phone fix (PR #2)
 - Fast taps must not zoom the page.

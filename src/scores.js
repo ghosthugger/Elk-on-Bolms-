@@ -2,7 +2,12 @@
 function fmt(t) {
   const tenths = Math.round(t * 10);
   const seconds = Math.floor(tenths / 10) % 60;
-  return Math.floor(tenths / 600) + ':' + String(seconds).padStart(2, '0') + '.' + tenths % 10;
+  return Math.floor(tenths / 600) + ':' + String(seconds).padStart(2, '0') + ',' + tenths % 10;
+}
+// The difference between two times as they are shown, rounded to tenths
+function fmtDiff(a, b) {
+  const tenths = Math.round(a * 10) - Math.round(b * 10), d = Math.abs(tenths);
+  return (tenths < 0 ? '−' : '+') + Math.floor(d / 10) + ',' + d % 10 + ' s';
 }
 // Shared high scores in Supabase. Empty URL = scores stay on this device.
 const TESTMODE = /[?&]test(=|&|$)/.test(location.search);
@@ -132,4 +137,5 @@ function showWin(t, a, all) {
 }
 window.showWin = showWin;
 window.fmt = fmt;
+window.fmtDiff = fmtDiff;
 }
