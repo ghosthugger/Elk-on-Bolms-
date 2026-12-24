@@ -235,16 +235,17 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
   const each = async (sizes, sels, what) => {
     for (const [width, height] of sizes) {
       await g.page.setViewportSize({ width, height }); await g.step(1);
+      if (sels.includes('#guide-prox')) await g.page.evaluate(() => {   // the game hides them again when it runs
+        const prox = document.getElementById('guide-prox'), wp = document.getElementById('guide-wp');
+        prox.hidden = false; prox.textContent = 'Altandörren — Gå in i Urbans fågelrum';
+        wp.hidden = false; wp.textContent = 'Mål: Kantarellplockning vid Haganäs · 1234 m NV  ✕';
+      });
+      for (const s of sels) assert.ok(await g.page.evaluate(s => document.querySelector(s).getClientRects().length, s), `${s} is on the screen, ${what}, ${width}x${height}`);
       assert.deepEqual(await crowded(sels), [], `${what}, ${width}x${height}`);
     }
   };
   try {
     await g.start();
-    await g.page.evaluate(() => {
-      const prox = document.getElementById('guide-prox'), wp = document.getElementById('guide-wp');
-      prox.hidden = false; prox.textContent = 'Altandörren — Gå in i Urbans fågelrum';
-      wp.hidden = false; wp.textContent = 'Mål: Kantarellplockning vid Haganäs · 1234 m NV  ✕';
-    });
     await each([...low, ...upright], ['.hud', '.bars', '#guide-btn', '#stars', '#mm', '#guide-prox', ...buttons], 'walking');
     for (const spacing of ['', '1.8px']) {   // wider letters, as in the fonts of some phones
       await g.page.evaluate(s => { for (const id of ['guide-wp', 'guide-prox']) document.getElementById(id).style.letterSpacing = s; }, spacing);
