@@ -35,13 +35,15 @@ test('bridge: the guardrail keeps the elk on the bridge, on both sides', async (
 });
 
 test('bridge: the elk cannot walk in under a bridge that is lower than the elk', async () => {
-  const d = await g.page.evaluate(() => window.__farm.decks[7]);
-  for (const side of [1, -1]) {
-    const x = d.startX + d.dirX * 2 + side * d.dirZ * 9, z = d.startZ + d.dirZ * 2 - side * d.dirX * 9;
-    await put(x, z, Math.atan2(-side * d.dirZ, side * d.dirX));
-    await g.hold(['KeyW'], 3);
-    const e = await elk(), off = Math.abs((e.x - d.startX) * d.dirZ - (e.z - d.startZ) * d.dirX);
-    assert.ok(off > d.halfW, `stays outside (${off.toFixed(1)} m from the middle, ${(d.yStart - e.y).toFixed(1)} m below the road)`);
+  for (const i of [7, 16, 17]) {   // the first bridge, and the middle of the second, where the lake is deepest
+    const d = await g.page.evaluate(i => window.__farm.decks[i], i);
+    for (const side of [1, -1]) {
+      const x = d.startX + d.dirX * 2 + side * d.dirZ * 9, z = d.startZ + d.dirZ * 2 - side * d.dirX * 9;
+      await put(x, z, Math.atan2(-side * d.dirZ, side * d.dirX));
+      await g.hold(['KeyW'], 3);
+      const e = await elk(), off = side * ((e.x - d.startX) * d.dirZ - (e.z - d.startZ) * d.dirX);
+      assert.ok(off > d.halfW, `stays on its side (${off.toFixed(1)} m from the middle, ${(d.yStart - e.y).toFixed(1)} m below the road)`);
+    }
   }
 });
 
@@ -156,12 +158,41 @@ test('porches: every house with a porch has a floor to stand on and railings tha
   }
 });
 
-test('stone ship: the standing stones are solid', async () => {
-  const s = await g.page.evaluate(() => WORLD.sanctuaries[0]);
-  // the tall stem stone stands 6.8 m from the middle; run at it from outside
-  const d = [Math.sin(s.r), Math.cos(s.r)];
-  await put(s.x + d[0] * 11, s.z + d[1] * 11, s.r + Math.PI);
-  await g.hold(['KeyW'], 0.8);
-  const e = await elk(), out = (e.x - s.x) * d[0] + (e.z - s.z) * d[1];
-  assert.ok(out > 8.9, `the elk stops with its front at the stone (${out.toFixed(1)} m from the middle)`);
+test('porches: where the ground falls away, steps lead from the ground up to the door', async () => {
+  for (const [hx, hz] of [[-17, 83], [623, -7159], [2211, 683], [3866, -5915]]) {
+    const H = await g.page.evaluate(([x, z]) => {
+      const T = window.__test, b = T.buildings(x, z, 25).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+      const w = (b.hw - 0.75) * 2, d = (b.hd - 0.75) * 2, n = Math.max(1, Math.floor(w / 3.2));
+      // the floor is 0.37 m above the highest corner of the house (src/models.js)
+      const corner = (u, v) => T.ground(b.x + u * w / 2 * b.c - v * d / 2 * b.s, b.z + u * w / 2 * b.s + v * d / 2 * b.c);
+      return { ...b, u: ((Math.floor(n / 2) + 0.5) / n) * w - w / 2, v: d / 2, floor: Math.max(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)) + 0.37 };
+    }, [hx, hz]);
+    const at = (u, v) => [H.x + (H.u + u) * H.c - (H.v + v) * H.s, H.z + (H.u + u) * H.s + (H.v + v) * H.c];
+    await put(...at(0, 9), Math.atan2(H.s, -H.c));
+    assert.ok(H.floor - (await elk()).y > 1.5, 'it starts well below the porch');
+    const { path } = await follow(['KeyW'], 240);
+    const [x, z, y] = path.at(-1), out = -(x - H.x) * H.s + (z - H.z) * H.c - H.v;
+    assert.ok(out < 1.4 && Math.abs(y - H.floor) < 0.1, `(${hx}, ${hz}): ${out.toFixed(1)} m from the door, ${(H.floor - y).toFixed(2)} m under the floor`);
+    const rise = Math.max(...path.slice(1).map((p, i) => p[2] - path[i][2]));
+    assert.ok(rise < 0.4, `up the steps without a leap (${rise.toFixed(2)} m)`);
+    // from the side the elk walks neither in under the floor nor through the steps
+    for (const v of [0.95, 2.2]) {
+      await put(...at(-4, v), Math.atan2(H.c, H.s));
+      await g.hold(['KeyW'], 1.5);
+      const f = await elk(), across = (f.x - H.x) * H.c + (f.z - H.z) * H.s - H.u;
+      assert.ok(across < -1, `(${hx}, ${hz}): stopped from the side (${across.toFixed(2)} m)`);
+    }
+  }
+});
+
+test('stone ship: the standing stones are solid, also on the slope at Änga berget', async () => {
+  for (const [i, side, reach] of [[0, 1, 8.9], [0, -1, 8.9]]) {
+    const s = await g.page.evaluate(i => WORLD.sanctuaries[i], i);
+    // the tall stem stones stand 6.8 m from the middle; run at them from outside
+    const d = [side * Math.sin(s.r), side * Math.cos(s.r)];
+    await put(s.x + d[0] * 11, s.z + d[1] * 11, Math.atan2(-d[0], -d[1]));
+    await g.hold(['KeyW'], 0.8);
+    const e = await elk(), out = (e.x - s.x) * d[0] + (e.z - s.z) * d[1];
+    assert.ok(out > reach, `the elk stops with its front at the stone (${out.toFixed(1)} m from the middle)`);
+  }
 });

@@ -696,10 +696,10 @@
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
-  // The porches of the houses: a floor to stand on, a slope over the two steps, and the side railings (measures from src/models.js)
+  // The porches of the houses: a floor to stand on, a slope over the steps, and the side railings (measures from src/models.js)
   const PORCH_CELL = 32, porchDecks = new Map();
   for (const b of BLD) if (b.porch) {
-    const { u, floor, ground } = b.porch, v = b.d / 2, dirX = -b.s, dirZ = b.c;
+    const { u, floor, ground, run, steps, under } = b.porch, v = b.d / 2, dirX = -b.s, dirZ = b.c;
     const at = (u, v) => [b.x + b.c * u - b.s * v, b.z + b.s * u + b.c * v];
     const deck = (v0, len, halfW, yStart, yEnd) => {
       const [startX, startZ] = at(u, v0);
@@ -711,8 +711,13 @@
       }
     };
     deck(v, 1.45, 1.05, floor, floor);
-    deck(v + 1.45, 0.8, 0.75, floor, ground);
-    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3);
+    deck(v + 1.45, run, 0.75, floor, ground);
+    for (const sx of [-1.055, 1.055]) RAILINGS.rail(...at(u + sx, v), ...at(u + sx, v + 1.4), floor, 0.82, 0.3, Math.max(1.2, floor - under + 0.3));
+    // long steps on a slope are solid from the side, up to the height of the steps there
+    for (let t = 0; steps > 2 && t < run; t += 0.6) {
+      const y = floor + (ground - floor) * Math.min(1, (t + 0.6) / run);
+      for (const sx of [-0.78, 0.78]) if (y - hAt(...at(u + sx, v + 1.45 + t)) > 0.6) RAILINGS.rail(...at(u + sx, v + 1.45 + t), ...at(u + sx, v + 2.05 + t), y, 0, 0.3, 3);
+    }
   }
   const NO_DECKS = [];
   const porchesNear = (x, z) => porchDecks.get(Math.floor(x / PORCH_CELL) + ',' + Math.floor(z / PORCH_CELL)) || NO_DECKS;
@@ -912,11 +917,12 @@
     { x: 96, z: 572, r: -0.6, name: 'Skeppssättningen i söder' },
   ];
 
-  // The standing stones stop the elk
-  for (const { x, z, r } of SANCTUARIES) for (const k of models.sanctuaryStones) {
-    const c = Math.cos(r), s = Math.sin(r), a = r + k.r;
-    RAILINGS.box(x + k.x * c + k.z * s, z - k.x * s + k.z * c, k.hw, k.hd, Math.cos(a), -Math.sin(a), hAt(x, z) - 0.1, k.h);
-  }
+  // The standing stones stand on the ground, also on a slope, and stop the elk
+  const sanctuaryMeshes = SANCTUARIES.map(({ x, z, r }) => {
+    const c = Math.cos(r), s = Math.sin(r), at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+    for (const k of models.sanctuaryStones) RAILINGS.box(...at(k.x, k.z), k.hw, k.hd, Math.cos(r + k.r), -Math.sin(r + k.r), hAt(...at(k.x, k.z)) - 0.1, k.h);
+    return models.buildSanctuary(ENG, (u, v) => hAt(...at(u, v)) - hAt(x, z));
+  });
 
   // ---------- UI Elements ----------
   const cntEl = document.getElementById('cnt');
@@ -2822,12 +2828,10 @@
     }
 
     // Viking Stone Sanctuaries (Skeppssättning)
-    if (models.sanctuary) {
-      for (let i = 0; i < SANCTUARIES.length; i++) {
-        const sc = SANCTUARIES[i];
-        if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
-        ENG.draw(models.sanctuary, M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
-      }
+    for (let i = 0; i < SANCTUARIES.length; i++) {
+      const sc = SANCTUARIES[i];
+      if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
+      ENG.draw(sanctuaryMeshes[i], M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
     }
 
     // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
