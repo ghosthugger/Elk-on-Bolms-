@@ -14,7 +14,7 @@ The build job also tests placeholder counts, module coverage and the UTF-8 size 
 
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
-The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:
+The **Play-test in Chromium** job opens `game.html` and plays it. It is split in three parts that run at the same time, each with a third of the test files:
 
 - `loader.test.mjs`: opens the real `index.html` locally, checks versioned loading, timestamp fallbacks and download errors, and verifies that missing local assets are reported.
 
