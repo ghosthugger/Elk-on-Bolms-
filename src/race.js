@@ -460,6 +460,10 @@ const RACE = (() => {
   #race-hud .arrow{top:140px}
   #race-hud .keys{bottom:216px;width:calc(100vw - 16px);max-width:none}
 }
+@media (min-width:541px) and (max-width:640px){
+  #race-hud .home{padding:7px 9px;font-size:11px;max-width:110px}
+}
+body.race-over #msg{display:none} /* nothing covers the time at the finish */
 @media (max-width:360px){
   #race-hud .wheel{left:6px}
   #race-hud .levers{right:6px}
@@ -535,6 +539,7 @@ const RACE = (() => {
       Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3 });
       wake.length = 0; st.ducks = 0; resetFlocks();
       $('rh-panel').style.display = 'none';
+      document.body.classList.remove('race-over');
       cam = null;
     }
     function start(onExit) {
@@ -552,6 +557,7 @@ const RACE = (() => {
       }, 650);
     }
     function close() {
+      document.body.classList.remove('race-over');
       timers.clear();
       st.starting = st.leaving = false; st.onExit = null;
       fade.style.opacity = 0;
@@ -792,6 +798,7 @@ const RACE = (() => {
           st.best = best; try { localStorage.setItem('elk_coronet_best', String(best)); } catch (e) {}
           $('rh-res').innerHTML = `Tid <b>${fmt(st.time)}</b><br>${rec ? 'Nytt personligt rekord!' : 'Bästa tid ' + fmt(best)}<br><small>${st.ducks ? 'Störda fåglar: ' + st.ducks + ' (+' + st.ducks * 3 + ' s)' : 'Inga störda fåglar. Snällt kört!'}</small>`;
           $('rh-panel').style.display = 'block';
+          document.body.classList.add('race-over');
         } else {
           st.gate = (st.gate + 1) % GATES.length;
           say(st.gate === 0 ? 'Sista porten klar, nu mot mål!' : 'Port ' + (st.gate - 1) + ' av ' + (GATES.length - 1) + '!', 1400);

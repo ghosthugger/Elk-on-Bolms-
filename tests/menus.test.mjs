@@ -14,12 +14,13 @@ async function boardBoat() {
   assert.equal(await g.page.evaluate(() => __boat.aboard), true, 'the elk is in the boat');
 }
 
-before(async () => { g = await openGame(); await g.start(); });
-beforeEach(async () => {
-  await g.page.evaluate(() => document.exitPointerLock());   // a locked mouse can't click the buttons
-  await g.page.waitForFunction(() => !document.pointerLockElement);
-  await g.call('restart');
+before(async () => {
+  g = await openGame();
+  // No mouse lock here: these tests click buttons, and a lock that the browser grants or lets go of late would pause the game
+  await g.page.evaluate(() => { document.getElementById('c').requestPointerLock = async () => {}; });
+  await g.start();
 });
+beforeEach(() => g.call('restart'));
 after(async () => { await g?.close(); await shutdown(); });
 
 test('the key bar shows what the keys do on the tractor and in the boat', async () => {

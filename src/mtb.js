@@ -819,6 +819,7 @@ const MTB = (() => {
 #mtb-hud .prog i{position:absolute;top:-5px;width:18px;height:18px;margin-left:-9px;border-radius:50%;border:2px solid #fff}
 #mtb-hud .warn{position:absolute;top:100px;left:50%;transform:translateX(-50%);background:#c62;color:#fff;padding:6px 14px;border-radius:10px;font-weight:900;font-size:clamp(14px,4.6vw,18px);white-space:nowrap;display:none}
 #mtb-hud .big{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:64px;font-weight:900;text-shadow:0 4px 18px rgba(0,0,0,.6);white-space:nowrap;text-align:center}
+#mtb-hud .big.count{top:max(48%,292px)} /* below what Oskar says meanwhile */
 #mtb-hud .big small{display:block;font-size:22px;font-weight:700}
 #mtb-hud .keys{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(18,30,20,.62);padding:5px 10px;border-radius:9px;font-size:12px;width:max-content;max-width:calc(100vw - 16px);white-space:normal;text-align:center}
 #mtb-hud .meter{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:300px;height:78px;background:rgba(18,30,20,.62);border-radius:12px;display:none}
@@ -862,7 +863,11 @@ body.touch #mtb-hud .meter{bottom:112px}
   #mtb-hud .prog{top:120px}
   #mtb-hud .warn{top:140px}
   body.mtb-on #warn-stack{top:184px}
+  #mtb-hud .big.count{top:max(48%,336px);font-size:48px}
   body.touch #mtb-hud .meter{bottom:154px}
+}
+@media (max-width:620px) and (max-height:500px){
+  #mtb-hud .big.count{top:auto;bottom:4px;transform:translateX(-50%);font-size:36px;line-height:1.2}
 }
 </style>
 <button class="home" id="mh-home">⟵ Tillbaka till Bolmsö</button>
@@ -907,7 +912,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       $('mh-keys').textContent = t ? 'A/D eller ←/→ styr · S/↓ bromsar · Mellanslag hoppar (i hoppen blir det backflip!) · Esc hem'
         : 'Håll mellanslag (eller ↓) för att trycka ner i nedförslutet och i doseringarna, släpp i uppförslutet · Esc hem';
     }
-    const big = (t, ms) => { const el = $('mh-big'); el.innerHTML = t; clearTimeout(big.tm); if (ms) big.tm = setTimeout(() => { el.innerHTML = ''; }, ms); };
+    const big = (t, ms) => { const el = $('mh-big'); el.innerHTML = t; el.classList.toggle('count', /^\d$/.test(t)); clearTimeout(big.tm); if (ms) big.tm = setTimeout(() => { el.innerHTML = ''; }, ms); };
 
     // ================================================================================================
     // state, start / exit
