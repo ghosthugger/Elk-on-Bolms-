@@ -120,7 +120,8 @@ const CASINO = (() => {
     for (const [id, label, fn] of [['wheel', 'Cykelhjulet', () => roulette()], ['cards', 'Kortbordet', () => poker()],
       ['darts', 'Darttavlan', () => dartRoom()], ['phone', '', () => { music?.toggle(); }]]) {
       const b = document.createElement('button');
-      b.textContent = label; b.onclick = () => { b.blur(); fn(); }; b.hidden = true;
+      b.textContent = label; b.onclick = () => { b.blur(); if (tab === 'lobby') fn(); };   // a second finger can still hit it as a game opens
+      b.hidden = true;
       view.appendChild(b); spots[id] = b;
     }
     function placeSpots() {

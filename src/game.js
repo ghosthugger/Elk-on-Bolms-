@@ -2549,7 +2549,12 @@
 
   function frame(now) {
     if (TEST.manual && !TEST.inStep) return;   // a test has taken over the clock; drop the browser's pending frame
-    if (ENG.contextLost()) { PADX.poll(1 / 60); t0 = now; nextFrame(); return; }   // the 3D graphics are gone; wait for the reload
+    // An error costs one frame, not the whole run: the page shows it (window.onerror) and the game goes on.
+    try { runFrame(now); } finally { nextFrame(); }
+  }
+
+  function runFrame(now) {
+    if (ENG.contextLost()) { PADX.poll(1 / 60); t0 = now; return; }   // the 3D graphics are gone; wait for the reload
     const rawDt = (now - t0) / 1000;
     t0 = now;
     const dt = frameTime.advance(rawDt);
@@ -2559,13 +2564,12 @@
     if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
     const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
-    if (activities.frame(dt, cv, dpr, T)) { nextFrame(); return; }
+    if (activities.frame(dt, cv, dpr, T)) return;
     FILM.rest(dt, !session.started && introOv.classList.contains('on') && !document.getElementById('go').disabled);
     const film = FILM.update(dt, STR ? STR.missing : 0);
     if (film?.room) {
       if (TEST.noDraw) return;
       FILM.drawRoom(film, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
-      nextFrame();
       return;
     }
 
@@ -2898,7 +2902,6 @@
     NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
     if (!film) drawMap(T, camera.yaw, mmBig, mmZoom, mmCenter);
-    nextFrame();
   }
 
   // ---------- Load Biome Splat Texture & Stylized Minimap ----------

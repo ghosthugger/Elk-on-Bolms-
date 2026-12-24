@@ -399,7 +399,8 @@ const RACE = (() => {
 
     // ---------- state ----------
     const b = { x: 0, z: 0, h: 0, v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, pitch: 0, roll: 0, t: 0, hitCd: 0 };
-    const st = { active: false, ducks: 0, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: +(localStorage.getItem('elk_coronet_best') || 0) || 0 };
+    const st = { active: false, ducks: 0, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: 0 };
+    try { st.best = +localStorage.getItem('elk_coronet_best') || 0; } catch (e) {}   // the browser may refuse to store anything
     let cam = null;
     const wake = [];
     const WAKE_MAX = 70 * 3 * 6;
