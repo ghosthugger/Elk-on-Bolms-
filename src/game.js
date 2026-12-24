@@ -604,6 +604,7 @@
     // trees, parked cars, props and the farmers' tractors stop it
     pushOut: (x, z) => {
       [x, z] = collideTrees(x, z, 0.3);
+      if (FAMX) [x, z] = FAMX.pushOut(x, z, 0.9);
       if (FARMX) [x, z] = FARMX.pushOut(x, z, hAt(x, z));
       return POLICE.collide(x, z);
     },
@@ -620,7 +621,8 @@
   // The rest of the family: Lisa, Gösta, Yvonne, Åsa, Oskar and the kids Vidar, Jonathan, Elin, Alva and Erik
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     ...guideTips,
-    F: Wd.family, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms), boat: BOATX, urban: BARNX ? BARNX.urban : null,
+    say: (m, ms) => { if (!BDX?.active) say(m, ms); },   // not in front of the birds during the bird contest
+    F: Wd.family, hAt, inBuilding: inAnyBuilding, boat: BOATX, urban: BARNX ? BARNX.urban : null,
     footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)
@@ -652,7 +654,7 @@
     onComplete: () => completed('birds'),
     say: (m, ms) => say(m, ms), room: ROOMX,
     onTerrace: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } },
-    onExit: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban vinkar från dörren.', 2400); }
+    onExit: () => { if (TERRACE_INFO) { elk.x = TERRACE_INFO.out[0]; elk.z = TERRACE_INFO.out[1]; elk.y = elk.gy = TERRACE_INFO.y; elk.vy = 0; elk.sp = 0; elk.h = TERRACE_INFO.h; } say('Tillbaka ute på altanen. Urban stannar inne hos fåglarna.', 2400); }
   }) : null;
   window.__birds = BDX;
   function tractorMove(dt) {
@@ -904,10 +906,10 @@
     });
   }
 
-  // Ancient Bolmsö Viking Stone Ship Sanctuaries (Skeppsättning) — instant Wanted Star clear!
+  // Ancient Bolmsö Viking Stone Ship Sanctuaries (Skeppssättning) — instant Wanted Star clear!
   const SANCTUARIES = (Wd.sanctuaries && Wd.sanctuaries.length) ? Wd.sanctuaries : [
-    { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppsättning' },
-    { x: 96, z: 572, r: -0.6, name: 'Skeppsättningen i söder' },
+    { x: 78, z: -48, r: 0.4, name: 'Bollstad Skeppssättning' },
+    { x: 96, z: 572, r: -0.6, name: 'Skeppssättningen i söder' },
   ];
 
   // The standing stones stop the elk
@@ -1099,7 +1101,7 @@
       arrestFill.style.width = Math.min(100, Math.round(pct * 100)) + '%';
     },
     onBusted: () => {
-      showEndScreen('busted', 'GRIPEN', 'Ljungbypolisen fick tag på buset-älgen från Bolmsö! Ditt stångande har nått vägs ände.');
+      showEndScreen('busted', 'GRIPEN', 'Ljungbypolisen fick tag på busälgen från Bolmsö! Ditt stångande har nått vägs ände.');
     },
     onDropLoot: (kind, x, z) => {
       spawnLoot(kind, x, z);
@@ -1537,12 +1539,22 @@
       mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom0 * mmPinch0 / d));
     }
   });
+  // The browser follows a tap with a click on whatever lies there by then: a button of the card that the tap opened, or
+  // one that the closed map had covered. Drop that click.
+  function swallowClick() {
+    const drop = e => { e.stopPropagation(); e.preventDefault(); done(); };
+    const done = () => { removeEventListener('click', drop, true); removeEventListener('pointerdown', done, true); };
+    addEventListener('click', drop, true);
+    addEventListener('pointerdown', done, true);   // the next tap is a new one
+    setTimeout(done, 400);
+  }
   const mmUp = e => {
     if (!mmPtrs.has(e.pointerId)) return;
     mmPtrs.delete(e.pointerId);
     if (mmBig && !mmPtrs.size && !mmMoved && e.type === 'pointerup') {
       const k = mmK();
       if (!pickOnMap(e.offsetX * k, e.offsetY * mm.height / mm.clientHeight, 22 * k)) setMapBig(false);
+      swallowClick();
     }
     if (mmPtrs.size === 1) mmMoved = true;
   };
@@ -1714,6 +1726,7 @@
     // Tree trunk collisions
     if (FARMX) [nx, nz] = FARMX.pushOut(nx, nz, elk.y);
     if (BAYX) [nx, nz] = BAYX.pushOut(nx, nz, elk.y);
+    if (FAMX) [nx, nz] = FAMX.pushOut(nx, nz, 0.5);
     const trP = collideTrees(nx, nz, 0.55);
     nx = trP[0]; nz = trP[1];
 
@@ -1909,7 +1922,7 @@
           ENG.particles.burst(d.x, d.y + 0.6, d.z, 18, [0.98, 0.78, 0.24], 5.2, 0.18, 0.65, 8);
           say('FIKA: KANELBULLE! 14 s turbogalopp och obegränsad ork!', 2600);
         } else {
-          collectApple(d.x, d.z, false, 'Älgskatt-äpple! +1');
+          collectApple(d.x, d.z, false, 'Älgskatt-äpple!');
         }
       }
     }
@@ -2414,7 +2427,7 @@
   })() : null;
   const SBX = H10 && typeof SKIPBO !== 'undefined' ? SKIPBO.create({
     onComplete: () => completed('skipbo'), say, onExit: sbBack => {
-    if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = Math.max(hAt(elk.x, elk.z), elk.y); elk.vy = 0; elk.h += Math.PI; }
+    if (sbBack) { elk.x = sbBack[0]; elk.z = sbBack[1]; elk.y = elk.gy = deckInfoAt(elk.x, elk.z, hAt(elk.x, elk.z))?.y ?? hAt(elk.x, elk.z); elk.vy = 0; elk.h += Math.PI; }
     clearKeys(); relockMouse();
     say('Ute från Åsas och Oskars hus igen. Alva och Jonathan blandar redan inför nästa parti.', 3200);
   } }) : null;
@@ -2808,7 +2821,7 @@
       ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
     }
 
-    // Viking Stone Sanctuaries (Skeppsättning)
+    // Viking Stone Sanctuaries (Skeppssättning)
     if (models.sanctuary) {
       for (let i = 0; i < SANCTUARIES.length; i++) {
         const sc = SANCTUARIES[i];

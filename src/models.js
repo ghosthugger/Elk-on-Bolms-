@@ -1315,8 +1315,8 @@ const MODELS = (() => {
         const wm = (damaged && idx === 0)
           ? M4.ch(M4.T(wx - 0.06, wy - 0.02, wz + 0.05), M4.RY(0.32), M4.RZ(-PI / 2 + 0.18))
           : M4.ch(M4.T(wx, wy, wz), M4.RZ(-PI / 2));
-        g.cyl(M4.mul(wm, M4.T(0, -0.11, 0)), 0.35, 0.35, 0.22, 10, tire, true);
-        g.cyl(M4.mul(wm, M4.T(0, -0.12, 0)), 0.20, 0.20, 0.24, 8, rim, true);
+        g.cyl(M4.mul(wm, M4.T(0, -0.11, 0)), 0.35, 0.35, 0.22, 10, tire, 'both');
+        g.cyl(M4.mul(wm, M4.T(0, -0.12, 0)), 0.20, 0.20, 0.24, 8, rim, 'both');
       });
 
       return g;
@@ -2023,7 +2023,7 @@ const MODELS = (() => {
         return ENG.mesh(kb);
       })(),
       sanctuary: (() => {
-        // Bollstad Skeppsättning — ancient Viking standing-stone ship sanctuary!
+        // Bollstad Skeppssättning — ancient Viking standing-stone ship sanctuary!
         const sk = new Geo();
         const granA = [0.46, 0.47, 0.48];
         const granB = [0.39, 0.40, 0.42];

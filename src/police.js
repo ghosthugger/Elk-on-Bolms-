@@ -213,7 +213,7 @@ const POLICE = (() => {
     playAudio('smash', spec.sound);
     smashed++;
     addHeat(heatAmt, outMsg, p.x, p.z, spec.chaos);
-    return outMsg;
+    return stars > 0 ? outMsg : outMsg.replace(' +Efterlyst', '');   // a mailbox alone doesn't bring the police
   }
 
   function ram(elkX, elkZ, elkHeading, elkSpeed) {
@@ -1355,7 +1355,7 @@ const POLICE = (() => {
         disengageAllPolice();
         playAudio('sanctuary');
         burst(elkX, spatial.safeH(elkX, elkZ) + 1.5, elkZ, 18, [0.35, 0.88, 0.56], 5.5, 0.2, 0.85, 4);
-        say('FRISTAD! Skeppsättningens urgamla stenar dolde dina spår. Inte längre efterlyst!', 3400);
+        say('FRISTAD! Skeppssättningens urgamla stenar dolde dina spår. Inte längre efterlyst!', 3400);
         notifyStars(0, false);
         notifyArrest(0);
         return true;

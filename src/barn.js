@@ -232,7 +232,7 @@ const BARN = (() => {
         ur.wait = 3.5;
         if (!st.keys) {
           st.keys = true;
-          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna: traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln.)', 7500);
+          say('Urban: "Hej där, älgen! Är det ladnycklarna du är ute efter? Varsågod. Gamla traktorn står i långladan uppe på Hjärtstorp, porten är på norra gaveln." (Du har fått ladnycklarna.)', 6000);
         } else {
           // Math.random is replaced by the seeded PRNG in shell.html under ?test=SEED (constitution rule 19).
           const tip = GUIDE.chooseTip(ur, tips, opts, opts.rnd || Math.random);

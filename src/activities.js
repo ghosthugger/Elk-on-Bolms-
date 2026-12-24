@@ -191,7 +191,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
       const entry = current() || entries.find(({ game }) => game.starting);
       if (!entry) return false;
       if (entry.mouseLook) {
-        if (e.code !== 'Escape') return false;
+        if (e.code !== 'Escape' || session.paused) return false;   // in the pause menu Esc closes the menu
         entry.game.quit();
       } else if (entry.key) entry.key(e);
       else if (e.code === 'Escape') entry.game.exit();

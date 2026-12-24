@@ -113,7 +113,7 @@ const FLYOVER = (() => {
       { id: 'coronet', title: ['Coronet 32 ”Cheri”', 'Kör race i Stockholms skärgård'], len: 8, cut: 'black',
         keys: [[0, 0.3, 34, 9], [3, 1.4, 21, 3.4], [5.5, 2.2, 16, 2.4], [8, 3.0, 24, 7]].map(([t, a, r, h]) =>
           [t, [coronet.x + Math.sin(a) * r, h, coronet.z + Math.cos(a) * r], [coronet.x, 1.4, coronet.z]]) },
-      { id: 'stones', sun: [-0.4, 0.85, 0.35], title: ['Skeppsättningen vid Änga berget', 'Här får älgen vara i fred'], len: 6, cut: 'black',
+      { id: 'stones', sun: [-0.4, 0.85, 0.35], title: ['Skeppssättningen vid Änga berget', 'Här får älgen vara i fred'], len: 6, cut: 'black',
         path: t => spiral(w.stones, t / 6, [2.97, 3.5], [16, 9], [2.6, 4], 0.9) },
       { id: 'wagon', title: ['Åk med på hövagnen', 'Tio traktorer kör runt på ön'], len: 7, cut: 'black',
         path(t) {
@@ -316,7 +316,7 @@ const FLYOVER = (() => {
     }
     for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { idle = 0; }, { passive: true, capture: true });
     addEventListener('keydown', e => {
-      if (!film || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.code)) return;
+      if (!film || e.ctrlKey || e.metaKey || e.altKey || /^(F\d|Shift|Control|Alt|Meta|CapsLock)/.test(e.code)) return;
       e.stopImmediatePropagation();
       if (e.code === 'Tab' || ((e.code === 'Enter' || e.code === 'Space') && ui.contains(e.target))) return;   // the film's own buttons
       e.preventDefault();

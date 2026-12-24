@@ -32,10 +32,10 @@ function fixture(search = '') {
 
 test('time rounds to tenths before splitting minutes and seconds', () => {
   const {window:{fmt}, dom} = fixture();
-  assert.equal(fmt(9.96), '0:10.0');
-  assert.equal(fmt(59.94), '0:59.9');
-  assert.equal(dom.wt.textContent, '1:00.0');
-  assert.equal(fmt(3601.2), '60:01.2');
+  assert.equal(fmt(9.96), '0:10,0');
+  assert.equal(fmt(59.94), '0:59,9');
+  assert.equal(dom.wt.textContent, '1:00,0');
+  assert.equal(fmt(3601.2), '60:01,2');
 });
 
 test('test mode neither fetches leaderboards nor saves via click or Enter', async () => {

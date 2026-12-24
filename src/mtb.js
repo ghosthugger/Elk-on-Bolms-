@@ -27,7 +27,6 @@ const MTB = (() => {
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const $ = id => document.getElementById(id);
     const fmtT = window.fmt;
-    const fmtD = d => (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(1).replace('.', ',') + ' s';
     const lsGet = k => { try { return +(localStorage.getItem(k) || 0) || 0; } catch (e) { return 0; } };   // private browsing can throw
     const best = { trail: lsGet('mtbBestTrail'), pump: lsGet('mtbBestPump3') };
     function saveBest(k, t) { if (!best[k] || t < best[k]) { best[k] = t; try { localStorage.setItem(k === 'trail' ? 'mtbBestTrail' : 'mtbBestPump3', t.toFixed(2)); } catch (e) {} return true; } return false; }
@@ -859,7 +858,7 @@ body.touch #mtb-hud .meter{bottom:112px}
 }
 </style>
 <button class="home" id="mh-home">⟵ Tillbaka till Bolmsö</button>
-<div class="top" id="mh-top"><span id="mh-title">Svarta SM-banan</span> · <span id="mh-time">0:00.0</span><small id="mh-sub"></small></div>
+<div class="top" id="mh-top"><span id="mh-title">Svarta SM-banan</span> · <span id="mh-time">0:00,0</span><small id="mh-sub"></small></div>
 <div class="spd"><span id="mh-kmh">0</span> km/h<small id="mh-gap"></small></div>
 <div class="prog" id="mh-prog"><i id="mh-po" style="background:#ff8a1e"></i><i id="mh-pe" style="background:#8b5a2b"></i></div>
 <div class="warn" id="mh-warn">BROMSA!</div>
@@ -1145,7 +1144,7 @@ body.touch #mtb-hud .meter{bottom:112px}
       const line = won ? (E.flips ? 'Oskar: "Slagen av en älg! Och de där backflipsen... helt sjukt."' : 'Oskar: "Va?! Slagen av en älg. Jag måste träna mer."')
         : oT - E.time > -4 ? 'Oskar: "Så nära! Bromsa lite senare och flippa i alla hopp, så tar du mig nästa gång."' : 'Oskar: "Haha, bra kört för en älg! Men fatbiken är snabbare i kurvorna."';
       timers.after(() => {
-        P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(E.time - oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
+        P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(E.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtDiff(E.time, oT)})<br>${E.flips} backflip${E.flips === 1 ? '' : 's'}${E.crashes ? ', ' + E.crashes + ' plums' : ''}${rec ? ' · nytt rekord!' : best.trail ? ' · rekord ' + fmtT(best.trail) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Samma bana, ny chans mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till pumptracken eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
         P.style.display = 'block'; CHOICES.mark(P);
         $('mh-again').onclick = () => go(startTrail); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();
@@ -1282,7 +1281,7 @@ body.touch #mtb-hud .meter{bottom:112px}
         : 'Oskar: "' + (oT - PE.time > -3 ? 'Nästan! Tryck lite tidigare i nedförslutet, och pumpa ur doseringarna.' : 'Pumpa i takt med vallarna: ner, upp, ner, upp. Det sitter i kroppen efter ett tag!') + '"';
       timers.after(() => {
         const P = $('mh-panel');
-        P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtD(PE.time - oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
+        P.innerHTML = `<h2>${won ? 'Du slog Oskar!' : 'Oskar vann'}</h2><p>Du: <b>${fmtT(PE.time)}</b> · Oskar: <b>${fmtT(oT)}</b> (${fmtDiff(PE.time, oT)})<br>Bästa varv ${fmtT(bl)}${rec ? ' · nytt rekord!' : best.pump ? ' · rekord ' + fmtT(best.pump) : ''}</p><p>${line}</p>
 <button id="mh-again">Kör igen<small>Tre nya varv mot Oskar.</small></button><button id="mh-menu">Byt bana<small>Till svarta SM-banan eller hem.</small></button><button class="sec" id="mh-home2">Tillbaka till Bolmsö</button>`;
         P.style.display = 'block'; CHOICES.mark(P);
         $('mh-again').onclick = () => go(startPump); $('mh-menu').onclick = () => go(() => showMenu(false)); $('mh-home2').onclick = () => exit();

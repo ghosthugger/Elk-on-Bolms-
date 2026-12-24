@@ -105,6 +105,7 @@ body.touch #skipbo button{min-height:44px}
       G = { deck: newDeck(), done: [], build: [[], [], [], []], orig: [[], [], [], []], turn: 0, over: false,
         P: [{ name: 'Du (älgen)', me: true }, { name: 'Alva' }, { name: 'Jonathan' }].map(p => Object.assign(p, { stock: [], hand: [], disc: [[], [], [], []] })) };
       for (let k = 0; k < n; k++) for (const P of G.P) P.stock.push(G.deck.pop());
+      G.P.forEach(fillHand);
       sel = null;
       startTurn();
     }
@@ -131,7 +132,7 @@ body.touch #skipbo button{min-height:44px}
       sel = null;
       busy = !P.me;
       render();
-      if (!P.me) timers.after(() => aiTurn(P), 900);
+      if (!P.me) { talk(P.name, pick(['Min tur!', 'Nu är det jag.', 'Då ska vi se…'])); timers.after(() => aiTurn(P), 900); }
       else {
         const tips = ['Din tur, älgen!', 'Kör, älgen! Vad har du för kort?', 'Din tur! Glöm inte att slänga ett kort sist.'];
         talk(G.P[1 + Math.floor(Math.random() * 2)].name, tips[Math.floor(Math.random() * tips.length)]);

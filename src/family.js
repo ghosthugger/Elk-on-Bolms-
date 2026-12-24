@@ -384,6 +384,15 @@ const FAMILY = (() => {
         }
       }
     }
+    // A car that stands still is solid (one that drives brakes for the elk). pad: how far out from the bodywork
+    function pushOut(x, z, pad) {
+      const out = [x, z];
+      for (const car of CARS) {
+        if (car.state === 'trip' || (car.state === 'away' && car.errand !== 'food') || (car.v > 0.5 && (car.state === 'out' || car.state === 'back'))) continue;
+        SOLID.pushYawBox(car.x, car.z, 0.94 + pad, 2.35 + pad, car.h, out[0], out[1], out);
+      }
+      return out;
+    }
     // ---------- the elk rams a family car ----------
     const OUCH = { ford: ['Åsa: "Men va i hela friden! Vår Ford!"', 'Oskar: "Neeej, älgen! Den var nytvättad!"'],
       volvo: ['Gösta: "Aj aj aj, min fina Volvo! Vad ska Yvonne säga?"', 'Gösta: "Nämen! Den gick ju precis igenom besiktningen!"'],
@@ -468,9 +477,9 @@ const FAMILY = (() => {
       Jonathan: { skipbo: 'Jag kan visa dig hur man spelar Skip-Bo! Kom in genom verandan hos oss.',
         wagon: 'Vet du vad som är kul? Att hoppa upp på en hövagn ute vid stora vägen!' },
       Yvonne: { ferry: 'Ta färjan i nordväst till Sunnaryd någon dag. Det är så fint att stå på däck!' },
-      Elin: { sanctuary: 'Har du busat? Bland stenarna i en grön skeppsättning kan du gömma dig.',
+      Elin: { sanctuary: 'Har du busat? Bland stenarna i en grön skeppssättning kan du gömma dig.',
         casino: 'Har du sett lyktan på långladan, på sidan mot vägen? Där inne kan du kasta pil!' },
-      Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppsättning så tappar polisen spåret.',
+      Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppssättning så tappar polisen spåret.',
         casino: 'Kan du träffa mitt i prick? Prova pilkastningen i gamla stallet i långladan!' }
     };
     let gTalk = 0;
@@ -727,7 +736,7 @@ const FAMILY = (() => {
         if (a) { a.inCar = null; a.q = []; a.x = FORD.park.x + 2.2; a.z = FORD.park.z + 1; }
       } else if (byName('Oskar').q.some(s => s.t === 'fn') && FORD.t > 1e8) { byName('Oskar').q = []; FORD.t = 300; }
     }
-    return { people: P, cars: CARS, update, draw, minimap, minimapMeet, reset, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
+    return { people: P, cars: CARS, update, draw, minimap, minimapMeet, reset, pushOut, ramCars, startOskarTrip, oskarWaiting, oskarTripOn, oskarGone, oskarHome, meetSpot: MEET,
       oskar: { c: byName('Oskar').c, s: byName('Oskar').s }, ford: CARS[0].model };
   }
   return { create };

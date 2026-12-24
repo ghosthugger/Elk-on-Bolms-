@@ -1405,8 +1405,8 @@ while len(wolves) < 10:
     p = land(lambda x, z: lc_at(x, z) == 2 and not in_core(x, z, 400) and math.hypot(x - church[0], z - church[1]) > 500)
     if p and all(math.hypot(p[0] - w["x"], p[1] - w["z"]) > 900 for w in wolves):
         wolves.append({"x": round(p[0], 1), "z": round(p[1], 1), "homeX": round(p[0], 1), "homeZ": round(p[1], 1), "patrolR": 70.0})
-# Viking stone ship settings: always called skeppsättningar in the game (never domarringar)
-sanct = [dict(s, name="Skeppsättningen vid Änga berget") for s in old["sanctuaries"] if s["name"] in ("Änga berget", "Skeppsättningen vid Änga berget")]
+# Viking stone ship settings: always called skeppssättningar in the game (never domarringar)
+sanct = [dict(s, name="Skeppssättningen vid Änga berget") for s in old["sanctuaries"] if s["name"] in ("Änga berget", "Skeppssättningen vid Änga berget", "Skeppsättningen vid Änga berget")]
 kx, kz = land(lambda x, z: lc_at(x, z) in (4, 5), (church[0] + 60, church[1] - 150, church[0] + 260, church[1] + 150)) or (church[0] + 120, church[1])
 bx, bz = land(lambda x, z: lc_at(x, z) in (2, 5), (bakarebo[0] - 250, bakarebo[1] - 250, bakarebo[0] + 250, bakarebo[1] + 250)) or bakarebo
 def clear_spot(x, z, cover, pad=12, road=10):
@@ -1422,8 +1422,8 @@ if _in_bld(kx, kz, 8):
     kx, kz = clear_spot(kx, kz, (4, 5))
 if _in_bld(bx, bz, 8):
     bx, bz = clear_spot(bx, bz, (2, 5))
-sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Skeppsättningen vid Kyrkbyns gravfält"},
-          {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Skeppsättningen vid Bakarebo"}]
+sanct += [{"x": round(kx, 1), "z": round(kz, 1), "r": 0.6, "name": "Skeppssättningen vid Kyrkbyns gravfält"},
+          {"x": round(bx, 1), "z": round(bz, 1), "r": -0.4, "name": "Skeppssättningen vid Bakarebo"}]
 
 names = []
 for f in json.load(open(I / "ortnamn.geojson"))["features"]:

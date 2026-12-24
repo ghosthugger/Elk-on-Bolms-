@@ -55,7 +55,7 @@ const FARM = (() => {
                      len: t1 - t0, halfW: half + 0.1, yStart: yAt(t0), yEnd: yAt(t1) });
         for (const sd of [-1, 1]) {
           const ex = sd * (half + 0.15) * dz, ez = -sd * (half + 0.15) * dx;
-          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65, 0.55, 3.1]);   // the elk is 2.3 m high and the roadway 0.8 m thick
+          rails.push([ax + dx * (t0 - 0.05) + ex, az + dz * (t0 - 0.05) + ez, ax + dx * (t1 + 0.05) + ex, az + dz * (t1 + 0.05) + ez, Math.min(yAt(t0), yAt(t1)), 0.65 + Math.abs(yAt(t1) - yAt(t0)), 0.55, 3.1]);   // the elk is 2.3 m high and the roadway 0.8 m thick
         }
       }
     }
