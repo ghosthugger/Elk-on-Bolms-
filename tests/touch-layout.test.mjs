@@ -234,7 +234,7 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
   const buttons = ['#jump', '#bash', '#bellow', '#zoom', '#pause-btn'], low = [[568, 320], [667, 375], [844, 390]], upright = [[320, 568], [360, 640], [390, 760]];
   const each = async (sizes, sels, what) => {
     for (const [width, height] of sizes) {
-      await g.page.setViewportSize({ width, height }); await g.step(2, 1 / 60, true);
+      await g.page.setViewportSize({ width, height }); await g.step(1);
       assert.deepEqual(await crowded(sels), [], `${what}, ${width}x${height}`);
     }
   };
@@ -253,7 +253,7 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
 
     // the big map: never stretched, and it stays on the island
     await g.page.setViewportSize({ width: 520, height: 490 });
-    await g.page.locator('#mm').tap(); await g.step(2, 1 / 60, true);
+    await g.page.locator('#mm').tap(); await g.step(1);
     const shape = await g.page.evaluate(() => { const m = document.getElementById('mm'); return m.width / m.height / (m.clientWidth / m.clientHeight); });
     assert.ok(Math.abs(shape - 1) < 0.02, `the map is stretched in a nearly square window (${shape.toFixed(2)})`);
     const left = await g.page.evaluate(() => {
@@ -262,7 +262,7 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
       for (let i = 0; i < 60; i++) { send('pointerdown', r.left + 20); send('pointermove', r.right - 20); send('pointerup', r.right - 20); }
       const draw = mx.drawImage; let from = null;
       mx.drawImage = (img, sx, sy, sw, ...rest) => { from = (sx + sw / 2) / img.naturalWidth; draw.call(mx, img, sx, sy, sw, ...rest); };
-      window.__test.step(2, 1 / 60, true);
+      window.__test.step(1, 1 / 60, true);
       delete mx.drawImage;
       return from;
     });
@@ -274,7 +274,6 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
     await g.page.evaluate(() => window.__birds.showRoom());
     await g.page.evaluate(() => { [...document.querySelectorAll('button')].find(b => /altanen/i.test(b.textContent) && b.getClientRects().length).click(); });
     for (let i = 0; i < 60 && !await g.page.evaluate(() => window.__birds.st.bird); i++) { await g.page.waitForTimeout(100); await g.step(1); }
-    await g.shot('birds-low');
     const eye = await g.page.evaluate(() => ({ bottom: window.__birds.st.cy + window.__birds.st.holeH / 2, answers: document.getElementById('bd-opts').getBoundingClientRect().top }));
     assert.ok(eye.answers > eye.bottom, `the answers begin ${(eye.bottom - eye.answers).toFixed(0)} px up in the eyepiece`);
     await g.page.evaluate(() => document.getElementById('bd-quit').click());
