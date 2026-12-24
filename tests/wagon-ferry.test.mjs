@@ -107,6 +107,40 @@ test('wagon: on the Tannåker bridge it stands on the roadway and is solid', asy
   assert.ok(r.out > 1.4, 'the wagon is solid');
 });
 
+test('wagon: at both ends of the route the farmer drives round in a loop, with the elk still aboard', async () => {
+  for (const end of [0, 1]) {
+    const r = await g.page.evaluate(end => {
+      const t = window.__farm.tractors[0], e = window.__elk, T = window.__test;
+      for (const o of window.__farm.tractors) { o.hold = 0; o.holdCd = 99; o.rider = false; o.boardCd = 99; }
+      Object.assign(t, { dir: end ? 1 : -1, d: end ? window.__farm.total - 40 : 40, wait: 0, boardCd: 0, left: false });
+      T.step(1);
+      T.teleport(t.wx - 1.6 * Math.sin(t.wh), t.wz - 1.6 * Math.cos(t.wh), t.wh);
+      e.y = Math.max(window.__hAt(t.wx, t.wz), 0) + 1.3;
+      const out = { jump: 0, turn: 0, apart: [99, 0], hits: 0, rode: 0, from: [t.x, t.z] };
+      const wrap = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      for (let i = 0, was = null; i < 22 * 30; i++) {
+        T.step(1); t.holdCd = 99;
+        const now = [e.x, e.z, t.wh], d = Math.hypot(t.x - t.wx, t.z - t.wz);
+        if (was) { out.jump = Math.max(out.jump, Math.hypot(now[0] - was[0], now[1] - was[1])); out.turn = Math.max(out.turn, wrap(now[2] - was[2])); }
+        out.apart = [Math.min(out.apart[0], d), Math.max(out.apart[1], d)];
+        for (const [x, z] of [[t.x, t.z], [t.wx, t.wz]]) for (const b of T.buildings(x, z, 30)) {
+          const dx = x - b.x, dz = z - b.z;
+          if (Math.abs(dx * b.c + dz * b.s) < b.hw + 0.4 && Math.abs(dz * b.c - dx * b.s) < b.hd + 0.4) out.hits++;
+        }
+        if (t.rider) out.rode++;
+        was = now;
+      }
+      out.left = Math.hypot(t.x - out.from[0], t.z - out.from[1]);
+      return out;
+    }, end);
+    assert.ok(r.jump < 0.7, `the elk moves ${r.jump.toFixed(1)} m in one frame`);
+    assert.ok(r.turn < 0.1, `the wagon turns ${r.turn.toFixed(2)} rad in one frame`);
+    assert.ok(r.apart[0] > 3.5 && r.apart[1] < 6.5, `tractor and wagon are ${r.apart} m apart`);
+    assert.equal(r.hits, 0, 'clear of the houses');
+    assert.ok(r.rode > 600, 'the elk rides along all the time');
+  }
+});
+
 test("Urban's tractor stops at trees and at the farmers' wagons, and does not count as a wagon ride", async () => {
   const r = await g.page.evaluate(() => {
     const tr = window.__barn.tractor, t = window.__farm.tractors[0], e = window.__elk;

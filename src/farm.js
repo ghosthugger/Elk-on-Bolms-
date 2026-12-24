@@ -138,6 +138,30 @@ const FARM = (() => {
     // The place on the road's centre line m metres in front of a tractor, now or in s seconds
     const roadAhead = (t, m, s = 0) => at(t.d + t.dir * (m + (s && speed * Math.max(0, s - Math.max(t.wait, t.hold)))));
 
+    // At both ends of the route the rig drives round in a loop on the open ground beyond the road while it waits.
+    // The loop starts and ends at the end of the road, and bends to the left of it (12 m on, 8 m to the side).
+    const LOOP = 24, TURN = [10, 2];   // pieces; seconds of waiting left when the turn starts and ends
+    const loop = Array.from({ length: LOOP + 1 }, (_, k) => {
+      const s = Math.sin(Math.PI * k / LOOP), c = Math.cos(Math.PI * k / LOOP);
+      return [12 * s, s * s * (8 * c - 6), 0];   // [m onwards, m to the right, m driven so far]
+    });
+    for (let k = 1; k <= LOOP; k++) loop[k][2] = loop[k - 1][2] + Math.hypot(loop[k][0] - loop[k - 1][0], loop[k][1] - loop[k - 1][1]);
+    const loopLen = loop[LOOP][2];
+
+    // The centre line m metres in front of a tractor (behind it if m < 0), round the loop it last turned in
+    function onWay(t, m) {
+      const end = t.dir < 0 ? total : 0, gone = Math.abs(t.d - end);
+      const f = gone < 0.01 && t.wait > 0 ? Math.max(0, Math.min(1, (TURN[0] - t.wait) / (TURN[0] - TURN[1]))) : 1;
+      const s = loopLen * f * f * (3 - 2 * f) + gone + m;
+      if (s >= loopLen) return at(end + t.dir * (s - loopLen));
+      if (s <= 0) return at(end - t.dir * s);
+      let k = 1; while (loop[k][2] < s) k++;
+      const a = loop[k - 1], b = loop[k], g = (s - a[2]) / (b[2] - a[2]);
+      const on = a[0] + (b[0] - a[0]) * g, right = a[1] + (b[1] - a[1]) * g;
+      const [ex, ez] = at(end), [bx, bz] = at(end + t.dir * 2.5), l = Math.hypot(ex - bx, ez - bz), fx = (ex - bx) / l, fz = (ez - bz) / l;
+      return [ex + fx * on - fz * right, ez + fz * on + fx * right];
+    }
+
     // two tractors: one starting at the church, one at Bakarebo
     // Start both tractors where the route passes closest to the elk's home (the main road east of Bollstad),
     // one heading for Tannåker/Bakarebo and one heading for the church, so a ride comes by within a minute or two
@@ -166,18 +190,21 @@ const FARM = (() => {
     }
 
     function place(t) {
-      const ahead = t.dir > 0 ? 1 : -1;
-      const [x, z] = at(t.d);
-      const [x2, z2] = at(t.d + ahead * 2.5);
-      const [wx, wz] = at(t.d - ahead * 5.6);                 // wagon follows ~5.6 m behind
-      const [wx2, wz2] = at(t.d - ahead * 3.0);
+      const [x, z] = onWay(t, 0);
+      const [x2, z2] = onWay(t, 2.5);
       t.cx = x; t.cz = z;                                     // centre line (traffic rules work from here)
       t.h = Math.atan2(x2 - x, z2 - z);
-      t.wh = Math.atan2(wx2 - wx, wz2 - wz);
       // keep right: tractor and wagon sit t.lane metres right of the road's centre line
       const L = t.lane || 0;
       t.x = x - Math.cos(t.h) * L; t.z = z + Math.sin(t.h) * L;
-      t.wx = wx - Math.cos(t.wh) * L; t.wz = wz + Math.sin(t.wh) * L;
+      // the wagon follows ~5.6 m behind; the drawbar is as long in the outside of the loop at the ends as on the road
+      const turning = Math.abs(t.d - (t.dir < 0 ? total : 0)) < 12;
+      for (let k = turning ? 4 : 1, m = 5.6; k > 0; k--) {
+        const [wx, wz] = onWay(t, -m), [wx2, wz2] = onWay(t, 2.6 - m);
+        t.wh = Math.atan2(wx2 - wx, wz2 - wz);
+        t.wx = wx - Math.cos(t.wh) * L; t.wz = wz + Math.sin(t.wh) * L;
+        m *= 5.6 / Math.hypot(t.x - t.wx, t.z - t.wz);
+      }
     }
 
     // Express stops in seconds along one round trip. Endpoints occur only once.

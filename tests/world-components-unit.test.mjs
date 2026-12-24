@@ -129,6 +129,28 @@ function passenger() {
   return { elk, farm, tractor, wagon, turns, messages, moves };
 }
 
+test('a farmer drives past Urban\'s tractor when it is left standing, and waits only for oncoming traffic', () => {
+  const start = (x, oncoming) => {
+    const T = load('traffic', 'TRAFFIC', { window: {} });
+    let z = 0, lane = 1.45, near = 99;
+    for (let i = 0; i < 20 * 30; i++) {
+      T.tick(1 / 30);
+      T.report('urban', x, 60, 0.2, 0, 'urban');
+      if (oncoming) T.report('car', 0, 62, Math.PI, 0, 'car');
+      const a = T.advise('trSven', 0, z, 0, 'tractor', true);
+      T.report('trSven', 0, z, 0, 15 * a.slow, 'tractor');
+      lane = T.ease(lane, a.off, 1 / 30, 1.2); z += 15 * a.slow / 30;
+      if (Math.abs(z - 60) < 3) near = Math.min(near, Math.abs(-lane - x));   // right of the road is -x here
+    }
+    return { z, near };
+  };
+  const beside = start(-5.5), inLane = start(-1.45), busy = start(-1.45, true);
+  assert.ok(beside.z > 200, `beside the road: he got to ${beside.z.toFixed(0)} m`);
+  assert.ok(inLane.z > 200, `in his lane: he got to ${inLane.z.toFixed(0)} m`);
+  assert.ok(inLane.near > 2.4, `he passes ${inLane.near.toFixed(1)} m from it`);
+  assert.ok(busy.z < 55, 'he waits while somebody is coming');
+});
+
 test('wagon rotates the offset about the old origin and turns camera and rider together', () => {
   const { elk, tractor, wagon, turns, messages, moves } = passenger();
   wagon.update(moves, true);
