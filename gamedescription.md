@@ -250,6 +250,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Swimming off the island is still not a way out: deep-water currents push the elk back towards the shore.
 
 ### Traffic rules
+- **People go round the houses**, never through them, and nobody stands inside a wall.
 - **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
 
 ## 5. Moving around

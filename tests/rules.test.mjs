@@ -22,15 +22,20 @@ const heading = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 test('rule 7: an elk that only runs past villagers gets no police', async () => {
   await freshRun();
   const props = await g.call('props');
-  const clear = (a, b) => props.every(p => distToSegment(p, a, b) > 8);
+  const houses = await g.call('buildings', 0, 0, 1e5);
+  const clear = (a, b) => props.every(p => distToSegment(p, a, b) > 8) && houses.every(h => distToSegment(h, a, b) > Math.hypot(h.hw, h.hd) + 0.6);
   let passed = 0;
-  for (const v of await g.call('villagers')) {
-    // Gallop past 3 m to the side of the villager, on a line with nothing to smash (galloping into things is mischief)
-    const from = { x: v.x - 30, z: v.z + 3 }, to = { x: v.x + 30, z: v.z + 3 };
-    if (!clear(from, to)) continue;
+  for (let i = 0, n = (await g.call('villagers')).length; i < n; i++) {
+    const v = (await g.call('villagers'))[i];   // where they are now: they stroll about
+    // Gallop past 3 m to the side of the villager, on a line with nothing to smash and no house in the way (galloping into things is mischief)
+    const line = [0, 1, 2, 3, 4, 5].map(k => k * Math.PI / 6).map(a => [-30, 45].map(d => ({ x: v.x + Math.cos(a) * d - Math.sin(a) * 3, z: v.z + Math.sin(a) * d + Math.cos(a) * 3 }))).find(l => clear(...l));
+    if (!line) continue;
+    const [from, to] = line;
     await g.call('teleport', from.x, from.z, heading(from, to));
-    await g.hold(['ShiftLeft', 'KeyW'], 6);
+    await g.hold(['ShiftLeft', 'KeyW'], 4);
+    const { x, z } = (await g.state()).elk;
     await g.seconds(15);   // time for anyone who panicked to call 112
+    if (Math.hypot(x - from.x, z - from.z) < 30) continue;   // stopped by a tree on the way
     if (++passed === 5) break;
   }
   assert.ok(passed >= 3, `galloped past ${passed} villagers`);

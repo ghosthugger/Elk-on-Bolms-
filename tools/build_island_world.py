@@ -1006,7 +1006,39 @@ _path = [[round(_nodes[k][0], 1), round(_nodes[k][1], 1)] for k in reversed(_pat
 def _yard(h, q):
     dx, dz = h[0] - q[0], h[1] - q[1]; L = math.hypot(dx, dz) or 1
     return [round(q[0] + dx / L * min(L - 7, 12), 1), round(q[1] + dz / L * min(L - 7, 12), 1)]
-URBAN = {"path": [_yard(HOUSE2, _path[0])] + _path + [_yard(HOUSE10, _path[-1])], "homes": [list(HOUSE2), list(HOUSE10)]}
+def _bld_out(x, z, pad):
+    """If (x, z) is inside a building (plus pad), the shortest move that takes it out; else None."""
+    for b in bld:
+        if abs(b["p"][0] - x) > 40 or abs(b["p"][1] - z) > 40:
+            continue
+        c, s_ = math.cos(b["r"]), math.sin(b["r"])
+        dx, dz = x - b["p"][0], z - b["p"][1]
+        u, v = dx * c + dz * s_, -dx * s_ + dz * c
+        ou, ov = b["w"] / 2 + pad - abs(u), b["d"] / 2 + pad - abs(v)
+        if ou > 0 and ov > 0:
+            if ou < ov:
+                mu, mv = math.copysign(ou + 0.05, u or 1), 0.0
+            else:
+                mu, mv = 0.0, math.copysign(ov + 0.05, v or 1)
+            return mu * c - mv * s_, mu * s_ + mv * c
+    return None
+def _outdoors(p):
+    """The nearest place to p with room for a person beside the houses"""
+    x, z = p
+    for _ in range(6):
+        mv = _bld_out(x, z, 1.6)
+        if mv is None:
+            break
+        x, z = x + mv[0], z + mv[1]
+    # wedged between a house and its wing: the nearest free place around
+    for r in range(25):
+        for k in range(max(1, r * 6)):
+            a = k / max(1, r * 6) * 6.2832
+            q = round(x + math.cos(a) * r * 0.5, 1), round(z + math.sin(a) * r * 0.5, 1)
+            if not _bld_out(*q, 1.5):
+                return list(q)
+    return [round(x, 1), round(z, 1)]
+URBAN = {"path": [_outdoors(_yard(HOUSE2, _path[0]))] + _path + [_outdoors(_yard(HOUSE10, _path[-1]))], "homes": [list(HOUSE2), list(HOUSE10)]}
 print(f"Urban's bike route {sum(math.dist(a, b) for a, b in zip(URBAN['path'], URBAN['path'][1:])):.0f} m, {len(URBAN['path'])} points")
 _barn = min((b for b in bld if b["type"] == "barn"), key=lambda b: math.dist(b["p"], W2(316.6, 206.2)))
 _bc, _bs = math.cos(_barn["r"]), math.sin(_barn["r"])
@@ -1328,22 +1360,6 @@ def _road_edge(x, z):
                     L = math.sqrt(L2); nx, nz = -vz / L, vx / L
                 best = (d - hw, nx, nz)
     return best
-def _bld_out(x, z, pad):
-    """If (x, z) is inside a building (plus pad), the shortest move that takes it out; else None."""
-    for b in bld:
-        if abs(b["p"][0] - x) > 40 or abs(b["p"][1] - z) > 40:
-            continue
-        c, s_ = math.cos(b["r"]), math.sin(b["r"])
-        dx, dz = x - b["p"][0], z - b["p"][1]
-        u, v = dx * c + dz * s_, -dx * s_ + dz * c
-        ou, ov = b["w"] / 2 + pad - abs(u), b["d"] / 2 + pad - abs(v)
-        if ou > 0 and ov > 0:
-            if ou < ov:
-                mu, mv = math.copysign(ou + 0.05, u or 1), 0.0
-            else:
-                mu, mv = 0.0, math.copysign(ov + 0.05, v or 1)
-            return mu * c - mv * s_, mu * s_ + mv * c
-    return None
 _moved = 0
 for p in props:
     clear = _PROP_CLEAR.get(p["t"], 1.5)
@@ -1400,6 +1416,8 @@ for name, (px_, pz_) in (("church", church), ("shop", (sx, sz))):
         a = rng.uniform(0, 6.28)
         npcs.append({"x": round(px_ + math.cos(a) * 14, 1), "z": round(pz_ + math.sin(a) * 14, 1), "r": round(a, 2),
                      "homeX": round(px_ + math.cos(a) * 14, 1), "homeZ": round(pz_ + math.sin(a) * 14, 1)})
+for n in npcs:   # nobody stands inside a house
+    n["x"], n["z"] = n["homeX"], n["homeZ"] = _outdoors((n["x"], n["z"]))
 wolves = []
 while len(wolves) < 10:
     p = land(lambda x, z: lc_at(x, z) == 2 and not in_core(x, z, 400) and math.hypot(x - church[0], z - church[1]) > 500)
