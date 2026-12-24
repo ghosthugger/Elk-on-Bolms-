@@ -59,10 +59,21 @@ test('Urban’s tractor is visible through the open gable and drives out without
     const view = await g.page.evaluate(() => __barn.doorView());
     assert.ok(view.eye[1] < (await g.page.evaluate(([x, z]) => __hAt(x, z), [x, z])) + 3.8);
     await g.shot('barn-aboard');
+    // Draws one frame and tells whether the tractor or the barn's doors were drawn with a hole cut for the camera
+    const cutAway = () => g.page.evaluate(() => {
+      const { setSeeThrough, draw } = ENG, tr = __barn.tractor, out = { tractor: false, anything: false };
+      let cut = false;
+      ENG.setSeeThrough = eye => { cut = !!eye; out.anything ||= cut; setSeeThrough(eye); };
+      ENG.draw = (ms, M, ...rest) => { if (cut && M && Math.hypot(M[12] - tr.x, M[14] - tr.z) < 1.5) out.tractor = true; draw(ms, M, ...rest); };
+      try { __test.step(1, 1 / 60, true); } finally { Object.assign(ENG, { setSeeThrough, draw }); }
+      return out;
+    });
+    assert.equal((await cutAway()).anything, false, 'the barn is whole while the elk drives out through the door');
     await g.hold(['KeyW'], 1.5);
     const tr = await g.call('barn');
     assert.ok((tr.x - x) * ux + (tr.z - z) * uz > 3.5);
     assert.equal(await g.page.evaluate(() => __barn.doorView()), null);
+    assert.equal((await cutAway()).tractor, false, 'the tractor is whole with the camera inside the barn behind it');
     await g.shot('barn-outside');
 
     // At 20 fps the nose would jump from 0.9 m inside to 0.9 m outside in one frame.

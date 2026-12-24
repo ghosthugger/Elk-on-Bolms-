@@ -2542,7 +2542,8 @@
     if (STR) { if (film) STR.update(ahead(film.eye, film.focus, 0), ahead(film.eye, film.focus, 2)); else STR.update(elk.x, elk.z); }
     window.__farm = FARMX; window.__str = STR;
 
-    const { tgt, eye } = camera.compute(dt, film || window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO));
+    const fixedView = film || window.__camLook || BARNX?.doorView(camera.yaw) || (BDX?.onTerrace && TERRACE_INFO);
+    const { tgt, eye } = camera.compute(dt, fixedView);
 
     if (BOATX && !session.paused) {
       BOATX.update(dt);
@@ -2671,7 +2672,7 @@
       ENG.endShadow();
     }
 
-    const insideHouse = !film && camera.inside(eye);
+    const insideHouse = !fixedView && camera.hides(eye);   // then the house is cut away
     ENG.beginFrame(w, h, eye, tgt, T, {
       elkPos: film ? [elk.x, elk.y + 2.35, elk.z] : tgt,
       fov: film?.fov, sunDir: film?.sun, fogColor: film?.sun && film.haze,
@@ -2728,8 +2729,8 @@
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
     drawMoored(eye);
+    if (BARNX) BARNX.draw(eye, false, insideHouse && eye);
     ENG.setSeeThrough(insideHouse && eye);
-    if (BARNX) BARNX.draw(eye, false);
     if (NIGHTX) NIGHTX.draw(eye, false);
     ENG.setSeeThrough(false);
     if (FAMX) FAMX.draw(eye, false);
