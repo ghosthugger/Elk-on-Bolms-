@@ -461,10 +461,11 @@
         g.box(M4.mul(B, M4.T(sx, (ty - 0.06 + gy) / 2, z + 0.13)), sw, Math.max(0.05, ty - 0.06 - gy), 0.03, deckB);   // riser
       }
       const zEnd = z1 - n * 0.28, yEnd = FL - n * 0.18;
+      const UNDER = 3;   // the lawn is lower than the floor, but not so low that the elk fits underneath
       // stringers and stair handrails
       for (const s of [-1, 1]) {
         const xs = sx + s * (sw / 2 + 0.04);
-        RAILINGS.rail(...W(xs, z1 + 0.05), ...W(xs, zEnd), y1 + FL, 1.0, 0.3);
+        RAILINGS.rail(...W(xs, z1 + 0.05), ...W(xs, zEnd), y1 + FL, 1.0, 0.3, UNDER);
         const len = Math.hypot(n * 0.28, n * 0.18), ang = Math.atan2(n * 0.18, n * 0.28);
         g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 - 0.12, (z1 + zEnd) / 2), M4.RX(-ang)), 0.06, 0.24, len, post);
         g.box(M4.ch(B, M4.T(xs, (FL + yEnd) / 2 + 0.88, (z1 + zEnd) / 2), M4.RX(-ang)), 0.07, 0.07, len + 0.1, white);
@@ -472,7 +473,7 @@
       }
       // railing (white, with balusters) round the open sides, with a gap at the stairs
       const rail = (ax, az, bx, bz) => {
-        RAILINGS.rail(...W(ax, az), ...W(bx, bz), y1 + FL, 1.0, 0.3);
+        RAILINGS.rail(...W(ax, az), ...W(bx, bz), y1 + FL, 1.0, 0.3, UNDER);
         const L = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, alongX = Math.abs(bx - ax) > Math.abs(bz - az);
         g.box(M4.mul(B, M4.T(mx, FL + 0.95, mz)), alongX ? L : 0.09, 0.07, alongX ? 0.09 : L, white);
         g.box(M4.mul(B, M4.T(mx, FL + 0.1, mz)), alongX ? L : 0.07, 0.06, alongX ? 0.07 : L, white);
@@ -1739,7 +1740,7 @@
     const polP = POLICE.collide(nx, nz);
     nx = polP[0]; nz = polP[1];
 
-    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h);
+    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h, dt);
     if (FERRYRUN) [nx, nz] = FERRYRUN.pushOut(nx, nz, elk.y);
     if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 

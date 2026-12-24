@@ -89,7 +89,7 @@ The people living around the start, as the owner described them. Their exact act
 **Where they live**
 - **Åsa, Oskar, Vidar and Jonathan** live in the **upper house**: the one further from the lake, up by the barn (house 10). They hang out there.
 - **Urban and Lisa** live in the **big house down by the lake** (house 2) and hang out there. They don't do much, except that Urban sometimes bikes up and down.
-- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing. The same goes for the porches of all houses, and for the pumps and tables at Qstar: the elk stops before its legs or head go through them.
+- **House 2 (the start house) has a terrace** on the lake side, attached to the house, with a **door into the house** and **stairs going up to it from the lake side**. Its railing and table are solid: the elk uses the stairs, or jumps out over the railing. The same goes for the porches of all houses, and for the pumps and tables at Qstar: the elk stops before its legs or head go through them, and if it turns into them it glides aside without jumping. It does not fit under the terrace floor.
 
 **What they do**
 - **Biking and messy bikes:** people bike up and down between the houses a lot. They leave the bikes carelessly on the ground in front of the houses, so it's a bit of a mess.
