@@ -122,7 +122,7 @@ The people living around the start, as the owner described them. Their exact act
 - **Driving away:** sometimes, not that often, the owners get into their cars, drive away and later come back.
 - **Food shopping:** sometimes **Urban** drives away in the Kia to **buy food at ICA To Go in Tannåker**, and then drives back home.
 - **Surf trips:** sometimes they first stop at **house 10**, pick up a **surfboard**, put it on the roof and drive off to **surf in Halmstad** for a few hours.
-- **All cars can be rammed by the elk, including the family's cars by the first house.** Parked cars are solid: neither the elk nor Urban's tractor goes through them.
+- **All cars can be rammed by the elk, including the family's cars by the first house.** Parked cars are solid: neither the elk nor Urban's tractor goes through them. Family cars stop for an elk that stands in the road, and farmers drive round Urban's tractor when it is left there.
 
 ### Lake and shore
 - Bollstad's shoreline and the small island off the start should look like the satellite view.
@@ -250,7 +250,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 - Swimming off the island is still not a way out: deep-water currents push the elk back towards the shore.
 
 ### Traffic rules
-- **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else. Family cars stop for an elk that stands in the road, and farmers drive round Urban's tractor when it is left there.
+- **Everyone keeps right.** Tractors, cars, bikes, pedestrians and elks all keep to the right when they meet another road user, so nobody passes through anyone else.
 
 ## 5. Moving around
 
