@@ -85,3 +85,37 @@ test('svamp: Lisa and Åsa keep clear of the elk and of each other', async () =>
     assert.deepEqual(g.errors, [], 'JavaScript errors');
   } finally { await g.close(); }
 });
+
+test('svamp: the result card names the one who picked the most', async () => {
+  const g = await openGame();
+  try {
+    await g.start();
+    await g.seconds(1);
+    // Everyone gets a basket (ml), and the time runs out
+    const result = async (elk, lisa, asa) => {
+      await g.page.evaluate(ml => {
+        const sv = window.__svamp;
+        window.__test.teleport(sv.START.x, sv.START.z, 0);
+        sv.start();
+        sv.st.elk.ml = ml.elk;
+        for (const p of sv.st.pickers) p.ml = ml[p.name];
+        sv.st.t = 421;
+      }, { elk, Lisa: lisa, 'Åsa': asa });
+      await g.step(1);
+      assert.ok(await g.page.isVisible('#svamp-end'));
+      const card = await g.page.evaluate(() => ['title', 'res', 'quote'].map(id => document.getElementById('sv-' + id).innerText));
+      await g.page.click('#sv-done');
+      return { title: card[0], first: card[1].split('\n')[0], quote: card[2] };
+    };
+    const elk = await result(9000, 5000, 1000);
+    assert.equal(elk.title, 'Älgen vann kantarelltävlingen!');
+    assert.match(elk.first, /Älgen.*9,00 l/);
+    assert.match(elk.quote, /Älgen plockade mest/);
+    const lisa = await result(1000, 9000, 5000);
+    assert.equal(lisa.title, 'Lisa vann kantarelltävlingen!');
+    assert.match(lisa.first, /Lisa.*9,00 l/);
+    assert.match(lisa.quote, /^Lisa: /);
+    assert.equal((await result(5000, 1000, 9000)).title, 'Åsa vann kantarelltävlingen!');
+    assert.deepEqual(g.errors, [], 'JavaScript errors');
+  } finally { await g.close(); }
+});

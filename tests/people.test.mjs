@@ -85,3 +85,26 @@ test('the family and Urban walk and bike round the houses, and nobody jumps from
   assert.deepEqual(r.inside, {}, 'inside a wall');
   assert.deepEqual(r.jumps, []);
 });
+
+test('Urban bikes to his other house, gets off there, and bikes home again', async () => {
+  await g.call('restart');
+  await g.call('teleport', 120, 60, 0);   // out of the way
+  const rides = await g.page.evaluate(() => {
+    const T = window.__test, U = window.__barn.urban, out = [];
+    // run the game until Urban's state is the one asked for, and tell how many seconds it took
+    const until = state => { let s = 0; for (; s < 600 && U.state !== state; s++) T.step(60); return s; };
+    until('idle');   // he may be on his way already
+    for (let ride = 0; ride < 2; ride++) {
+      U.t = 0;       // time to go: he walks to his bike and sets off
+      until('bike');
+      const from = U.home, x = U.x, z = U.z, s = until('idle');
+      out.push({ from, to: U.home, state: U.state, s, moved: Math.hypot(U.x - x, U.z - z) });
+    }
+    return out;
+  });
+  for (const r of rides) {
+    assert.equal(r.state, 'idle', `he gets off the bike (still riding after ${r.s} s)`);
+    assert.notEqual(r.to, r.from, 'at the other house');
+    assert.ok(r.moved > 50, `and has gone there (${r.moved.toFixed(0)} m)`);
+  }
+});

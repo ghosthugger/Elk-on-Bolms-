@@ -111,3 +111,13 @@ test('phone: the boat tells how to steer by touch', async () => {
   assert.doesNotMatch(await message(), /W\/S|A\/D|Shift/);
   assert.match(await message(), /Dra .* Hoppa/);
 });
+
+test('the sound button in the pause menu turns the sound off and on, and says which', async () => {
+  const sound = () => g.page.evaluate(() => ({ muted: AUDIO.isMuted(), label: document.getElementById('mute-btn').textContent }));
+  await g.press('Escape');
+  assert.deepEqual(await sound(), { muted: false, label: 'Ljud: PÅ' });
+  await g.page.click('#mute-btn');
+  assert.deepEqual(await sound(), { muted: true, label: 'Ljud: AV' });
+  await g.page.click('#mute-btn');
+  assert.deepEqual(await sound(), { muted: false, label: 'Ljud: PÅ' });
+});
