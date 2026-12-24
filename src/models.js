@@ -692,7 +692,17 @@ const MODELS = (() => {
         const nw = Math.max(1, Math.floor(b.w / 3.2));
         const midIdx = Math.floor(nw / 2);
         const hasPorch = b.w > 6.0;
-        if (hasPorch) porch = { u: ((midIdx + 0.5) / nw) * b.w - b.w / 2, floor: y1 + wallBaseY + 0.03, ground: y1 };   // to stand on (src/game.js)
+        if (hasPorch) {   // to stand on (src/game.js)
+          const u = ((midIdx + 0.5) / nw) * b.w - b.w / 2, v = b.d / 2, land = (du, dv) => hAt(x + c * (u + du) - s * (v + dv), z + s * (u + du) + c * (v + dv));
+          // two steps, and more where the ground falls away: down to where it is a step from the last one
+          // (a long flight is steeper)
+          let steps = 2, rise = 0.16, go = 0.3;
+          const missing = () => y1 + wallBaseY - 0.14 - rise * (steps - 1) - land(0, 1.85 + go * steps) > 0.4;
+          while (steps < 7 && missing()) steps++;
+          if (steps > 6) { rise = 0.2; go = 0.25; while (steps < 24 && missing()) steps++; }
+          porch = { u, floor: y1 + wallBaseY + 0.03, steps, rise, go, run: 0.2 + go * steps, ground: steps > 2 ? Math.min(y1, land(0, 1.65 + go * steps)) : y1,
+            under: Math.min(y1, ...[-1.1, 1.1].flatMap(du => [0.7, 1.45].map(dv => land(du, dv)))) };
+        }
         // a tall house (two storeys, from the laser heights) gets a row of windows on each floor
         const rows = b.h >= 4.6 ? [1.45, b.h - 1.35] : [b.h * 0.54];
 
@@ -713,8 +723,18 @@ const MODELS = (() => {
             g.box(M4.mul(pm, M4.T(0, 1.52, 0.095)), 0.46, 0.48, 0.03, [0.16, 0.24, 0.30]);
             // Porch floor deck & steps
             g.box(M4.mul(pm, M4.T(0, -0.06, pd / 2)), pw, 0.18, pd, porchFloor);
-            g.box(M4.mul(pm, M4.T(0, -0.22, pd + 0.26)), 1.55, 0.16, 0.42, woodStep);
-            g.box(M4.mul(pm, M4.T(0, -0.38, pd + 0.56)), 1.55, 0.16, 0.40, woodStep);
+            for (let k = 0; k < porch.steps; k++) g.box(M4.mul(pm, M4.T(0, -0.22 - porch.rise * k, pd + 0.26 + porch.go * k)), 1.55, 0.16, k ? 0.40 : 0.42, woodStep);
+            // on a slope the floor and the steps stand on stone down to the ground
+            const drop = y1 + wallBaseY - porch.under;
+            if (porch.steps > 2) {
+              g.mat = ENG.MAT.ROCK;
+              g.box(M4.mul(pm, M4.T(0, -0.15 - drop / 2, pd / 2 - 0.05)), pw - 0.16, drop, pd - 0.1, stoneMain);
+              for (let k = 0; k < porch.steps; k++) {
+                const h = Math.max(0.2, y1 + wallBaseY - 0.3 - porch.rise * k - porch.ground + 0.3);
+                g.box(M4.mul(pm, M4.T(0, -0.3 - porch.rise * k - h / 2, pd + 0.2 + porch.go * k)), 1.4, h, 0.3, stoneMain);
+              }
+              g.mat = -1;
+            }
             // 2 white porch posts + side railings
             for (const sx of [-1, 1]) {
               g.box(M4.mul(pm, M4.T(sx * (pw / 2 - 0.12), 1.12, pd - 0.12)), 0.14, 2.26, 0.14, trim);
@@ -1942,7 +1962,6 @@ const MODELS = (() => {
   // 8. APPLES, PIN & SHADOW BLOB
   // =========================================================================
 
-  const sanctuaryStones = [];   // where the standing stones are in the ship's own frame, as they are built
   function buildAppleAndPin(ENG) {
     // Plump shiny red Swedish orchard apple with subtle dimple, stem & bright leaf
     const ag = new Geo();
@@ -2022,40 +2041,42 @@ const MODELS = (() => {
         }
         return ENG.mesh(kb);
       })(),
-      sanctuary: (() => {
-        // Bollstad Skeppssättning — ancient Viking standing-stone ship sanctuary!
-        const sk = new Geo();
-        const granA = [0.46, 0.47, 0.48];
-        const granB = [0.39, 0.40, 0.42];
-        const moss = [0.22, 0.46, 0.18];
-        const rune = [0.26, 0.72, 0.48];
-        const N = 12;
-        for (let i = 0; i < N; i++) {
-          const a = (i / N) * TAU;
-          // Ship-shaped oval: longer along Z (~7.2m), narrower along X (~4.2m)
-          const sx = Math.sin(a) * 4.2;
-          const sz = Math.cos(a) * 6.8;
-          const isStem = i === 0 || i === N / 2; // Tall prow & stern stones!
-          const sh = isStem ? 3.4 : 1.9 + (i % 3) * 0.35;
-          const sw = isStem ? 1.15 : 0.85;
-          const sd = isStem ? 0.75 : 0.58;
-          sanctuaryStones.push({ x: sx, z: sz, hw: sw / 2, hd: sd / 2, r: a + 0.15, h: sh * 0.96 });   // solid (src/game.js)
-          const sm = M4.ch(M4.T(sx, sh * 0.46, sz), M4.RY(a + 0.15), M4.RZ((i % 2 ? 1 : -1) * 0.06));
-          sk.box(sm, sw, sh, sd, i % 2 ? granA : granB);
-          // Moss cap on top of each standing stone
-          sk.box(M4.mul(sm, M4.T(0, sh * 0.52, 0)), sw * 0.88, 0.18, sd * 0.88, moss);
-          // Subtle glowing carved rune line on prow & stern stones
-          if (isStem) {
-            sk.box(M4.mul(sm, M4.T(0, 0.2, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.16, 1.4, 0.05, rune);
-            sk.box(M4.mul(sm, M4.T(0, 0.55, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.55, 0.14, 0.05, rune);
-          }
-        }
-        // Soft mossy flat central hearth stone
-        sk.cyl(M4.T(0, 0.02, 0), 1.6, 1.4, 0.32, 8, granB, true);
-        sk.cyl(M4.T(0, 0.32, 0), 1.25, 1.1, 0.12, 8, moss, true);
-        return ENG.mesh(sk);
-      })(),
     };
+  }
+
+  // =========================================================================
+  // 8b. STONE SHIPS (skeppssättningar)
+  // =========================================================================
+
+  // Where the standing stones are in the ship's own frame: an oval, longer along Z (~7.2m), narrower along X (~4.2m)
+  const sanctuaryStones = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * TAU, isStem = i % 6 === 0;   // tall prow & stern stones
+    const h = isStem ? 3.4 : 1.9 + (i % 3) * 0.35, w = isStem ? 1.15 : 0.85, d = isStem ? 0.75 : 0.58;
+    return { x: Math.sin(a) * 4.2, z: Math.cos(a) * 6.8, hw: w / 2, hd: d / 2, r: a + 0.15, h: h * 0.96, isStem };
+  });
+  // land(x, z): the height of the ground there, above the middle of the ship. Every stone stands on its own piece of ground.
+  function buildSanctuary(ENG, land) {
+    const sk = new Geo();
+    const granA = [0.46, 0.47, 0.48];
+    const granB = [0.39, 0.40, 0.42];
+    const moss = [0.22, 0.46, 0.18];
+    const rune = [0.26, 0.72, 0.48];
+    sanctuaryStones.forEach(({ x, z, hw, hd, r, h, isStem }, i) => {
+      const sh = h / 0.96, sw = hw * 2, sd = hd * 2;
+      const sm = M4.ch(M4.T(x, land(x, z) + sh * 0.46, z), M4.RY(r), M4.RZ((i % 2 ? 1 : -1) * 0.06));
+      sk.box(sm, sw, sh, sd, i % 2 ? granA : granB);
+      // Moss cap on top of each standing stone
+      sk.box(M4.mul(sm, M4.T(0, sh * 0.52, 0)), sw * 0.88, 0.18, sd * 0.88, moss);
+      // Subtle glowing carved rune line on prow & stern stones
+      if (isStem) {
+        sk.box(M4.mul(sm, M4.T(0, 0.2, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.16, 1.4, 0.05, rune);
+        sk.box(M4.mul(sm, M4.T(0, 0.55, (i === 0 ? -1 : 1) * (sd * 0.52))), 0.55, 0.14, 0.05, rune);
+      }
+    });
+    // Soft mossy flat central hearth stone
+    sk.cyl(M4.T(0, 0.02, 0), 1.6, 1.4, 0.32, 8, granB, true);
+    sk.cyl(M4.T(0, 0.32, 0), 1.25, 1.1, 0.12, 8, moss, true);
+    return ENG.mesh(sk);
   }
 
   // =========================================================================
@@ -2119,7 +2140,7 @@ const MODELS = (() => {
       wolf,
       apple: ap.apple,
       kanelbulle: ap.kanelbulle,
-      sanctuary: ap.sanctuary,
+      buildSanctuary,
       sanctuaryStones,
       pin: ap.pin,
       props,
