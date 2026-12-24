@@ -596,10 +596,11 @@
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
   const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
+  const walkRoute = createWalkRoutes(BLD);   // round the houses, for the family and Urban
   const guideTips = { getDone: () => done, onTip: GUIDE.noteTip };
   const BARNX = Wd.urban && Wd.barnTractor && typeof BARN !== 'undefined' ? BARN.create(ENG, {
     ...guideTips,
-    U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, say: (m, ms) => say(m, ms),
+    U: Wd.urban, B: Wd.barnTractor, hAt, inBuilding: inAnyBuilding, walkRoute, say: (m, ms) => say(m, ms),
     footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
     // trees, parked cars, props and the farmers' tractors stop it
     pushOut: (x, z) => {
@@ -622,7 +623,9 @@
   const FAMX = Wd.family && typeof FAMILY !== 'undefined' ? FAMILY.create(ENG, {
     ...guideTips,
     say: (m, ms) => { if (!BDX?.active) say(m, ms); },   // not in front of the birds during the bird contest
-    F: Wd.family, hAt, inBuilding: inAnyBuilding, boat: BOATX, urban: BARNX ? BARNX.urban : null,
+    F: Wd.family, hAt, inBuilding: inAnyBuilding, walkRoute, boat: BOATX,
+    offWalls: (x, z) => SOLID.pushOut(BLD, x, z, -0.4),   // the colliders reach 0.75 m outside the walls
+    urban: BARNX ? BARNX.urban : null,
     footing: (x, z) => Math.max(hAt(x, z), roadTopAt(x, z) ?? -Infinity),
     deckY: (x, z, curY) => { const d = deckInfoAt(x, z, curY); return d ? d.y : null; },
     // Oskar asks the elk along to Värnamo (the mountain-bike minigame in src/mtb.js)

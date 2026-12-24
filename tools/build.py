@@ -36,6 +36,7 @@ MODULES = [
     "src/world-services.js",
     "src/railings.js",
     "src/road-routing.js",
+    "src/walk-routes.js",
     "src/village.js",
     "src/police-draw.js",
     "src/police.js",

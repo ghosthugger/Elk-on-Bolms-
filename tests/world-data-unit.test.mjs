@@ -53,3 +53,9 @@ test('start house: no bins or crates stand under the terrace, sticking up throug
     assert.ok(!under, `${p.t} at ${p.x}, ${p.z}`);
   }
 });
+
+test('villagers and the family\'s yards: nobody has their place inside a house', () => {
+  const S = WORLD.family.spots, people = [...WORLD.npcs.map(n => [n.homeX, n.homeZ]), S.lowerYard, S.upperYard];
+  const roomy = b => ({ ...b, w: b.w + 1.5, d: b.d + 1.5 });   // room for a person between them and the wall
+  assert.deepEqual(people.filter(([x, z]) => WORLD.bld.some(b => inside(roomy(b), x, z))), []);
+});

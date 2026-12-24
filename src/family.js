@@ -9,7 +9,7 @@
 //   tractor, shoot at the soft-air range, fish from the shore, play in the woods and bike around.
 const FAMILY = (() => {
   function create(ENG, opts) {
-    const { F, hAt, inBuilding, say, boat } = opts;
+    const { F, hAt, inBuilding, say, boat, walkRoute, offWalls } = opts;
     const ground = opts.footing || hAt;   // road-aware ground: riders and walkers stand on top of roads
     const U = opts.urban || null;   // Urban's state from barn.js (for his shopping trips in the Kia)
     const deckY = opts.deckY || (() => null);
@@ -158,6 +158,17 @@ const FAMILY = (() => {
       return Math.hypot(x + rx * a.lane - a.x, z + rz * a.lane - a.z) < 0.25 || L - st < 0.25;
     }
 
+    // The same, but round the houses in between. s remembers the way there; true when the last point is reached.
+    function follow(a, s, x, z, sp, dt) {
+      if (!s.way || s.wayX !== x || s.wayZ !== z) { s.way = walkRoute(a.x, a.z, x, z); s.wayX = x; s.wayZ = z; }
+      const there = stepToward(a, s.way[0][0], s.way[0][1], sp, dt);
+      [a.x, a.z] = offWalls(a.x, a.z);   // also when they step aside for each other
+      if (there) s.way.shift();
+      if (s.way.length) return false;
+      s.way = null;
+      return true;
+    }
+
     // ---------- what everyone does ----------
     function wander(a, c, r, dur, mode) {
       const n = Math.max(1, Math.round(dur / 9));
@@ -212,8 +223,10 @@ const FAMILY = (() => {
       a.q.push({ t: 'do', act: 'stand', dur: 10 });
     }
     function boatTrip(a) {
+      const at = boat.npcHome();
       travel(a, S.fish[0], S.fish[1]);
-      a.q.push({ t: 'boat' });
+      a.q.push({ t: 'path', pts: [[at.x, at.z]], mode: 'swim' });   // out to the boat, and ashore again afterwards
+      a.q.push({ t: 'boat' }, { t: 'path', pts: [S.fish], mode: 'swim' });
     }
     // kids: a little director picks a game every minute or so
     let kidsT = 2;
@@ -521,12 +534,13 @@ const FAMILY = (() => {
         }
         if (s.t === 'walk') {
           a.mode = s.mode; a.act = 'move';
-          if (stepToward(a, s.x, s.z, SPEED[s.mode], dt)) a.q.shift();
+          if (follow(a, s, s.x, s.z, SPEED[s.mode], dt)) a.q.shift();
         } else if (s.t === 'path') {
           a.mode = s.mode; a.act = 'move'; a.ride = s.bike || (s.mode === 'mtb' ? mtb : a.bike);
           s.i = s.i || 0;
           const p = s.pts[Math.min(s.i, s.pts.length - 1)];
-          if (stepToward(a, p[0] + (s.off || 0), p[1], SPEED[s.mode], dt, !!s.road)) { s.i++; if (s.i >= s.pts.length) { a.q.shift(); a.mode = 'walk'; } }
+          const px = p[0] + (s.off || 0), free = s.i < 2 || s.i === s.pts.length - 1 || !s.road;   // on the way to and from the road, and in the terrain, round the houses
+          if (free && s.mode !== 'swim' ? follow(a, s, px, p[1], SPEED[s.mode], dt) : stepToward(a, px, p[1], SPEED[s.mode], dt, !!s.road)) { s.i++; if (s.i >= s.pts.length) { a.q.shift(); a.mode = 'walk'; } }
         } else if (s.t === 'do') {
           a.act = s.act; a.mode = 'walk';
           if (s.face) { let dh = Math.atan2(s.face[0] - a.x, s.face[1] - a.z) - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += dh * Math.min(1, dt * 4); }
@@ -557,7 +571,7 @@ const FAMILY = (() => {
             const hm = boat.npcHome(); s.pts.push([hm.x, hm.z]);
           }
           if (!boat.npc) {   // a player took the shared boat
-            a.x = S.fish[0]; a.z = S.fish[1]; a.y = 0; a.act = 'stand';
+            a.y = 0; a.act = 'stand';
             a.q.shift(); continue;
           }
           a.act = 'boat'; s.t0 += dt;
@@ -567,7 +581,7 @@ const FAMILY = (() => {
           if (d < (s.wp === s.pts.length - 1 ? 4 : 10) || (s.t0 > 45 && s.wp < s.pts.length - 1)) { s.wp++; s.t0 = 0; }
           if (s.wp >= s.pts.length || s.t0 > 90) {
             boat.npcLeave(s.wp < s.pts.length);
-            a.x = S.fish[0]; a.z = S.fish[1]; a.y = 0; a.act = 'stand';
+            a.y = 0; a.act = 'stand';
             a.q.shift();
           }
         }

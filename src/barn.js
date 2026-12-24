@@ -12,7 +12,7 @@ const BARN = (() => {
   const casinoAt = B => -B.w / 4;   // the casino's door: a quarter in from the right, seen from the road
 
   function create(ENG, opts) {
-    const { U, B, hAt, inBuilding, say, pushOut = (x, z) => [x, z] } = opts;
+    const { U, B, hAt, inBuilding, walkRoute, say, pushOut = (x, z) => [x, z] } = opts;
     const ground = opts.footing || hAt;   // road-aware ground: standing on a road, not sunk into it
     const deckY = opts.deckY || (() => null);   // U = Wd.urban, B = Wd.barnTractor
 
@@ -219,6 +219,13 @@ const BARN = (() => {
       tr.wheel += (remote.wheel - tr.wheel) * f;
       if (tr.v || tr.x !== x || tr.z !== z || tr.h !== h) followGround();
     }
+    // Where Urban walks next, seen from where he stands: towards (tx, tz), round the houses
+    function ahead() {
+      if (!ur.way || ur.wayX !== ur.tx || ur.wayZ !== ur.tz) { ur.way = walkRoute(ur.x, ur.z, ur.tx, ur.tz); ur.wayX = ur.tx; ur.wayZ = ur.tz; }
+      while (ur.way.length > 1 && Math.hypot(ur.way[0][0] - ur.x, ur.way[0][1] - ur.z) < 0.3) ur.way.shift();
+      const dx = ur.way[0][0] - ur.x, dz = ur.way[0][1] - ur.z;
+      return [dx, dz, Math.hypot(dx, dz)];
+    }
     let elkNow = null;
     function update(dt, elk, started) {
       elkNow = elk;
@@ -246,7 +253,7 @@ const BARN = (() => {
         if (ur.state === 'bike') ur.ph = 0;
       } else if (ur.state === 'tocar') {
         // walking over to the Kia by the access road (family.js puts him in it when he gets there)
-        const dx = ur.tx - ur.x, dz = ur.tz - ur.z, L = Math.hypot(dx, dz);
+        const [dx, dz, L] = ahead();
         if (L > 0.4) {
           const s = Math.min(L, 1.3 * dt); ur.x += dx / L * s; ur.z += dz / L * s; ur.h = Math.atan2(dx, dz); ur.ph += dt * 6;
           TRAFFIC.report('urban', ur.x, ur.z, ur.h, 1.3, 'ped');
@@ -254,7 +261,7 @@ const BARN = (() => {
       } else if (ur.state === 'idle') {
         ur.t -= dt;
         // potter about the yard
-        const dx = ur.tx - ur.x, dz = ur.tz - ur.z, L = Math.hypot(dx, dz);
+        const [dx, dz, L] = ahead();
         if (L > 0.3) {
           // keep right when meeting someone in the yard
           const adv = TRAFFIC.advise('urban', ur.x, ur.z, Math.atan2(dx, dz), 'ped', false);
@@ -267,7 +274,9 @@ const BARN = (() => {
           const nx = hs[0] + Math.cos(a) * r, nz = hs[1] + Math.sin(a) * r;
           if (!inBuilding(nx, nz) && hAt(nx, nz) > 0.3) { ur.tx = nx; ur.tz = nz; }
         }
-        if (ur.t <= 0) {   // off he bikes
+        if (ur.t <= 0) {   // off he bikes, from where the bike path begins
+          [ur.tx, ur.tz] = homeSpot(ur.home);
+          if (Math.hypot(ur.tx - ur.x, ur.tz - ur.z) > 0.8) return;
           ur.state = 'bike'; ur.dir = ur.home === 0 ? 1 : -1; ur.d = ur.home === 0 ? 0 : total;
         }
       } else {
@@ -278,7 +287,9 @@ const BARN = (() => {
         const [x, z, h] = along(ur.d);
         ur.h = ur.dir > 0 ? h : h + Math.PI; ur.ph += dt * 9;
         ur.lane = TRAFFIC.ease(ur.lane || 0, adv.off * Math.min(1, Math.min(ur.d, total - ur.d) / 8), dt, 2);
-        ur.x = x - Math.cos(ur.h) * ur.lane; ur.z = z + Math.sin(ur.h) * ur.lane;
+        // his side of the road swings round in a sharp bend: he rides over there, he doesn't jump
+        const sx = x - Math.cos(ur.h) * ur.lane - ur.x, sz = z + Math.sin(ur.h) * ur.lane - ur.z, f = Math.min(1, 9 * dt / (Math.hypot(sx, sz) || 1));
+        ur.x += sx * f; ur.z += sz * f;
         TRAFFIC.report('urban', x, z, ur.h, 5.2 * adv.slow, 'bike');
         if ((ur.dir > 0 && ur.d >= total) || (ur.dir < 0 && ur.d <= 0)) {
           ur.home = ur.dir > 0 ? 1 : 0; ur.state = 'idle'; ur.t = 35 + Math.random() * 40;
