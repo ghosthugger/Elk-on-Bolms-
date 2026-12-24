@@ -33,7 +33,8 @@ test('texts: a farmer called Nils, a mailbox that nobody calls the police for, a
   assert.equal(s.police.stars, 0);
   assert.doesNotMatch(await message(), /Efterlyst/);
 
-  await run(() => { const u = __barn.urban; u.talkCd = 0; __test.teleport(u.x + 3, u.z, 0); __test.step(3); });
+  // the family walk about the yard and may pass by: only Urban speaks here
+  await run(() => { const u = __barn.urban; for (const a of __fam.people) a.talkCd = 99; u.talkCd = 0; __test.teleport(u.x + 3, u.z, 0); __test.step(3); });
   assert.match(await message(), /ladnycklarna/);
   assert.equal((await message()).match(/norra gaveln/g).length, 1);
 });
