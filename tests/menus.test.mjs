@@ -16,17 +16,11 @@ async function boardBoat() {
 
 before(async () => {
   g = await openGame();
-  await g.page.evaluate(() => { const c = document.getElementById('c'), ask = c.requestPointerLock; c.requestPointerLock = function (...a) { return window.__lock = ask.apply(this, a); }; });
+  // No mouse lock here: these tests click buttons, and a lock that the browser grants or lets go of late would pause the game
+  await g.page.evaluate(() => { document.getElementById('c').requestPointerLock = async () => {}; });
   await g.start();
 });
-beforeEach(async () => {
-  await g.page.evaluate(async () => {
-    try { await window.__lock; } catch {}   // a lock still on its way would pause the next test when it is let go
-    document.exitPointerLock();             // a locked mouse can't click the buttons
-  });
-  await g.page.waitForFunction(() => !document.pointerLockElement);
-  await g.call('restart');
-});
+beforeEach(() => g.call('restart'));
 after(async () => { await g?.close(); await shutdown(); });
 
 test('the key bar shows what the keys do on the tractor and in the boat', async () => {
