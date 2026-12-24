@@ -14,9 +14,16 @@ async function boardBoat() {
   assert.equal(await g.page.evaluate(() => __boat.aboard), true, 'the elk is in the boat');
 }
 
-before(async () => { g = await openGame(); await g.start(); });
+before(async () => {
+  g = await openGame();
+  await g.page.evaluate(() => { const c = document.getElementById('c'), ask = c.requestPointerLock; c.requestPointerLock = function (...a) { return window.__lock = ask.apply(this, a); }; });
+  await g.start();
+});
 beforeEach(async () => {
-  await g.page.evaluate(() => document.exitPointerLock());   // a locked mouse can't click the buttons
+  await g.page.evaluate(async () => {
+    try { await window.__lock; } catch {}   // a lock still on its way would pause the next test when it is let go
+    document.exitPointerLock();             // a locked mouse can't click the buttons
+  });
   await g.page.waitForFunction(() => !document.pointerLockElement);
   await g.call('restart');
 });

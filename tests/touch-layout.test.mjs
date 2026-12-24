@@ -287,6 +287,45 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
     await g.until(s => s.minigame === 'mtb', 'the drive');
     await g.page.evaluate(() => window.__mtb._go('trail'));
     await each(upright, ['.home', '.top', '.spd', '#mh-l', '#mh-r', '#mh-b', '#mh-j'].map(s => '#mtb-hud ' + s), 'the SM track');
+    // 3, 2, 1 stands clear of what Oskar says meanwhile, on both tracks
+    for (const [track, text] of [['trail', 'Oskar: "Svarta SM-banan! Den är teknisk, så bromsa före de skarpa kurvorna. Och hoppa i hoppen, då får vi se om älgar kan göra backflip!"'],
+      ['pump', 'Oskar: "På pumptracken trampar man inte. Tryck ner i nedförslutet efter varje vall och i doseringarna, och släpp upp i uppförslutet. Tre varv!"']]) {
+      for (const [width, height] of [...low, ...upright, [360, 560], [375, 600]]) {
+        await g.page.setViewportSize({ width, height });
+        const seen = await g.page.evaluate(([track, text]) => {
+          window.__mtb._go(track); window.__test.step(1);
+          const m = document.getElementById('msg'), big = document.getElementById('mh-big'), r = document.createRange();
+          m.textContent = text; m.classList.add('on'); r.selectNodeContents(big);
+          const a = m.getBoundingClientRect(), b = r.getBoundingClientRect();
+          return { text: big.textContent, gap: Math.round(b.top - a.bottom + 8), left: Math.round(innerHeight - b.bottom) };   // the message slides down its last 8 px
+        }, [track, text]);
+        assert.equal(seen.text, '3');
+        assert.ok(seen.gap >= 0 && seen.left >= 0, `${track}, ${width}x${height}: the countdown is ${-seen.gap} px up in the message, ${seen.left} px from the bottom`);
+      }
+    }
+    await g.page.evaluate(() => window.__mtb.exit());
+    await g.until(s => !s.minigame, 'the drive home');
+
+    // Skip-Bo sideways: all of the help is on the smallest screen
+    await g.page.evaluate(() => { window.__skipbo.start([0, 9]); document.querySelector('#sb-overbox [data-n="10"]').click(); });
+    await each(low, ['#sb-help'], 'Skip-Bo');
+    await g.page.evaluate(() => window.__skipbo.exit());
+
+    // the Coronet: the button home is free, and nothing covers the time at the finish
+    await startRace(g);
+    await each([...low, ...upright], ['#race-hud .home', '#race-hud .top', '#race-hud .spd'], 'the race');
+    const shown = await g.page.evaluate(() => {
+      const st = window.__race.race, boat = window.__race.state, G = window.__race.GATES[0], m = document.getElementById('msg');
+      const seen = () => getComputedStyle(m).display;
+      window.__test.step(240);
+      st.started = true; st.gate = 0; st.time = 130; boat.x = G[0] + 3; boat.z = G[1] + 3;
+      const before = seen();
+      window.__test.step(2);
+      const finish = [document.getElementById('rh-panel').style.display, seen()];
+      document.getElementById('rh-again').click();
+      return { before, finish, again: seen() };
+    });
+    assert.deepEqual(shown, { before: 'block', finish: ['block', 'none'], again: 'block' });
     assert.deepEqual(g.errors, []);
   } finally {
     await g.close();

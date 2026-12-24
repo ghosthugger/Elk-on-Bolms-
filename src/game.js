@@ -219,7 +219,16 @@
   const island = (typeof ISLAND !== 'undefined') ? ISLAND.build(ENG, Wd, hAt) : null;
   const BLD = (STR ? STR.colliders : (models.buildingColliders || [])).slice();
   const TANNX = TANN_B && typeof TANNAKER !== 'undefined' ? TANNAKER.build(ENG, hAt, TANN_B) : null;
-  if (TANNX) BLD.push(...TANNX.colliders);
+  if (TANNX) {
+    BLD.push(...TANNX.colliders);
+    // the shop here is not the one on the map: whoever has their place where it stands is out in front of it instead
+    for (const n of Wd.npcs || []) for (const b of TANNX.colliders) {
+      const dx = n.homeX - b.x, dz = n.homeZ - b.z, v = -dx * b.s + dz * b.c;
+      if (Math.abs(dx * b.c + dz * b.s) > b.hw || Math.abs(v) > b.hd) continue;
+      const out = b.hd + 0.8 - v;
+      n.x = n.homeX -= b.s * out; n.z = n.homeZ += b.c * out;
+    }
+  }
   window.__tann = TANNX;
   const ISLAND_COLS = island && island.colliders ? island.colliders : [];
   const RAILINGS = createRailings();

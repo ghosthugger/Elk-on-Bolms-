@@ -27,6 +27,38 @@ test('Gösta swims out to the boat before he sits in it, and swims ashore again'
   assert.ok(far.left < 6, `he is by the boat when he gets out (${far.left.toFixed(1)} m)`);
 });
 
+test('Gösta steers clear of the islets and stones on his boat trips', async () => {
+  const r = await g.page.evaluate(() => {
+    const T = window.__test, a = window.__fam.people.find(p => p.name === 'Gösta'), B = window.__boat, bad = [];
+    T.restart(); T.teleport(120, 60, 0);
+    for (let k = 0; k < 40; k++) {
+      B.reset(); Object.assign(a, { x: -26, z: -22, inCar: null, waitElk: 0, q: [{ t: 'boat' }] });
+      T.step(1);
+      const pts = [[B.npcHome().x, B.npcHome().z], ...a.q[0].pts];
+      for (let i = 1; i < pts.length; i++) {
+        const [p, q] = [pts[i - 1], pts[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        // the pole and the jetty by the start house are close to where the trip begins and ends
+        for (let m = 12; m < L - 12; m++) if (B.blockedAt(p[0] + (q[0] - p[0]) * m / L, p[1] + (q[1] - p[1]) * m / L)) { bad.push([k, i, Math.round(p[0] + (q[0] - p[0]) * m / L), Math.round(p[1] + (q[1] - p[1]) * m / L)].join(' ')); break; }
+      }
+    }
+    B.reset(); a.q = []; a.act = 'stand';
+    return bad;
+  });
+  assert.deepEqual(r, [], 'something lies in his way (trip, leg, x, z)');
+});
+
+test('no villager begins inside a building, the shop in Tannåker included', async () => {
+  const inside = await g.page.evaluate(() => {
+    const T = window.__test;
+    T.restart(); T.step(1);
+    return T.villagers().filter(v => T.buildings(v.x, v.z, 40).some(b => {
+      const dx = v.x - b.x, dz = v.z - b.z;
+      return Math.abs(dx * b.c + dz * b.s) < b.hw - 0.75 && Math.abs(dz * b.c - dx * b.s) < b.hd - 0.75;   // the walls; the colliders reach 0.75 m further out
+    })).map(v => [v.x, v.z]);
+  });
+  assert.deepEqual(inside, []);
+});
+
 test('the family and Urban walk and bike round the houses, and nobody jumps from one place to another', async () => {
   const r = await g.page.evaluate(() => {
     const T = window.__test, U = window.__barn.urban, P = window.__fam.people, inside = {}, jumps = [];

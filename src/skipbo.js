@@ -66,6 +66,9 @@ body.touch #skipbo button{min-height:44px}
   #skipbo .talk{min-height:0;padding:4px 8px}
   #skipbo .hand{margin-top:4px;min-height:calc(var(--cw)*1.42)}
 }
+@media (min-width:561px) and (max-height:340px){
+  #skipbo .wrap{--cw:34px;row-gap:3px}#skipbo .help{font-size:10px;line-height:1.2}
+}
 </style>
 <div class="wrap" id="sb-board">
   <div class="bar"><h1>Skip-Bo i köket<small>Hjärtstorp · med Alva och Jonathan</small></h1><button id="sb-exit">⟵ Tillbaka till Bolmsö</button></div>

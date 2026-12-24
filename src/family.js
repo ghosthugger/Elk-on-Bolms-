@@ -506,6 +506,25 @@ const FAMILY = (() => {
       Erik: { sanctuary: 'Jag vet ett gömställe! Spring in i en grön skeppssättning så tappar polisen spåret.',
         casino: 'Kan du träffa mitt i prick? Prova pilkastningen i gamla stallet i långladan!' }
     };
+    // Gösta's round with the boat: three places out on the lake and home again, with open water all the way between them
+    function openWaterRound() {
+      const hm = boat.npcHome(), home = [hm.x, hm.z], pts = [];
+      const open = (p, q) => {
+        const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz), nx = dz / L * 3, nz = -dx / L * 3;
+        for (let m = 0; m <= L; m += 1.5) {
+          const x = p[0] + dx * m / L, z = p[1] + dz * m / L;
+          if (Math.hypot(x - home[0], z - home[1]) < 12) continue;   // by the pole he knows his way
+          if (boat.blockedAt(x, z) || boat.blockedAt(x + nx, z + nz) || boat.blockedAt(x - nx, z - nz)) return false;
+        }
+        return true;
+      };
+      for (let n = 0; n < 300 && pts.length < 3; n++) {
+        const a = rnd() * 6.283, r = 60 + rnd() * 140, p = [home[0] + Math.sin(a) * r, home[1] + Math.cos(a) * r];
+        const from = pts[pts.length - 1] || home;
+        if (Math.hypot(p[0] - from[0], p[1] - from[1]) > 50 && open(from, p) && open(p, home)) pts.push(p);
+      }
+      return [...pts, home];
+    }
     let gTalk = 0;
     let elkNow = null;
     function update(dt, elk, started) {
@@ -576,10 +595,7 @@ const FAMILY = (() => {
           if (!s.started) {
             if (!boat || !boat.npcAvailable()) { a.q.shift(); continue; }
             boat.npcBoard(); s.started = true; s.wp = 0; s.t0 = 0;
-            const R = F.swim.length ? F.swim : [[S.fish[0] - 60, S.fish[1] - 60]];
-            const k0 = Math.floor(rnd() * R.length);
-            s.pts = [R[k0], R[(k0 + Math.floor(R.length / 3)) % R.length], R[(k0 + Math.floor(R.length * 2 / 3)) % R.length]].map(p => [p[0] + (rnd() - 0.5) * 20, p[1] + (rnd() - 0.5) * 20]);
-            const hm = boat.npcHome(); s.pts.push([hm.x, hm.z]);
+            s.pts = openWaterRound();
           }
           if (!boat.npc) {   // a player took the shared boat
             a.y = 0; a.act = 'stand';
