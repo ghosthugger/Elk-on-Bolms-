@@ -65,6 +65,10 @@ function createGamepad(ctx) {
   bar.id = 'pad-bar'; bar.hidden = true;
   document.body.append(bar, ring);
 
+  // Started from a Steam Deck's library (deck/install.sh): until the controls are heard from, say what to do if they never are
+  const note = document.getElementById('deck-note');
+  note.hidden = !/[?&]deck(=|&|$)/.test(location.search);
+
   let root = null, rootAge = 0, cur = null, moved = false, index = 0, sign = '', at = [0, 0], editing = false;
   let rep = 0, repDir = '';
   function menu() {
@@ -236,7 +240,7 @@ function createGamepad(ctx) {
   function poll(dt) {
     const fresh = read();
     if (fresh && !pad.on) {
-      pad.on = true;
+      pad.on = note.hidden = true;
       document.body.classList.add('pad');
       ctx.onChange();
     }

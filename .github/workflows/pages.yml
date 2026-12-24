@@ -128,6 +128,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html game.html version.txt _site/
+          cp -r deck _site/   # the Steam Deck page and its installer
           mkdir -p _site/assets
           cp -r assets/textures assets/birds _site/assets/
           for f in README.md CONSTITUTION.md gamedescription.md BIDRA.md; do cp "$f" _site/; done

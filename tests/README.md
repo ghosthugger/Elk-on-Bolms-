@@ -10,6 +10,8 @@ The **game.html builds** job checks that every file in `src/` is valid JavaScrip
 
 The build job also tests placeholder counts, module coverage and the UTF-8 size limit. Run `python3 -B -m unittest discover -s tests -p 'test_build.py'` from the repository root.
 
+`test_deck_install.py` runs the Steam Deck installer (`deck/install.sh`) against a pretend Deck in a temporary folder.
+
 Separate jobs run the locked Rust suite, the two PostgreSQL tests against a disposable PostgreSQL 17 service (see `server/README.md`), and `npm run test:relay` with two local browser clients.
 
 The **Play-test in Chromium** job opens `game.html` and plays it. It is split in two parts that run at the same time, each with half of the test files:

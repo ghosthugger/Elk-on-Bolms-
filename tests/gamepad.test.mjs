@@ -292,6 +292,17 @@ test('Oskar\'s question leaves A free only for the answer, and the elk runs on',
   assert.equal(await g.page.evaluate(() => window.__yes), false, 'the second button says no');
 });
 
+test('started from the Steam library, the start screen tells what to do until the controls are heard from', async () => {
+  const d = await openGame({ query: '&deck' });
+  try {
+    assert.ok(await d.page.isVisible('#deck-note'));
+    await d.page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, mapping: 'standard', axes: [0, 1, 0, 0], buttons: [] }]; });
+    await d.step(2);
+    assert.equal(await d.page.isVisible('#deck-note'), false);
+  } finally { await d.close(); }
+  assert.equal(await visible('#deck-note'), false, 'never in an ordinary browser');
+});
+
 test('the end screen, and the keyboard takes over again', async () => {
   await g.call('restart');
   await g.page.evaluate(() => document.getElementById('end').classList.add('on'));

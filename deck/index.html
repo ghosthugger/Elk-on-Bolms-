@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Älgen på Bolmsö på Steam Deck</title>
+<style>
+body{margin:0;background:#1a2c1d;color:#fff;font:19px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:32px;line-height:1.15;margin:0 0 6px}
+li{margin:0 0 22px;padding-left:6px}li::marker{font-weight:800;color:#ffd65a}
+b{color:#ffd65a}
+code{display:block;background:#0d1511;border:1px solid #ffffff40;border-radius:10px;padding:12px 14px;margin:10px 0;font-size:15px;overflow-wrap:anywhere;user-select:all}
+button{font:700 20px system-ui;background:#a8281c;color:#fff;border:0;border-radius:12px;padding:14px 28px;cursor:pointer}
+small{display:block;opacity:.8;font-size:15px}
+a{color:#ffd65a}
+</style></head><body><main>
+<h1>Älgen på Bolmsö på Steam Deck</h1>
+<p>Görs en gång. Sedan startar du spelet från Steam som vilket spel som helst.</p>
+<ol>
+<li>Öppna den här sidan på Decken i <b>skrivbordsläget</b>: STEAM-knappen, Power, Switch to Desktop, och sedan Firefox-ikonen längst ner.
+<small>Adress: ghosthugger.github.io/Elk-on-Bolms-/deck. Saknas Firefox får du installera det när du trycker på ikonen. STEAM + X visar tangentbordet.</small></li>
+<li>Tryck på knappen.<br><button id="copy">Kopiera</button>
+<code id="line">curl -fsSL https://ghosthugger.github.io/Elk-on-Bolms-/deck/install.sh | bash</code></li>
+<li>Öppna <b>Konsole</b> (startmenyn, System). Högerklicka med <b>L2</b>, välj <b>Paste</b> och tryck Enter. Vänta tills det står Klart.</li>
+<li>Dubbelklicka på <b>Return to Gaming Mode</b>. Starta <b>Elk on Bolmso</b> i biblioteket under Non-Steam och tryck på <b>A</b>.</li>
+</ol>
+<p><small>Raden installerar Firefox om det saknas, lägger till spelet i Steam och väljer rätt kontrollayout. Den behöver inget lösenord. <a href="install.sh">Läs vad den gör</a>.</small></p>
+<p><small>Vill du bara prova på telefon eller dator? <a href="../">Öppna spelet direkt</a>.</small></p>
+</main>
+<script>
+const button = document.getElementById('copy'), line = document.getElementById('line');
+button.onclick = async () => {
+  try { await navigator.clipboard.writeText(line.textContent); button.textContent = 'Kopierat ✓'; }
+  catch (e) { getSelection().selectAllChildren(line); button.textContent = 'Markerat: högerklicka och välj Copy'; }
+};
+</script>
+</body></html>

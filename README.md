@@ -31,10 +31,11 @@ A standalone 3D WebGL2 browser game: you are an elk roaming all of Bolmsö (Lake
   - **Multiplayer**: D-pad up shows the players, D-pad down opens the chat (**Steam + X** brings up the Deck's keyboard).
 
 ### Setting up a Steam Deck
-1. In Desktop Mode, install a browser such as Google Chrome from Discover, and add it to Steam as a non-Steam game.
-2. In Gaming Mode, open the browser's controller settings in Steam and choose the layout **Gamepad with Mouse Trackpad**. With a keyboard-and-mouse layout the browser never sees the sticks.
-3. Open the game's page and press a button.
-4. If the sticks do nothing, the browser may not be allowed to see the controller. In Desktop Mode, run `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome` in Konsole and restart the browser. (Firefox has this built in from version 158.)
+1. On the Deck, choose **STEAM > Power > Switch to Desktop** and open [ghosthugger.github.io/Elk-on-Bolms-/deck](https://ghosthugger.github.io/Elk-on-Bolms-/deck/) in Firefox.
+2. Press **Kopiera**, open **Konsole**, paste and press Enter.
+3. Go back to Gaming Mode and start **Elk on Bolmso** in the library.
+
+The line runs [`deck/install.sh`](deck/install.sh). It installs Firefox if it is missing, adds the game to Steam in full screen and chooses the **Gamepad with Mouse Trackpad** layout, without which the browser never sees the sticks. If the sticks still do nothing, choose that layout by hand in the game's controller settings in Steam.
 
 Runs resume automatically from the last safe spot on foot. **Spara nu** in the pause menu saves immediately. **Börja ny runda** discards a local save. Custom names sync across devices and anyone using the same name can resume the run. The default names save only on this device.
 
