@@ -1,4 +1,5 @@
-function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
+// moving: gives boxes that are not in one place, with their top as a height (the ferry's cabin)
+function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees, moving = () => [] }) {
   const TRUNK_MIN = 4.5, WALL_MIN = 4.5;   // metres from the elk
   let yaw, pitch, dist, arm, lastManualLook = 0;
   reset();
@@ -33,7 +34,8 @@ function createCamera({ elk, hAt, SOLID, buildings, landmarks, trees }) {
     return b.eave + b.rh * Math.max(0, 1 - across / (b.d / 2 + 0.48)) + 0.6;
   }
   const blocked = (x, y, z, pad = 0.45) => SOLID.hit(buildings, x, z, pad, b => y < topAt(b, x, z)) >= 0 ||
-    SOLID.hit(landmarks, x, z, pad, b => (b.h || 0) >= 2.5 && y < hAt(b.x, b.z) + b.h + 2.0) >= 0;
+    SOLID.hit(landmarks, x, z, pad, b => (b.h || 0) >= 2.5 && y < hAt(b.x, b.z) + b.h + 2.0) >= 0 ||
+    moving().some(b => y < b.top && SOLID.inBox(b, x, z, pad));
 
   // The roof over a porch, which sticks out from the building's box (measures from src/models.js)
   const porchRoof = (x, y, z) => SOLID.hit(buildings, x, z, 1, b => {

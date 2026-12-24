@@ -235,7 +235,7 @@
     const st = { s: 0, v: 0, dir: 1, wait: 8, x: A[0], z: A[1], onDeck: false, said: '' };
     const HALF = 17, VMAX = 12;
     // The cabin on the starboard side and the bulwarks, in the ferry's own frame (lat to starboard, along the deck)
-    const CABIN = { lat: 3.95, hw: 1.45, hd: 5.6 }, RAIL = { lat: 4.87, hd: 12, top: 1.05 };
+    const CABIN = { lat: 3.95, hw: 1.45, hd: 5.6, top: 6.2 }, HULL = { hw: 5.3, hd: 14 }, RAIL = { lat: 4.87, hd: 12, top: 1.05 };
     const deck = { name: 'Bolmsöleden', surface: 'asphalt', startX: 0, startZ: 0, dirX: fx, dirZ: fz, len: HALF * 2, halfW: 4.9, yStart: F.deckY, yEnd: F.deckY };
     WALK_DECKS.push(deck);
     const place = () => { st.x = A[0] + ux * st.s; st.z = A[1] + uz * st.s; deck.startX = st.x - fx * HALF; deck.startZ = st.z - fz * HALF; };
@@ -244,15 +244,17 @@
       const rx = e.x - st.x, rz = e.z - st.z, along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
       return Math.abs(along) < HALF && Math.abs(lat) < 5.1 && e.y > F.deckY - 0.6;
     };
-    // Keep an elk on the deck (hooves at height y) out of the cabin and inside the bulwarks; it can jump over those
+    // What stops an elk (src/railings.js) and the camera: the cabin for one on deck, and the hull for one that swims
+    const solid = () => [
+      { x: st.x + CABIN.lat * fz, z: st.z - CABIN.lat * fx, hw: CABIN.hw, hd: CABIN.hd, c: fz, s: -fx, base: F.deckY, top: F.deckY + CABIN.top, below: 0.3 },
+      { x: st.x, z: st.z, hw: HULL.hw, hd: HULL.hd, c: fz, s: -fx, base: -2, top: F.deckY - 1.15, below: 1 }];
+    // Keep an elk on the deck (hooves at height y) inside the bulwarks; it can jump over those
     function pushOut(x, z, y) {
       const rx = x - st.x, rz = z - st.z;
       if (Math.abs(rx) + Math.abs(rz) > 40 || y < F.deckY - 0.3) return [x, z];
       let along = rx * fx + rz * fz, lat = rx * fz - rz * fx;
       if (y < F.deckY + RAIL.top && Math.abs(along) < RAIL.hd && Math.abs(lat) < RAIL.lat + 0.3) lat = Math.max(-RAIL.lat + 0.6, Math.min(RAIL.lat - 0.6, lat));
-      const P = [lat, along];
-      SOLID.pushYawBox(CABIN.lat, 0, CABIN.hw + 0.5, CABIN.hd + 0.5, 0, lat, along, P);
-      return [st.x + P[1] * fx + P[0] * fz, st.z + P[1] * fz - P[0] * fx];
+      return [st.x + along * fx + lat * fz, st.z + along * fz - lat * fx];
     }
     // Is she in, so that you can walk aboard? back: on the mainland side
     const docked = back => st.v < 0.5 && Math.abs(st.s - (back ? LEN : 0)) < 1;
@@ -298,15 +300,20 @@
       ENG.draw(F.mesh, M4.ch(M4.T(st.x, bob, st.z), M4.RY(F.ry)), 0);
       for (const [dock, at] of [[A, F.signalA], [B, F.signalB]]) ENG.draw(lamps.find(l => l[0] === light(dock))[1], at, 0);
     }
-    return { update, draw, pushOut, docked, light, st, F, LEN, VMAX };
+    const hits = (x, z, pad) => SOLID.inBox(solid()[1], x, z, pad);
+    // The hull pushes a boat in her way aside
+    const shove = b => { [b.x, b.z] = SOLID.pushOut([solid()[1]], b.x, b.z, 1.2); };
+    return { update, draw, pushOut, solid, hits, shove, docked, light, st, F, LEN, VMAX };
   })() : null;
   window.__ferryRun = FERRYRUN;
   // the jetties and piers (bryggor): walkable wooden decks
   const JETTY_DECKS = models.jettyDecks || [];
   for (const d of JETTY_DECKS) WALK_DECKS.push(d);
+  const PIERS = JETTY_DECKS.concat(WALK_DECKS.filter(d => /^Bolmsöledens/.test(d.name)));   // the ferry's piers too
+  for (const d of PIERS) RAILINGS.deck(d);
   function onJetty(x, z, pad = 0) {
-    for (let i = 0; i < JETTY_DECKS.length; i++) {
-      const d = JETTY_DECKS[i], rx = x - d.startX, rz = z - d.startZ;
+    for (let i = 0; i < PIERS.length; i++) {
+      const d = PIERS[i], rx = x - d.startX, rz = z - d.startZ;
       const t = rx * d.dirX + rz * d.dirZ;
       if (t >= -0.3 && t <= d.len + pad && Math.abs(-rx * d.dirZ + rz * d.dirX) <= d.halfW + pad) return true;
     }
@@ -583,7 +590,7 @@
   // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
   const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
     pole: { x: (Wd.boatPole || [-22, -34])[0], z: (Wd.boatPole || [-22, -34])[1], h: -Math.PI / 2 },
-    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) || onJetty(x, z, 0.4) || atCoronet(x, z, 0.3) ||
+    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) || onJetty(x, z, 0.4) || atCoronet(x, z, 0.3) || !!FERRYRUN?.hits(x, z, 0.6) ||
       x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
     bed: (x, z) => hAt(x, z),
     bump: () => {
@@ -1047,7 +1054,7 @@
     tranqSlow: 1,
   };
 
-  const camera = createCamera({ elk, hAt, SOLID, buildings: BLD, landmarks: ISLAND_COLS, trees: TH });
+  const camera = createCamera({ elk, hAt, SOLID, buildings: BLD, landmarks: ISLAND_COLS, trees: TH, moving: () => FERRYRUN ? [FERRYRUN.solid()[0]] : [] });
 
   // ---------- Initialize Police & Wolves ----------
   function showEndScreen(kind, title, sub) {
@@ -1756,7 +1763,7 @@
     const polP = POLICE.collide(nx, nz);
     nx = polP[0]; nz = polP[1];
 
-    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h, dt);
+    [nx, nz] = RAILINGS.pushOut(nx, nz, elk.x, elk.z, elk.y, elk.h, dt, FERRYRUN?.solid());
     if (FERRYRUN) [nx, nz] = FERRYRUN.pushOut(nx, nz, elk.y);
     if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 
@@ -2588,6 +2595,7 @@
     }
     if (NIGHTX && session.playing) NIGHTX.update(dt, elk, worldSeconds);
     if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
+    if (FERRYRUN && BOATX && (BOATX.aboard || !NET.online)) FERRYRUN.shove(BOATX.state);
     if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
     if (BAYX && !session.paused) BAYX.update(dt, elk, session.live);
@@ -2939,6 +2947,7 @@
       },
       // Point the camera so that W runs the elk towards heading h
       face(h) { camera.face(h); },
+      eye: () => camera.compute(0).eye,   // where the camera is
       state() {
         const p = POLICE.getStats();
         const activity = activities.current()?.id;

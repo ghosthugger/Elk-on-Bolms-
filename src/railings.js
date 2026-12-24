@@ -23,7 +23,13 @@ function createRailings() {
   }
   // A box with half-sizes hw and hd; u runs along (c, s), v along (-s, c), as for buildings
   function box(x, z, hw, hd, c, s, base, height) {
-    file('boxes', { x, z, hw, hd, c, s, base, top: base + height, below: 1.2 }, x, z, x, z);
+    const R = Math.max(0, Math.hypot(hw, hd) - 2);
+    file('boxes', { x, z, hw, hd, c, s, base, top: base + height, below: 1.2 }, x - R, z - R, x + R, z + R);
+  }
+  // A deck over water: an elk that swims or wades deeper than it can step up can't go in under it
+  function deck(d) {
+    const top = Math.min(d.yStart, d.yEnd) - (d.step ?? 1.15), k = d.len / 2;
+    box(d.startX + d.dirX * k, d.startZ + d.dirZ * k, k, d.halfW, d.dirX, d.dirZ, -2, top + 2);
   }
   // Only what is level with the elk is in the way: not a rail it has jumped above, nor a bridge it fits under
   const level = (r, y) => y < r.top - EPS && y > r.base - r.below;
@@ -34,7 +40,8 @@ function createRailings() {
 
   // Moving from (px, pz) to (x, z) in dt seconds with the hooves at height y, facing h: returns where the elk ends up.
   // The front comes first and the middle last, so that the front is never moved out by pushing the middle through another rail.
-  function pushOut(x, z, px, pz, y, h, dt) {
+  // moving: boxes that are not in one place, such as the ferry's.
+  function pushOut(x, z, px, pz, y, h, dt, moving = []) {
     const { rails, boxes } = near(x, z), fx = Math.sin(h), fz = Math.cos(h);
     // The front is held back as far as the elk just walked. If it swings in from the side, the elk glides out instead of leaping.
     const mx = x - px, mz = z - pz, glide = 5 * dt;
@@ -42,7 +49,7 @@ function createRailings() {
     // Which side of a rail the elk came from: it is kept there, even if a slow frame would have carried it across
     const sideOf = (r, x, z) => (x - r.ax) * r.dz - (z - r.az) * r.dx;
     const along = (r, x, z) => (x - r.ax) * r.dx + (z - r.az) * r.dz;
-    const inWay = rails.filter(r => level(r, y) && Math.abs(sideOf(r, x, z)) <= 3), around = boxes.filter(b => level(b, y));
+    const inWay = rails.filter(r => level(r, y) && Math.abs(sideOf(r, x, z)) <= 3), around = boxes.concat(moving).filter(b => level(b, y));
     for (const r of inWay) {
       const from = sideOf(r, px, pz) >= 0 ? 1 : -1, out = sideOf(r, x, z) * from;   // metres out from the rail on that side
       const R = reachTo(r, y), front = out + from * R * (fx * r.dz - fz * r.dx);
@@ -69,5 +76,5 @@ function createRailings() {
     }
     return SOLID.pushOut(around, x, z, 0.4);
   }
-  return { rail, box, pushOut };
+  return { rail, box, deck, pushOut };
 }

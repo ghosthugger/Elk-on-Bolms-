@@ -94,10 +94,10 @@ export async function openGame({ phone = false, seed = 1, manual = true, relay =
     // Run the game until fn(state) is true, also letting the page's real-time timers (fades, delays) fire
     async until(fn, what, s = 20) {
       const end = Date.now() + s * 1000;
-      for (;;) {
+      for (let round = 0; ; round++) {   // at least 50 rounds: on a slow machine the page can be stuck drawing for all of s, with its timers waiting
         const st = await game.state();
         if (fn(st)) return st;
-        if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+        if (Date.now() > end && round >= 50) throw new Error('timed out waiting for ' + what);
         await game.step(5);
         await page.waitForTimeout(100);
       }
