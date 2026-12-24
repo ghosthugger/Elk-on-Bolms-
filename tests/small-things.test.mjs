@@ -220,3 +220,25 @@ test('an error in one frame does not freeze the game', async () => {
   await run(() => { document.getElementById('err').textContent = ''; });
   g.errors.length = 0;
 });
+
+test('bird room: dragging looks round at a calm pace, the way the finger pulls', async () => {
+  await run(() => __birds.showRoom());
+  await g.step(1, 1 / 60, true);
+  const drag = async (dx, dy) => {
+    const at = () => run(() => ({ yaw: __room.st.yaw, pitch: __room.st.pitch })), a = await at();
+    await g.page.mouse.move(480, 200);
+    await g.page.mouse.down();
+    await g.page.mouse.move(480 + dx, 200 + dy, { steps: 5 });
+    await g.page.mouse.up();
+    const b = await at();
+    return { yaw: b.yaw - a.yaw, pitch: b.pitch - a.pitch };
+  };
+  // 100 px is a fair bit of the screen: it should turn the head some 10 to 60 degrees, not spin the room round
+  const right = await drag(100, 0), left = await drag(-100, 0), down = await drag(0, 50);
+  assert.ok(right.yaw > 0.17 && right.yaw < 1.05, `100 px to the right turns ${right.yaw.toFixed(2)} rad`);
+  assert.ok(Math.abs(right.yaw + left.yaw) < 1e-6, 'and back again');
+  assert.ok(down.pitch > 0.05 && down.pitch < 0.6 && Math.abs(down.yaw) < 1e-6, `50 px down tilts ${down.pitch.toFixed(2)} rad`);
+  await g.page.click('#br-leave');
+  assert.equal((await g.state()).minigame, null);
+  assert.deepEqual(g.errors, []);
+});

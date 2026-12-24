@@ -331,3 +331,34 @@ test('when the relay sends the shared boat home, Gösta takes it back to its pol
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
 });
+
+test('a muted player is silent: neither their chat nor their race wins show, until they are unmuted', async () => {
+  const relay = island();
+  const g = await join(relay, 'Bob');
+  try {
+    // Kalle is on the island too. The relay speaks for him, so no second browser is needed.
+    relay.broadcast({ t: 'join', n: 9, name: 'Kalle' });
+    await wait(g, () => __test.mp().count === 2);
+    let n = 0;
+    const log = () => g.page.textContent('#mp-chat-log');
+    async function speak() {
+      n++;
+      relay.broadcast({ t: 'e', n: 9, k: 'milestone', m: 'race_win', v: 60000 + n * 1000 });
+      relay.broadcast({ t: 'chat', n: 9, name: 'Kalle', text: `hej ${n}` });
+      relay.broadcast({ t: 'join', n: 100 + n, name: `Klar ${n}` });   // when this one is here, the two above have been handled
+      await g.page.waitForFunction(id => __test.mp().others.some(o => o.id === id), 100 + n);
+      const text = await log();
+      return { win: text.includes(`Kalle körde i mål i Coronetracet på ${60 + n},00 sekunder!`), chat: text.includes(`hej ${n}`) };
+    }
+    const press = async name => {
+      if (!await g.page.isVisible('#mp-players')) await g.page.evaluate(() => document.getElementById('mp-pill').click());
+      await g.page.locator('#mp-players > div', { hasText: 'Kalle' }).getByText(name, { exact: true }).click();
+    };
+    assert.deepEqual(await speak(), { win: true, chat: true });
+    await press('Tysta');
+    assert.deepEqual(await speak(), { win: false, chat: false });
+    await press('Avtysta');
+    assert.deepEqual(await speak(), { win: true, chat: true });
+    assert.deepEqual(g.errors, []);
+  } finally { await g.close(); }
+});

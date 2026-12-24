@@ -131,3 +131,22 @@ test('a passing elk startles a villager without police, but a gallop smash trigg
   for (let i = 0; i < 40; i++) POLICE.update(0.1, elk);
   assert.equal(POLICE.getStats().chaos, 150 + 120); // crate plus the villager's call
 });
+
+test('rule 7: a little heat cools down to nothing by itself, and no police come', () => {
+  const { POLICE } = load();
+  POLICE.init({ roads: [{ p: [[0, 0], [126, 0]] }] }, null, land);
+  const elk = { x: 0, z: 0, h: 0, sp: 0, y: 1, gy: 1 };
+  POLICE.addHeat(9, 'a bump');
+  let { heat, stars } = POLICE.update(0.1, elk);
+  assert.ok(heat > 0);
+  assert.equal(stars, 0, 'too little for a star');
+  for (let s = 0; s < 30 && heat > 0; s++) {
+    let now;
+    for (let i = 0; i < 10; i++) now = POLICE.update(0.1, elk).heat;
+    assert.ok(now < heat, `the heat falls every second (${heat} to ${now})`);
+    heat = now;
+  }
+  assert.equal(heat, 0, 'forgotten within half a minute');
+  assert.equal(POLICE.getStats().stars, 0);
+  assert.equal(POLICE.getMinimapEntities().cars.length, 0);
+});

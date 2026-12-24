@@ -192,6 +192,23 @@ test('MTB renders the driver and rider on first use', async () => {
     { lap: 2, laps: 2, finished: false, oskarLap: 2, oskarFinished: false },
     { lap: 3, laps: 3, finished: true, oskarLap: 3, oskarFinished: true },
   ]);
+  // Each track keeps its own best time: the pump track's is saved now, and the trail's when that is finished
+  const records = () => g.page.evaluate(() => ['mtbBestTrail', 'mtbBestPump3'].map(k => localStorage.getItem(k)));
+  const [noTrail, pumpBest] = await records();
+  assert.equal(noTrail, null, 'the pump track does not count as the trail');
+  assert.ok(pumpBest !== null, 'the pump track record is saved');
+  assert.equal(await g.page.evaluate(() => {
+    const m = window.__mtb, e = m._E, dt = 1 / 60;
+    m._go('trail');
+    for (let i = 0; i < 300 && m._st.phase === 'count'; i++) m._trailStep(dt);
+    const T = window.__mtbTrail, p = T.p, i = Math.ceil((T.finishS + 1) / p.ds);
+    Object.assign(e, { x: p.X[i], z: p.Z[i], h: p.H[i], i, time: 75 });   // over the finishing line
+    m._trailStep(dt);
+    return e.finished;
+  }), true, 'the elk finishes the trail');
+  const [trailBest, pumpAfter] = await records();
+  assert.ok(Math.abs(trailBest - 75) < 0.1, `the trail record is saved (${trailBest})`);
+  assert.equal(pumpAfter, pumpBest, 'and the pump track record is left alone');
   // Narrow HUD layout checks (no extra browser boot)
   const origVp = g.page.viewportSize();
   await g.page.setViewportSize({ width: 390, height: 760 });
