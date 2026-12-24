@@ -1492,8 +1492,7 @@
   function mmZoomBy(f) { mmZoom = Math.max(MM_MIN, Math.min(MM_MAX, mmZoom * f)); }
   // On a phone held sideways the big map is wide instead of tall: give the canvas the shape of its box
   function fitMap() {
-    const wide = mmBig && mm.clientWidth > mm.clientHeight;
-    const w = wide ? Math.round(mm.height * mm.clientWidth / mm.clientHeight) : 360;
+    const w = mmBig && mm.clientHeight ? Math.round(mm.height * mm.clientWidth / mm.clientHeight) : 360;
     if (mm.width !== w) mm.width = w;
   }
   addEventListener('resize', fitMap);
@@ -1504,10 +1503,12 @@
     if (b) { releaseMouse(); clearKeys(); }
     else { mmCenter = null; mmPtrs.clear(); }
   }
+  // The middle of the big map stays on the island and the lake round it
+  function centreMap(x, z) { mmCenter = { x: Math.max(ox, Math.min(ox + WM, x)), z: Math.max(oz, Math.min(oz + HM, z)) }; }
   // Move the big map by a part of its own width
   function panMap(dx, dz) {
     const c = mmCenter || { x: elk.x, z: elk.z };
-    mmCenter = { x: c.x + dx * mmZoom, z: c.z + dz * mmZoom };
+    centreMap(c.x + dx * mmZoom, c.z + dz * mmZoom);
   }
   function pickOnMap(x, y, radius) { return GUIDE.hitMapLandmark(x, y, mapProjection(), radius); }
   function showMap(p) {
@@ -1546,7 +1547,7 @@
       mmMoved = true;
       const mPerPx = mmZoom / Math.max(40, mm.clientWidth);
       const c = mmCenter || { x: elk.x, z: elk.z };
-      mmCenter = { x: c.x - dx * mPerPx, z: c.z - dy * mPerPx };
+      centreMap(c.x - dx * mPerPx, c.z - dy * mPerPx);
       p.x = e.clientX; p.y = e.clientY;
     } else {
       p.x = e.clientX; p.y = e.clientY;

@@ -256,7 +256,7 @@ While the game is loaded but not started, the start screen can show a film of ab
 ## 5. Moving around
 
 ### Controls
-- **Phone:** touch controls.
+- **Phone:** touch controls. Buttons, map and prompts never cover each other: on a phone held sideways the four buttons stand in a row under the map.
 - **Desktop:** keyboard and mouse.
 - **Steam Deck and other gamepads:** the whole game can be played with only the gamepad. The left stick runs in the direction it points and the right stick looks around; A jumps, X rams, B bellows and R2 gallops. A light push on the stick walks. In menus, on start cards and in the card games a yellow frame moves between the buttons, A presses and B goes back. In the middle of a round B does nothing, so nobody leaves by mistake; the Menu button leaves. The game changes to the gamepad at its first input and back when the keyboard, mouse or screen is used, and a line at the bottom shows what the buttons do. A page (`deck/`) puts the game in the Deck's Steam library with one pasted line. The game still runs in any browser without installing anything.
 - **Choice screens in minigames:** on desktop the mouse is locked for looking around, so every button on a minigame choice screen has a number badge, and the number keys pick it. Enter activates the focused choice-screen button, or the first available choice if no such button has focus. These screens no longer bring up the pause menu when they let go of the cursor. The badges are hidden on phones, where you tap. Answers use numbers, never letters such as Y/N, so they work the same in Swedish.
