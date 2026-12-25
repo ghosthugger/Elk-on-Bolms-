@@ -11,14 +11,17 @@ const src = file => readFileSync(new URL(`../src/${file}.js`, import.meta.url), 
 // Runs a module next to the real engine, with ENG.mesh handing back the geometry instead of sending it to the GPU
 function models(file, result, globals = {}) {
   const meshes = [];
-  const out = runInNewContext(`${src('engine')}\nENG.mesh = g => (meshes.push(g), g); ENG.modelTex = () => null;\n${src(file)}\n${result}`,
+  const out = runInNewContext(`${src('engine')}\nENG.mesh = g => (meshes.push(g), g); ENG.modelTex = () => null;\n${[file].flat().map(src).join('\n')}\n${result}`,
     { meshes, console, performance, document: { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) }, ...globals });
   return { meshes, out };
 }
 const corners = g => { const p = g.d, out = []; for (let i = 0; i < p.length; i += 11) out.push([p[i], p[i + 1], p[i + 2]]); return out; };
 
-test('Titanic has a dry floor: nothing inside her lies below the lake', () => {
-  const { meshes } = models('boat', 'BOAT.create(ENG, { blocked: () => false, pole: { x: 0, z: 0 } })');
+for (const [name, files, make, half, wide] of [
+  ['Titanic', ['hull', 'boat'], 'BOAT.create(ENG, { blocked: () => false, pole: { x: 0, z: 0 } })', 1.8, 0.56],
+  ['the Ryds 460', ['hull', 'wake', 'ryds'], 'RYDS.create(ENG, { at: { x: 0, z: 0, deg: 0 }, blocked: () => false })', 1.9, 0.7],
+]) test(name + ' has a dry floor: nothing inside her lies below the lake', () => {
+  const { meshes } = models(files, make);
   const P = corners(meshes[0]);   // the hull
   // straight down into the boat: the first thing in the way must be above the water, also when she rocks
   const under = (x, z) => {
@@ -31,8 +34,8 @@ test('Titanic has a dry floor: nothing inside her lies below the lake', () => {
     }
     return top;
   };
-  for (let z = -1.8; z <= 1.8; z += 0.13) for (const f of [-0.9, -0.6, -0.31, 0, 0.31, 0.6, 0.9]) {
-    const x = f * (z > 1 ? 0.35 : 0.56), y = under(x, z);
+  for (let z = -half; z <= half; z += 0.13) for (const f of [-0.9, -0.6, -0.31, 0, 0.31, 0.6, 0.9]) {
+    const x = f * (z > 1 ? 0.35 : wide), y = under(x, z);
     assert.ok(y > 0.08, `at ${x.toFixed(2)}, ${z.toFixed(2)} she is open down to ${y.toFixed(2)} m`);
   }
 });

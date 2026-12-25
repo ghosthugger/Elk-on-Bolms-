@@ -185,32 +185,16 @@ const BOAT = (() => {
       }
     }
 
-    // A point in the boat's own frame: u to the side, v towards the bow
-    const inBoat = (x, z) => {
-      const dx = x - b.x, dz = z - b.z, c = Math.cos(b.h), s = Math.sin(b.h);
-      return [dx * c - dz * s, dx * s + dz * c];
-    };
     const BOW = ZS[ZS.length - 1];
-    // Which way the parts of the hull lie that would be in something she can't go through, if she lay at (x, z) heading h
     const EDGE = [[0, 2.2], [0, -1.9], ...[[0.2, 1.95], [0.35, 1.6], [0.45, 0.8], [0.5, 0], [0.5, -0.45], [0.5, -0.9], [0.48, -1.4], [0.45, -1.9], [0.22, -1.9]].flatMap(([u, v]) => [[u, v], [-u, v]])];
-    const touching = (x, z, h) => {
-      const c = Math.cos(h), s = Math.sin(h);
-      return EDGE.map(([u, v]) => [u * c + v * s, v * c - u * s]).filter(([dx, dz]) => blocked(x + dx, z + dz));
-    };
-    // She keeps an elk in the water outside her
-    function pushOut(x, z, y) {
-      const out = [x, z];
-      if (!b.aboard && y < 0.6) SOLID.pushYawBox(b.x, b.z, 1.2, BOW + 0.5, b.h, x, z, out);
-      return out;
-    }
+    const hullX = HULL.create(b, { bow: BOW, beam: 0.72, edge: EDGE, blocked, bump: opts.bump });
+    const { inBoat, covers } = hullX;
+    const pushOut = (x, z, y) => b.aboard ? [x, z] : hullX.pushOut(x, z, y);
 
     // Climb in when the elk walks / wades / swims up to it
     function tryBoard(elk) {
       if (b.aboard || b.npc) return false;
-      const d = Math.hypot(elk.x - b.x, elk.z - b.z);
-      if (d > 3.5) b.armed = true;   // a couple of strokes away is enough to turn round and climb back in
-      const [u, v] = inBoat(elk.x, elk.z), atEnd = Math.abs(u) < 1.2 && Math.abs(v) < BOW + 0.9;
-      if (!b.armed || (d > (b.remoteDriver ? 2.8 : 2.3) && !atEnd) || elk.y > 2.2) return false;
+      if (!hullX.inReach(elk, b.remoteDriver ? 2.8 : 2.3)) return false;
       b.aboard = true; b.armed = false; b.passenger = !!b.remoteDriver;
       if (!b.passenger) { b.tied = b.tieBack = false; b.v = 0; }
       return true;
@@ -218,12 +202,7 @@ const BOAT = (() => {
     function leave(elk) {
       if (!b.aboard) return;
       b.aboard = false;
-      // hop out over the side that's nearer to land, if any
-      const sx = Math.cos(b.h), sz = -Math.sin(b.h);
-      const rightLand = blocked(b.x + sx * 6, b.z + sz * 6), leftLand = blocked(b.x - sx * 6, b.z - sz * 6);
-      const s = rightLand || !leftLand ? 1 : -1;
-      elk.x = b.x + sx * 2.0 * s; elk.z = b.z + sz * 2.0 * s;
-      elk.y = 0.7; elk.vy = 3.5;
+      hullX.hopOut(elk);
       if (b.passenger) { b.passenger = false; return; }
       // back at the pole? tie up
       if (Math.hypot(b.x - home.x, b.z - home.z) < 9) b.tieBack = true;
@@ -258,23 +237,9 @@ const BOAT = (() => {
       const wT = -turn * (motor ? 0.25 + 0.55 * Math.min(1, Math.abs(b.v) / 2) : 0.65);
       b.w += (wT - b.w) * Math.min(1, dt * 3);
       const dh = b.w * dt;
-      const nx = b.x + Math.sin(b.h + dh) * b.v * dt, nz = b.z + Math.cos(b.h + dh) * b.v * dt;
-      const ox = b.x, oz = b.z, oh = b.h;
-      const now = touching(ox, oz, oh), next = touching(nx, nz, oh);
-      // if she already touches something, she can still go away from it
-      const away = now.length && next.length <= now.length && now.every(([dx, dz]) => dx * (nx - ox) + dz * (nz - oz) <= 0);
-      const inPole = poleInHull()[0];
-      if (!next.length || away) { b.x = nx; b.z = nz; }
+      const ox = b.x, oz = b.z, oh = b.h, inPole = poleInHull()[0];
       // straight onto the mooring pole she stops; if it is nearer her side she glides round it
-      const ontoPole = poleInHull()[0] > Math.max(inPole, 0.3);
-      if (ontoPole) { b.x = ox; b.z = oz; }
-      if ((next.length && !away) || ontoPole) {
-        if (Math.abs(b.v) > 1.2 && opts.bump) opts.bump();
-        b.v = -b.v * 0.15;
-      }
-      const turned = touching(b.x, b.z, oh + dh).length;
-      if (!turned || turned < touching(b.x, b.z, oh).length) b.h = oh + dh;
-      else b.w = 0;
+      hullX.step(dt, dh, () => poleInHull()[0] > Math.max(inPole, 0.3));
       glideRoundPole();
       b.oarPh += dt * (motor ? 0 : (0.6 + Math.abs(fwd) * 1.6 + Math.abs(turn) * 1.1));
       b.propA += dt * (motor ? 40 * Math.max(0.3, Math.abs(fwd)) : 0);
@@ -285,16 +250,10 @@ const BOAT = (() => {
     function update(dt) {
       b.t += dt;
       if (!b.remoteDriver && !b.aboard && !b.npc) {
-        b.v *= Math.exp(-0.8 * dt);
-        if (b.tieBack) {   // drift gently back into its mooring
-          const f = Math.min(1, dt * 0.8);
-          b.x += (home.x - b.x) * f; b.z += (home.z - b.z) * f;
-          let dh = home.h - b.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); b.h += dh * f;
-          if (Math.hypot(home.x - b.x, home.z - b.z) < 0.05) { b.tieBack = false; b.tied = true; }
-        } else if (Math.abs(b.v) > 0.01) {
-          const nx = b.x + Math.sin(b.h) * b.v * dt, nz = b.z + Math.cos(b.h) * b.v * dt;
-          if (!blocked(nx, nz)) { b.x = nx; b.z = nz; } else b.v = 0;
-        }
+        if (b.tieBack) {
+          b.v *= Math.exp(-0.8 * dt);
+          if (hullX.driftTo(home, dt)) { b.tieBack = false; b.tied = true; }
+        } else hullX.glide(dt);
         if (b.tied) {   // swing a little on the rope
           b.h = home.h + Math.sin(b.t * 0.23) * 0.12;
           b.x = pole.x - 2.75 * Math.sin(b.h); b.z = pole.z - 2.75 * Math.cos(b.h);
@@ -374,7 +333,7 @@ const BOAT = (() => {
       return { x: b.x - Math.sin(b.h) * 1.55, z: b.z - Math.cos(b.h) * 1.55, y: y + 0.12, h: b.h };
     }
     function blockedAt(x, z) { return blocked(x, z); }
-    const api = { state: b, getSyncState, applyRemote, reset, tryBoard, pushOut, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
+    const api = { state: b, getSyncState, applyRemote, reset, tryBoard, pushOut, covers, leave, drive, update, draw, seat, near, npcAvailable, npcBoard, npcDrive, npcLeave, npcHome, npcSeat, blockedAt,
       home: atHome, sentHome: null, get aboard() { return b.aboard; }, get npc() { return !!b.npc; } };
     return api;
   }

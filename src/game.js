@@ -597,18 +597,27 @@
   };
 
   // The little wooden boat, tied to a pole between the shore below the start house and the innermost rock
+  // Where no small boat can go: land and shallows, stones, jetties, the Coronet, the ferry and the edge of the map
+  const boatStop = (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) || onJetty(x, z, 0.4) || atCoronet(x, z, 0.3) || !!FERRYRUN?.hits(x, z, 0.6) ||
+    x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30;
+  const boatBump = b => {
+    try { AUDIO.land(); } catch (_) {}
+    if (b.aboard && BAYX?.reefAt(b.x, b.z, 3)) say('Duns! En sten precis under ytan.', 2600);
+  };
   const BOATX = Wd.stream && typeof BOAT !== 'undefined' ? BOAT.create(ENG, {
     pole: { x: (Wd.boatPole || [-22, -34])[0], z: (Wd.boatPole || [-22, -34])[1], h: -Math.PI / 2 },
-    blocked: (x, z) => hAt(x, z) > -0.32 || lakeRockAt(x, z) !== null || BAYX?.blocked(x, z) || onJetty(x, z, 0.4) || atCoronet(x, z, 0.3) || !!FERRYRUN?.hits(x, z, 0.6) ||
-      x < PLAY.x0 + 30 || x > PLAY.x1 - 30 || z < PLAY.z0 + 30 || z > PLAY.z1 - 30,
+    blocked: (x, z) => boatStop(x, z) || !!RYDSX?.covers(x, z, 0.1),
     bed: (x, z) => hAt(x, z),
-    bump: () => {
-      try { AUDIO.land(); } catch (_) {}
-      const b = BOATX.state;
-      if (b.aboard && BAYX?.reefAt(b.x, b.z, 3)) say('Duns! En sten precis under ytan.', 2600);
-    },
+    bump: () => boatBump(BOATX.state),
   }) : null;
   window.__boat = BOATX;
+  // The white Ryds 460 with an outboard motor, moored in front of the start house
+  const RYDSX = Wd.bay?.ryds ? RYDS.create(ENG, {
+    at: Wd.bay.ryds, hAt, blocked: (x, z) => boatStop(x, z) || !!BOATX?.covers(x, z, 0.1),
+    bump: () => boatBump(RYDSX.state), say: (m, ms) => say(m, ms), how: (...a) => how(...a), clock: () => fetchClock(),
+  }) : null;
+  window.__ryds = RYDSX;
+  const afloat = () => !!(BOATX?.aboard || RYDSX?.aboard);   // the elk is in one of the small boats
 
   // Urban, his barn keys, and the old grey tractor in the long barn by house 10
   const inAnyBuilding = (x, z) => SOLID.inside(BLD, x, z, 0.3);
@@ -696,22 +705,23 @@
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
   function boatMove(dt) {
+    const ryds = RYDSX?.aboard, craft = ryds ? RYDSX : BOATX;
     let fwd = jz + PADX.y + PADX.rt - PADX.lt, turn = jx + PADX.x;
     if (K.KeyW || K.ArrowUp) fwd += 1;
     if (K.KeyS || K.ArrowDown) fwd -= 1;
     if (K.KeyA || K.ArrowLeft) turn -= 1;
     if (K.KeyD || K.ArrowRight) turn += 1;
     fwd = Math.max(-1, Math.min(1, fwd)); turn = Math.max(-1, Math.min(1, turn));
-    const motor = !!(K.ShiftLeft || K.ShiftRight || PADX.fast || (joy && Math.hypot(jx, jz) > 0.78));
-    const r = BOATX.drive(dt, fwd, turn, motor);
+    const motor = ryds ? RYDSX.state.engine : !!(K.ShiftLeft || K.ShiftRight || PADX.fast || (joy && Math.hypot(jx, jz) > 0.78));
+    const r = craft.drive(dt, fwd, turn, motor);
     camera.rotate(r.dh);
-    const st = BOATX.seat();
-    elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h;
+    const st = craft.seat();
+    elk.x = st.x; elk.z = st.z; elk.y = st.y; elk.gy = st.y; elk.vy = 0; elk.h = st.h; elk.turn = st.turn || 0;
     elk.sp = 0; elk.swim = false; elk.idle = 0;
     elk.gait = motor ? 'motor' : 'row';
     elk.stam = Math.min(100, elk.stam + dt * 6);
     stamBar.style.width = Math.round(elk.stam) + '%';
-    const gl = BOATX.state.passenger ? 'Passagerare' : motor ? 'Motor' : 'Ror';
+    const gl = craft.state.passenger ? 'Passagerare' : motor ? 'Motor' : 'Ror';
     if (gaitEl.textContent !== gl) gaitEl.textContent = gl;
   }
 
@@ -949,7 +959,7 @@
   const chaosVal = document.getElementById('chaos-val');
   const hpBar = document.getElementById('hp-bar');
   const stamBar = document.getElementById('stam-bar');
-  const gaitEl = document.getElementById('gait');
+  const gaitEl = document.getElementById('gait'), bashBtn = document.getElementById('bash');
   const starsBox = document.getElementById('stars');
   const starEls = Array.from(starsBox.querySelectorAll('.st'));
   const chaseStatus = document.getElementById('chase-status');
@@ -1176,6 +1186,8 @@
     elk.h = Math.PI * 0.55; elk.vy = 0; elk.sp = 0; elk.ph = 0; elk.idle = 0;
     elk.swim = false; elk.hp = 100; elk.stam = 100; elk.winded = false; elk.gait = 'stand';
     if (BOATX) BOATX.reset();
+    if (RYDSX) RYDSX.reset();
+    elk.turn = 0;
     if (BARNX) BARNX.reset();
     if (NIGHTX) NIGHTX.reset();
     if (FETCHX) FETCHX.reset();
@@ -1215,6 +1227,12 @@
       say(BOATX.state.tieBack ? 'Titanic är förtöjd vid sin påle igen.' : 'Du klev ur Titanic.', 1800);
       return;
     }
+    if (RYDSX?.aboard) {
+      RYDSX.leave(elk); elk.turn = 0;
+      SAVE.requestSave('activity');
+      say(RYDSX.state.tieBack ? 'Ryds-båten är förtöjd vid sin boj igen.' : 'Du klev ur Ryds-båten.', 1800);
+      return;
+    }
     if (elk.y <= elk.gy + 0.08 && !elk.swim && elk.stam >= 8) {
       elk.vy = 6.6;
       elk.stam = Math.max(0, elk.stam - 8);
@@ -1225,6 +1243,7 @@
   let famCarsRammed = 0;
   function doRam() {
     if (!session.playing || elk.ramCd > 0) return;
+    if (RYDSX?.aboard && !RYDSX.state.engine) { RYDSX.pullRope(); return; }   // the starting rope
     elk.ramT = 0.36;
     elk.ramCd = 0.62;
     NET.event('ram');
@@ -1476,7 +1495,7 @@
   cv.addEventListener('pointercancel', endTouch);
 
   document.getElementById('jump').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doJump(); });
-  document.getElementById('bash').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doRam(); });
+  bashBtn.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doRam(); });
   document.getElementById('bellow').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); doBellow(); });
   document.getElementById('zoom').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); camera.cycleZoom(); });
   const pauseBtn = document.getElementById('pause-btn');
@@ -1784,6 +1803,7 @@
     if (atCoronet(nx, nz, 0.6) && SOLID.pushYawBox(COR_AT.x, COR_AT.z, CORONET.BEAM / 2 + 0.6, CORONET.LEN / 2 + 0.6, COR_AT.h, nx, nz, P)) [nx, nz] = P;
 
     if (BOATX) [nx, nz] = BOATX.pushOut(nx, nz, elk.y);
+    if (RYDSX) [nx, nz] = RYDSX.pushOut(nx, nz, elk.y);
 
     // Physical roadblock/closed-bridge barrier collisions
     for (let i = 0; i < BARRIERS.length; i++) {
@@ -1996,11 +2016,11 @@
   let mpHistoryShown = false, mpSaveT = 0, freshName = null;
   const wagon = createWagonPassenger({ farm: FARMX, elk, rotateCamera: camera.rotate, say });
   function onFoot() {
-    return !BOATX?.aboard && !BARNX?.aboard && !activities.current() && !FERRYRUN?.st.onDeck &&
+    return !afloat() && !BARNX?.aboard && !activities.current() && !FERRYRUN?.st.onDeck &&
       !wagon.riding && !elk.wasAirborne && elk.vy <= 0 && !elk.swim;
   }
   function saveContext() {
-    return { elk, apples: APPLES, got, runT, started: session.started, ended: session.ended, onFoot: onFoot(), inBoat: BOATX?.aboard,
+    return { elk, apples: APPLES, got, runT, started: session.started, ended: session.ended, onFoot: onFoot(), inBoat: afloat(),
       inTractor: BARNX?.aboard, inMinigame: !!activities.current(), airborne: elk.wasAirborne,
       barnKeys: BARNX?.state.keys, barnOpen: BARNX?.state.open, done };
   }
@@ -2363,7 +2383,7 @@
     const game = activity?.id;
     const away = !session.live || (!!activity && !activity.inWorld);
     const act = game || (BOATX?.aboard ? 'boat' : BARNX?.aboard ? 'tractor' : FERRYRUN?.st.onDeck ? 'ferry' : '');
-    MPSYNC.tick(dt, session.live, act, away, wagon.riding);
+    MPSYNC.tick(dt, session.live, act, away, wagon.riding, RYDSX?.aboard);
     const nowMs = performance.now();
     if (session.playing && nowMs - mpSaveT >= 5000) { mpSaveT = nowMs; SAVE.requestSave('tick'); }
     if (typeof VOICE !== 'undefined') VOICE.update(elk, camera.yaw, away);
@@ -2479,7 +2499,7 @@
   })() : null;
   const activities = createActivities({
     casino: CASINOX, skipbo: SBX, birds: BDX, room: ROOMX, mtb: MTBX, race: RACEX, mushrooms: SVX,
-    session, choices: CHOICES, elk, boat: BOATX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
+    session, choices: CHOICES, elk, afloat, boat: BOATX, ryds: RYDSX, barn: BARNX, family: FAMX, terrace: TERRACE_INFO,
     houseDoor: H10_DOOR, atHouseDoor: atH10Door, coronet: COR_AT, boardBike: mtbBoard,
     say, clearKeys, askStart, chatOpen: () => chatOpen, keys: K,
   });
@@ -2504,12 +2524,12 @@
   const mapAvailable = () => guideAvailable() || (session.live && !ENG.contextLost() && !chatOpen && !CHOICES.asking && activities.allowsMap());
   let guideFromPause = false;
   GUIDE.init({
-    elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ferry: FERRYRUN,
+    elk, done, got: () => got, family: FAMX, barn: BARNX, boat: BOATX, ryds: RYDSX, ferry: FERRYRUN,
     wagon: FARMX.tractors, apples: APPLES, sanctuary: SANCTUARIES, basket: SVX.START,
     coronet: COR_AT, terrace: TERRACE_INFO.door, porch: H10_DOOR, house: H10,
     available: guideAvailable, ready: activities.ready, big: () => mmBig, showMap, closeMap: () => setMapBig(false),
     playing: () => !session.paused && !MPSYNC.playersOpen && guideAvailable(),
-    walking: () => !BOATX.aboard && !BARNX.aboard && !wagon.riding && !FERRYRUN.st.onDeck,
+    walking: () => !afloat() && !BARNX.aboard && !wagon.riding && !FERRYRUN.st.onDeck,
     enter() {
       guideFromPause = session.paused;
       MPSYNC.closePlayers(); setMapBig(false); clearKeys(); releaseMouse();
@@ -2576,7 +2596,7 @@
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
     if (FARMX && !session.paused) {
-      const canRide = session.live && !BARNX?.aboard && !BOATX?.aboard;   // not while it drives something else
+      const canRide = session.live && !BARNX?.aboard && !afloat();   // not while it drives something else
       TRAFFIC.tick(dt);
       if (session.live) TRAFFIC.report('elk', elk.x, elk.z, elk.h, BARNX?.aboard ? Math.abs(BARNX.tractor.v) : elk.sp || 0, BARNX?.aboard ? 'urban' : 'elk');
       if (BARNX && !BARNX.aboard) TRAFFIC.report('urban', BARNX.tractor.x, BARNX.tractor.z, BARNX.tractor.h, 0, 'urban');
@@ -2595,7 +2615,7 @@
     if (BOATX && !session.paused) {
       BOATX.update(dt);
       BOATFETCHX?.update(dt, elk, NET.online);
-      if (session.live && !BOATX.aboard && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
+      if (session.live && !afloat() && !(BARNX && BARNX.aboard) && BOATX.tryBoard(elk)) {
         markDone('boat'); MPSYNC.claimBoat();
         say(BOATX.state.passenger ? 'Du åker med i Titanic! Hoppa för att kliva ur.' : 'Ombord på Titanic! ' + how(
           'W/S ror, A/D styr, håll Shift för elmotorn. Hoppa för att kliva ur.',
@@ -2603,13 +2623,25 @@
           'Ro och styr med vänster spak, håll R2 för elmotorn. Hoppa med A för att kliva ur.'), 4500);
       }
     }
-    const on = BARNX?.aboard ? 'tractor' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
+    if (RYDSX && !session.paused) {
+      RYDSX.update(dt, elk, NET.online ? NET.others : null);
+      if (session.live && !afloat() && !BARNX?.aboard && RYDSX.tryBoard(elk)) {
+        markDone('ryds'); camera.face(RYDSX.state.h);
+        say('Ombord på Ryds 460! Här inne är det för grunt för motorn, så ro ut 50 meter från land först. ' + how(
+          'W/S ror, A/D styr. Hoppa för att kliva ur.',
+          'Dra till vänster för att ro och styra. Tryck Hoppa för att kliva ur.',
+          'Ro och styr med vänster spak. Hoppa med A för att kliva ur.'), 5500);
+      }
+    }
+    const rope = !!RYDSX?.aboard && !RYDSX.state.engine;
+    if (bashBtn.dataset.rope !== String(rope)) { bashBtn.dataset.rope = rope; bashBtn.textContent = rope ? 'Starta' : 'Stånga'; }
+    const on = BARNX?.aboard ? 'tractor' : RYDSX?.aboard ? 'ryds' : !BOATX?.aboard ? 'walk' : BOATX.state.passenger ? 'passenger' : 'boat';
     if (keysBar.dataset.on !== on) keysBar.dataset.on = on;
     document.body.classList.toggle('picking', !!SVX?.active);   // Esc ends the contest, and "Att göra" waits until after it
     if (BARNX && !session.paused) {
       const { keys, open } = BARNX.state;
       const wasAboard = BARNX.aboard;
-      BARNX.update(dt, elk, session.live && !BOATX?.aboard);
+      BARNX.update(dt, elk, session.live && !afloat());
       FETCHX?.update(dt, elk, NET.online);
       if (!wasAboard && BARNX.aboard) camera.face(BARNX.tractor.h);
       if (session.live && BARNX.aboard) { markDone('tractor'); MPSYNC.claimTractor(); }
@@ -2618,6 +2650,7 @@
     }
     if (NIGHTX && session.playing) NIGHTX.update(dt, elk, worldSeconds);
     if (FERRYRUN && !session.paused) FERRYRUN.update(dt, elk, session.live, worldSeconds);
+    if (FERRYRUN && RYDSX && !RYDSX.state.remote) FERRYRUN.shove(RYDSX.state);
     if (FERRYRUN && BOATX && (BOATX.aboard || !NET.online)) FERRYRUN.shove(BOATX.state);
     if (TANNX && session.playing) TANNX.update(dt, elk, say, AUDIO);
     if (FAMX && !session.paused) FAMX.update(dt, elk, session.live);
@@ -2625,7 +2658,7 @@
     activities.update(dt);
     if (session.playing) {
       if (BARNX && BARNX.aboard) tractorMove(dt);
-      else if (BOATX && BOATX.aboard) boatMove(dt); else move(dt);
+      else if (afloat()) boatMove(dt); else move(dt);
       if (!session.ended && onFoot()) SAVE.recordSafeSpot(elk);
       runT += dt;
       const sc = Math.floor(runT);
@@ -2707,6 +2740,7 @@
       if (TANNX) TANNX.draw(casters, true, models.kanelbulle);
       if (FARMX) FARMX.draw(casters, true);
       if (BOATX) BOATX.draw(casters, true);
+      if (RYDSX) RYDSX.draw(casters, true);
       drawMoored(casters);
       if (BARNX) BARNX.draw(casters, true);
       if (NIGHTX) NIGHTX.draw(casters, true);
@@ -2776,6 +2810,7 @@
     if (BAYX) BAYX.draw(eye, false);
     if (FARMX) FARMX.draw(eye, false);
     if (BOATX) BOATX.draw(eye, false);
+    if (RYDSX) RYDSX.draw(eye, false);
     drawMoored(eye);
     if (BARNX) BARNX.draw(eye, false, insideHouse && eye);
     ENG.setSeeThrough(insideHouse && eye);
@@ -2896,6 +2931,7 @@
     if (film && FILM.sky) ENG.setPhotoSky(FILM.sky, film.skyTurn);
     ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
     if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
+    if (RYDSX) RYDSX.drawWake();
     ENG.setBlend(false, false, true);
     if (ENG.xmas) drawSnow(eye);
     ENG.flushGlow();
@@ -2991,6 +3027,7 @@
       worldClock(seconds) { TEST.worldSeconds = seconds; },
       ferry: () => FERRYRUN && ({ ...FERRYRUN.st }),
       boat: () => BOATX && ({ ...BOATX.getSyncState(), aboard: BOATX.aboard, passenger: BOATX.state.passenger }),
+      ryds: () => RYDSX && (({ x, z, h, v, aboard, engine, pulls, land, tied, remote }) => ({ x, z, h, v, aboard, engine, pulls, land, tied, remote }))(RYDSX.state),
       barn: () => BARNX?.getSyncState(),
       // Urban gets on his bike at once (bike: true), or: where his hands, seat and feet were when he was last drawn on it
       urbanBike(bike) {

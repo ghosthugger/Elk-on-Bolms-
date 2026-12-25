@@ -402,30 +402,7 @@ const RACE = (() => {
     const st = { active: false, ducks: 0, gate: 0, started: false, t0: 0, time: 0, finished: false, count: 0, onExit: null, sayCd: 0, spray: 0, best: 0 };
     try { st.best = +localStorage.getItem('elk_coronet_best') || 0; } catch (e) {}   // the browser may refuse to store anything
     let cam = null;
-    const wake = [];
-    const WAKE_MAX = 70 * 3 * 6;
-    const wakeMs = ENG.dynMesh(WAKE_MAX), wakeBuf = new Float32Array(WAKE_MAX * 11);
-    // three foam bands: two spreading arms of the V and the churned water straight behind the drives
-    function wakeMesh() {
-      let n = 0;
-      const put = (p, c) => { const o = n * 11; wakeBuf[o] = p[0]; wakeBuf[o + 1] = 0.04; wakeBuf[o + 2] = p[1]; wakeBuf[o + 3] = 0; wakeBuf[o + 4] = 1; wakeBuf[o + 5] = 0; wakeBuf[o + 6] = c; wakeBuf[o + 7] = c; wakeBuf[o + 8] = c; wakeBuf[o + 9] = 0; wakeBuf[o + 10] = 0; n++; };
-      const band = (k0, k1, off, wid) => {
-        for (let i = 0; i < wake.length - 1; i++) {
-          const a = wake[i], c = wake[i + 1];
-          if (a.v < 1 && c.v < 1) continue;
-          const pa = (w, side) => { const r = [Math.cos(w.h), -Math.sin(w.h)], spread = off(w), half = wid(w); return [[w.x + r[0] * (spread - half), w.z + r[1] * (spread - half)], [w.x + r[0] * (spread + half), w.z + r[1] * (spread + half)]]; };
-          const [a0, a1] = pa(a), [c0, c1] = pa(c);
-          const fa = Math.max(0, 1 - a.t / 7) * Math.min(1, a.v / 6), fc = Math.max(0, 1 - c.t / 7) * Math.min(1, c.v / 6);
-          const ca = 0.75 + 0.25 * fa, cc = 0.75 + 0.25 * fc;
-          if (fa <= 0.01 && fc <= 0.01) continue;
-          if (n + 6 > WAKE_MAX) return;
-          put(a0, ca); put(c0, cc); put(c1, cc); put(a0, ca); put(c1, cc); put(a1, ca);
-        }
-      };
-      for (const s of [-1, 1]) band(0, 0, w => s * (1.3 + w.t * Math.min(1, w.v / 8) * 2.4), w => 0.35 + w.t * 0.25);
-      band(0, 0, () => 0, w => 0.8 + w.t * 0.35 * Math.min(1, w.v / 8));
-      ENG.updateMesh(wakeMs, wakeBuf, n);
-    }
+    const wake = WAKE.create(ENG);
 
     // ---------- HUD (DOM) ----------
     const hud = document.createElement('div');
@@ -538,7 +515,7 @@ body.race-over #msg{display:none} /* nothing covers the time at the finish */
       b.x = g0[0] - d[0] * 70; b.z = g0[1] - d[1] * 70; b.h = Math.atan2(d[0], d[1]);
       Object.assign(b, { v: 0, vs: 0, yr: 0, thrL: 0, thrR: 0, rpmL: 0, rpmR: 0, wheel: 0, hitCd: 0 });
       Object.assign(st, { gate: 0, started: false, time: 0, finished: false, count: 3 });
-      wake.length = 0; st.ducks = 0; resetFlocks();
+      wake.clear(); st.ducks = 0; resetFlocks();
       $('rh-panel').style.display = 'none';
       document.body.classList.remove('race-over');
       cam = null;
@@ -737,15 +714,13 @@ body.race-over #msg{display:none} /* nothing covers the time at the finish */
       st.spray -= dt;
       if (st.spray <= 0) {
         st.spray = 0.12;
-        if (wake.length && Math.hypot(wake[0].x - b.x, wake[0].z - b.z) > 30) wake.length = 0;
-        wake.unshift({ x: b.x - Math.sin(b.h) * 4.7, z: b.z - Math.cos(b.h) * 4.7, h: b.h, v: Math.max(0, Math.abs(b.v)), t: 0 });
-        if (wake.length > 70) wake.pop();
+        wake.add(b.x - Math.sin(b.h) * 4.7, b.z - Math.cos(b.h) * 4.7, b.h, b.v);
         if (b.v > 8) {
           const f = [Math.sin(b.h), Math.cos(b.h)], r = [Math.cos(b.h), -Math.sin(b.h)];
           for (const s of [-1, 1]) ENG.particles.burst(b.x + f[0] * 2.8 + r[0] * s * 1.7, 0.15, b.z + f[1] * 2.8 + r[1] * s * 1.7, 2, [0.95, 0.97, 1], 2.2, 0.14, 0.5, 9);
         }
       }
-      for (const w of wake) w.t += dt;
+      wake.age(dt);
     }
 
     // ---------- NPC boats ----------
@@ -888,10 +863,7 @@ body.race-over #msg{display:none} /* nothing covers the time at the finish */
       ENG.particles.draw();
       ENG.setBlend(true, false, false);
       ENG.draw(waterMesh, M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100), 2);
-      wakeMesh();
-      ENG.setCull(false);
-      ENG.draw(wakeMs, M4.id(), 5, 0.3);
-      ENG.setCull(true);
+      wake.draw();
       ENG.setBlend(false, false, true);
       if (ENG.xmas && window.__drawSnow) window.__drawSnow(eye);
       ENG.flushGlow();

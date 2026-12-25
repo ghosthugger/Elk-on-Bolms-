@@ -90,8 +90,8 @@ body.br-hide :is(#warn-stack,#siren-edge,#vignette){visibility:hidden!important}
 /* Desktop keybind bar & Mobile touch controls */
 #keys-bar{position:fixed;left:50%;bottom:14px;width:max-content;transform:translateX(-50%);background:#0f1713bf;border:1px solid #ffffff2e;border-radius:10px;padding:6px 14px;font-size:12.5px;color:#e6eee8;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;align-items:center;pointer-events:none;z-index:9;max-width:calc(100vw - 24px);backdrop-filter:blur(4px)}
 #keys-bar b{color:#ffd65a}
-/* data-on: what the elk is on (walk, tractor, boat, passenger); only the keys for that are shown */
-#keys-bar:not([data-on=walk]) .walk,#keys-bar:not([data-on=tractor]) .tractor,
+/* data-on: what the elk is on (walk, tractor, boat, ryds, passenger); only the keys for that are shown */
+#keys-bar:not([data-on=walk]) .walk,#keys-bar:not([data-on=tractor]) .tractor,#keys-bar:not([data-on=ryds]) .ryds,
 body.picking .guide,body:not(.picking) .picking,body.picking :is(#guide-btn,#guide-pause-btn),#keys-bar:not([data-on=boat]) .boat:not(.passenger),#keys-bar:not([data-on=boat]):not([data-on=passenger]) .passenger{display:none}
 #touch-ui{display:none}
 #mp-pill{align-self:flex-start;border:1px solid #ffffff55;cursor:pointer;pointer-events:auto;padding:7px 10px;border-radius:10px;background:#141e18de;color:white;font:700 13px system-ui}
@@ -348,7 +348,7 @@ body.film-night #c{filter:brightness(1.6)}
     <div class="bar-wrap" title="Hälsa"><div class="bar-fill" id="hp-bar"></div></div>
     <div class="stam-row"><div class="bar-wrap" title="Ork"><div class="bar-fill" id="stam-bar"></div></div><span id="gait">Vila</span></div>
   </div>
-  <button id="guide-btn" aria-controls="guide-panel" aria-expanded="false">Att göra · 0/12</button>
+  <button id="guide-btn" aria-controls="guide-panel" aria-expanded="false">Att göra · 0/13</button>
   <button id="guide-wp" hidden title="Sluta följa"></button>
   <button id="mp-pill" type="button" style="display:none" aria-controls="mp-players" aria-expanded="false" title="Vilka är på Bolmsö? (P)"></button>
   <div class="mp-controls" id="mp-controls">
@@ -404,6 +404,10 @@ body.film-night #c{filter:brightness(1.6)}
   <span class="boat"><b>W/S</b> Ro</span>
   <span class="boat"><b>A/D</b> Styr</span>
   <span class="boat"><b>Shift</b> Elmotor</span>
+  <span class="ryds"><b>W/S</b> Ro / gasa</span>
+  <span class="ryds"><b>A/D</b> Styr</span>
+  <span class="ryds"><b>Klick / F</b> Dra i startsnöret</span>
+  <span class="ryds"><b>Mellanslag</b> Kliv ur</span>
   <span class="boat passenger"><b>Mellanslag</b> Kliv ur</span>
   <span><b>Q</b> Böla</span>
   <span><b>M</b> Karta</span>

@@ -16,7 +16,7 @@ const SAVE = (() => {
     '3102.9:-4330.3', '-239:3803.3', '5069.1:6096.6',
   ]);
   const START = { x: -5, z: 9.5, h: Math.PI * 0.55 };
-  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'tractor', 'ferry', 'casino', 'wagon', 'sanctuary']);
+  const ACTIVITIES = new Set(['race', 'mtb', 'skipbo', 'svamp', 'birds', 'boat', 'ryds', 'tractor', 'ferry', 'casino', 'wagon', 'sanctuary']);
   const nameKey = name => String(name || '').trim().toLowerCase().slice(0, 16) || '__anon__';
   const storageKey = name => (opts.isTest ? 'elkTestSave:' : 'elkSave:') + nameKey(name);
   const testWrites = new Map();
@@ -35,7 +35,7 @@ const SAVE = (() => {
     if (Array.isArray(list) || list instanceof Set) {
       for (const id of list) if (ACTIVITIES.has(id)) ids.add(id);
     }
-    return [...ids].sort().slice(0, 12);
+    return [...ids].sort().slice(0, ACTIVITIES.size);
   }
   function validPosition(p) {
     return p && Number.isFinite(p.x) && Math.abs(p.x) <= 20000 && Number.isFinite(p.z) && Math.abs(p.z) <= 20000;

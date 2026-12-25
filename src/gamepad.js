@@ -202,6 +202,7 @@ function createGamepad(ctx) {
     picking: [['Vänster spak', 'Spring'], ['Stå still', 'Plocka'], ['R2', 'Galopp'], ['Höger spak', 'Titta'], ['Visa', 'Karta'], ['Meny', 'Avsluta tävlingen']],
     tractor: [['Vänster spak', 'Kör och styr'], ['R2', 'Full gas'], ['L2', 'Backa'], ['A', 'Kliv av'], ['Visa', 'Karta'], ['Meny', 'Paus']],
     boat: [['Vänster spak', 'Ro och styr'], ['R2', 'Elmotor'], ['L2', 'Backa'], ['A', 'Kliv ur'], ['Visa', 'Karta'], ['Meny', 'Paus']],
+    ryds: [['Vänster spak', 'Ro, gasa och styr'], ['X', 'Dra i startsnöret'], ['R2', 'Gasa'], ['L2', 'Backa'], ['A', 'Kliv ur'], ['Visa', 'Karta'], ['Meny', 'Paus']],
     passenger: [['Höger spak', 'Titta'], ['A', 'Kliv ur'], ['Visa', 'Karta'], ['Meny', 'Paus']],
     map: [['Spak', 'Flytta kartan'], ['R2 / L2', 'Zooma'], ['A', 'Visa platsen i mitten'], ['X', 'Till älgen'], ['B', 'Stäng']],
     race: [['Vänster spak', 'Ratt'], ['R2 / L2', 'Gasreglagen fram och bak'], ['+ L1 / R1', 'Bara babord / styrbord'], ['X', 'Neutral'], LEAVE],

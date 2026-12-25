@@ -291,6 +291,16 @@ These came from options the owner was offered for getting around faster without 
 - **The elk can get into the boat** and either **row** it or **drive it with the electric motor**, and go anywhere on the water. Land, stones, jetties and the Coronet stop it, and it glides past its mooring pole.
 - It has **no real function in the game**. It is just for fun.
 
+### The Ryds 460
+- The white boat moored in front of the start house (at a small orange buoy) is a **Ryds 460**: an open white plastic boat, 4.55 x 1.75 m, with a black rubber strake, moulded benches, two oars and a red petrol tank. On the stern sits a black **15 hp Mercury** steered with a tiller.
+- **The elk can take it** anywhere on the lake. Getting in and out works as with Titanic, and the same things stop it: land, stones, jetties and other boats.
+- **Row out first:** close to the shore it is too shallow for the motor, which is then tilted up. The elk rows until it is **about 50 metres from land**. A message says when it is deep enough, and pulling the rope too early tells how far is left.
+- **The starting rope:** the ram button (click / F, **Starta** on a phone, X on a gamepad) pulls the rope. The elk turns round and yanks it with its mouth. A cold motor starts on the **third pull**, a warm one on the first.
+- **20 knots:** with the motor running the boat does 20 knots. It lifts its bow, planes, leans into the turns and leaves a wake.
+- Closer than 25 metres to land the motor stops and is tilted up again, and the elk rows the last bit.
+- Left near its buoy it ties up again. Left somewhere else for **an hour**, Gösta has taken it home the next time the elk is away from it.
+- Online, everyone sees who drives it, and nobody can climb into it while it is being driven. It takes no passengers.
+
 ## 6. Map (radar)
 
 - A minimap in the corner. It can be **enlarged**.
@@ -298,7 +308,7 @@ These came from options the owner was offered for getting around faster without 
 
 ### Att göra på Bolmsö
 
-Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, four rides, eating 25 apples and shaking off the police at a skeppssättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
+Open **Att göra** on the HUD or in Pause, or press **G**. Closed without a choice, it leads back to the pause menu if it was opened there. The guide lists six minigames, five rides, eating 25 apples and shaking off the police at a skeppssättning. It shows distance, compass direction, progress, tips from the family and who is there online. Family members sometimes suggest an unfinished activity. The button glows until you open the guide. Near a door, boat, ferry landing or mushroom basket, a short hint explains what to do.
 
 **Följ** tracks one destination. **Visa på kartan** also centres the big map there. Tap a landmark or its name for details and choose **Visa väg** to follow it. Tap empty map space to close the map. A ring marks the destination and an arrow points towards it when it is off the minimap. Tap the destination chip to cancel. Reaching a fixed destination or completing its activity clears the route.
 
@@ -341,7 +351,7 @@ The intent of Erik's PRs #1–#3, which build on the above. The world size in PR
 
 ### Controls and camera (PR #1)
 - On desktop the pointer is locked for mouse look. Esc releases the cursor and pauses (in a minigame Esc leaves the minigame instead).
-- The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor, rowing Titanic or picking kantareller (there Esc ends the contest, and "Att göra" is hidden until it is over). On a phone the messages explain the touch controls instead.
+- The key bar at the bottom shows the keys for what the elk is doing: walking, driving the tractor, rowing Titanic, driving the Ryds 460 or picking kantareller (there Esc ends the contest, and "Att göra" is hidden until it is over). On a phone the messages explain the touch controls instead.
 - **Spela igen** always starts a new run straight away, without reloading the page.
 - Full phone touch controls: joystick, look-drag, and buttons for ram, bellow/call, jump, zoom and pause.
 - The minimap and the big map write place names sharply at every zoom. Names, landmark labels and the arrows at the edge never cover each other, the icon of a place or the elk's own arrow, and villages come before small names. On a phone held sideways, and in a low window, the big map lies down beside the counters and below the stars, and the key bar stays in view. The game goes on behind the map, so warnings and messages are shown on top of it.

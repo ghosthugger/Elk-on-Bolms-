@@ -139,7 +139,7 @@ function createElkRenderer({ ENG, M4, SKIN, model, gfxMobile, player, isDriving,
     const bob = gallop ? Math.abs(Math.sin(elk.ph)) * 0.13 : Math.sin(elk.ph * 2) * 0.03 * a;
     const ramLunge = elk.ramT > 0 ? Math.sin((elk.ramT / 0.36) * Math.PI) : 0;
     const pitch = (gallop ? Math.sin(elk.ph) * 0.05 : 0) + ramLunge * 0.12;
-    return M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
+    return M4.ch(M4.T(elk.x, elk.y + bob, elk.z), M4.RY(elk.h + (elk.turn || 0)), M4.RX(pitch), M4.S(ELK_S, ELK_S, ELK_S));
   }
 
   // ---------- Christmas mode: the elk becomes an illuminated gold-wire sculpture covered in warm-white LEDs ----------

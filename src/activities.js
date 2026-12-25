@@ -34,7 +34,7 @@ function createActivityTimers() {
 // Features own their UI, timers and silent reset. The registry owns entry priority,
 // door rearming, and the distinction between leaving normally and ending a run.
 function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
-  session, choices, elk, boat, barn, family, terrace, houseDoor, atHouseDoor, coronet,
+  session, choices, elk, afloat = () => false, boat, ryds, barn, family, terrace, houseDoor, atHouseDoor, coronet,
   say, clearKeys, askStart, boardBike, chatOpen, keys }) {
   const timers = createActivityTimers();
   let knocking = false, houseArmed = true, raceArmed = true, birdsArmed = true, birdsHint = true;
@@ -61,7 +61,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
     scene('mtb', mtb, approachBike),
     {
       id: 'svamp', game: mushrooms, inWorld: true, mouseLook: true,
-      update(dt, canEnter) { mushrooms.update(dt, elk, canEnter && !boat?.aboard); },
+      update(dt, canEnter) { mushrooms.update(dt, elk, canEnter && !afloat()); },
     },
     {
       id: 'birds', game: birds, approach: approachBirds,
@@ -74,7 +74,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
   ].filter(entry => entry.game);
 
   function current() { return entries.find(entry => entry.game.active); }
-  function onLand() { return !boat?.aboard && !elk.swim; }
+  function onLand() { return !afloat() && !elk.swim; }
   function available() {
     return session.playing && !barn?.aboard && !chatOpen() && !knocking && !choices.asking && !mtb?.inviteOpen && !mushrooms?.resultOpen &&
       !entries.some(({ game }) => game.active || game.starting);
@@ -96,7 +96,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
     if (d > 9) raceArmed = true;
     if (!raceArmed || d >= 7.5) return;
     raceArmed = false;
-    const inRow = boat?.aboard;
+    const inRow = afloat();
     askStart({ title: 'Coronet 32 "Cheri"', text: 'Kliv ombord och kör race med Coronet:en runt öarna i Stockholms skärgård?', yes: 'Ja, kasta loss!', no: 'Inte nu', onYes: () => {
       say('Du kliver ombord på Coronet "Cheri"… nu kastar vi loss mot Stockholms skärgård!', 2500);
       race.start(() => {
@@ -108,7 +108,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
     } });
   }
   function approachBike() {
-    if (boat?.aboard) return;
+    if (afloat()) return;
     const car = family.oskarWaiting();
     if (!car) return;
     const d = Math.hypot(elk.x - car.x, elk.z - car.z);
@@ -146,6 +146,7 @@ function createActivities({ casino, skipbo, birds, room, mtb, race, mushrooms,
       case 'birds': return birdsArmed;
       case 'svamp': return !!mushrooms?.armed;
       case 'boat': return !!boat?.state.armed;
+      case 'ryds': return !!ryds?.ready();
       default: return true;
     }
   }
