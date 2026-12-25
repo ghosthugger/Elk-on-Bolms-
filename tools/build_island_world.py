@@ -1590,7 +1590,7 @@ data = {
     "stoneWalls": STONE_WALLS,
     "hpatch": HPATCH,
     "boatPole": BAY["boatPole"],
-    "bay": {k: BAY[k] for k in ("piers", "decks", "sand", "slabs", "reeds", "reef", "reefField", "boats", "hedge", "flagpole")}
+    "bay": {k: BAY[k] for k in ("piers", "decks", "sand", "slabs", "reeds", "reef", "reefField", "boats", "ryds", "hedge", "flagpole")}
            | {"bathers": dict(BAY["bathers"], road=BAY["beachRoad"]["p"])},
     "urban": URBAN,
     "barnTractor": BARN_T,

@@ -362,3 +362,35 @@ test('a muted player is silent: neither their chat nor their race wins show, unt
     assert.deepEqual(g.errors, []);
   } finally { await g.close(); }
 });
+
+test('the Ryds 460: the others see who drives it, and it stays where it was left', async () => {
+  const relay = island();
+  const a = await join(relay, 'Alice'), b = await join(relay, 'Bob');
+  try {
+    const home = await a.call('ryds');
+    await a.call('teleport', home.x, home.z);
+    await a.step(3);
+    assert.ok((await a.call('ryds')).aboard);
+    await b.call('teleport', home.x + 14, home.z);
+    await a.page.evaluate(() => Object.assign(__ryds.state, { x: -110, z: 0, v: 0 }));
+    for (let i = 0; i < 4; i++) { await sendFrame(a); await b.page.waitForTimeout(150); await b.step(10); }
+    const mine = await a.call('ryds'), seen = await b.call('ryds');
+    assert.ok(seen.remote, 'Bob sees that someone has it');
+    assert.ok(distance(mine, seen) < 0.5, `${distance(mine, seen)} m apart`);
+    const st = (await b.call('mp')).others[0].st;
+    assert.ok(st.ryds && !st.boat && !st.wagon);
+    await b.press('KeyP');
+    assert.match(await b.page.textContent('#mp-players'), /Alice.*Kör Ryds 460/);
+    await b.press('KeyP');
+    await b.call('teleport', seen.x + 1, seen.z);
+    await b.step(3);
+    assert.equal((await b.call('ryds')).aboard, false, 'a second elk cannot take it');
+    await b.call('teleport', home.x + 14, home.z);
+    await a.press('Space');
+    for (let i = 0; i < 4; i++) { await sendFrame(a); await b.page.waitForTimeout(150); await b.step(10); }
+    const left = await b.call('ryds');
+    assert.equal(left.remote, null);
+    assert.ok(distance(mine, left) < 1, 'it lies where Alice left it');
+    assert.deepEqual([...a.errors, ...b.errors], []);
+  } finally { await a.close(); await b.close(); }
+});

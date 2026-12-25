@@ -8,6 +8,7 @@ const GUIDE = (() => {
     ['birds', 'Fågelskådning med Urban', 'Gå upp på altanen vid huset nere vid sjön och in genom altandörren.'],
     ['casino', 'Ladcasinot', 'Gå in genom dörren mot vägen på Urbans långlada uppe på Hjärtstorp.'],
     ['boat', 'Titanic, lilla gula ekan', 'Vada ut till ekan vid pålen strax utanför stranden nedanför huset.'],
+    ['ryds', 'Ryds 460 med 15 hästar', 'Vada ut till den vita plastbåten framför huset. Ro ut 50 meter, dra igång motorn och kör i 20 knop.'],
     ['tractor', 'Urbans grå traktor', 'Leta upp Urban för ladnycklarna och lås upp norra ladporten på Hjärtstorp.'],
     ['wagon', 'Lifta med hövagn', 'Hoppa upp bak på en bondes hövagn längs stora vägen.'],
     ['ferry', 'Färjan Bolmsöleden', 'Gå ombord på gula bilfärjan i nordväst för att åka över till Sunnaryd.'],
@@ -20,6 +21,7 @@ const GUIDE = (() => {
     skipbo: 'Åsas och Oskars veranda — Gå in för Skip-Bo',
     casino: 'Dörren mot vägen — Gå in i Ladcasinot',
     boat: 'Titanic, lilla gula ekan — Vada ut för att kliva i',
+    ryds: 'Ryds 460 — Vada ut till den vita båten för att kliva i',
     svamp: 'Svampkorgen vid Haganäs — Plocka kantareller med Lisa och Åsa',
     race: 'Coronet 32:an Cheri — Simma ut för Coronetracet',
     ferry: 'Färjeläget Bolmsöleden — Gå ut på bildäcket till Sunnaryd',
@@ -85,7 +87,7 @@ const GUIDE = (() => {
     oskar = ctx.family.people.find(p => p.name === 'Oskar');
     meet = point(ctx.family.meetSpot);
     points = { race: ctx.coronet, skipbo: ctx.porch, svamp: ctx.basket, birds: point(ctx.terrace),
-      boat: ctx.boat.state, casino: ctx.barn.casinoDoor, tractor: ctx.barn.door, ferry: point(ctx.ferry.F.a) };
+      boat: ctx.boat.state, ryds: ctx.ryds.state, casino: ctx.barn.casinoDoor, tractor: ctx.barn.door, ferry: point(ctx.ferry.F.a) };
     // hints belong where the elk waits: out on the pier, not in the middle of the ferry
     hints = { ...points, ferry: point(ctx.ferry.F.waitA), ferryBack: point(ctx.ferry.F.waitB) };
     for (const { id, title, description } of items) {
@@ -268,7 +270,7 @@ const GUIDE = (() => {
     if (big) {
       // In the two crowded yards, give the focused destination first choice of label space.
       const focus = mapTip?.id || waypoint || (ctx.family.oskarTripOn() ? 'mtb' : null);
-      const labels = { boat: 'Titanic', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
+      const labels = { boat: 'Titanic', ryds: 'Ryds 460', tractor: 'Traktorn', ferry: 'Färjeläget', mtb: 'Oskar',
         casino: 'Ladcasinot', skipbo: 'Åsa & Oskar', birds: 'Fågelrummet' };
       const round = mapLabels || MAP_LABELS.open(W, H, k);
       const visible = [];

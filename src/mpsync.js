@@ -3,7 +3,7 @@
 const MPSYNC = (() => {
   const activities = new Map([
     ['race', 'Kör Coronetracet'], ['mtb', 'Cyklar i Värnamo'], ['skipbo', 'Spelar Skip-Bo'],
-    ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I Titanic'],
+    ['svamp', 'Plockar kantareller'], ['birds', 'Fågelskådning'], ['boat', 'I Titanic'], ['ryds', 'Kör Ryds 460'],
     ['tractor', 'Kör traktorn'], ['ferry', 'På färjan'], ['casino', 'På Ladcasinot']
   ]);
   const messages = new Map([
@@ -15,7 +15,7 @@ const MPSYNC = (() => {
   ]);
   let elk, boat, barn, say, chat, shared = false;
   let remoteBoat, remoteBarn, drivingBoat = false, drivingTractor = false, lastMotion = 0;
-  let myActivity = '', wasPlaying = false;
+  let myActivity = '', wasPlaying = false, inRyds = false;
   const smashed = new Map();
 
   // A leg starts with the wait at the landing, then accelerates, cruises and brakes.
@@ -134,12 +134,13 @@ const MPSYNC = (() => {
   function onPropSmash(id, x, z) {
     if (shared && NET.world('smash', { id, x, z })) smashed.set(id, Date.now());
   }
-  function tick(dt, playing, activity, away, wagon) {
+  function tick(dt, playing, activity, away, wagon, ryds) {
     const now = performance.now();
     if (playing && wasPlaying && myActivity && activity !== myActivity) SAVE.requestSave('activity');
     wasPlaying = playing;
     myActivity = playing ? activity : '';
     NET.setActivity(myActivity);
+    inRyds = !!ryds;
     if (remoteBoat && !drivingBoat) boat.applyRemote(remoteBoat, dt);
     if (remoteBarn && !drivingTractor) barn.applyRemote(remoteBarn, dt);
     if (playing) {
@@ -154,7 +155,7 @@ const MPSYNC = (() => {
     if (NET.online) {
       NET.send(elk, (elk.swim ? NET.F_SWIM : 0) | (elk.wasAirborne ? NET.F_AIR : 0) |
         (barn?.aboard ? NET.F_DRIVE | NET.F_SEAT : 0) | (away ? NET.F_AWAY : 0) |
-        (boat?.aboard ? NET.F_BOAT : 0) | (elk.fikaT > 0 ? NET.F_FIKA : 0) | (wagon ? NET.F_WAGON : 0));
+        (boat?.aboard ? NET.F_BOAT : 0) | (elk.fikaT > 0 ? NET.F_FIKA : 0) | (wagon ? NET.F_WAGON : 0) | (ryds ? NET.F_BOAT | NET.F_WAGON : 0));
       if (away) NET.placeTags(null, null, 0, 0, true);
     }
     NET.update(dt);
@@ -207,7 +208,7 @@ const MPSYNC = (() => {
   function playersByActivity() {
     const groups = new Map();
     if (NET.online) for (const [id, o] of NET.others) {
-      const act = o.st?.wagon ? 'wagon' : o.act;
+      const act = o.st?.wagon ? 'wagon' : o.st?.ryds ? 'ryds' : o.act;
       if (!act || NET.isPlayerMuted(id)) continue;
       if (!groups.has(act)) groups.set(act, []);
       groups.get(act).push(o.name);
@@ -215,7 +216,7 @@ const MPSYNC = (() => {
     return groups;
   }
   function travel(o) {
-    return activities.get(o.st?.boat ? 'boat' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
+    return activities.get(o.st?.boat ? 'boat' : o.st?.ryds ? 'ryds' : o.st?.drivePose ? 'tractor' : o.act === 'ferry' ? 'ferry' : '') || '';
   }
   function refresh() {
     function row(id, name, act, st, self) {
@@ -246,8 +247,8 @@ const MPSYNC = (() => {
       r.mute.textContent = NET.isPlayerMuted(id) ? 'Avtysta' : 'Tysta';
     }
     for (const [id, r] of rows) if (id !== NET.me && !NET.others.has(id)) { r.box.remove(); rows.delete(id); }
-    row(NET.me, SAVE.getState().name, myActivity, elk, true);
-    for (const [id, o] of NET.others) row(id, o.name, o.act, o.st, false);
+    row(NET.me, SAVE.getState().name, inRyds ? 'ryds' : myActivity, elk, true);
+    for (const [id, o] of NET.others) row(id, o.name, o.st?.ryds ? 'ryds' : o.act, o.st, false);
   }
   function closePlayers() {
     panel.hidden = true;

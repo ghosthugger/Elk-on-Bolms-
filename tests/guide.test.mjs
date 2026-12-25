@@ -24,8 +24,8 @@ for (const phone of [false, true]) test((phone ? 'phone' : 'desktop') + ': famil
     assert.equal((await guide()).tips.svamp, 'Lisa');
     assert.ok(await p.isVisible('#guide-btn.news'));
     await tap('#guide-btn');
-    assert.equal((await guide()).count, 12);
-    assert.equal(await p.locator('#guide-panel article').count(), 12);
+    assert.equal((await guide()).count, 13);
+    assert.equal(await p.locator('#guide-panel article').count(), 13);
     assert.match(await p.textContent('[data-id="svamp"]'), /Tips från Lisa/);
     assert.equal(await p.isVisible('#guide-btn.news'), false);
     assert.ok(await p.locator('#guide-panel').evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -109,7 +109,7 @@ for (const phone of [false, true]) test((phone ? 'phone' : 'desktop') + ': famil
     await g.press('KeyG');
     assert.match(await p.textContent('[data-id="boat"]'), /Klart ✓/);
     assert.match(await p.textContent('[data-id="casino"]'), /Klart ✓/);
-    assert.equal(await p.textContent('#guide-count'), '2/12');
+    assert.equal(await p.textContent('#guide-count'), '2/13');
     await g.press('Escape');
     // Decline Oskar so canInvite() is false, then greet Åsa (regression: tips[a.name] is an object, not an array)
     const fam = await g.call('family');

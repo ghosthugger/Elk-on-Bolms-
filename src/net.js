@@ -300,11 +300,13 @@ const NET = (() => {
         s = { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u),
           h: lerpAng(a.h, b.h, pose), sp: lerp(a.sp, b.sp, pose), ph: lerp(a.ph, b.ph, u), f: b.f };
       }
+      // the server passes on eight flags and all are taken: in a boat and on a wagon at once means driving the Ryds 460
+      const ryds = (s.f & (F_BOAT | F_WAGON)) === (F_BOAT | F_WAGON);
       // the shape poseElk() and the elk drawing read
       o.st = {
         x: s.x, y: s.y, z: s.z, h: s.h, sp: s.sp, ph: s.ph,
         swim: !!(s.f & F_SWIM), wasAirborne: !!(s.f & F_AIR), drivePose: (s.f & F_DRIVE) ? { wheel: 0 } : null,
-        boat: !!(s.f & F_BOAT), fika: !!(s.f & F_FIKA), wagon: !!(s.f & F_WAGON),
+        boat: !ryds && !!(s.f & F_BOAT), fika: !!(s.f & F_FIKA), wagon: !ryds && !!(s.f & F_WAGON), ryds,
         seat: !!(s.f & F_SEAT), away: !!(s.f & F_AWAY), idle: s.sp < 0.05 ? 5 : 0, ramT: o.ramT,
       };
     }
