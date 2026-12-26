@@ -208,6 +208,7 @@ The people living around the start, as the owner described them. Their exact act
 - **The elk and the people** should look realistic too, not blocky: search the internet for better (free, properly licensed) models.
 - **Free assets** (textures and similar) are fetched by a GitHub Actions script. The owner asked for this script.
 - A **graphics setting** that phones can turn down.
+- **Ultra graphics** for computers with a graphics card, chosen on the start screen. It is a low evening sun with long shadows, a lake that mirrors the shore, the boats and the sky, mist with sunbeams, trees with real leaves and needles, and thick grass that the elk wades through. It is the same game: every tree stands where it stands in the other graphics. It draws less by itself when the computer can't keep up, and goes back to Realistic if even that is too much. Phones are not offered it and don't get slower because of it. The intro film and the minigames look the same as in Realistic.
 - **Language:** all text in the game is in **Swedish**: messages, menus, buttons, the HUD, the minigames and everything people say.
 
 ### Minigame: picking kantareller at Haganäs

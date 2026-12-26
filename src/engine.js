@@ -352,7 +352,7 @@ const ENG = (() => {
 
   let gl = null;
   let canvas = null;
-  let prog = null;
+  let base = null;   // the shader program for everything but Ultra
   let U = {};
   let biomeTex = null;
   let anisoExt = null;
@@ -367,6 +367,7 @@ const ENG = (() => {
   let inShadowPass = false, shadowCenter = [0, 0, 0], lightVP = M4.id();
   let quality = 'high';
   const SHADOW_RADIUS = 62;
+  let shadowReach = SHADOW_RADIUS;   // half the width of the shadow map being drawn
 
   // Particle state
   let partMesh = null;
@@ -381,6 +382,7 @@ const ENG = (() => {
   let activeCount = 0;
 
   // ---------- Shaders ----------
+  // Marks like /*ULTRA:sky*/ are where Ultra graphics (src/ultra-shaders.js) puts its own code. Otherwise they do nothing.
   const VS = `#version 300 es
 layout(location=0) in vec3 aP;
 layout(location=1) in vec3 aN;
@@ -396,6 +398,7 @@ uniform mediump int uMd;
 
 out vec3 vC, vN, vW, vO;
 out vec2 vU;
+/*ULTRA:vdecl*/
 
 void main() {
   if (uMd == 9) {
@@ -425,6 +428,7 @@ void main() {
     p.z += cos(ph * 0.87 + iP.z * 0.17) * amt * 0.85 * gust;
   }
 
+/*ULTRA:vmove*/
   vec4 w = uM * vec4(p + iP.xyz, 1.0);
   if (uHole > 0.5) {
     // Low-detail far landscape sinks away inside the streamed high-detail radius around the camera
@@ -507,8 +511,10 @@ float fbm(vec2 p) {
   return v;
 }
 
+/*ULTRA:decl*/
 float shadowAt(vec3 wp, vec3 nrm) {
   if (uShadowOn < 0.5) return 1.0;
+/*ULTRA:shadow*/
   vec4 lp = uLightVP * vec4(wp + nrm * 0.08, 1.0);
   vec3 sp = lp.xyz / lp.w * 0.5 + 0.5;
   if (sp.x <= 0.0 || sp.x >= 1.0 || sp.y <= 0.0 || sp.y >= 1.0 || sp.z >= 1.0) return 1.0;
@@ -533,6 +539,7 @@ vec3 photoSky(vec3 d, float lod) {
 }
 
 vec3 filmic(vec3 c) {
+/*ULTRA:tone*/
   if (uTone < 0.5) return c;
   c *= 0.97;
   vec3 a = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
@@ -582,6 +589,7 @@ void main() {
       if (mix(0.1, 1.0, smoothstep(0.75, 1.15, off)) < bayer4x4(gl_FragCoord.xy)) discard;
     }
   }
+/*ULTRA:cut*/
   if (uShadowPass > 0.5) { o = vec4(1.0); return; }
 
   vec3 L = normalize(uL);
@@ -594,6 +602,7 @@ void main() {
 
   if (uMd == 5) {
     // Unlit / emissive (sirens, headlights, searchlight cone, glowing FX)
+/*ULTRA:emissive*/
     o = vec4(vC, uA);
     return;
   }
@@ -717,6 +726,7 @@ void main() {
 
   if (uMd == 3) {
     // Rich Nordic sky dome with sun disc, halo & drifting procedural clouds
+/*ULTRA:sky*/
     vec3 dir = -V;
     float elev = max(dir.y, 0.0);
     vec3 horCol = mix(uFC, vec3(0.86, 0.90, 0.92), 0.32);
@@ -793,6 +803,7 @@ void main() {
   sunCol = mix(sunCol, vec3(0.20, 0.25, 0.40), uXmas);
   hemi = mix(hemi, mix(vec3(0.05, 0.055, 0.08), vec3(0.11, 0.13, 0.21), n.y * 0.5 + 0.5), uXmas);
   float snowUp = uXmas * smoothstep(0.55, 0.85, n.y) * smoothstep(0.25, 0.6, vW.y);
+/*ULTRA:light*/
 
   if (uMd == 1) {
     // High-Quality Procedural Biome-Splatted Terrain
@@ -821,6 +832,7 @@ void main() {
     // Subtle wildflower & clover flecks in open meadows
     float flwH = hash21(floor(p * 3.6));
     float flwMask = smoothstep(0.968, 0.992, flwH) * distFade * smoothstep(0.35, 0.8, nMed) * (1.0 - smoothstep(0.65, 0.95, bm.a));
+/*ULTRA:fleck*/
     vec3 flwCol = mix(vec3(0.95, 0.84, 0.24), vec3(0.96, 0.95, 0.90), fract(flwH * 37.3));
     grassCol = mix(grassCol, flwCol, flwMask * 0.78);
 
@@ -896,9 +908,10 @@ void main() {
     }
 
     surf = mix(surf, vec3(0.86, 0.89, 0.94) * (0.92 + nFine * 0.1), snowUp * (0.82 + 0.18 * smoothstep(0.3, 0.6, nMed)));
+/*ULTRA:ground*/
     float shG = shadowAt(vW, n);
     vec3 light = hemi * 0.58 * hemiK + sunCol * (ndl * 0.72 * shG) + evalSpotlight(vW, nG) + xmasGlow(vW, nG);
-    col = surf * vC * light * microShade;
+    col = surf * vC * light * microShade/*ULTRA:lawn*/;
   } else if (uMd == 2) {
     // Lake Bolmen Water: multi-layered animated waves, Fresnel sky reflection, sun sparkles & shore shimmer
     vec2 wp = vW.xz;
@@ -963,6 +976,7 @@ void main() {
     // Mode 0: Opaque geometry (elk, trees, buildings, foliage, cars, police, particles)
     vec3 base = vC;
     vec3 transl = vec3(0.0);
+/*ULTRA:leaf*/
     if (uMd == 6) {
       // Textured skinned model (elk, people): albedo map tinted by the vertex colour, soft fur/cloth sheen
       vec4 tx = texture(uMt, vU);
@@ -1263,6 +1277,37 @@ void main() {
     activeCount = 0;
   }
 
+  const UNIFORMS = [
+    'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
+    'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
+    'uSpotPos', 'uSpotDir', 'uSpotOn',
+    'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop', 'uRoom', 'uSky'
+  ];
+  function buildProgram(vsSrc, fsSrc, more = []) {
+    const vs = compileShader(gl.VERTEX_SHADER, vsSrc), fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+    const u = {};
+    for (const n of [...UNIFORMS, ...more]) u[n] = gl.getUniformLocation(p, n);
+    return { prog: p, U: u };
+  }
+  // Everything drawn from now on goes through this program: a variant, or with no argument the engine's own
+  function useProgram(p = base) { U = p.U; gl.useProgram(p.prog); }
+  // The engine's shaders with code put in at their marks, see src/ultra.js
+  function shaderVariant(parts, more) {
+    const fill = src => src.replace(/\/\*ULTRA:(\w+)\*\//g, (mark, name) => parts[name] ?? mark);
+    const v = buildProgram(fill(VS), fill(FS), more);
+    gl.useProgram(v.prog);
+    for (const [n, unit] of [['uTx', 0], ['uShadowMap', 1], ['uDiff', 2], ['uNor', 3], ['uMt', 6]]) gl.uniform1i(v.U[n], unit);
+    useProgram();
+    return v;
+  }
+
   let ctxLost = false;
   const ctxCbs = { lost: [], restored: [] };
 
@@ -1284,34 +1329,13 @@ void main() {
     }, false);
 
     try {
-      const vs = compileShader(gl.VERTEX_SHADER, VS);
-      const fs = compileShader(gl.FRAGMENT_SHADER, FS);
-      prog = gl.createProgram();
-      gl.attachShader(prog, vs);
-      gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-        throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
-      }
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
+      base = buildProgram(VS, FS);
     } catch (err) {
       console.error(err);
       gl = null;
       return { gl: null, ok: false };
     }
-
-    gl.useProgram(prog);
-    U = {};
-    const names = [
-      'uVP', 'uM', 'uT', 'uSw', 'uFade', 'uTx',
-      'uMd', 'uA', 'uL', 'uFC', 'uCam', 'uF', 'uEl',
-      'uSpotPos', 'uSpotDir', 'uSpotOn',
-      'uHole', 'uDiff', 'uNor', 'uShadowMap', 'uLightVP', 'uMatOn', 'uShadowOn', 'uShadowPass', 'uShadowTexel', 'uTone', 'uMt', 'uXmas', 'uChop', 'uRoom', 'uSky'
-    ];
-    for (let i = 0; i < names.length; i++) {
-      U[names[i]] = gl.getUniformLocation(prog, names[i]);
-    }
+    useProgram(base);
 
     anisoExt =
       gl.getExtension('EXT_texture_filter_anisotropic') ||
@@ -1497,26 +1521,29 @@ void main() {
     return !!(gl && shadowOn && shadowFBO);
   }
 
-  // Render shadow casters from the sun into the depth map, centred on `center` (the elk)
-  function beginShadow(center, sun) {
+  // Render shadow casters from the sun into the depth map, centred on `center` (the elk).
+  // map: another shadow map to draw into, { fbo, size, radius }. Its matrix is left in map.vp.
+  function beginShadow(center, sun, map = null) {
     if (!shadowsEnabled()) return false;
     const L = norm3(sun, DEFAULT_SUN);
-    const R = SHADOW_RADIUS;
-    const view = M4.look([center[0] + L[0] * 220, center[1] + L[1] * 220, center[2] + L[2] * 220], center, [0, 1, 0]);
-    const proj = M4.ortho(-R, R, -R, R, 20, 480);
+    const R = shadowReach = map ? map.radius : SHADOW_RADIUS;
+    const size = map ? map.size : shadowSize;
+    const back = Math.max(220, R * 1.4);
+    const view = M4.look([center[0] + L[0] * back, center[1] + L[1] * back, center[2] + L[2] * back], center, [0, 1, 0]);
+    const proj = M4.ortho(-R, R, -R, R, 20, back * 2 + 40);
     let vp = M4.mul(proj, view);
     // Snap to whole shadow texels so shadows don't shimmer while the camera moves
     const o = tp(vp, [0, 0, 0]);
-    const half = shadowSize / 2;
+    const half = size / 2;
     proj[12] += (Math.round(o[0] * half) - o[0] * half) / half;
     proj[13] += (Math.round(o[1] * half) - o[1] * half) / half;
     vp = M4.mul(proj, view);
-    lightVP = vp;
+    if (map) map.vp = vp; else lightVP = vp;
     shadowCenter = center;
     inShadowPass = true;
     bindRealisticUnits(false);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowFBO);
-    gl.viewport(0, 0, shadowSize, shadowSize);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, map ? map.fbo : shadowFBO);
+    gl.viewport(0, 0, size, size);
     gl.colorMask(false, false, false, false);
     gl.depthMask(true);
     gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1542,6 +1569,8 @@ void main() {
     gl.uniform1f(U.uShadowPass, 0);
   }
 
+  const setShadowSize = size => { if (gl && size !== shadowSize) setupShadows(size); };
+
   function setBiomeTexture(img) {
     if (!gl || !biomeTex || !img) return;
     gl.activeTexture(gl.TEXTURE0);
@@ -1559,11 +1588,15 @@ void main() {
     gl.uniform1i(U.uTx, 0);
   }
 
+  // opts.fbo: draw there and not on the page. opts.mirror: the world as the lake at y = 0 mirrors it (needs opts.fbo).
   function beginFrame(w, h, eye, tgt, T, opts = {}) {
     if (!gl) return;
     const cw = Math.max(1, w | 0);
     const ch = Math.max(1, h | 0);
-    if (canvas.width !== cw || canvas.height !== ch) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, opts.fbo || null);
+    gl.frontFace(opts.mirror ? gl.CW : gl.CCW);
+    if (opts.mirror) eye = [eye[0], -eye[1], eye[2]];
+    else if (canvas.width !== cw || canvas.height !== ch) {
       canvas.width = cw;
       canvas.height = ch;
     }
@@ -1588,7 +1621,8 @@ void main() {
     gl.enable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
 
-    const vp = M4.mul(M4.persp(fov, cw / ch, 0.3, 3600), M4.look(eye, tgt, [0, 1, 0]));
+    let vp = M4.mul(M4.persp(fov, cw / ch, 0.3, 3600), M4.look(opts.mirror ? [eye[0], -eye[1], eye[2]] : eye, tgt, [0, 1, 0]));
+    if (opts.mirror) vp = M4.mul(vp, M4.S(1, -1, 1));
     lastVP = vp;
     gl.uniformMatrix4fv(U.uVP, false, vp);
     gl.uniform3fv(U.uCam, eye);
@@ -1686,7 +1720,7 @@ void main() {
       const dx = c.cx - ex;
       const dz = c.cz - ez;
       const d = Math.hypot(dx, dz);
-      if (inShadowPass) { if (d > SHADOW_RADIUS * 1.45 + 30) continue; }
+      if (inShadowPass) { if (d > shadowReach * 1.45 + 30) continue; }
       else if (d > maxDist || (d > 65 && (dx * fwdX + dz * fwdZ) / d < 0.02)) continue;
       gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 32, c.off * 32);
       gl.vertexAttribPointer(5, 4, gl.FLOAT, false, 32, c.off * 32 + 16);
@@ -1853,6 +1887,11 @@ void main() {
     instancedFrom,
     freeInstanced,
     setQuality,
+    shaderVariant,
+    useProgram,
+    setShadowSize,
+    get shadowSize() { return shadowSize; },
+    get lightVP() { return lightVP; },
     shadowsEnabled,
     beginShadow,
     endShadow,

@@ -181,7 +181,8 @@ const STREAM = (() => {
       t.terrain = ENG.mesh(g);
     }
 
-    function buildTrees(t) {
+    // Where the trees of a tile stand: instances by species, and the same trees as [x, z, species, size]
+    function placeTrees(t) {
       const r = rng(tileSeed(t.i, t.j, 0x51ed));
       const per = [[], [], [], []];
       const list = [];
@@ -218,6 +219,11 @@ const STREAM = (() => {
           list.push([px, pz, sp, s]);
         }
       }
+      return { per, list };
+    }
+
+    function buildTrees(t) {
+      const { per, list } = placeTrees(t);
       t.trees = per.map((arr, k) => arr.length ? ENG.instancedFrom(treeMs[k], arr) : null);
       t.treeList = list;
       for (const tr of list) {
@@ -325,11 +331,12 @@ const STREAM = (() => {
       }
     }
     const FOL_DIST = { grass: [78, 0.55], flower: [72, 0.45], fern: [82, 0.28], bush: [92, 0.16], rock: [120, 0], reed: [100, 0.55] };
-    function drawFoliage(eye, fwdX, fwdZ) {
+    // skip: kinds that something else draws (src/ultra-nature.js)
+    function drawFoliage(eye, fwdX, fwdZ, skip = '') {
       for (const t of tiles.values()) {
         if (!t.fol) continue;
         if (Math.hypot(t.cx - eye[0], t.cz - eye[2]) > FOL_R + C) continue;
-        for (const k in t.fol) if (t.fol[k]) ENG.drawInstanced(t.fol[k], eye, fwdX, fwdZ, FOL_DIST[k][0], FOL_DIST[k][1], false);
+        for (const k in t.fol) if (t.fol[k] && !skip.includes(k)) ENG.drawInstanced(t.fol[k], eye, fwdX, fwdZ, FOL_DIST[k][0], FOL_DIST[k][1], false);
       }
     }
     function drawStatic(eye, shadow, center, seeThrough = false) {
@@ -355,7 +362,7 @@ const STREAM = (() => {
       return out;
     }
 
-    return { update, get missing() { return missing; }, drawTerrain, drawTrees, drawFoliage, drawStatic, treesNear, colliders, decodeBiome, biomeAt, TH,
+    return { update, get missing() { return missing; }, drawTerrain, drawTrees, drawFoliage, drawStatic, treesNear, placeTrees, onRoad, colliders, decodeBiome, biomeAt, TH,
              terrainAt, roadTopAt: MODELS.createRoadHeight(roadPieces, hAt),
              stats: () => ({ tiles: tiles.size, withTrees: [...tiles.values()].filter(t => t.trees).length }) };
   }
