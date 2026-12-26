@@ -62,7 +62,7 @@ Placed after an aerial view and a sketch map the owner corrected (`assets/lm/tra
 ### Hjärtsvik, Hjärtstorp and Haga
 - The houses and outbuildings around Hjärtsvik, Hjärtstorp and Haga follow a Lantmäteriet map the owner supplied (Min karta).
 - **House 2 and house 10 on that map, and the buildings around them, are Falu red.** House 2 is the start house. It has a **red tile roof**.
-- **Hjärtstorp 11**, by the lake south of Hjärtsvik, and the two outbuildings at the end of its drive are missing from Lantmäteriet's data, so they are placed by hand from an aerial view (`assets/lm/traced/missing_buildings.json`). The house has a wing towards the lake and a red tile roof. Its Falu red walls and the heights of all three are guesses.
+- **Hjärtstorp 11**, by the lake south of Hjärtsvik, and the two outbuildings at the end of its drive are missing from Lantmäteriet's data, so they are placed by hand from an aerial view (`assets/lm/traced/missing_buildings.json`). The house has a wing towards the lake and a red tile roof. All three are red and one storey high (the owner, 2026-12-26); their exact heights are estimates.
 - **The old stone wall.** It runs along the road through Hjärtstorp, on the north-east side of the road. It is shown as a blue line on the owner's map, from the bend above Hjärtstorp down towards the junction.
   - It was built about 200 years ago and has grown into a beautiful wall.
   - It is made of rounded stones about 2–5 dm across.
