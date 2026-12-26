@@ -69,6 +69,9 @@ MODULES = [
     "src/flyover-assets.js",
     "src/flyover-music.js",
     "src/flyover.js",
+    "src/ultra-shaders.js",
+    "src/ultra-nature.js",
+    "src/ultra.js",
     "src/game.js",
 ]
 

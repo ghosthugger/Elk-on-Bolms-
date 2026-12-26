@@ -71,6 +71,11 @@ Original base imagery derived from a Google Maps satellite screenshot (© Google
 The start screen has a **Graphics** switch. You can also reach it during a run, from the pause menu:
 - **Realistic** uses photo-scanned ground, wood, roof, stone and bark textures with surface detail. It adds real-time sun shadows, rounded needle and leaf shading, and filmic colour grading.
 - **Classic** keeps the original stylised look and runs faster on old phones.
+- **Ultra** is only offered on computers (not on touch screens) whose browser can draw it. It uses the computer's graphics card and downloads nothing extra:
+  - `src/ultra.js` draws the frame: two shadow maps, a mirror image of the world for the lake, then passes over the picture for soft shading in corners, mist with sunbeams, bloom and colour. It has four levels of detail (`ULTRA_LEVELS`). `createUltraPace` measures the framerate and picks the level, and falls back to Realistic if the lowest is too much.
+  - `src/ultra-shaders.js` holds its shaders. They go into the engine's own shaders at marks like `/*ULTRA:sky*/`, so the rest is shared with Realistic. The normal shaders ignore the marks.
+  - `src/ultra-nature.js` makes the trees, the grass and their textures. The trees stand where `src/stream.js` puts them (`placeTrees`).
+  - It covers the island itself. The intro film and the minigames are drawn as in Realistic.
 
 Phones automatically get smaller textures and a lighter shadow map. Textures come from `assets/`, which is downloaded by `tools/fetch_assets.py` (see `assets/MANIFEST.md` for sources and licences).
 

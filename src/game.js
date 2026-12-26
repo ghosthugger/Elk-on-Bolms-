@@ -9,24 +9,28 @@
     return;
   }
 
-  // ---------- Graphics quality: Realistic (photo textures, sun shadows, filmic colour) or Classic ----------
+  // ---------- Graphics quality: Ultra (src/ultra.js, computers only), Realistic (photo textures, sun shadows, filmic colour) or Classic ----------
   const gfxMobile = matchMedia('(pointer:coarse)').matches;
   let gfxPref = 'high';
   try { gfxPref = localStorage.getItem('elkGfx') || 'high'; } catch (e) {}
+  let ULTRAX = null;   // made further down, when there is a world to draw
+  const GFX = { gfxUltra: 'ultra', gfxHigh: 'high', gfxLow: 'low' };
   function applyGfx(q) {
+    const note = document.getElementById('gfxNote');
+    let why = '';
+    if (ULTRAX && !ULTRAX.set(q === 'ultra')) { q = 'high'; why = 'Ultra fungerar inte på den här datorn'; }
+    else if (q === 'ultra') why = 'För datorer med grafikkort. Sänker sig själv om det går för trögt.';
     gfxPref = q;
     try { localStorage.setItem('elkGfx', q); } catch (e) {}
-    const hi = document.getElementById('gfxHigh'), lo = document.getElementById('gfxLow'), note = document.getElementById('gfxNote');
-    if (hi) hi.classList.toggle('on', q === 'high');
-    if (lo) lo.classList.toggle('on', q === 'low');
+    for (const id in GFX) document.getElementById(id)?.classList.toggle('on', q === GFX[id]);
     ENG.setQuality(q, {
       mobile: gfxMobile,
       onProgress: f => { if (note) note.textContent = f < 1 ? 'Laddar texturer ' + Math.round(f * 100) + '%' : ''; }
-    }).then(() => { if (note) note.textContent = ''; });
+    }).then(() => { if (note) note.textContent = why; });
   }
-  ['gfxHigh', 'gfxLow'].forEach(id => {
+  Object.keys(GFX).forEach(id => {
     const b = document.getElementById(id);
-    if (b) b.addEventListener('click', e => { e.stopPropagation(); applyGfx(id === 'gfxHigh' ? 'high' : 'low'); });
+    if (b) b.addEventListener('click', e => { e.stopPropagation(); applyGfx(GFX[id]); });
   });
   applyGfx(gfxPref);
   // ---------- Christmas mode: winter night, snow and the elk as an illuminated light sculpture ----------
@@ -213,6 +217,11 @@
   })();
   const models = MODELS.buildAll(ENG, Wd.stream ? Object.assign({}, Wd, { bld: [], roads: [] }) : Wd, hAt);
   const STR = (Wd.stream && typeof STREAM !== 'undefined') ? STREAM.create(ENG, Wd, hAt, models, MODELS) : null;
+  // no grass where a rock, a deck or a stone wall lies on the ground (a hay wagon is only passing)
+  const covered = (x, z) => !FARMX?.deckAt(x, z, 1e9) && (deckInfoAt(x, z, 1e9)?.y ?? -1e9) > terrainAt(x, z) + 0.06;
+  if (!gfxMobile) ULTRAX = ULTRA.create(ENG, gl, { stream: STR, hAt, covered });
+  if (ULTRAX) document.getElementById('gfxUltra').hidden = false;
+  if (gfxPref === 'ultra') applyGfx(ULTRAX ? 'ultra' : 'high');
   const roadTopAt = STR ? STR.roadTopAt : MODELS.createRoadHeight(Wd.roads || [], hAt);
   const terrainAt = STR ? STR.terrainAt : hAt;
   const FARMX = (Wd.tractor && typeof FARM !== 'undefined') ? FARM.create(ENG, Wd, hAt) : null;
@@ -2583,7 +2592,8 @@
     PADX.poll(dt);
     if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
-    const dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
+    const ultra = ULTRAX?.on && !FILM.active && !activities.current() ? ULTRAX : null;   // the film and the minigames have their own light
+    const dpr = Math.min(devicePixelRatio || 1, ultra ? ultra.sharp : frameTime.fps < 34 ? 1.0 : 1.5);
     if (activities.frame(dt, cv, dpr, T)) return;
     FILM.rest(dt, !session.started && introOv.classList.contains('on') && !document.getElementById('go').disabled);
     const film = FILM.update(dt, STR ? STR.missing : 0);
@@ -2717,13 +2727,11 @@
     const h = Math.max(1, Math.round(cv.clientHeight * dpr));
 
     const casters = film ? film.focus : tgt;   // what the sun shadows are centred on
-    // Sun shadow pass (Realistic graphics): everything solid near the elk casts a real shadow
-    shadowTick = (shadowTick + 1) % (gfxMobile ? 2 : 1); // phones refresh the shadow map every other frame
-    if (ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(casters, film?.sun)) {
+    const drawCasters = () => {
       if (STR) {
         STR.drawTerrain(eye, true, casters);
         STR.drawStatic(eye, true, casters);
-        STR.drawTrees(eye, 0, 0, 0.75, false);
+        if (ultra) ultra.drawTrees(eye, 0, 0); else STR.drawTrees(eye, 0, 0, 0.75, false);
       } else {
         ENG.draw(terrainMesh, M4.id(), 1);
         ENG.draw(models.buildingsMesh, M4.id(), 0);
@@ -2751,11 +2759,20 @@
       drawOtherElks(casters);
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
-      ENG.endShadow();
-    }
+    };
+    // Ultra's second shadow map, for what is further away: the ground, houses and trees
+    const drawFarCasters = () => {
+      STR.drawTerrain(casters, false);
+      STR.drawStatic(casters, false);
+      ultra.drawTrees(eye, 0, 0, { near: 0 });
+      ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+    };
+    // Sun shadow pass (Realistic graphics): everything solid near the elk casts a real shadow
+    shadowTick = (shadowTick + 1) % (gfxMobile ? 2 : 1); // phones refresh the shadow map every other frame
+    if (!ultra && ENG.shadowsEnabled() && shadowTick === 0 && ENG.beginShadow(casters, film?.sun)) { drawCasters(); ENG.endShadow(); }
 
     const insideHouse = !fixedView && camera.hides(eye);   // then the house is cut away
-    ENG.beginFrame(w, h, eye, tgt, T, {
+    const look = {
       elkPos: film ? [elk.x, elk.y + 2.35, elk.z] : tgt,
       fov: film?.fov, sunDir: film?.sun, fogColor: film?.sun && film.haze,
       spotPos: film?.lamp || lastPolState.spotPos,
@@ -2763,178 +2780,196 @@
       spotOn: film ? film.lampOn : lastPolState.spotOn ? 1 : 0,
       fogNear: Wd.stream ? 170 : 140,
       fogFar: Wd.stream ? 1500 : 420,
-    });
+    };
     const FOG0 = Wd.stream ? 170 : 140, FOG1 = Wd.stream ? 1500 : 420;
 
-    // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
-    ENG.setBlend(false, false, false);
-    ENG.setCull(false);
-    if (film && FILM.sky) { ENG.setPhotoSky(FILM.sky, film.skyTurn); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 12); }
-    else ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
-    ENG.setCull(true);
-    ENG.setBlend(false, false, true);
-
-    // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
-    if (farMesh) {
-      if (!Wd.stream) ENG.setFog(300, 2300);
-      ENG.setHole(Wd.far.hole || 0);
-      ENG.draw(farMesh, M4.id(), 0);
-      ENG.setHole(0);
-      ENG.setFog(FOG0, FOG1);
-    } else if (island && island.mainlandMesh) {
-      ENG.setFog(440, 2650);
-      ENG.draw(island.mainlandMesh, M4.id(), 0);
-      ENG.setFog(140, 420);
-    } else if (models.horizonMesh) {
-      ENG.setFog(260, 1300);
-      ENG.draw(models.horizonMesh, M4.T(ox + WM * 0.5, 0, oz + HM * 0.5), 0);
-      ENG.setFog(140, 420);
-    }
-
-    // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
-    if (STR) {
-      STR.drawTerrain(eye, false);
-      STR.drawStatic(eye, false, null, insideHouse && eye);
-    } else {
-      ENG.draw(terrainMesh, M4.id(), 1);
-      ENG.draw(models.roadsMesh, M4.id(), 0);
-      ENG.draw(models.buildingsMesh, M4.id(), 0);
-    }
-    ENG.setSeeThrough(insideHouse && eye);
-    ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
-    ENG.setSeeThrough(false);
-    if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
-    if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
-    if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
-    if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
-    if (BAYX) BAYX.draw(eye, false);
-    if (FARMX) FARMX.draw(eye, false);
-    if (BOATX) BOATX.draw(eye, false);
-    if (RYDSX) RYDSX.draw(eye, false);
-    drawMoored(eye);
-    if (BARNX) BARNX.draw(eye, false, insideHouse && eye);
-    ENG.setSeeThrough(insideHouse && eye);
-    if (NIGHTX) NIGHTX.draw(eye, false);
-    ENG.setSeeThrough(false);
-    if (FAMX) FAMX.draw(eye, false);
-    if (SVX) SVX.draw(eye, false);
-    if (island && island.landmarksMesh) {
-      if (!Wd.stream) ENG.setFog(180, 620);
-      ENG.setSeeThrough(insideHouse && eye);
-      ENG.draw(island.landmarksMesh, M4.id(), 0);
-      ENG.setSeeThrough(false);
-      ENG.setFog(FOG0, FOG1);
-    }
-    if (FERRYRUN) FERRYRUN.draw();
-    ENG.setSeeThrough(insideHouse && eye);
-    if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
-    ENG.setSeeThrough(false);
-
-    // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
     const yaw = film ? Math.atan2(eye[0] - tgt[0], eye[2] - tgt[2]) : camera.yaw;
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw);
-    FILM.draw(false);
-    if (models.border) {
-      if (models.border.barrier) {
-        for (let i = 0; i < BARRIERS.length; i++) {
-          const br = BARRIERS[i];
-          if (Math.hypot(br.x - eye[0], br.z - eye[2]) > 220) continue;
-          const sc = (br.w || 6) / 5.5;
-          ENG.draw(models.border.barrier, M4.ch(M4.T(br.x, hAt(br.x, br.z), br.z), M4.RY(br.r), M4.S(sc, 1, 1)));
-        }
+
+    // Everything but the water. mirror: only what shows in the lake's mirror image (Ultra), so no small plants
+    const drawSolid = mirror => {
+      // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
+      ENG.setBlend(false, false, false);
+      ENG.setCull(false);
+      if (film && FILM.sky) { ENG.setPhotoSky(FILM.sky, film.skyTurn); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 12); }
+      else ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
+      ENG.setCull(true);
+      ENG.setBlend(false, false, true);
+
+      // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
+      if (farMesh) {
+        if (!Wd.stream) ENG.setFog(300, 2300);
+        ENG.setHole(Wd.far.hole || 0);
+        ENG.draw(farMesh, M4.id(), 0);
+        ENG.setHole(0);
+        ENG.setFog(FOG0, FOG1);
+      } else if (island && island.mainlandMesh) {
+        ENG.setFog(440, 2650);
+        ENG.draw(island.mainlandMesh, M4.id(), 0);
+        ENG.setFog(140, 420);
+      } else if (models.horizonMesh) {
+        ENG.setFog(260, 1300);
+        ENG.draw(models.horizonMesh, M4.T(ox + WM * 0.5, 0, oz + HM * 0.5), 0);
+        ENG.setFog(140, 420);
       }
-      if (models.border.stoneWall) {
-        for (let i = 0; i < BORDER_WALLS.length; i++) {
-          const bw = BORDER_WALLS[i];
-          if (Math.hypot(bw[0] - eye[0], bw[1] - eye[2]) > 180) continue;
-          ENG.draw(models.border.stoneWall, M4.ch(M4.T(bw[0], hAt(bw[0], bw[1]) - 0.1, bw[1]), M4.RY(bw[2]), M4.S(2.3, 1.05, 1.0)));
-        }
-      }
-      if (models.border.buoy) {
-        for (let i = 0; i < BUOYS.length; i++) {
-          const bu = BUOYS[i];
-          if (Math.hypot(bu[0] - eye[0], bu[1] - eye[2]) > 240) continue;
-          const bobY = Math.sin(T * 2.1 + i * 1.3) * 0.12;
-          const tilt = Math.cos(T * 1.7 + i) * 0.08;
-          ENG.draw(models.border.buoy, M4.ch(M4.T(bu[0], bobY, bu[1]), M4.RZ(tilt)));
-        }
-      }
-    }
 
-    // 5. Instanced Trees (they never vanish, but are see-through right in front of the elk)
-    if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, !film);
-    for (let i = 0; i < treeBatches.length; i++) {
-      ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, !film);
-    }
-
-    // 6. Instanced Classified Foliage (grass, wildflowers, ferns, bilberry bushes, boulders, reeds)
-    ENG.setCull(false); // double-sided thin grass/fern/reed blades
-    if (STR) STR.drawFoliage(eye, fwdX, fwdZ);
-    for (let i = 0; i < folBatches.length; i++) {
-      const fb = folBatches[i];
-      if (fb.batch) ENG.drawInstanced(fb.batch, eye, fwdX, fwdZ, fb.dist, fb.sway, false);
-    }
-    ENG.setCull(true);
-
-    // 7. Elk, Apples, Home Pin, Wolves & Police/Props/Villagers
-    drawElk();
-    drawOtherElks(tgt);
-
-    for (let i = 0; i < APPLES.length; i++) {
-      const a = APPLES[i];
-      if (a.got) continue;
-      if (Math.hypot(a.x - eye[0], a.z - eye[2]) > 210) continue;
-      const y = hAt(a.x, a.z);
-      ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
-      const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
-      ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
-    }
-
-    // Viking Stone Sanctuaries (Skeppssättning)
-    for (let i = 0; i < SANCTUARIES.length; i++) {
-      const sc = SANCTUARIES[i];
-      if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
-      ENG.draw(sanctuaryMeshes[i], M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
-    }
-
-    // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
-    for (let i = 0; i < lootDrops.length; i++) {
-      const d = lootDrops[i];
-      const bobY = d.y + 0.35 + Math.sin(T * 3.5 + i) * 0.14;
-      const M = M4.ch(M4.T(d.x, bobY, d.z), M4.RY(T * 2.4 + i));
-      if (d.kind === 'fika' && models.kanelbulle) {
-        ENG.draw(models.kanelbulle, M4.mul(M, M4.S(1.35, 1.35, 1.35)));
+      // 3. High-quality procedural biome-splatted Bolmsö terrain, roads, buildings, landmarks & bridge/ferry/church
+      if (STR) {
+        STR.drawTerrain(eye, false);
+        STR.drawStatic(eye, false, null, insideHouse && eye);
       } else {
-        ENG.draw(models.apple.apple, M4.mul(M, M4.S(1.15, 1.15, 1.15)), 0, 1, [1.15, 1.0, 0.78]);
+        ENG.draw(terrainMesh, M4.id(), 1);
+        ENG.draw(models.roadsMesh, M4.id(), 0);
+        ENG.draw(models.buildingsMesh, M4.id(), 0);
       }
+      ENG.setSeeThrough(insideHouse && eye);
+      ENG.draw(models.staticLandmarksMesh, M4.id(), 0);
+      ENG.setSeeThrough(false);
+      if (lakeRockMesh) ENG.draw(lakeRockMesh, M4.id(), 0);
+      if (stoneWallMesh) ENG.draw(stoneWallMesh, M4.id(), 0);
+      if (terraceMesh) ENG.draw(terraceMesh, M4.id(), 0);
+      if (fenceMesh) ENG.draw(fenceMesh, M4.id(), 0);
+      if (BAYX) BAYX.draw(eye, false);
+      if (FARMX) FARMX.draw(eye, false);
+      if (BOATX) BOATX.draw(eye, false);
+      if (RYDSX) RYDSX.draw(eye, false);
+      drawMoored(eye);
+      if (BARNX) BARNX.draw(eye, false, insideHouse && eye);
+      ENG.setSeeThrough(insideHouse && eye);
+      if (NIGHTX) NIGHTX.draw(eye, false);
+      ENG.setSeeThrough(false);
+      if (FAMX) FAMX.draw(eye, false);
+      if (SVX) SVX.draw(eye, false);
+      if (island && island.landmarksMesh) {
+        if (!Wd.stream) ENG.setFog(180, 620);
+        ENG.setSeeThrough(insideHouse && eye);
+        ENG.draw(island.landmarksMesh, M4.id(), 0);
+        ENG.setSeeThrough(false);
+        ENG.setFog(FOG0, FOG1);
+      }
+      if (FERRYRUN) FERRYRUN.draw();
+      ENG.setSeeThrough(insideHouse && eye);
+      if (TANNX) TANNX.draw(eye, false, models.kanelbulle);
+      ENG.setSeeThrough(false);
+
+      // 4. Natural border props: closed-road barriers, dry-stone walls, bobbing lake buoys
+      FILM.draw(false);
+      if (models.border) {
+        if (models.border.barrier) {
+          for (let i = 0; i < BARRIERS.length; i++) {
+            const br = BARRIERS[i];
+            if (Math.hypot(br.x - eye[0], br.z - eye[2]) > 220) continue;
+            const sc = (br.w || 6) / 5.5;
+            ENG.draw(models.border.barrier, M4.ch(M4.T(br.x, hAt(br.x, br.z), br.z), M4.RY(br.r), M4.S(sc, 1, 1)));
+          }
+        }
+        if (models.border.stoneWall) {
+          for (let i = 0; i < BORDER_WALLS.length; i++) {
+            const bw = BORDER_WALLS[i];
+            if (Math.hypot(bw[0] - eye[0], bw[1] - eye[2]) > 180) continue;
+            ENG.draw(models.border.stoneWall, M4.ch(M4.T(bw[0], hAt(bw[0], bw[1]) - 0.1, bw[1]), M4.RY(bw[2]), M4.S(2.3, 1.05, 1.0)));
+          }
+        }
+        if (models.border.buoy) {
+          for (let i = 0; i < BUOYS.length; i++) {
+            const bu = BUOYS[i];
+            if (Math.hypot(bu[0] - eye[0], bu[1] - eye[2]) > 240) continue;
+            const bobY = Math.sin(T * 2.1 + i * 1.3) * 0.12;
+            const tilt = Math.cos(T * 1.7 + i) * 0.08;
+            ENG.draw(models.border.buoy, M4.ch(M4.T(bu[0], bobY, bu[1]), M4.RZ(tilt)));
+          }
+        }
+      }
+
+      // 5. Instanced Trees (they never vanish, but are see-through right in front of the elk)
+      if (ultra) ultra.drawTrees(eye, fwdX, fwdZ, mirror ? { near: 0 } : { fade: !film });
+      else if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, !film);
+      for (let i = 0; i < treeBatches.length; i++) {
+        ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, !film);
+      }
+
+      // 6. Instanced Classified Foliage (grass, wildflowers, ferns, bilberry bushes, boulders, reeds)
+      ENG.setCull(false); // double-sided thin grass/fern/reed blades
+      if (STR && !mirror) STR.drawFoliage(eye, fwdX, fwdZ, ultra ? 'grass fern' : '');
+      for (let i = 0; i < folBatches.length; i++) {
+        const fb = folBatches[i];
+        if (fb.batch) ENG.drawInstanced(fb.batch, eye, fwdX, fwdZ, fb.dist, fb.sway, false);
+      }
+      ENG.setCull(true);
+      if (ultra && !mirror) ultra.drawCover(eye, fwdX, fwdZ);
+
+      // 7. Elk, Apples, Home Pin, Wolves & Police/Props/Villagers
+      drawElk();
+      drawOtherElks(tgt);
+
+      for (let i = 0; i < APPLES.length; i++) {
+        const a = APPLES[i];
+        if (a.got) continue;
+        if (Math.hypot(a.x - eye[0], a.z - eye[2]) > 210) continue;
+        const y = hAt(a.x, a.z);
+        ENG.draw(models.apple.bush, M4.T(a.x, y, a.z));
+        const appleTint = a.yard ? [1.12, 0.92, 0.72] : [1, 1, 1];
+        ENG.draw(models.apple.apple, M4.ch(M4.T(a.x, y + 1.55 + Math.sin(T * 2.2 + a.x) * 0.2, a.z), M4.RY(T * 1.6)), 0, 1, appleTint);
+      }
+
+      // Viking Stone Sanctuaries (Skeppssättning)
+      for (let i = 0; i < SANCTUARIES.length; i++) {
+        const sc = SANCTUARIES[i];
+        if (Math.hypot(sc.x - eye[0], sc.z - eye[2]) > 240) continue;
+        ENG.draw(sanctuaryMeshes[i], M4.ch(M4.T(sc.x, hAt(sc.x, sc.z) - 0.1, sc.z), M4.RY(sc.r)));
+      }
+
+      // Dynamic loot drops (bonus apples & Fika Kanelbullar!)
+      for (let i = 0; i < lootDrops.length; i++) {
+        const d = lootDrops[i];
+        const bobY = d.y + 0.35 + Math.sin(T * 3.5 + i) * 0.14;
+        const M = M4.ch(M4.T(d.x, bobY, d.z), M4.RY(T * 2.4 + i));
+        if (d.kind === 'fika' && models.kanelbulle) {
+          ENG.draw(models.kanelbulle, M4.mul(M, M4.S(1.35, 1.35, 1.35)));
+        } else {
+          ENG.draw(models.apple.apple, M4.mul(M, M4.S(1.15, 1.15, 1.15)), 0, 1, [1.15, 1.0, 0.78]);
+        }
+      }
+
+      // Floating home Bollstad pin
+      const py = hAt(0, 0) + 17 + Math.sin(T * 1.5) * 0.6;
+      if (!film) ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
+
+      WOLVES.draw(ENG, T);
+      POLICE.draw(ENG, T);
+
+      // 8. Particles
+      ENG.particles.draw();
+    };
+
+    const drawWater = () => {
+      ENG.flushGlow(0);   // lights under the lake first, so the water covers them
+      // 9. Transparent pass: altitude-scaled elk blob shadow + Lake Bolmen water
+      ENG.setBlend(true, false, false);
+      if (!elk.swim) {
+        const alt = Math.max(0, elk.y - elk.gy);
+        const sc = Math.max(0.45, 1 - alt * 0.22);
+        const alpha = Math.max(0.12, 0.45 - alt * 0.14);
+        ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
+      }
+      if (film && FILM.sky) ENG.setPhotoSky(FILM.sky, film.skyTurn);
+      ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
+      if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
+      if (RYDSX) RYDSX.drawWake();
+      ENG.setBlend(false, false, true);
+      if (ENG.xmas) drawSnow(eye);
+      ENG.flushGlow();
+    };
+
+    if (ultra) {
+      ultra.frame({ w, h, eye, tgt, T, casters, fwdX, fwdZ, opts: look }, { shadows: far => far ? drawFarCasters() : drawCasters(), solid: drawSolid, water: drawWater });
+      if (!session.paused) ultra.pace(rawDt);
+      if (ultra.gaveUp) { applyGfx('high'); say('Ultra är för tungt för den här datorn. Grafiken är nu Realistisk.', 6000); }
+    } else {
+      ENG.beginFrame(w, h, eye, tgt, T, look);
+      drawSolid(false);
+      drawWater();
     }
-
-    // Floating home Bollstad pin
-    const py = hAt(0, 0) + 17 + Math.sin(T * 1.5) * 0.6;
-    if (!film) ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
-
-    WOLVES.draw(ENG, T);
-    POLICE.draw(ENG, T);
-
-    // 8. Particles
-    ENG.particles.draw();
-
-    ENG.flushGlow(0);   // lights under the lake first, so the water covers them
-    // 9. Transparent pass: altitude-scaled elk blob shadow + Lake Bolmen water
-    ENG.setBlend(true, false, false);
-    if (!elk.swim) {
-      const alt = Math.max(0, elk.y - elk.gy);
-      const sc = Math.max(0.45, 1 - alt * 0.22);
-      const alpha = Math.max(0.12, 0.45 - alt * 0.14);
-      ENG.draw(models.blob, M4.ch(M4.T(elk.x, elk.gy + 0.08, elk.z), M4.RY(elk.h), M4.S(1.1 * sc, 1, 2.0 * sc)), 4, alpha);
-    }
-    if (film && FILM.sky) ENG.setPhotoSky(FILM.sky, film.skyTurn);
-    ENG.draw(waterMesh, Wd.stream ? M4.T(Math.round(eye[0] / 100) * 100, 0, Math.round(eye[2] / 100) * 100) : M4.id(), 2);
-    if (pondMesh) ENG.draw(pondMesh, M4.id(), 2);
-    if (RYDSX) RYDSX.drawWake();
-    ENG.setBlend(false, false, true);
-    if (ENG.xmas) drawSnow(eye);
-    ENG.flushGlow();
     NET.placeTags(ENG.getVP(), eye, cv.clientWidth, cv.clientHeight, !session.started);
 
     if (!film) drawMap(T, camera.yaw, mmBig, mmZoom, mmCenter);
@@ -3022,6 +3057,7 @@
       family: () => FAMX.people.map(({ name, x, z }) => ({ name, x, z })),
       saveState: SAVE.getState,
       film: FILM,
+      ultra: ULTRAX,
       mp: () => ({ online: NET.online, count: NET.count, worldTime: NET.worldTime(),
         others: [...NET.others].map(([id, o]) => ({ id, name: o.name, act: o.act, st: o.st })) }),
       worldClock(seconds) { TEST.worldSeconds = seconds; },
