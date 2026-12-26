@@ -1,0 +1,10 @@
+{
+"note": "Buildings that Lantmäteriet's building data and Min karta leave out, placed by hand (game coordinates: metres east / south of the pin; the ridge runs along w, the front faces +d). Hjärtstorp 11, which the owner pointed out on 2026-12-26: a house with a wing and a small extension, and two outbuildings at the end of its drive. Positions, sizes and roof colours are estimated from the aerial view the owner sent; the owner says all three are red and one storey; the exact heights are guesses. tools/build_island_world.py leaves one out if Lantmäteriet's data gets a building there.",
+"buildings": [
+{"p": [-117.0, 278.6], "w": 20.8, "d": 7.8, "r": -1.245, "h": 2.9, "rh": 2.6, "roof": [0.56, 0.25, 0.17], "wall": [0.55, 0.13, 0.1], "type": "house"},
+{"p": [-122.3, 275.5], "w": 11.7, "d": 7.8, "r": 0.326, "h": 2.9, "rh": 2.6, "roof": [0.56, 0.25, 0.17], "wall": [0.55, 0.13, 0.1], "type": "house"},
+{"p": [-114.6, 266.5], "w": 5.4, "d": 4.9, "r": -1.245, "h": 2.4, "rh": 1.6, "roof": [0.56, 0.25, 0.17], "wall": [0.55, 0.13, 0.1], "type": "shed"},
+{"p": [-65.9, 296.6], "w": 14.0, "d": 7.6, "r": 1.736, "h": 3.0, "rh": 2.2, "roof": [0.52, 0.51, 0.48], "wall": [0.52, 0.14, 0.1], "type": "barn"},
+{"p": [-55.9, 290.8], "w": 8.0, "d": 7.7, "r": 0.13, "h": 2.6, "rh": 2.0, "roof": [0.21, 0.21, 0.23], "wall": [0.52, 0.14, 0.1], "type": "shed"}
+]
+}

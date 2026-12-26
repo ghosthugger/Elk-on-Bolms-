@@ -894,6 +894,12 @@ for o in bld:
         o["r"] = round(math.atan2(math.sin(o["r"] + math.pi / 2), math.cos(o["r"] + math.pi / 2)), 3)
 # the small red shed by the road, which isn't in Lantmäteriet's data (owner: "en liten bod")
 bld.append(dict(BAY["shed"], roof=[0.56, 0.25, 0.17], wall=[0.52, 0.14, 0.10], type="shed"))
+# real buildings that Lantmäteriet's data leaves out (Hjärtstorp 11), until the data has them
+_known = [_outline(o) for o in bld]
+_add = [o for o in json.load(open(ROOT / "assets" / "lm" / "traced" / "missing_buildings.json"))["buildings"]
+        if not any(_outline(o).intersects(k) for k in _known)]
+bld += _add
+print(f"buildings placed by hand where Lantmäteriet has none: {len(_add)}")
 # small hand-traced driveways ("t" roads) must not run through a building: cut them there
 def _in_any_bld(x, z, pad):
     for o in bld:
