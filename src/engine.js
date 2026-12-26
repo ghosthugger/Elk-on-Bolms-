@@ -778,6 +778,7 @@ void main() {
     // It is already graded, so it skips the tone mapping; towards the horizon it melts into the fog.
     vec3 dir = -V;
     vec3 sky = photoSky(dir, 0.0);
+/*ULTRA:photo*/
     o = vec4(mix(filmic(uFC), sky, smoothstep(0.0, 0.10, dir.y)), 1.0);
     return;
   }

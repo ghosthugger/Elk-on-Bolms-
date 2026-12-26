@@ -167,6 +167,7 @@ const FLYOVER = (() => {
 
     function start({ download = true } = {}) {
       if (film) return;
+      w.onStart?.();
       const eng = FILMASSETS.disposableEngine(ENG);
       film = { eng, i: 0, t: 0, hold: 0, clock: 0, shots: SHOTS.filter(s => !s.skip?.()), music: FILMMUSIC.create(), rooms: {}, doors: null,
         assets: download && ENG.getQuality() === 'high' ? FILMASSETS.load(eng, { night: ENG.xmas, phone: w.phone, names: ORDER }) : null };
@@ -242,7 +243,7 @@ const FLYOVER = (() => {
       const portrait = innerHeight > innerWidth, L = Math.hypot(g[0] - e[0], g[1] - e[1], g[2] - e[2]) || 1;
       const reach = Math.min(1, 38 / L);
       return { eye: e, tgt: g, room: s.room, fov: (s.room ? 1.12 : 0.95) * (portrait ? 1.22 : 1),
-        focus: [0, 1, 2].map(k => e[k] + (g[k] - e[k]) * reach), sun: ENG.xmas ? undefined : s.sun || SUN, haze: HAZE,
+        waiting: film.t === 0, focus: [0, 1, 2].map(k => e[k] + (g[k] - e[k]) * reach), sun: ENG.xmas ? undefined : s.sun || SUN, haze: HAZE,
         skyTurn: ENG.xmas ? TURN.night : TURN.day, lamp: s.id === 'barn' ? inBarn(6.5, 9, 0) : null, lampOn: s.id === 'barn' ? (ENG.xmas ? 0.3 : 0.8) * openness('barn') : 0 };
     }
 

@@ -368,10 +368,14 @@ const ULTRA_NATURE = (() => {
     let changes = 0;   // counts new tiles, for whoever keeps a picture of them
     let warm = 3;   // everything at once in the first frames, then a little at a time
     const REACH = 330 + TILE_C;
-    let modelsTo = 1e9;
+    let modelsTo = 1e9, missing = 0, last = null, rush = false;
     function update(x, z, lv) {
       if (!stream.biomeAt(x, z)) return;
       const all = warm > 0; if (all) warm--;
+      // after a jump across the island, as when the intro film cuts: as much as fits in 20 ms a frame until all is there
+      if (last && Math.hypot(x - last[0], z - last[1]) > 100) rush = true;
+      last = [x, z]; missing = 0;
+      const t0 = rush ? performance.now() : 0, hurry = () => all || (rush && performance.now() - t0 < 20);
       const want = (step, R, map, build) => {
         const list = [], ci = Math.floor(x / step), cj = Math.floor(z / step), n = Math.ceil(R / step);
         for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
@@ -381,11 +385,15 @@ const ULTRA_NATURE = (() => {
         list.sort((a, b) => a[0] - b[0]);
         // hurry when there is a hole right where the camera is, as after a jump across the island
         const hole = list.length && list[0][0] < step && !map.has(key(list[0][1], list[0][2]));
-        for (const [, i, j] of list.slice(0, all ? list.length : hole ? 4 : 1)) {
+        let done = 0;
+        for (const [, i, j] of list) {
+          if (done >= (hole ? 4 : 1) && !hurry()) break;
+          done++;
           const old = map.get(key(i, j));
           if (old) freePatch(old);   // as thick as another level had it
           map.set(key(i, j), build(i, j)); changes++;
         }
+        missing += list.length - done;
       };
       want(TILE_C, REACH, tiles, buildTile);
       want(PATCH, lv.grass + PATCH, patches, (i, j) => buildPatch(i, j, lv.thick));
@@ -397,13 +405,15 @@ const ULTRA_NATURE = (() => {
       near.sort((a, b) => a.d - b.d);
       let trees = 0, goal = lv.trees;
       for (const c of near) { trees += c.count; if (trees > lv.many) { goal = Math.max(24, Math.min(goal, c.d)); break; } }
-      modelsTo = all || modelsTo > lv.trees ? goal : modelsTo + Math.max(-0.4, Math.min(0.4, goal - modelsTo));
+      modelsTo = all || rush || modelsTo > lv.trees ? goal : modelsTo + Math.max(-0.4, Math.min(0.4, goal - modelsTo));
       let made = 0;
       for (const t of tiles.values()) for (const c of t.cells) {
         const d = c.d;
-        if (d < modelsTo + CELL && !c.near && (all || d < CELL || made++ < 1)) c.near = c.per.map((list, sp) => ENG.instancedFrom(treeMs[sp], list));
+        if (d < modelsTo + CELL && !c.near && (d < CELL || made++ < 1 || hurry())) c.near = c.per.map((list, sp) => ENG.instancedFrom(treeMs[sp], list));
         else if (d > lv.trees + CELL * 3 && c.near) { c.near.forEach(free); c.near = null; }
+        if (d < modelsTo + CELL && !c.near) missing++;
       }
+      if (!missing) rush = false;
     }
 
     // near: draw models up to this distance; 0 draws only the flat pictures. lod(kind, distance) sets the shader's choice.
@@ -450,6 +460,7 @@ const ULTRA_NATURE = (() => {
       get count() { return { tiles: tiles.size, patches: patches.size }; },
       get modelsTo() { return modelsTo; },
       get changes() { return changes; },
+      get missing() { return rush ? missing : 0; },   // still to be built after a jump
       free() {
         tiles.forEach(freeTile); patches.forEach(freePatch); tiles.clear(); patches.clear();
         [...treeMs, ...flatMs, ...Object.values(coverMs)].forEach(ENG.freeMesh);

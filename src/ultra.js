@@ -1,7 +1,7 @@
 // Ultra graphics, for computers with a graphics card: a low evening sun with long shadows, a lake that mirrors the shore,
 // mist with sunbeams, soft shading in corners, trees with real leaves and thick grass. It uses the same world and the same
 // shaders as Realistic, with code put in at their marks (src/ultra-shaders.js), and its own plants (src/ultra-nature.js).
-// Nothing here is made until the player picks Ultra, and all of it is freed when they pick something else.
+// Nothing here is made until the player picks Ultra or the intro film plays, and all of it is freed afterwards.
 
 // How much is drawn. The game starts at START and moves by itself to what the computer manages.
 const ULTRA_LEVELS = [
@@ -14,8 +14,8 @@ const ULTRA_LEVELS = [
 const ULTRA_START = 2;
 
 // Picks the level from the measured framerate: down when it is choppy, up again after a long smooth stretch, but not back
-// to a level that has already been too much. gaveUp means that even the lowest one is.
-function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
+// to a level that has already been too much. gaveUp means that even the lowest one is: fewer than `least` frames a second.
+function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START, least = 20) {
   const SETTLE = 3, LOOK = 2, SMOOTH = 20;
   let level = start, top = levels - 1, wait = SETTLE, time = 0, frames = 0, good = 0, gaveUp = false;
   // Short dips, such as a run through dense forest, only make the picture a little less sharp for a while. That acts in a
@@ -47,7 +47,7 @@ function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
       const fps = frames / time;
       time = frames = 0;
       if (fps < 42 && level > 0) { top = level - 1; go(level - 1); }
-      else if (fps < 20) gaveUp = true;
+      else if (fps < least) gaveUp = true;
       else if (fps < 55) good = 0;
       else if ((good += LOOK) >= SMOOTH && level < top && !soft) go(level + 1);
     },
@@ -57,12 +57,15 @@ function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
 const ULTRA = (() => {
   // The sun stands lower than in the other graphics, in the same direction
   const SUN = (() => { const v = [0.68, 0.44, 0.63], l = Math.hypot(...v); return v.map(c => c / l); })();
-  const FOG = [0.80, 0.79, 0.76], FOV = 1.05;
+  const FOG = [0.80, 0.79, 0.76];
   const UNIT = { far: 8, leaf: 9, tree: 10, mirror: 11, depth: 12, tex: 13, ao: 14, mist: 15 };   // 0 to 7 are the engine's
 
   function create(ENG, gl, { stream, hAt, covered }) {
     if (!stream || !gl.getExtension('EXT_color_buffer_float') || gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) < 16) return null;
     let on = null, pace = createUltraPace(), fixed = null;
+    // drawn by the processor instead of a graphics card, as in the tests: only when somebody asks for it
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     const levelNow = () => fixed ?? pace.level;
 
     // ---------- textures to draw in ----------
@@ -113,7 +116,7 @@ const ULTRA = (() => {
 
     // ---------- switching on and off ----------
     function start() {
-      const made = { size: null, post: {}, empty: gl.createVertexArray(), nature: null, farMap: null, farAt: null };
+      const made = { size: null, post: {}, empty: gl.createVertexArray(), nature: null, farMap: null, farAt: null, shadows: ENG.shadowSize };
       on = made;
       made.world = ENG.shaderVariant(ULTRA_SHADERS.PARTS, ['uLod', 'uShadowFar', 'uFarVP', 'uFarOn', 'uLeaf', 'uTree', 'uMirror', 'uDepth', 'uClip', 'uAlbedo', 'uScreen']);
       gl.useProgram(made.world.prog);
@@ -135,6 +138,7 @@ const ULTRA = (() => {
       on = null;
       o.nature?.free();
       dropSizes(o); drop(o.farMap); drop(o.tree); drop(o.white);
+      if (o.shadows) ENG.setShadowSize(o.shadows);
       gl.deleteTexture(o.leaf);
       gl.deleteVertexArray(o.empty);
       if (o.world) gl.deleteProgram(o.world.prog);
@@ -250,7 +254,9 @@ const ULTRA = (() => {
 
     // ---------- one frame ----------
     let view = null;
-    // view: { w, h, eye, tgt, T, opts (as for ENG.beginFrame), casters (what the shadows are centred on), fwdX, fwdZ }
+    // view: { w, h, eye, tgt, T, opts (as for ENG.beginFrame), casters (what the shadows are centred on), fwdX, fwdZ,
+    //   plants (what trees and grass are built round, if not casters), sun (its direction, if not Ultra's own),
+    //   mist (how much of it, 1 is Ultra's own) }
     // solid(mirror): draws everything but the water and the sky's glow; shadows(far): what casts them
     function frame(v, { shadows, solid, water }) {
       // the world is drawn a little smaller than the page while the computer has too much to do
@@ -258,23 +264,25 @@ const ULTRA = (() => {
       view = { ...v, w: Math.max(1, Math.round(v.w * k)), h: Math.max(1, Math.round(v.h * k)), page: [v.w, v.h] };
       if (gl.canvas.width !== v.w || gl.canvas.height !== v.h) { gl.canvas.width = v.w; gl.canvas.height = v.h; }
       if (levelNow() !== level) setLevel();
-      const { w, h, eye, tgt, T, casters } = view, U = on.world.U, opts = { ...v.opts, sunDir: SUN, fogColor: FOG, fogFar: 1900 };
+      const { w, h, eye, tgt, T, casters, plants = casters } = view, U = on.world.U;
+      const sun = view.sun = v.sun ? v.sun.map(c => c / Math.hypot(...v.sun)) : SUN;
+      const opts = { ...v.opts, sunDir: sun, fogColor: FOG, fogFar: 1900 };
       resize(w, h);
-      on.nature.update(casters[0], casters[2], on.lv);
+      on.nature.update(plants[0], plants[2], on.lv);
       on.scenes = (on.scenes || 0) + 1;
 
       ENG.useProgram(on.world);
-      gl.uniform3fv(U.uL, SUN); gl.uniform3fv(U.uCam, eye); gl.uniform3fv(U.uEl, v.opts.elkPos || tgt);
+      gl.uniform3fv(U.uL, sun); gl.uniform3fv(U.uCam, eye); gl.uniform3fv(U.uEl, v.opts.elkPos || tgt);
       gl.uniform1f(U.uClip, 0); lod(0, 0);
       bind(UNIT.leaf, on.leaf); bind(UNIT.tree, on.tree.tex); bind(UNIT.far, null); bind(UNIT.mirror, null); bind(UNIT.depth, null);
       gl.activeTexture(gl.TEXTURE0);
       // the far shadows stand still: they are drawn again only when the elk has moved, or for new ground
       const far = on.farAt;
-      if (!far || Math.hypot(far[0] - casters[0], far[1] - casters[2]) > 40 || (on.nature.changes !== on.farSeen && on.scenes - on.farScene > 90)) {
-        if (ENG.beginShadow(casters, SUN, on.farMap)) { shadows(true); ENG.endShadow(); }
-        on.farAt = [casters[0], casters[2]]; on.farSeen = on.nature.changes; on.farScene = on.scenes;
+      if (!far || far[2] !== sun.join() || Math.hypot(far[0] - casters[0], far[1] - casters[2]) > 40 || (on.nature.changes !== on.farSeen && on.scenes - on.farScene > 90)) {
+        if (ENG.beginShadow(casters, sun, on.farMap)) { shadows(true); ENG.endShadow(); }
+        on.farAt = [casters[0], casters[2], sun.join()]; on.farSeen = on.nature.changes; on.farScene = on.scenes;
       }
-      if (ENG.beginShadow(casters, SUN)) { shadows(false); ENG.endShadow(); }
+      if (ENG.beginShadow(casters, sun)) { shadows(false); ENG.endShadow(); }
       bind(UNIT.far, on.farMap.depth);
       gl.activeTexture(gl.TEXTURE0);
       gl.uniformMatrix4fv(U.uFarVP, false, on.farMap.vp);
@@ -319,7 +327,7 @@ const ULTRA = (() => {
       const { eye, tgt, w, h } = view, lv = on.lv, night = ENG.xmas ? 1 : 0;
       const len = a => Math.hypot(...a) || 1, unit = a => a.map(c => c / len(a));
       const F = unit([tgt[0] - eye[0], tgt[1] - eye[1], tgt[2] - eye[2]]), R = unit([-F[2], 0, F[0]]);
-      const Up = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]], t = Math.tan(FOV / 2);
+      const Up = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]], t = Math.tan((view.opts.fov || 1.05) / 2);
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
       gl.bindVertexArray(on.empty);
       const pass = (name, into, tex, set = () => {}) => {
@@ -340,7 +348,7 @@ const ULTRA = (() => {
       pass('mist', on.mist, null, U => {
         gl.uniformMatrix4fv(U.uLightVP, false, ENG.lightVP); gl.uniformMatrix4fv(U.uFarVP, false, on.farMap.vp);
         gl.uniform1i(U.uShadowMap, 1); gl.uniform1i(U.uShadowFar, UNIT.far);
-        gl.uniform1f(U.uFarOn, 1); gl.uniform1f(U.uSteps, lv.mist); gl.uniform3fv(U.uSun, SUN);
+        gl.uniform1f(U.uFarOn, 1); gl.uniform1f(U.uSteps, lv.mist); gl.uniform1f(U.uMuch, view.mist ?? 1); gl.uniform3fv(U.uSun, view.sun);
       });
       pass('smooth', on.mist2, on.mist, step(on.mist));
       const blur = (a, b) => { pass('blur', b, a, U => gl.uniform2f(U.uPx, 1 / a.w, 0)); pass('blur', a, b, U => gl.uniform2f(U.uPx, 0, 1 / a.h)); };
@@ -358,15 +366,18 @@ const ULTRA = (() => {
 
     return {
       get on() { return !!on; },
+      software,
+      get missing() { return on ? on.nature.missing : 0; },   // trees and grass still to be built after a jump
       get level() { return levelNow(); },
       get gaveUp() { return pace.gaveUp; },
       get sharp() { return ULTRA_LEVELS[levelNow()].sharp; },
       stats: () => on && { level, size: on.size, ...on.nature.count },
       // Throws nothing: false means that this computer cannot, and everything is as it was
-      set(want) {
+      // from, least: which level to begin at, and the fewest frames a second to go on with (see createUltraPace)
+      set(want, from, least) {
         if (want === !!on) return true;
         if (!want) { stop(); return true; }
-        pace = createUltraPace();
+        pace = createUltraPace(undefined, from, least);
         try { start(); return true; } catch (e) { console.warn(e); stop(); ENG.useProgram(); return false; }
       },
       pin(n) { fixed = n; },   // tests: stay at this level (null: choose by itself)
