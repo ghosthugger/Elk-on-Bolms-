@@ -2566,7 +2566,11 @@
     elkOnFoot: () => onFoot() && !elk.swim && !inAnyBuilding(elk.x, elk.z),
     clear: (x, z, r) => !SOLID.inside(BLD, x, z, r) && !SOLID.inside(ISLAND_COLS, x, z, r) && collideTrees(x, z, r)[0] === x,
     play() { document.getElementById('go').click(); },
+    // The island in the film is drawn in Ultra on every computer that can, also when the game itself is set to Realistic
+    onStart() { if (gfxPref === 'high' && ULTRAX && !ULTRAX.software && !filmTooMuch) ULTRAX.set(true, 1, 30); },
+    onStop() { ULTRAX?.set(gfxPref === 'ultra'); },
   });
+  let filmTooMuch = false;   // Ultra was too slow the last time
 
   // ---------- Main Loop (Fixed dt<=0 bug & proper CULL_FACE!) ----------
   const frameTime = createFrameTime();
@@ -2592,16 +2596,17 @@
     PADX.poll(dt);
     if (mmBig && !mapAvailable()) setMapBig(false);
     if (activities.current()) GUIDE.update(0);
-    const ultra = ULTRAX?.on && !FILM.active && !activities.current() ? ULTRAX : null;   // the film and the minigames have their own light
-    const dpr = Math.min(devicePixelRatio || 1, ultra ? ultra.sharp : frameTime.fps < 34 ? 1.0 : 1.5);
-    if (activities.frame(dt, cv, dpr, T)) return;
+    let dpr = Math.min(devicePixelRatio || 1, frameTime.fps < 34 ? 1.0 : 1.5);
+    if (activities.frame(dt, cv, dpr, T)) return;   // the minigames have their own light, also in Ultra
     FILM.rest(dt, !session.started && introOv.classList.contains('on') && !document.getElementById('go').disabled);
-    const film = FILM.update(dt, STR ? STR.missing : 0);
+    const film = FILM.update(dt, (STR ? STR.missing : 0) + (ULTRAX?.missing || 0));
     if (film?.room) {
       if (TEST.noDraw) return;
       FILM.drawRoom(film, Math.max(1, Math.round(cv.clientWidth * dpr)), Math.max(1, Math.round(cv.clientHeight * dpr)), T);
       return;
     }
+    const ultra = ULTRAX?.on ? ULTRAX : null;
+    if (ultra) dpr = Math.min(devicePixelRatio || 1, ultra.sharp);
 
     const worldSeconds = NET.online ? (TEST.on ? TEST.worldSeconds : NET.worldTime()) : null;
     // Tractors drive; an elk standing on a hay wagon rides along with it
@@ -2967,9 +2972,13 @@
     };
 
     if (ultra) {
-      ultra.frame({ w, h, eye, tgt, T, casters, fwdX, fwdZ, opts: look }, { shadows: far => far ? drawFarCasters() : drawCasters(), solid: drawSolid, water: drawWater });
-      if (!session.paused) ultra.pace(rawDt);
-      if (ultra.gaveUp) { applyGfx('high'); say('Ultra är för tungt för den här datorn. Grafiken är nu Realistisk.', 6000); }
+      // the film's camera flies fast and looks far: trees and grass are built just ahead of it
+      const plants = film && [0, 1, 2].map(k => eye[k] + (tgt[k] - eye[k]) * Math.min(1, 12 / (Math.hypot(tgt[0] - eye[0], tgt[2] - eye[2]) || 1)));
+      ultra.frame({ w, h, eye, tgt, T, casters, plants: plants || casters, sun: film?.sun, mist: film ? 0.35 : 1, fwdX, fwdZ, opts: look }, { shadows: far => far ? drawFarCasters() : drawCasters(), solid: drawSolid, water: drawWater });
+      if (film ? !film.waiting : !session.paused) ultra.pace(rawDt);
+      if (ultra.gaveUp && film) filmTooMuch = true;
+      if (ultra.gaveUp && gfxPref !== 'ultra') ultra.set(false);   // the rest of the film is Realistic
+      else if (ultra.gaveUp) { applyGfx('high'); say('Ultra är för tungt för den här datorn. Grafiken är nu Realistisk.', 6000); }
     } else {
       ENG.beginFrame(w, h, eye, tgt, T, look);
       drawSolid(false);

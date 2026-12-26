@@ -75,7 +75,8 @@ The start screen has a **Graphics** switch. You can also reach it during a run, 
   - `src/ultra.js` draws the frame: two shadow maps, a mirror image of the world for the lake, then passes over the picture for soft shading in corners, mist with sunbeams, bloom and colour. It has four levels of detail (`ULTRA_LEVELS`). `createUltraPace` measures the framerate and picks the level. In a short dip, such as a run through dense forest, it only draws the world at a lower resolution for a while. It falls back to Realistic if the lowest is too much.
   - `src/ultra-shaders.js` holds its shaders. They go into the engine's own shaders at marks like `/*ULTRA:sky*/`, so the rest is shared with Realistic. The normal shaders ignore the marks.
   - `src/ultra-nature.js` makes the trees, the grass and their textures. The trees stand where `src/stream.js` puts them (`placeTrees`).
-  - It covers the island itself. The intro film and the minigames are drawn as in Realistic.
+  - It covers the island itself. The minigames, and the two rooms in the intro film, are drawn as in Realistic.
+  - The intro film is drawn in Ultra also when Realistic is chosen, on computers with a graphics card. If that is too slow, the rest of it is Realistic.
 
 Phones automatically get smaller textures and a lighter shadow map. Textures come from `assets/`, which is downloaded by `tools/fetch_assets.py` (see `assets/MANIFEST.md` for sources and licences).
 
