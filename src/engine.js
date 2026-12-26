@@ -1596,7 +1596,7 @@ void main() {
     gl.bindFramebuffer(gl.FRAMEBUFFER, opts.fbo || null);
     gl.frontFace(opts.mirror ? gl.CW : gl.CCW);
     if (opts.mirror) eye = [eye[0], -eye[1], eye[2]];
-    else if (canvas.width !== cw || canvas.height !== ch) {
+    else if (!opts.fbo && (canvas.width !== cw || canvas.height !== ch)) {
       canvas.width = cw;
       canvas.height = ch;
     }

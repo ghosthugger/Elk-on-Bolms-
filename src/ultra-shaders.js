@@ -19,7 +19,7 @@ out float vLod;
   vLod = 0.0;
   if (uLod.x > 0.5) {
     float dc = distance(iP.xz, uCam.xz);
-    float beyond = smoothstep(uLod.y - 14.0, uLod.y, dc);
+    float beyond = smoothstep(uLod.y - 9.0, uLod.y, dc);
     if (uLod.x < 1.5) vLod = beyond;
     else if (uLod.x < 2.5) {
       // a flat picture of the tree, turned towards the camera (or towards the sun, for its shadow)
@@ -60,16 +60,17 @@ uniform vec3 uScreen;      // the picture's width and height, and 1 when there i
 float ultraShadow(vec3 wp, vec3 nrm) {
   if (uLod.x > 1.5 && uLod.x < 2.5) wp += uL * 3.4;   // a flat tree must not stand in its own flat shadow
   float turn = pixelNoise(gl_FragCoord.xy) * 6.2831853;
+  int taps = uLod.x > 0.5 ? 3 : 8;   // among leaves and grass nobody sees the grain
   vec3 sp = (uLightVP * vec4(wp + nrm * 0.05, 1.0)).xyz * 0.5 + 0.5;
   float inside = smoothstep(0.0, 0.08, min(min(sp.x, sp.y), min(1.0 - sp.x, 1.0 - sp.y)));
   float near = 1.0, far = 1.0;
   if (inside > 0.0) {
     near = 0.0;
-    for (int i = 0; i < 8; i++) {
-      float a = turn + float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / 8.0) * 0.00055;
+    for (int i = 0; i < taps; i++) {
+      float a = turn + float(i) * 2.3999632, r = sqrt((float(i) + 0.5) / float(taps)) * 0.00055;
       near += textureLod(uShadowMap, vec3(sp.xy + vec2(cos(a), sin(a)) * r, sp.z - 0.0003), 0.0);
     }
-    near *= 0.125;
+    near /= float(taps);
   }
   if (inside < 1.0 && uFarOn > 0.5) {
     vec3 fp = (uFarVP * vec4(wp + nrm * 0.3, 1.0)).xyz * 0.5 + 0.5;

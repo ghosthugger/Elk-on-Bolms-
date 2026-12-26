@@ -2731,7 +2731,7 @@
       if (STR) {
         STR.drawTerrain(eye, true, casters);
         STR.drawStatic(eye, true, casters);
-        if (ultra) ultra.drawTrees(eye, 0, 0); else STR.drawTrees(eye, 0, 0, 0.75, false);
+        if (ultra) ultra.drawTrees(eye, 0, 0, { near: 26 }); else STR.drawTrees(eye, 0, 0, 0.75, false);
       } else {
         ENG.draw(terrainMesh, M4.id(), 1);
         ENG.draw(models.buildingsMesh, M4.id(), 0);
@@ -2789,12 +2789,17 @@
     // Everything but the water. mirror: only what shows in the lake's mirror image (Ultra), so no small plants
     const drawSolid = mirror => {
       // 1. Sky dome (disable cull & depth write, then IMMEDIATELY restore both!)
-      ENG.setBlend(false, false, false);
-      ENG.setCull(false);
-      if (film && FILM.sky) { ENG.setPhotoSky(FILM.sky, film.skyTurn); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 12); }
-      else ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
-      ENG.setCull(true);
-      ENG.setBlend(false, false, true);
+      const drawSky = () => {
+        ENG.setBlend(false, false, false);
+        ENG.setCull(false);
+        if (film && FILM.sky) { ENG.setPhotoSky(FILM.sky, film.skyTurn); ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 12); }
+        else ENG.draw(skyMesh, M4.T(eye[0], 0, eye[2]), 3);
+        ENG.setCull(true);
+        ENG.setBlend(false, false, true);
+      };
+      // Ultra has a costly sky and costly ground, and draws them only where no tree hides them
+      if (ultra) ultra.drawTrees(eye, fwdX, fwdZ, mirror ? { near: 0 } : { fade: !film });
+      else drawSky();
 
       // 2. Low-detail surrounding Lake Bolmen mainland shores & neighboring islands (soft atmospheric blue haze)
       if (farMesh) {
@@ -2882,8 +2887,7 @@
       }
 
       // 5. Instanced Trees (they never vanish, but are see-through right in front of the elk)
-      if (ultra) ultra.drawTrees(eye, fwdX, fwdZ, mirror ? { near: 0 } : { fade: !film });
-      else if (STR) STR.drawTrees(eye, fwdX, fwdZ, 0.75, !film);
+      if (STR && !ultra) STR.drawTrees(eye, fwdX, fwdZ, 0.75, !film);
       for (let i = 0; i < treeBatches.length; i++) {
         ENG.drawInstanced(treeBatches[i], eye, fwdX, fwdZ, 290, 0.75, !film);
       }
@@ -2940,6 +2944,7 @@
 
       // 8. Particles
       ENG.particles.draw();
+      if (ultra) drawSky();
     };
 
     const drawWater = () => {
