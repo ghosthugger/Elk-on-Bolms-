@@ -863,6 +863,7 @@ body.touch #mtb-hud .meter{bottom:112px}
   #mtb-hud .prog{top:120px}
   #mtb-hud .warn{top:140px}
   body.mtb-on #warn-stack{top:184px}
+  body.mtb-on #msg{padding:6px 8px;max-width:92vw} /* few lines, clear of 3, 2, 1 also in a wide font */
   #mtb-hud .big.count{top:max(48%,336px);font-size:48px}
   body.touch #mtb-hud .meter{bottom:154px}
 }
