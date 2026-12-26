@@ -292,7 +292,7 @@ These came from options the owner was offered for getting around faster without 
 - It has **no real function in the game**. It is just for fun.
 
 ### The Ryds 460
-- The white boat moored in front of the start house (at a small orange buoy) is a **Ryds 460**: an open white plastic boat, 4.55 x 1.75 m, with a black rubber strake, moulded benches, two oars and a red petrol tank. On the stern sits a black **15 hp Mercury** steered with a tiller.
+- The white boat moored in front of the start house (at a small orange buoy) is a **Ryds 460**: an open cream-white plastic boat, 4.55 x 1.75 m. It looks like the owner's photos: a clinker-built hull with a dark bottom, a broad blunt bow, a thick black rubber strake, a wide gunwale, a blue stripe with **RYDS 460** by the stern and a cut in the transom for the motor. Inside it has **two benches and a place to sit in the bow**. It carries two oars and a red petrol tank. On the stern sits a black **15 hp Mercury** steered with a tiller.
 - **The elk can take it** anywhere on the lake. Getting in and out works as with Titanic, and the same things stop it: land, stones, jetties and other boats.
 - **Row out first:** close to the shore it is too shallow for the motor, which is then tilted up. The elk rows until it is **about 50 metres from land**. A message says when it is deep enough, and pulling the rope too early tells how far is left.
 - **The starting rope:** the ram button (click / F, **Starta** on a phone, X on a gamepad) pulls the rope. The elk turns round and yanks it with its mouth. A cold motor starts on the **third pull**, a warm one on the first.

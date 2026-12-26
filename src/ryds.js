@@ -9,21 +9,23 @@ const RYDS = (() => {
   const SEAT = -0.45;              // where the elk stands, from the middle of the boat towards the bow
   const LEFT_OUT = 3600;           // seconds left out before Gösta has taken her home
 
-  // ---------- model (local: +z bow, +x port, y = 0 at the waterline) ----------
-  const LEN = 4.55, STERN = -2.27, BOW = STERN + LEN, FLOOR = 0.15, PIVOT = [0, 0.46, STERN - 0.05];
+  // ---------- model, after the owner's photos of a Ryds 460 (local: +z bow, +x port, y = 0 at the waterline) ----------
+  const LOCK = 0.12, LEN = 4.55, STERN = -2.27, BOW = STERN + LEN, FLOOR = 0.15, PIVOT = [0, 0.43, STERN - 0.05];
   //         z     half beam  rail  chine: share of the beam, height  keel
   const SECTIONS = [
     [-2.27, 0.72, 0.50, 0.84, -0.05, -0.15],
     [-1.60, 0.81, 0.49, 0.83, -0.05, -0.17],
     [-0.80, 0.865, 0.49, 0.81, -0.05, -0.18],
     [0.00, 0.865, 0.51, 0.77, -0.03, -0.18],
-    [0.75, 0.80, 0.56, 0.70, 0.02, -0.16],
-    [1.35, 0.65, 0.62, 0.59, 0.10, -0.09],
-    [1.80, 0.44, 0.68, 0.48, 0.21, 0.05],
-    [2.10, 0.23, 0.72, 0.40, 0.34, 0.24],
-    [2.28, 0.05, 0.75, 0.35, 0.50, 0.46],
+    [0.75, 0.82, 0.56, 0.70, 0.02, -0.16],
+    [1.35, 0.71, 0.62, 0.59, 0.10, -0.09],
+    [1.80, 0.56, 0.67, 0.46, 0.21, 0.05],
+    [2.10, 0.38, 0.70, 0.34, 0.34, 0.24],
+    [2.28, 0.17, 0.72, 0.28, 0.50, 0.46],
   ];
-  const WHITE = [0.95, 0.95, 0.93], INSIDE = [0.84, 0.85, 0.83], DECK = [0.76, 0.78, 0.77], RUBBER = [0.10, 0.11, 0.12];
+  const WHITE = [0.94, 0.92, 0.85], INSIDE = [0.88, 0.86, 0.78], DECK = [0.80, 0.78, 0.71], RUBBER = [0.07, 0.08, 0.11];
+  const BOTTOM = [0.13, 0.13, 0.14], RECESS = [0.47, 0.47, 0.45], SHADE = [0.56, 0.55, 0.50], BLUE = [0.05, 0.16, 0.50];
+  const GUNWALE = 0.13, LAPS = [0.10, 0.22, 0.34, 0.46], LAP = 0.032, NOTCH = [0.36, 0.23, 0.39];   // the notch for the motor: half width at the top, at the bottom, and its height
   const BLACK = [0.045, 0.045, 0.05], METAL = [0.42, 0.43, 0.45], WOOD = [0.74, 0.57, 0.36], RED = [0.72, 0.08, 0.07];
 
   // The hull's measures at z, on a smooth curve through the sections
@@ -48,63 +50,100 @@ const RYDS = (() => {
     if (n[0] * ref[0] + n[1] * ref[1] + n[2] * ref[2] >= 0) g.quad(a, b, c, d, col); else g.quad(a, d, c, b, col);
   }
 
+  // The inside of the liner at z: half the width at height y, between the gunwale and the floor
+  function liner(z, y) {
+    const s = section(z), y0 = Math.max(FLOOR, s.keel + 0.04), top = Math.max(0.01, s.w - GUNWALE);
+    const low = Math.min(top, Math.max(0.005, s.side(Math.max(0, (y0 - s.yc) / (s.rail - s.yc)))[0] - 0.06));
+    return low + (top - low) * Math.max(0, Math.min(1, (y - y0) / (s.rail - y0)));
+  }
+
   function hullGeo() {
-    const g = new Geo(), N = 30, S = [];
+    const g = new Geo(), N = 34, S = [];
     for (let i = 0; i <= N; i++) S.push(section(STERN + LEN * i / N));
-    // Half a section from the keel up over the rail and down to the floor: the topsides have two moulded laps
+    // Half a section from the keel up over the wide gunwale and down to the floor, clinker-built below the smooth top strake
     const outline = s => {
-      const P = [[0, s.keel], [s.chine, s.yc]];
-      for (const f of [0.36, 0.68]) { const [x, y] = s.side(f); P.push([x, y], [x + Math.min(0.022, s.w * 0.2), y + 0.012]); }
-      P.push([s.w, s.rail]);
-      const inner = Math.max(0.01, s.w - 0.075), y0 = Math.max(FLOOR, s.keel + 0.04), wall = s.side(Math.max(0, (y0 - s.yc) / (s.rail - s.yc)))[0];
-      P.push([inner, s.rail + 0.012], [Math.min(inner, Math.max(0.005, wall - 0.05)), y0], [0, y0]);
+      const P = [[0, s.keel], [s.chine, s.yc]], y0 = Math.max(FLOOR, s.keel + 0.04);
+      for (const f of LAPS) { const [x, y] = s.side(f); P.push(s.side(f - 0.035), [x, y], [x + Math.min(LAP, s.w * 0.12), y + 0.008]); }
+      P.push([s.w, s.rail], [liner(s.z, s.rail), s.rail + 0.014], [liner(s.z, y0), y0], [0, y0]);
       return P.map(([x, y]) => [x, y, s.z]);
     };
-    const COL = [WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, INSIDE, DECK];
-    const REF = [[0.3, -1, 0], [1, 0, 0], [0.3, -1, 0], [1, 0, 0], [0.3, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0.3, 0], [0, 1, 0]];
-    const flip = p => [-p[0], p[1], p[2]];
+    const flip = p => [-p[0], p[1], p[2]], both = [p => p, flip];
+    const SIDE = LAPS.flatMap(() => [[1, 0.1, 0], [1, 0.1, 0], [0.3, -1, 0]]);   // a strake, the shadow under the next one, and its edge
+    const REF = [[0.3, -1, 0], ...SIDE, [1, 0, 0], [0, 1, 0], [-1, 0.3, 0], [0, 1, 0]];
+    const COL = [BOTTOM, ...SIDE.map((_, k) => k % 3 === 1 ? SHADE : WHITE), WHITE, WHITE, INSIDE, DECK], RAIL = SIDE.length + 2;
+    // the thick black rubber strake, from a to b
+    const rubber = (a, b, w = 0.065, h = 0.075) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz);
+      g.box(M4.ch(M4.T((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, flat))), w, h, Math.hypot(flat, dy) + 0.025, RUBBER);
+    };
     for (let i = 0; i < N; i++) {
       const A = outline(S[i]), B = outline(S[i + 1]);
-      for (let k = 0; k < A.length - 1; k++) {
-        const r = REF[k];
-        face(g, A[k], B[k], B[k + 1], A[k + 1], COL[k], r);
-        face(g, flip(A[k]), flip(B[k]), flip(B[k + 1]), flip(A[k + 1]), COL[k], flip(r));
-      }
-      // the black rubber strake round the rail
-      for (const s of [1, -1]) {
-        const a = [s * S[i].w, S[i].rail - 0.03, S[i].z], b = [s * S[i + 1].w, S[i + 1].rail - 0.03, S[i + 1].z];
-        const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz);
-        g.box(M4.ch(M4.T((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), M4.RY(Math.atan2(dx, dz)), M4.RX(-Math.atan2(dy, flat))), 0.045, 0.05, Math.hypot(flat, dy) + 0.015, RUBBER);
+      for (const m of both) {
+        for (let k = 0; k < A.length - 1; k++) face(g, m(A[k]), m(B[k]), m(B[k + 1]), m(A[k + 1]), COL[k], m(REF[k]));
+        rubber(m([S[i].w, S[i].rail - 0.03, S[i].z]), m([S[i + 1].w, S[i + 1].rail - 0.03, S[i + 1].z]));
       }
     }
-    // the transom, with a plate for the motor
-    const t = outline(S[0]), T = t.slice(0, 7);
-    for (let k = 0; k < T.length - 1; k++) for (const m of [p => p, flip]) {
-      const mid = [0, T[6][1], STERN];
-      face(g, mid, m(T[k]), m(T[k + 1]), mid, WHITE, [0, 0, -1]);
+    // the blunt stem
+    const F = outline(S[N]).slice(0, RAIL + 1), tip = S[N];
+    for (const m of both) for (let k = 0; k < RAIL; k++) face(g, [0, F[k][1], tip.z], m(F[k]), m(F[k + 1]), [0, F[k + 1][1], tip.z], COL[k], [0, 0, 1]);
+    rubber([-tip.w, tip.rail - 0.03, tip.z], [tip.w, tip.rail - 0.03, tip.z]);
+    // the transom, cut down in the middle for the motor, with the rubber strake round the cut
+    const T = outline(S[0]).slice(0, RAIL + 1), rail = S[0].rail, w0 = S[0].w, [n0, n1, ny] = NOTCH, zs = STERN - 0.004;
+    for (const m of both) {
+      const edge = [...T.map(p => [p[0], p[1], zs]), [n0, rail, zs], [n1, ny, zs], [0, ny, zs]];
+      const mid = [0, 0.05, zs];
+      for (let k = 0; k < edge.length - 1; k++) {
+        const [a, b, c] = [mid, m(edge[k]), m(edge[k + 1])];
+        const out = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
+        if (out) g.tri(a, b, c, WHITE); else g.tri(a, c, b, WHITE);
+      }
+      rubber(m([w0, rail - 0.03, STERN]), m([n0, rail - 0.01, STERN]));
+      rubber(m([n0, rail - 0.01, STERN]), m([n1, ny, STERN]), 0.05, 0.05);
+      // the corners beside the motor, a black cleat on each, and a black handle low on the transom
+      const c0 = m([(w0 + n0) / 2 - 0.02, rail + 0.004, STERN + 0.15]);
+      g.box(M4.T(c0[0], (rail + FLOOR) / 2 + 0.005, c0[2]), w0 - n0 - 0.02, rail - FLOOR, 0.29, WHITE);
+      for (const dz of [-0.04, 0.04]) g.box(M4.T(m([0.66, 0, 0])[0], rail + 0.03, STERN + 0.42 + dz), 0.03, 0.05, 0.03, RUBBER);
+      g.box(M4.T(m([0.66, 0, 0])[0], rail + 0.06, STERN + 0.42), 0.035, 0.025, 0.22, RUBBER);
+      g.box(M4.T(m([0.47, 0, 0])[0], 0.12, STERN - 0.05), 0.18, 0.03, 0.03, RUBBER);
+      for (const dx of [-0.08, 0.08]) g.box(M4.T(m([0.47 + dx, 0, 0])[0], 0.12, STERN - 0.025), 0.03, 0.035, 0.05, RUBBER);
     }
-    const w0 = S[0].w;
-    g.box(M4.T(0, S[0].rail - 0.16, STERN + 0.05), w0 * 1.84, 0.35, 0.05, INSIDE);
-    g.box(M4.T(0, S[0].rail - 0.005, STERN + 0.035), w0 * 1.94, 0.03, 0.11, WHITE);
-    g.box(M4.T(0, S[0].rail - 0.14, STERN - 0.012), 0.42, 0.3, 0.025, DECK);
-    // moulded benches: the stern bench, the rowing bench and one in the bow, each a box down to the floor
-    for (const [z0, z1, y] of [[-2.2, -1.72, 0.37], [-0.30, 0.02, 0.36], [0.98, 1.26, 0.40]]) {
-      const w = Math.min(section(z0).w, section(z1).w) - 0.09, m = (z0 + z1) / 2, d = z1 - z0;
-      g.box(M4.T(0, y, m), w * 2, 0.045, d, WHITE);
-      g.box(M4.T(0, (y + FLOOR) / 2, m), w * 1.86, y - FLOOR, d - 0.07, INSIDE);
+    g.box(M4.T(0, ny - 0.13, STERN - 0.014), 0.38, 0.22, 0.02, METAL);                       // the motor's plate
+    g.box(M4.T(0, (ny + FLOOR) / 2, STERN + 0.15), n0 * 2, ny - FLOOR, 0.29, INSIDE);        // the well behind it
+    // Moulded from one side to the other between z0 and z1, with its top at y and its underside at low
+    const across = (z0, z1, y, low, col) => {
+      const M = Math.ceil((z1 - z0) / 0.12);
+      for (let i = 0; i < M; i++) {
+        const a = z0 + (z1 - z0) * i / M, b = z0 + (z1 - z0) * (i + 1) / M, p = z => [liner(z, y) + 0.01, y, z];
+        face(g, p(a), p(b), flip(p(b)), flip(p(a)), col, [0, 1, 0]);
+      }
+      for (const [z, d] of [[z0, -1], [z1, 1]]) {
+        const t = [liner(z, y) + 0.01, y, z], u = [liner(z, low) + 0.01, low, z];
+        face(g, t, u, flip(u), flip(t), INSIDE, [0, 0, d]);
+      }
+    };
+    // two benches, and the place to sit in the bow
+    for (const z of [-0.55, 0.55]) across(z - 0.14, z + 0.14, 0.41, 0.25, WHITE);
+    across(1.12, 1.80, 0.39, FLOOR, WHITE);
+    across(-2.0, -1.78, 0.30, FLOOR, WHITE);   // the low ledge in front of the motor
+    // the grey arched recesses along the sides
+    for (const [z, r] of [[-1.24, 0.34], [0, 0.32]]) for (const m of both) {
+      const at = a => { const y = FLOOR + 0.01 + Math.sin(a) * 0.23, zz = z + Math.cos(a) * r; return m([liner(zz, y) - 0.008, y, zz]); };
+      const mid = m([liner(z, FLOOR + 0.01) - 0.008, FLOOR + 0.01, z]);
+      for (let i = 0; i < 12; i++) g.triDouble(mid, at(i * Math.PI / 12), at((i + 1) * Math.PI / 12), RECESS);
     }
-    // the little foredeck, with a cleat
+    // the broad foredeck with its cleat
     for (let i = 0; i < 6; i++) {
-      const a = section(1.72 + i * 0.09), b = section(1.72 + (i + 1) * 0.09), p = s => [Math.max(0.01, s.w - 0.05), s.rail + 0.016, s.z];
-      face(g, p(a), p(b), flip(p(b)), flip(p(a)), WHITE, [0, 1, 0]);
+      const z = k => 1.66 + (BOW - 1.66) * k / 6, p = k => { const s = section(z(k)); return [s.w - 0.02, s.rail + 0.018, s.z]; };
+      face(g, p(i), p(i + 1), flip(p(i + 1)), flip(p(i)), WHITE, [0, 1, 0]);
     }
-    const fore = section(1.72);
-    g.box(M4.T(0, fore.rail - 0.06, 1.725), fore.w * 1.8, 0.14, 0.025, WHITE);
-    g.box(M4.T(0, section(1.95).rail + 0.05, 1.95), 0.035, 0.03, 0.16, METAL);
-    // rowlocks, and the red petrol tank with its hose
-    for (const s of [1, -1]) g.box(M4.T(s * (section(0.42).w - 0.03), section(0.42).rail + 0.06, 0.42), 0.035, 0.12, 0.05, METAL);
-    g.box(M4.T(0.42, FLOOR + 0.12, -1.45), 0.26, 0.24, 0.36, RED);
-    g.cyl(M4.T(0.42, FLOOR + 0.24, -1.45), 0.035, 0.035, 0.03, 8, BLACK);
+    const fore = section(1.66);
+    g.box(M4.T(0, fore.rail - 0.05, 1.665), liner(1.66, fore.rail) * 2, 0.13, 0.025, INSIDE);
+    for (const dz of [-0.04, 0.04]) g.box(M4.T(0, section(1.98).rail + 0.035, 1.98 + dz), 0.04, 0.04, 0.03, METAL);
+    g.box(M4.T(0, section(1.98).rail + 0.06, 1.98), 0.045, 0.025, 0.24, METAL);
+    // rowlocks, and the red petrol tank
+    for (const s of [1, -1]) g.box(M4.T(s * (section(LOCK).w - 0.05), section(LOCK).rail + 0.06, LOCK), 0.035, 0.12, 0.05, METAL);
+    g.box(M4.T(0.36, FLOOR + 0.12, -1.42), 0.26, 0.24, 0.36, RED);
+    g.cyl(M4.T(0.36, FLOOR + 0.24, -1.42), 0.035, 0.035, 0.03, 8, BLACK);
     return g;
   }
 
@@ -155,11 +194,12 @@ const RYDS = (() => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const x = c.getContext('2d');
     x.fillStyle = '#0c0c0e'; x.fillRect(0, 0, 512, 128);
-    x.fillStyle = '#f2f2ef'; x.fillRect(0, 128, 512, 128);
+    x.fillStyle = '#f0ebd9'; x.fillRect(0, 128, 512, 128);
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = '#f4f4f4'; x.font = 'italic 800 74px Arial, sans-serif'; x.fillText('MERCURY', 205, 66, 370);
     x.fillStyle = '#d3262b'; x.fillText('15', 450, 66, 90);
-    x.fillStyle = '#1c3d6e'; x.font = 'italic 800 92px Arial, sans-serif'; x.fillText('RYDS 460', 256, 196, 480);
+    x.fillStyle = '#123a94'; x.font = '900 96px "Arial Narrow", Arial, sans-serif'; x.fillText('RYDS 460', 302, 198, 400);
+    for (const [u, v] of [[50, 172], [30, 206], [70, 206]]) { x.beginPath(); x.arc(u, v, 19, 0, 7); x.fill(); }   // the three-leaved mark
     return ENG.modelTex(c);
   }
   const label = (g, a, b, c, d, v) => g.quad(a, b, c, d, [1, 1, 1], [[0, v + 0.5], [1, v + 0.5], [1, v], [0, v]]);
@@ -171,12 +211,37 @@ const RYDS = (() => {
     }
     return g;
   }
+  // On the smooth top strake: the name by the stern, then two slanting bars and a long stripe towards the bow
+  const onStrake = (s, z, f) => {
+    const q = section(z), f0 = LAPS[LAPS.length - 1], x0 = q.side(f0)[0] + LAP;
+    return [s * (x0 + (q.w - x0) * (f - f0) / (1 - f0) + 0.007), q.side(f)[1], z];
+  };
   function hullLabelGeo() {
     const g = new Geo();
     for (const s of [1, -1]) {
-      const p = (z, f) => { const q = section(z), [x, y] = q.side(f); return [s * (x + 0.028), y, z]; };
-      const a = s > 0 ? 1.0 : 0.4, b = s > 0 ? 0.4 : 1.0;
-      label(g, p(a, 0.40), p(b, 0.40), p(b, 0.655), p(a, 0.655), 0.5);
+      const a = s > 0 ? -1.12 : -1.98, b = s > 0 ? -1.98 : -1.12, n = 8;   // in pieces, to follow the curve of the hull
+      for (let i = 0; i < n; i++) {
+        const u = i / n, v = (i + 1) / n, za = a + (b - a) * u, zb = a + (b - a) * v;
+        g.quad(onStrake(s, za, 0.51), onStrake(s, zb, 0.51), onStrake(s, zb, 0.83), onStrake(s, za, 0.83), [1, 1, 1], [[u, 1], [v, 1], [v, 0.5], [u, 0.5]]);
+      }
+    }
+    return g;
+  }
+  function stripeGeo() {
+    const g = new Geo();
+    for (const s of [1, -1]) {
+      // from z0 to z1 between the heights lo and hi, slanting by lean
+      const bar = (z0, z1, lo, hi, lean) => {
+        const n = Math.max(1, Math.round((z1 - z0) / 0.15));
+        for (let i = 0; i < n; i++) {
+          const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n;
+          face(g, onStrake(s, a, lo), onStrake(s, b, lo), onStrake(s, b + lean, hi), onStrake(s, a + lean, hi), BLUE, [s, 0, 0]);
+        }
+      };
+      bar(-1.04, -0.70, 0.55, 0.66, 0.03);
+      bar(-0.78, -0.70, 0.66, 0.80, 0.05);
+      bar(-0.62, -0.57, 0.55, 0.80, 0.08);
+      bar(-0.42, 0.62, 0.60, 0.77, 0.05);
     }
     return g;
   }
@@ -233,7 +298,7 @@ const RYDS = (() => {
   // at: where she lies ({ x, z, deg }). blocked(x, z): where she can't go. hAt: the height of the ground, above 0 on land.
   function create(ENG, { at, blocked, hAt, say, how, bump, clock }) {
     const hullM = ENG.mesh(hullGeo()), motorM = ENG.mesh(motorGeo()), tillerM = ENG.mesh(tillerGeo()), propM = ENG.mesh(propGeo()), oarM = ENG.mesh(oarGeo());
-    const hullL = ENG.mesh(hullLabelGeo()), motorL = ENG.mesh(motorLabelGeo()), decals = decalTex(ENG);
+    const hullL = ENG.mesh(hullLabelGeo()), stripes = ENG.mesh(stripeGeo()), motorL = ENG.mesh(motorLabelGeo()), decals = decalTex(ENG);
     const ropeG = new Geo(); ropeG.box(M4.T(0, 0, 0.5), 0.018, 0.018, 1, [0.80, 0.78, 0.70]);
     const rope = ENG.mesh(ropeG);
     const buoyG = new Geo();
@@ -250,7 +315,7 @@ const RYDS = (() => {
     const b = { ...FRESH };
     let others = [];   // boats of other players who are out at the same time as this one is
 
-    const edge = [[0, 2.2], [0, -2.2], ...[[0.2, 2.0], [0.45, 1.7], [0.62, 1.2], [0.72, 0.6], [0.75, 0], [0.75, -0.7], [0.7, -1.4], [0.62, -2.2]].flatMap(([u, v]) => [[u, v], [-u, v]])];
+    const edge = [[0, 2.2], [0, -2.2], ...[[0.32, 2.1], [0.5, 1.8], [0.66, 1.2], [0.72, 0.6], [0.75, 0], [0.75, -0.7], [0.7, -1.4], [0.62, -2.2]].flatMap(([u, v]) => [[u, v], [-u, v]])];
     const hull = HULL.create(b, { bow: BOW, beam: 0.87, edge, blocked, bump });
     const pushOut = (x, z, y) => b.aboard ? [x, z] : hull.pushOut(x, z, y);
 
@@ -412,6 +477,7 @@ const RYDS = (() => {
     function drawBoat(o, shadow) {
       const B = matrix(o);
       ENG.draw(hullM, B);
+      if (!shadow) ENG.draw(stripes, B);
       const E = M4.ch(B, M4.T(...PIVOT), M4.RX(o.tilt * 1.05), M4.RY(o.steer));
       ENG.draw(motorM, E);
       ENG.draw(tillerM, M4.ch(E, M4.T(0, 0.17, 0.04), M4.RX(-0.12 - o.tilt * 1.2)));
@@ -424,8 +490,8 @@ const RYDS = (() => {
       for (const s of [1, -1]) {
         if (rowing) {
           const p = o.oarPh * Math.PI * 2, sweep = Math.sin(p) * 0.55, dip = Math.cos(p) > 0 ? -0.24 : 0.12;
-          ENG.draw(oarM, M4.ch(B, M4.T(s * 0.80, 0.64, 0.42), M4.RY(s > 0 ? -sweep : Math.PI + sweep), M4.RZ(dip)));
-        } else ENG.draw(oarM, M4.ch(B, M4.T(s * 0.60, 0.45, -0.75), M4.RY(-Math.PI / 2 + s * 0.05)));   // laid along the sides
+          ENG.draw(oarM, M4.ch(B, M4.T(s * 0.80, 0.63, LOCK), M4.RY(s > 0 ? -sweep : Math.PI + sweep), M4.RZ(dip)));
+        } else ENG.draw(oarM, M4.ch(B, M4.T(s * 0.58, 0.45, -0.75), M4.RY(-Math.PI / 2 + s * 0.05)));   // laid along the sides
       }
       return { B, E };
     }
@@ -435,7 +501,7 @@ const RYDS = (() => {
       if (Math.hypot(eye[0] - buoy.x, eye[2] - buoy.z) < 300) ENG.draw(buoyM, M4.T(buoy.x, Math.sin(b.t * 1.5) * 0.03, buoy.z));
       if (far(b)) return;
       const { B, E } = drawBoat(b, shadow);
-      if (b.tied || b.tieBack) drawRope(tp(B, [0, 0.76, 2.0]), [buoy.x, 0.36, buoy.z]);
+      if (b.tied || b.tieBack) drawRope(tp(B, [0, 0.77, 2.0]), [buoy.x, 0.36, buoy.z]);
       if (b.pullT > 0 && b.facing > 0.6) {   // from the front of the cowl to the elk's muzzle
         const st = seat();
         drawRope(tp(E, [0, 0.34, 0.09]), [st.x - Math.sin(b.h) * 1.28, st.y + 1.25, st.z - Math.cos(b.h) * 1.28]);
