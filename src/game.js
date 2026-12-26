@@ -2939,12 +2939,12 @@
       const py = hAt(0, 0) + 17 + Math.sin(T * 1.5) * 0.6;
       if (!film) ENG.draw(models.pin, M4.ch(M4.T(-1, py, -1), M4.RY(T)));
 
+      if (ultra) drawSky();   // before the see-through things, such as the helicopter's searchlight
       WOLVES.draw(ENG, T);
       POLICE.draw(ENG, T);
 
       // 8. Particles
       ENG.particles.draw();
-      if (ultra) drawSky();
     };
 
     const drawWater = () => {
@@ -3084,6 +3084,7 @@
         const hands = ['l', 'r'].map(s => toBike(HUMAN.handMat(BARNX.urbanPerson, M, s)));
         return { state: ur.state, x: ur.x, z: ur.z, h: ur.h, origin: toBike(M), hands, frame: BARNX.bikeFrame };
       },
+      heat: POLICE.addHeat,
       propsState: POLICE.propsState,
       villagers: () => POLICE.getMinimapEntities().villagers,
       // The family: where each one is and what they are doing (mode 'bike' or 'mtb' while act is 'move' means riding)

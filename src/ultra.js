@@ -33,7 +33,7 @@ function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
     } else if (fps < 56) calm = 0;
     else if (soft && (calm += BLINK) >= patience) { soft--; calm = since = 0; }
   }
-  const go = n => { level = n; wait = SETTLE; time = frames = good = soft = sum = n = calm = 0; };
+  const go = to => { level = to; wait = SETTLE; time = frames = good = soft = sum = n = calm = 0; };
   return {
     get level() { return level; },
     get sharpness() { return SHARP[soft]; },
