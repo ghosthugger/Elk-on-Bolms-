@@ -27,6 +27,31 @@ test('the level goes down when it is choppy, and up again only to what has not b
   assert.equal(strong.level, LEVELS - 1);
 });
 
+test('a short dip only softens the picture for a while, and not again and again', () => {
+  const p = createUltraPace();
+  play(p, 60, 4);
+  assert.equal(p.sharpness, 1);
+  play(p, 45, 1);
+  assert.ok(p.sharpness < 1);
+  assert.equal(p.level, 2, 'the level stays');
+  play(p, 60, 12);
+  assert.equal(p.sharpness, 1, 'sharp again after the forest');
+  // a place where only the softer picture is smooth
+  let changes = 0, last = p.sharpness;
+  for (let t = 0; t < 120; t += 1 / 60) {
+    p.frame(p.sharpness === 1 ? 1 / 45 : 1 / 60);
+    if (p.sharpness !== last) { changes++; last = p.sharpness; }
+  }
+  assert.ok(changes <= 14, `the picture changed ${changes} times in two minutes`);
+});
+
+test('after a level change the framerate is measured afresh', () => {
+  const p = createUltraPace();
+  while (p.level === 2) p.frame(1 / 41);
+  play(p, 41, 3.4);   // 3 s to settle, then one look
+  assert.ok(p.sharpness < 1, 'the first look counts only frames from after the change');
+});
+
 test('a computer that cannot even manage the lowest level gives up, but a slow half minute is not enough on a fair one', () => {
   const weak = createUltraPace();
   play(weak, 10, 60);
@@ -81,6 +106,36 @@ test('computer: Ultra draws the shore, and everything it made is freed when it i
     await p.evaluate(() => window.__test.ultra.pin(1));
     await g.shot('ultra-shore-1');
     assert.equal(await glError(), 0);
+    // a dip: the world is drawn smaller, the page stays as it was
+    await p.evaluate(() => {
+      const u = window.__test.ultra;
+      u.pin(null);
+      for (let i = 0; i < 170; i++) u.pace(1 / 45);
+    });
+    await g.shot('ultra-shore-dip');
+    assert.equal(await glError(), 0);
+    const [drawn, page] = await p.evaluate(() => [parseInt(window.__test.ultra.stats().size), document.getElementById('c').width]);
+    assert.ok(drawn < page, `${drawn} of ${page} pixels`);
+    // the helicopter's searchlight is see-through and leaves no depth, so the sky has to be there before it
+    await p.evaluate(() => window.__test.ultra.pin(0));
+    await g.call('heat', 1000);
+    await g.step(3);
+    const order = await p.evaluate(() => {
+      const proto = WebGL2RenderingContext.prototype, plain = proto.drawArrays, seen = [];   // step() sets the context's own
+      proto.drawArrays = function (...a) {
+        const gl = this;
+        if (!gl.getParameter(gl.DEPTH_WRITEMASK) && gl.isEnabled(gl.DEPTH_TEST)) {
+          if (!gl.isEnabled(gl.BLEND)) seen.push('sky');
+          else if (gl.getParameter(gl.BLEND_SRC_RGB) === gl.SRC_ALPHA && gl.getParameter(gl.BLEND_DST_RGB) === gl.ONE) seen.push('searchlight');
+        }
+        plain.apply(gl, a);
+      };
+      window.__test.step(1, 1 / 60, true);
+      proto.drawArrays = plain;
+      return seen;
+    });
+    assert.ok(order.includes('searchlight'), 'the helicopter is there');
+    assert.equal(order[0], 'sky', order.join(', '));
 
     await p.evaluate(() => document.getElementById('gfxHigh').click());
     assert.equal(await p.evaluate(() => window.__test.ultra.on), false);

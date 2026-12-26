@@ -5,11 +5,11 @@
 
 // How much is drawn. The game starts at START and moves by itself to what the computer manages.
 const ULTRA_LEVELS = [
-  // sharp: pixels per CSS pixel at most; msaa: samples per pixel; mirror: size of the mirror image; trees, grass: metres
-  { sharp: 1, msaa: 2, shadow: 2048, far: 1024, mirror: 0.35, ao: false, mist: 8, trees: 34, grass: 26, thick: 0.45 },
-  { sharp: 1, msaa: 4, shadow: 2048, far: 2048, mirror: 0.5, ao: true, mist: 12, trees: 50, grass: 38, thick: 0.7 },
-  { sharp: 1.5, msaa: 4, shadow: 4096, far: 2048, mirror: 0.6, ao: true, mist: 18, trees: 72, grass: 52, thick: 0.9 },
-  { sharp: 2, msaa: 4, shadow: 4096, far: 4096, mirror: 0.75, ao: true, mist: 26, trees: 95, grass: 68, thick: 1.1 },
+  // sharp: pixels per CSS pixel at most; msaa: samples per pixel; mirror: size of the mirror image; trees, grass: metres; many: tree models at most
+  { sharp: 1, msaa: 2, shadow: 2048, far: 1024, mirror: 0.35, ao: false, mist: 8, trees: 34, many: 60, grass: 26, thick: 0.45 },
+  { sharp: 1, msaa: 4, shadow: 2048, far: 2048, mirror: 0.5, ao: true, mist: 12, trees: 50, many: 100, grass: 38, thick: 0.7 },
+  { sharp: 1.5, msaa: 4, shadow: 4096, far: 2048, mirror: 0.6, ao: true, mist: 18, trees: 72, many: 200, grass: 52, thick: 0.9 },
+  { sharp: 2, msaa: 4, shadow: 4096, far: 4096, mirror: 0.75, ao: true, mist: 26, trees: 95, many: 260, grass: 68, thick: 1.1 },
 ];
 const ULTRA_START = 2;
 
@@ -18,13 +18,30 @@ const ULTRA_START = 2;
 function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
   const SETTLE = 3, LOOK = 2, SMOOTH = 20;
   let level = start, top = levels - 1, wait = SETTLE, time = 0, frames = 0, good = 0, gaveUp = false;
-  const go = n => { level = n; wait = SETTLE; time = frames = good = 0; };
+  // Short dips, such as a run through dense forest, only make the picture a little less sharp for a while. That acts in a
+  // quarter of a second. It stays longer each time that going back turned out to be too much.
+  const SHARP = [1, 0.85, 0.7], BLINK = 0.25;
+  let soft = 0, sum = 0, n = 0, calm = 0, patience = 4, since = 1e9;
+  function sharpness(seconds) {
+    sum += seconds; n++; since += seconds;
+    if (sum < BLINK) return;
+    const fps = n / sum;
+    sum = n = 0;
+    if (fps < 50 && soft < SHARP.length - 1) {
+      if (since < 3) patience = Math.min(60, patience * 2);
+      soft++; calm = 0;
+    } else if (fps < 56) calm = 0;
+    else if (soft && (calm += BLINK) >= patience) { soft--; calm = since = 0; }
+  }
+  const go = to => { level = to; wait = SETTLE; time = frames = good = soft = sum = n = calm = 0; };
   return {
     get level() { return level; },
+    get sharpness() { return SHARP[soft]; },
     get gaveUp() { return gaveUp; },
     frame(seconds) {
       if (gaveUp || !(seconds > 0) || seconds > 0.5) return;   // half a second: the tab was hidden or something loaded
       if (wait > 0) { wait -= seconds; return; }
+      sharpness(seconds);
       time += seconds; frames++;
       if (time < LOOK) return;
       const fps = frames / time;
@@ -32,7 +49,7 @@ function createUltraPace(levels = ULTRA_LEVELS.length, start = ULTRA_START) {
       if (fps < 42 && level > 0) { top = level - 1; go(level - 1); }
       else if (fps < 20) gaveUp = true;
       else if (fps < 55) good = 0;
-      else if ((good += LOOK) >= SMOOTH && level < top) go(level + 1);
+      else if ((good += LOOK) >= SMOOTH && level < top && !soft) go(level + 1);
     },
   };
 }
@@ -198,7 +215,6 @@ const ULTRA = (() => {
       on.farMap.size = on.lv.far; on.farMap.radius = 280;
       on.farAt = null;
       dropSizes(on);
-      on.nature.clearCover();
     }
     function dropSizes(o) {
       for (const k of ['scene', 'plain', 'mirror', 'ao', 'ao2', 'mist', 'mist2', 'glow', 'glowB', 'glow2', 'glow2B']) o[k] = drop(o[k]);
@@ -237,9 +253,12 @@ const ULTRA = (() => {
     // view: { w, h, eye, tgt, T, opts (as for ENG.beginFrame), casters (what the shadows are centred on), fwdX, fwdZ }
     // solid(mirror): draws everything but the water and the sky's glow; shadows(far): what casts them
     function frame(v, { shadows, solid, water }) {
-      view = v;
+      // the world is drawn a little smaller than the page while the computer has too much to do
+      const k = fixed == null ? pace.sharpness : 1;
+      view = { ...v, w: Math.max(1, Math.round(v.w * k)), h: Math.max(1, Math.round(v.h * k)), page: [v.w, v.h] };
+      if (gl.canvas.width !== v.w || gl.canvas.height !== v.h) { gl.canvas.width = v.w; gl.canvas.height = v.h; }
       if (levelNow() !== level) setLevel();
-      const { w, h, eye, tgt, T, casters } = v, U = on.world.U, opts = { ...v.opts, sunDir: SUN, fogColor: FOG, fogFar: 1900 };
+      const { w, h, eye, tgt, T, casters } = view, U = on.world.U, opts = { ...v.opts, sunDir: SUN, fogColor: FOG, fogFar: 1900 };
       resize(w, h);
       on.nature.update(casters[0], casters[2], on.lv);
       on.scenes = (on.scenes || 0) + 1;
@@ -251,9 +270,9 @@ const ULTRA = (() => {
       gl.activeTexture(gl.TEXTURE0);
       // the far shadows stand still: they are drawn again only when the elk has moved, or for new ground
       const far = on.farAt;
-      if (!far || Math.hypot(far[0] - casters[0], far[1] - casters[2]) > 40 || (on.scenes % 90 === 0)) {
+      if (!far || Math.hypot(far[0] - casters[0], far[1] - casters[2]) > 40 || (on.nature.changes !== on.farSeen && on.scenes - on.farScene > 90)) {
         if (ENG.beginShadow(casters, SUN, on.farMap)) { shadows(true); ENG.endShadow(); }
-        on.farAt = [casters[0], casters[2]];
+        on.farAt = [casters[0], casters[2]]; on.farSeen = on.nature.changes; on.farScene = on.scenes;
       }
       if (ENG.beginShadow(casters, SUN)) { shadows(false); ENG.endShadow(); }
       bind(UNIT.far, on.farMap.depth);
@@ -307,7 +326,7 @@ const ULTRA = (() => {
         const p = on.post[name];
         gl.useProgram(p.prog);
         gl.bindFramebuffer(gl.FRAMEBUFFER, into ? into.fbo : null);
-        gl.viewport(0, 0, into ? into.w : w, into ? into.h : h);
+        gl.viewport(0, 0, into ? into.w : view.page[0], into ? into.h : view.page[1]);
         bind(UNIT.depth, on.plain.depth); gl.uniform1i(p.U.uDepth, UNIT.depth);
         if (tex) { bind(UNIT.tex, tex.tex); gl.uniform1i(p.U.uTex, UNIT.tex); }
         gl.uniform3fv(p.U.uEye, eye);
@@ -354,7 +373,7 @@ const ULTRA = (() => {
       pace: seconds => { if (fixed == null) pace.frame(seconds); },
       frame,
       // Trees and ground cover, instead of the game's own. While shadows are drawn: near ones with leaves, far ones flat.
-      drawTrees(eye, fx, fz, { near = on.lv.trees, reach = 330, fade = false } = {}) {
+      drawTrees(eye, fx, fz, { near = on.nature.modelsTo, reach = 330, fade = false } = {}) {
         gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         on.nature.drawTrees(eye, fx, fz, near, reach, 0.75, fade, lod);
         gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.CULL_FACE);

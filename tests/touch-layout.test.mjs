@@ -287,7 +287,8 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
     await g.until(s => s.minigame === 'mtb', 'the drive');
     await g.page.evaluate(() => window.__mtb._go('trail'));
     await each(upright, ['.home', '.top', '.spd', '#mh-l', '#mh-r', '#mh-b', '#mh-j'].map(s => '#mtb-hud ' + s), 'the SM track');
-    // 3, 2, 1 stands clear of what Oskar says meanwhile, on both tracks
+    // 3, 2, 1 stands clear of what Oskar says meanwhile, on both tracks, also in a font with wider letters
+    const wide = await g.page.addStyleTag({ content: '#msg{letter-spacing:1px}' });
     for (const [track, text] of [['trail', 'Oskar: "Svarta SM-banan! Den är teknisk, så bromsa före de skarpa kurvorna. Och hoppa i hoppen, då får vi se om älgar kan göra backflip!"'],
       ['pump', 'Oskar: "På pumptracken trampar man inte. Tryck ner i nedförslutet efter varje vall och i doseringarna, och släpp upp i uppförslutet. Tre varv!"']]) {
       for (const [width, height] of [...low, ...upright, [360, 560], [375, 600]]) {
@@ -296,13 +297,15 @@ test('small phones: buttons, map, prompts, the drive and the bird contest keep a
           window.__mtb._go(track); window.__test.step(1);
           const m = document.getElementById('msg'), big = document.getElementById('mh-big'), r = document.createRange();
           m.textContent = text; m.classList.add('on'); r.selectNodeContents(big);
+          m.getBoundingClientRect(); m.getAnimations().forEach(a => a.finish());   // its size also glides when the window changes: measure where it ends
           const a = m.getBoundingClientRect(), b = r.getBoundingClientRect();
-          return { text: big.textContent, gap: Math.round(b.top - a.bottom + 8), left: Math.round(innerHeight - b.bottom) };   // the message slides down its last 8 px
+          return { text: big.textContent, gap: Math.round(b.top - a.bottom), left: Math.round(innerHeight - b.bottom) };
         }, [track, text]);
         assert.equal(seen.text, '3');
         assert.ok(seen.gap >= 0 && seen.left >= 0, `${track}, ${width}x${height}: the countdown is ${-seen.gap} px up in the message, ${seen.left} px from the bottom`);
       }
     }
+    await wide.evaluate(el => el.remove());
     await g.page.evaluate(() => window.__mtb.exit());
     await g.until(s => !s.minigame, 'the drive home');
 

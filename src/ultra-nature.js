@@ -324,6 +324,7 @@ const ULTRA_NATURE = (() => {
         if (!cells.has(k)) cells.set(k, { cx: (a + 0.5) * CELL, cz: (b + 0.5) * CELL, per: [[], [], [], []], near: null });
         cells.get(k).per[sp].push(e);
       } });
+      for (const c of cells.values()) c.count = c.per.reduce((n, l) => n + l.length, 0);
       return { cx: (i + 0.5) * TILE_C, cz: (j + 0.5) * TILE_C, flat: per.map((list, sp) => ENG.instancedFrom(flatMs[sp], list)), cells: [...cells.values()] };
     }
 
@@ -361,32 +362,46 @@ const ULTRA_NATURE = (() => {
       put('berry', 6, (g, roll, s) => g.forest && roll < Math.max(0, g.macro * 0.6 + g.med * 0.5 - 0.30) * 2.0 ? [0.75 + s * 0.6, 0.9 + s * 0.25, 1, 0.9] : null);
       const out = {};
       for (const k in sets) out[k] = sets[k].length ? ENG.instancedFrom(coverMs[k], sets[k]) : null;
-      return { cx: x0 + n / 2, cz: z0 + n / 2, sets: out };
+      return { cx: x0 + n / 2, cz: z0 + n / 2, thick, sets: out };
     }
 
+    let changes = 0;   // counts new tiles, for whoever keeps a picture of them
     let warm = 3;   // everything at once in the first frames, then a little at a time
     const REACH = 330 + TILE_C;
+    let modelsTo = 1e9;
     function update(x, z, lv) {
       if (!stream.biomeAt(x, z)) return;
       const all = warm > 0; if (all) warm--;
-      const want = (step, R, map, build, per) => {
+      const want = (step, R, map, build) => {
         const list = [], ci = Math.floor(x / step), cj = Math.floor(z / step), n = Math.ceil(R / step);
         for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
           const d = Math.hypot((i + 0.5) * step - x, (j + 0.5) * step - z);
-          if (d < R && !map.has(key(i, j))) list.push([d, i, j]);
+          if (d < R && (!map.has(key(i, j)) || map.get(key(i, j)).thick !== undefined && map.get(key(i, j)).thick !== lv.thick)) list.push([d, i, j]);
         }
         list.sort((a, b) => a[0] - b[0]);
         // hurry when there is a hole right where the camera is, as after a jump across the island
-        const n0 = all ? list.length : list.length && list[0][0] < step * 1.5 ? Math.max(per, 6) : per;
-        for (const [, i, j] of list.slice(0, n0)) map.set(key(i, j), build(i, j));
+        const hole = list.length && list[0][0] < step && !map.has(key(list[0][1], list[0][2]));
+        for (const [, i, j] of list.slice(0, all ? list.length : hole ? 4 : 1)) {
+          const old = map.get(key(i, j));
+          if (old) freePatch(old);   // as thick as another level had it
+          map.set(key(i, j), build(i, j)); changes++;
+        }
       };
-      want(TILE_C, REACH, tiles, buildTile, 1);
-      want(PATCH, lv.grass + PATCH, patches, (i, j) => buildPatch(i, j, lv.thick), 2);
+      want(TILE_C, REACH, tiles, buildTile);
+      want(PATCH, lv.grass + PATCH, patches, (i, j) => buildPatch(i, j, lv.thick));
       for (const [k, t] of tiles) if (Math.hypot(t.cx - x, t.cz - z) > REACH + TILE_C) { freeTile(t); tiles.delete(k); }
       for (const [k, p] of patches) if (Math.hypot(p.cx - x, p.cz - z) > lv.grass + PATCH * 3) { freePatch(p); patches.delete(k); }
+      // In dense forest the models stop closer to the camera, so that there are never more than lv.many of them
+      const near = [];
+      for (const t of tiles.values()) for (const c of t.cells) { c.d = Math.hypot(c.cx - x, c.cz - z); if (c.d < lv.trees + CELL) near.push(c); }
+      near.sort((a, b) => a.d - b.d);
+      let trees = 0, goal = lv.trees;
+      for (const c of near) { trees += c.count; if (trees > lv.many) { goal = Math.max(24, Math.min(goal, c.d)); break; } }
+      modelsTo = all || modelsTo > lv.trees ? goal : modelsTo + Math.max(-0.4, Math.min(0.4, goal - modelsTo));
+      let made = 0;
       for (const t of tiles.values()) for (const c of t.cells) {
-        const d = Math.hypot(c.cx - x, c.cz - z);
-        if (d < lv.trees + CELL && !c.near) c.near = c.per.map((list, sp) => ENG.instancedFrom(treeMs[sp], list));
+        const d = c.d;
+        if (d < modelsTo + CELL && !c.near && (all || d < CELL || made++ < 1)) c.near = c.per.map((list, sp) => ENG.instancedFrom(treeMs[sp], list));
         else if (d > lv.trees + CELL * 3 && c.near) { c.near.forEach(free); c.near = null; }
       }
     }
@@ -395,10 +410,14 @@ const ULTRA_NATURE = (() => {
     function drawTrees(eye, fx, fz, near, reach, sway, fade, lod) {
       if (near > 0) {
         lod(1, near);
+        // the closest first: they hide what is behind them, which then costs nothing to colour
+        const list = [];
         for (const t of tiles.values()) {
           if (Math.hypot(t.cx - eye[0], t.cz - eye[2]) > near + TILE_C) continue;
-          for (const c of t.cells) if (c.near && Math.hypot(c.cx - eye[0], c.cz - eye[2]) < near + CELL) for (const o of c.near) if (o) ENG.drawInstanced(o, eye, fx, fz, near + CELL, sway, fade);
+          for (const c of t.cells) if (c.near) { const d = Math.hypot(c.cx - eye[0], c.cz - eye[2]); if (d < near + CELL) list.push([d, c]); }
         }
+        list.sort((a, b) => a[0] - b[0]);
+        for (const [, c] of list) for (const o of c.near) if (o) ENG.drawInstanced(o, eye, fx, fz, near + CELL, sway, fade);
       }
       lod(2, near);
       for (const t of tiles.values()) {
@@ -429,7 +448,8 @@ const ULTRA_NATURE = (() => {
     return {
       update, drawTrees, drawCover, treeMs, SIZE,
       get count() { return { tiles: tiles.size, patches: patches.size }; },
-      clearCover() { patches.forEach(freePatch); patches.clear(); warm = Math.max(warm, 1); },
+      get modelsTo() { return modelsTo; },
+      get changes() { return changes; },
       free() {
         tiles.forEach(freeTile); patches.forEach(freePatch); tiles.clear(); patches.clear();
         [...treeMs, ...flatMs, ...Object.values(coverMs)].forEach(ENG.freeMesh);
