@@ -866,6 +866,9 @@ body.touch #mtb-hud .meter{bottom:112px}
   #mtb-hud .big.count{top:max(48%,336px);font-size:48px}
   body.touch #mtb-hud .meter{bottom:154px}
 }
+@media (max-height:500px){
+  body.mtb-on #warn-stack{width:92vw} /* long texts in few lines, clear of 3, 2, 1 */
+}
 @media (max-width:620px) and (max-height:500px){
   #mtb-hud .big.count{top:auto;bottom:4px;transform:translateX(-50%);font-size:36px;line-height:1.2}
 }
