@@ -153,6 +153,11 @@ vec3 eveningSky(vec3 d, vec3 L, bool clouds) {
       return;
     }
 `,
+    // the intro film's photographed sky is a finished picture: undo what the last pass will do to it
+    photo: `
+    vec3 y = min(sky, 0.97);
+    sky = (0.59 * y - 0.03 + sqrt((0.03 - 0.59 * y) * (0.03 - 0.59 * y) + 4.0 * 0.14 * y * (2.51 - 2.43 * y))) / (2.0 * (2.51 - 2.43 * y)) / 0.86;
+`,
     light: `
   if (isLeaf || (uMd == 0 && vU.y < -0.5 && vU.x > 12.9 && vU.x < 13.1)) {
     // leaves and blades have two sides but one light
@@ -293,7 +298,7 @@ void main() {
     mist: HEAD + `
 uniform mat4 uLightVP, uFarVP;
 uniform sampler2DShadow uShadowMap, uShadowFar;
-uniform float uFarOn, uNight, uSteps;
+uniform float uFarOn, uNight, uSteps, uMuch;   // uMuch: 1 is how misty the game is
 uniform vec3 uSun;
 float lit(vec3 p) {
   vec3 s = (uLightVP * vec4(p, 1.0)).xyz * 0.5 + 0.5;
@@ -319,7 +324,7 @@ void main() {
     // short steps close by, long ones far away
     float k = (i + j) / uSteps, t = end * k * k, next = end * (i + 1.0) / uSteps * (i + 1.0) / uSteps;
     vec3 p = uEye + d * t;
-    float dens = 0.0056 * exp(-max(p.y, 0.0) / 9.0) + 0.0003;
+    float dens = uMuch * 0.0056 * exp(-max(p.y, 0.0) / 9.0) + 0.0003;
     float gone = exp(-dens * (next - before));
     sum += seen * (1.0 - gone) * (sunC * lit(p) * 2.1 + airC);
     seen *= gone;
@@ -327,7 +332,7 @@ void main() {
   }
   // the rest of the way: even haze, without shadows
   float rest = max(min(dist, 1400.0) - REACH, 0.0), y = max(uEye.y + d.y * REACH, 0.0);
-  float thick = 0.00045 * rest * exp(-y / 60.0) * (d.y > 0.02 ? 0.10 : 1.0);
+  float thick = uMuch * 0.00045 * rest * exp(-y / 60.0) * (d.y > 0.02 ? 0.10 : 1.0);
   float gone = exp(-thick);
   sum += seen * (1.0 - gone) * (sunC * 1.2 + airC);
   o = vec4(sum, seen * gone);

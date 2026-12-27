@@ -146,6 +146,45 @@ test('computer: Ultra draws the shore, and everything it made is freed when it i
   } finally { await g.close(); }
 });
 
+test('computer: the intro film is in Ultra when the game is Realistic, and the game stays Realistic', async () => {
+  const g = await openGame();
+  const p = g.page;
+  const ultra = () => p.evaluate(() => { const u = window.__test.ultra; return { on: u.on, level: u.level }; });
+  try {
+    await p.click('#film-btn');
+    assert.equal((await ultra()).on, false, 'not on a computer that draws without a graphics card, like this one');
+    await p.keyboard.press('Escape');
+    // as if there was one
+    await p.evaluate(() => { window.__test.ultra.software = false; });
+    await p.click('#film-btn');
+    assert.deepEqual(await ultra(), { on: true, level: 1 });
+    await p.evaluate(() => { window.__test.ultra.pin(0); window.__test.film.seek('barn', 2.5); });
+    await g.shot('ultra-film');
+    assert.equal(await p.evaluate(() => document.getElementById('c').getContext('webgl2').getError()), 0);
+    assert.ok((await p.evaluate(() => window.__test.ultra.stats())).tiles > 4, 'the trees are there');
+    await p.keyboard.press('Escape');
+    assert.equal((await ultra()).on, false);
+    assert.equal(await p.evaluate(() => localStorage.getItem('elkGfx') || 'high'), 'high');
+    // Too slow even at the lowest level: the rest of the film is Realistic, and so is the next one
+    await p.click('#film-btn');
+    await p.evaluate(() => {
+      const u = window.__test.ultra;
+      u.pin(null);
+      for (let i = 0; i < 25 * 20; i++) u.pace(1 / 25);
+      window.__test.film.seek('barn', 3);
+    });
+    await g.step(1, 1 / 60, true);
+    assert.equal((await ultra()).on, false);
+    assert.ok(await p.evaluate(() => window.__test.film.state()), 'the film goes on');
+    await g.step(1, 1 / 60, true);
+    await p.keyboard.press('Escape');
+    await p.click('#film-btn');
+    assert.equal((await ultra()).on, false);
+    await p.keyboard.press('Escape');
+    assert.deepEqual(g.errors.filter(e => !/ERR_ABORTED .*textures\/film/.test(e)), []);
+  } finally { await g.close(); }
+});
+
 test('phone: Ultra is not offered, even if it was chosen before', async () => {
   const { page: p, errors, base, close } = await openPage({ phone: true });
   try {
