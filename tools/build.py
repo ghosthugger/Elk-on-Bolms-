@@ -51,6 +51,7 @@ MODULES = [
     "src/barn.js",
     "src/tractor-fetch.js",
     "src/family-cars.js",
+    "src/barn-tractor.js",
     "src/family.js",
     "src/net.js",
     "src/voice.js",

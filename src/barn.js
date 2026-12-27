@@ -70,43 +70,13 @@ const BARN = (() => {
     const innerWall = ENG.mesh(wg);
     const [wallX, wallZ] = toWorld(WALL, 0), wallAt = [wallX, doorY, wallZ];
 
-    // the old grey tractor ("Gråtass" type): open seat, big rear wheels, +z forward, ground y = 0
-    const GREY = [0.56, 0.58, 0.58], GREYDK = [0.40, 0.42, 0.42], BLK = [0.07, 0.07, 0.08], RED = [0.62, 0.12, 0.10];
-    const tg = new Geo();
-    tg.box(M4.T(0, 1.0, 0.75), 0.62, 0.62, 1.7, GREY);        // engine / hood
-    tg.box(M4.T(0, 0.78, 1.62), 0.66, 0.5, 0.12, GREYDK);     // grille
-    tg.box(M4.T(0, 0.85, -0.45), 0.78, 0.55, 0.9, GREYDK);    // gearbox / rear axle housing
-    tg.box(M4.T(0, 1.25, -0.25), 0.36, 0.12, 0.34, BLK);      // seat
-    tg.box(M4.T(0, 1.48, -0.42), 0.36, 0.34, 0.08, BLK);      // seat back
-    tg.cyl(M4.ch(M4.T(0, 1.25, 1.05), M4.RX(0.75)), 0.035, 0.035, 0.6, 5, BLK);   // steering column up to the wheel
-    tg.cyl(M4.T(0.22, 1.25, 1.2), 0.04, 0.04, 0.55, 6, BLK);  // exhaust
-    for (const s of [-1, 1]) {
-      tg.box(M4.T(s * 0.62, 1.42, -0.55), 0.3, 0.06, 0.95, GREY);   // rear mudguards
-      tg.cyl(M4.ch(M4.T(s * 0.42, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.7, 0.7, 0.3, 14, BLK, 'both');
-      tg.cyl(M4.ch(M4.T(s * 0.43, 0.7, -0.55), M4.RZ(-Math.PI / 2 * s)), 0.36, 0.36, 0.32, 10, GREY, 'both');
-      tg.cyl(M4.ch(M4.T(s * 0.4, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.38, 0.38, 0.18, 12, BLK, 'both');
-      tg.cyl(M4.ch(M4.T(s * 0.41, 0.38, 1.25), M4.RZ(-Math.PI / 2 * s)), 0.2, 0.2, 0.2, 8, GREY, 'both');
-    }
-    tg.box(M4.T(0, 0.42, 1.25), 0.9, 0.1, 0.1, GREYDK);       // front axle
-    tg.box(M4.T(0, 1.33, 1.63), 0.3, 0.06, 0.02, RED);         // badge
-    const tractorMs = ENG.mesh(tg);
-    // steering wheel (separate so it can turn): rim, hub and three spokes, axis = local y
-    const swg = new Geo();
-    for (let k = 0; k < 14; k++) {
-      const a0 = k / 14 * Math.PI * 2, a1 = (k + 1) / 14 * Math.PI * 2, r = 0.24;
-      const p0 = [Math.cos(a0) * r, 0, Math.sin(a0) * r], p1 = [Math.cos(a1) * r, 0, Math.sin(a1) * r];
-      const L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
-      swg.box(M4.ch(M4.T((p0[0] + p1[0]) / 2, 0, (p0[2] + p1[2]) / 2), M4.RY(-Math.atan2(p1[2] - p0[2], p1[0] - p0[0]))), L + 0.02, 0.04, 0.04, BLK);
-    }
-    for (let k = 0; k < 3; k++) swg.box(M4.ch(M4.RY(k * Math.PI * 2 / 3), M4.T(0.12, 0, 0)), 0.24, 0.025, 0.035, BLK);
-    swg.cyl(M4.T(0, -0.03, 0), 0.05, 0.05, 0.06, 8, RED);
-    const wheelMs = ENG.mesh(swg);
-    const WHEEL_AT = [0, 1.62, 1.5], WHEEL_TILT = -0.7;   // where the elk's front hooves hold it
+    // the old grey tractor ("Gråtass" type): +z forward, ground y = 0
+    const tractorModel = BARN_TRACTOR.build(ENG);
 
     // Urban: green shirt, jeans, cap (skinned person, src/human.js); and his bicycle
     const urbanH = HUMAN.make({ shirt: [0.16, 0.46, 0.2], trousers: [0.22, 0.26, 0.38], hair: [0.45, 0.36, 0.28], hairStyle: 'short', cap: [0.86, 0.80, 0.30], shoes: [0.25, 0.18, 0.12] });
     const bg = new Geo();
-    const FR = [0.12, 0.38, 0.30];
+    const FR = [0.12, 0.38, 0.30], BLK = [0.07, 0.07, 0.08];
     for (const z of [-0.52, 0.52]) {
       for (let k = 0; k < 12; k++) {
         const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2;
@@ -421,6 +391,7 @@ const BARN = (() => {
       return { eye: [x, doorY + 3.35, z], tgt: [tr.x, doorY + 1.75, tr.z] };
     }
 
+    const rolled = { d: 0 };
     let shown = null;   // the intro film holds the door open for its camera without unlocking it
     // cutAway: the camera is inside the barn, so the barn is cut away between it and the elk, but not the tractor
     function draw(eye, shadow, cutAway = false) {
@@ -439,9 +410,12 @@ const BARN = (() => {
       }
       ENG.setSeeThrough(false);
       if (Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < far) {
-        const Tm = matrix();
-        ENG.draw(tractorMs, Tm);
-        ENG.draw(wheelMs, M4.ch(Tm, M4.T(...WHEEL_AT), M4.RX(WHEEL_TILT), M4.RY(-(tr.wheel || 0) * 1.4)));
+        if (!shadow) {   // the wheels roll as far as it has moved along its heading, whoever drives it
+          const moved = rolled.x === undefined ? 0 : (tr.x - rolled.x) * Math.sin(tr.h) + (tr.z - rolled.z) * Math.cos(tr.h);
+          rolled.d += moved; rolled.x = tr.x; rolled.z = tr.z;
+        }
+        const wheel = tr.wheel || 0;
+        BARN_TRACTOR.draw(ENG, tractorModel, matrix(), eye, { roll: rolled.d, wheel, steer: -wheel * 0.34 / (1 + Math.abs(tr.v) / 9), elk: tr.aboard || !!tr.remoteDriver, shadow });
       }
       if (ur.state === 'tractor' && Math.hypot(eye[0] - tr.x, eye[2] - tr.z) < (shadow ? 90 : 260)) {
         // Urban on the seat, driving the tractor home
@@ -449,7 +423,7 @@ const BARN = (() => {
           const now = performance.now() / 1000, dt = Math.min(0.1, now - (ur.lastAnim || now)); ur.lastAnim = now;
           HUMAN.update(urbanH, { dt, clip: 'sit' });
         }
-        HUMAN.draw(urbanH, M4.ch(matrix(), HUMAN.seatAt(1.31, -0.25, 1)), Math.hypot(eye[0] - tr.x, eye[2] - tr.z), shadow);
+        HUMAN.draw(urbanH, M4.ch(matrix(), HUMAN.seatAt(...BARN_TRACTOR.SEAT, 1)), Math.hypot(eye[0] - tr.x, eye[2] - tr.z), shadow);
       } else if (ur.state !== 'incar' && ur.state !== 'tractor' && Math.hypot(eye[0] - ur.x, eye[2] - ur.z) < (shadow ? 90 : 260)) {
         const gy = Math.max(0.2, ground(ur.x, ur.z));
         const dist = Math.hypot(eye[0] - ur.x, eye[2] - ur.z), now = performance.now() / 1000;
