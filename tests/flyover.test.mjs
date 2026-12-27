@@ -59,6 +59,37 @@ test('the film plays from the button, through every shot, and frees everything',
   } finally { await g.close(); }
 });
 
+test('the film has music that keeps playing, and stops with the film', async () => {
+  const g = await openGame();
+  const p = g.page;
+  // counts the notes that are started
+  await p.evaluate(() => {
+    window.__notes = 0;
+    for (const C of [OscillatorNode, AudioBufferSourceNode]) {
+      const start = C.prototype.start;
+      C.prototype.start = function (...a) { window.__notes++; return start.apply(this, a); };
+    }
+  });
+  const bars = n => p.waitForFunction(n => { __test.step(1, 0); return __test.film.state().bars >= n; }, n, { polling: 100, timeout: 20000 });
+  try {
+    await p.click('#film-btn');
+    await bars(1);
+    const early = await p.evaluate(() => window.__notes);
+    await bars(6);   // past the introduction
+    assert.ok(await p.evaluate(() => window.__notes) > early + 50, 'more notes come as the film goes on');
+    await p.keyboard.press('KeyW');
+    assert.equal(await film(p), null);
+    const left = await p.evaluate(() => window.__notes);
+    await step(g, 20);
+    await p.waitForTimeout(1200);
+    assert.ok(await p.evaluate(() => window.__notes) <= left + 1, 'no new notes after the film');
+    await p.click('#film-btn');
+    await bars(1);
+    assert.ok((await film(p)).bars < 4, 'the next showing starts the tune from the beginning');
+    assert.deepEqual(real(g.errors), []);
+  } finally { await g.close(); }
+});
+
 test('a key, a tap and "Spela" leave the film', async () => {
   const g = await openGame({ phone: true });
   const p = g.page;

@@ -337,7 +337,7 @@ const FLYOVER = (() => {
       // for tests/flyover.test.mjs
       engine: () => film?.eng, barn, clear: w.clear, wagons: w.wagons,
       state: () => film ? { shot: shot().id, t: film.t, shots: film.shots.map(s => s.id), rooms: Object.keys(film.rooms), assets: film.assets?.count ?? 0,
-        failed: film.assets?.failed ?? 0, downloading: !!film.assets, alive: film.eng.alive, wanted: ORDER.length + 1 } : null,
+        failed: film.assets?.failed ?? 0, downloading: !!film.assets, bars: film.music.bars, alive: film.eng.alive, wanted: ORDER.length + 1 } : null,
       seek(id, t = 0) { while (film && shot().id !== id) next(); if (film) film.t = t; } };
   }
   return { create };
