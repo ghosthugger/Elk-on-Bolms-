@@ -205,7 +205,7 @@ const FAMILY_CARS = (() => {
   }
   // letters for badges and number plates, as strokes on a 2 x 4 grid
   const FONT = { A: '0024 2440 1232', B: '0004 0424 2422 0222 2220 2000', C: '2404 0400 0020', E: '2404 0400 0020 0212', F: '2404 0400 0212', G: '2404 0400 0020 2022 2212', I: '1014',
-    K: '0004 0224 0220', L: '0400 0020', M: '0004 0412 1224 2420', N: '0004 0420 2024', O: '0004 0424 2420 2000', R: '0004 0424 2422 2202 1220', T: '0424 1410', U: '0400 0020 2024', V: '0410 1024', Y: '0412 2412 1210' };
+    K: '0004 0224 0220', L: '0400 0020', M: '0004 0412 1224 2420', N: '0004 0420 2024', O: '0004 0424 2420 2000', R: '0004 0424 2422 2202 1220', S: '2404 0402 0222 2220 2000', T: '0424 1410', U: '0400 0020 2024', V: '0410 1024', Y: '0412 2412 1210' };
   // text on the plane of M (x to the reader's right, y up, z towards the reader)
   function letters(g, M, text, h, gap, w, m, col) {
     const cw = h * 0.5, all = text.length * cw + (text.length - 1) * gap;
@@ -572,5 +572,7 @@ const FAMILY_CARS = (() => {
       ENG.setBlend(false);
     }
   }
-  return { build, draw, MAT, SPECS, bodyGeo: (kind, fine) => bodyGeo(SPECS[kind], fine), wheelGeo: (kind, fine) => wheelGeo(SPECS[kind].wheel, fine) };
+  // the tools the cars are made with, also used by src/barn-tractor.js
+  const parts = { MODE, NEAR, COL, EDGE, lowerBody, tessellate, split, cut, poly, put, slab, pebble, rod, lathe, letters, unit, dirOf, isSide, isWall, SIDE, WRAP };
+  return { parts, build, draw, MAT, SPECS, bodyGeo: (kind, fine) => bodyGeo(SPECS[kind], fine), wheelGeo: (kind, fine) => wheelGeo(SPECS[kind].wheel, fine) };
 })();
